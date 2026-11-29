@@ -216,7 +216,8 @@ public partial class MovementPhaseManager : MonoBehaviour
     private void LateUpdate()
     {
         if (!CounterAttack.Online.OnlineRoomSession.IsGuest && MatchManager.Instance?.IsOnlineAuthorityControlled != true)
-            hexGrid?.ShowMovementAvailability(GetMovementAvailabilityHexes());
+            hexGrid?.ShowMovementAvailability(finalThirdManager?.isActivated == true
+                ? finalThirdManager.GetMovementAvailabilityHexes() : GetMovementAvailabilityHexes());
     }
 
     private void Update()

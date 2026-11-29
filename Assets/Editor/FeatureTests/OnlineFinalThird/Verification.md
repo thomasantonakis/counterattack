@@ -43,3 +43,13 @@ packaged ground/pause/recovery check passed in
 `TestResults/GameplayRegression/Runs/20261113T181112789Z-Room-local/result.json`;
 build report retained alongside. Final Third-specific evidence is the focused
 Room framework coverage above, not a paired native acceptance claim.
+
+## Eligible hex highlights
+
+- [x] Reuse the Movement Phase highlight for eligible Final Third tokens in Novice and Experienced.
+- [x] Verify both attacking directions in the authored Room, including the selection preview, removal on movement, and spectator publication.
+- [ ] Check the overlay in a paired standalone match with a spectator.
+
+Compilation completed with zero errors. OnlineRoomFinalThirdPlayModeTests passed
+both cases. Native XML is in
+`TestResults/GameplayRegression/Runs/20261129T202853398Z/results.xml`.
