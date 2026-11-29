@@ -108,8 +108,8 @@ public sealed partial class GoalkeeperBoxEntryFixture
         yield return Until(() => !loose.isActivated, "post-roll loose ball completes after the free goalkeeper hex");
         Assert.That(match.clearPreviousOnNextBallCollection, Is.True);
         Assert.That(movement.isMovementPhaseDef, Is.True);
-        Assert.That(movement.movedTokens.Count, Is.EqualTo(2)); Assert.That(movement.defendersMoved, Is.EqualTo(1));
-        Assert.That(movement.movedTokens, Does.Contain(soares));
+        Assert.That(movement.movedTokens, Is.EquivalentTo(new[] { soares }));
+        Assert.That(movement.defendersMoved, Is.EqualTo(1));
         Assert.That(match.currentState, Is.EqualTo(MatchManager.GameState.MovementPhase));
     }
 

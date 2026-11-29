@@ -43,6 +43,12 @@ namespace CounterAttack.Online
             if(!CanSubmitAction(action) || Requested==null)return false;
             Gameplay(action);return true;
         }
+        internal bool TrySubmitTestRoll(string action, int testRoll)
+        {
+            if (!CanSubmitAction(action) || Requested == null) return false;
+            Gameplay(action, testRoll);
+            return true;
+        }
         public bool CanManageShootout=>connected && !pending && state?.shootoutSelecting==true && !state.connectionHeld && !state.isSharedPaused;
         public void SwapShootout(int first,int second)=>Control("shootout.swap:"+first+":"+second);
         public void ConfirmShootout()=>Control("shootout.ready");
@@ -278,11 +284,13 @@ namespace CounterAttack.Online
             Control("intro.ready");
         }
 
-        private void Gameplay(string action)
+        private void Gameplay(string action, int testRoll = 0)
         {
             if (!CanAct || state.legalActions?.Contains(action) != true)
             { SetStatus("Action unavailable for this decision"); return; }
-            Emit(state.Command(checked(++sequence), action));
+            var command = state.Command(checked(++sequence), action);
+            command.testRoll = testRoll;
+            Emit(command);
         }
 
         private void Control(string action)

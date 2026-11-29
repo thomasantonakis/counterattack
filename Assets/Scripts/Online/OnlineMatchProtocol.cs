@@ -41,22 +41,27 @@ namespace CounterAttack.Online
         public long Revision { get; }
         public string DecisionId { get; }
         public string ActionId { get; }
+        public int TestRoll { get; }
 
-        public OnlineMatchCommand(string matchId, long sequence, long revision, string decisionId, string actionId)
+        public OnlineMatchCommand(string matchId, long sequence, long revision, string decisionId, string actionId, int testRoll = 0)
         {
             MatchId = matchId;
             Sequence = sequence;
             Revision = revision;
             DecisionId = decisionId;
             ActionId = actionId;
+            TestRoll = testRoll;
         }
 
         internal bool IsValid => OnlineProtocolIds.IsValid(MatchId) && Sequence > 0
-            && Revision >= 0 && OnlineProtocolIds.IsValid(DecisionId) && OnlineProtocolIds.IsValid(ActionId);
+            && Revision >= 0 && OnlineProtocolIds.IsValid(DecisionId) && OnlineProtocolIds.IsValid(ActionId)
+            && IsValidTestRoll(TestRoll);
+
+        internal static bool IsValidTestRoll(int value) => value is >= 0 and <= 6 or 8;
 
         internal bool SameRequest(OnlineMatchCommand other) => other != null
             && MatchId == other.MatchId && Sequence == other.Sequence && Revision == other.Revision
-            && DecisionId == other.DecisionId && ActionId == other.ActionId;
+            && DecisionId == other.DecisionId && ActionId == other.ActionId && TestRoll == other.TestRoll;
     }
 
     public readonly struct OnlineCommandReply

@@ -68,7 +68,13 @@ Human coverage: Windows host/Mac guest completed setup/Draft/kickoff/FTP/movemen
 later user played 33 match minutes including high/long passes and headers,
 reporting presentation gaps. This is partial gameplay coverage, not full
 acceptance. Second session/Mac revision not independently attributed from logs.
-RigRolls is absent in packaged players, limiting forced outcome coverage.
+Rig rolls are available by default in online Room and offline matches.
+Press **Ctrl+Shift+1–6** to submit a face or **Ctrl+Shift+8** for STAR.
+On macOS, **Command+Shift** also works. In online Room, the manager who
+owns the current roll submits it.
+On Windows, build and launch from the checkout using
+`powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Documentation\Setup\BuildOnlineGameWindows.ps1 -Launch`.
+The execution policy applies to that PowerShell process.
 Never combine first/second match evidence without session attribution.
 
 No hosting watcher/lobby should be assumed active. Auth soak has finished.

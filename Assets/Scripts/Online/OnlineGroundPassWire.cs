@@ -28,6 +28,7 @@ namespace CounterAttack.Online
         public string version;
         public string kind, matchId, decisionId, actionId, status, digest;
         public long sequence, revision;
+        public int testRoll;
         // Used only by the explicitly negotiated manual recovery handoff.
         public string peerNonce;
         public long connectionGeneration;
@@ -43,7 +44,7 @@ namespace CounterAttack.Online
             var copy=(OnlineGroundPassMessage)MemberwiseClone();copy.state=null;copy.compressedState=payload;copy.expandedStateBytes=size;return copy;
         }
 
-        public OnlineMatchCommand ToCommand() => new(matchId, sequence, revision, decisionId, actionId);
+        public OnlineMatchCommand ToCommand() => new(matchId, sequence, revision, decisionId, actionId, testRoll);
         public static OnlineGroundPassMessage Command(OnlineGroundPassState state, long sequence, string action)
             => new() { kind = "command", matchId = state.matchId, sequence = sequence,
                 revision = state.revision, decisionId = state.decisionId, actionId = action };
@@ -60,6 +61,7 @@ namespace CounterAttack.Online
             && new[]{"hello","command","state","presentation","pointer","reply","control","control-reply","done","finish",
                 OnlineFullTimeReport.Part,OnlineFullTimeReport.Unavailable}.Contains(message.kind)
             && OnlineFullTimeReport.ValidEnvelope(message)
+            && (message.testRoll == 0 || message.kind == "command" && OnlineMatchCommand.IsValidTestRoll(message.testRoll))
             && (message.kind == "pointer"
                 ? message.pointer?.Valid() == true && message.sequence > 0 && message.connectionGeneration > 0
                     && Guid.TryParseExact(message.peerNonce, "N", out _) && message.state == null && message.presentation == null

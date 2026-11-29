@@ -79,8 +79,7 @@ namespace CounterAttack.Online
     /// <summary>
     /// Isolated authority adapter for ordinary ground passes. The caller authenticates
     /// connections before binding the protocol and calls this on Unity's main thread.
-    /// No network message can name a method, synthetic key, team or rigged roll.
-    /// Not installed into Room until guest startup/input and clock ownership are wired.
+    /// Gameplay commands use authenticated decisions and semantic action IDs.
     /// </summary>
     public sealed partial class OnlineGroundPassAuthority
     {
@@ -174,12 +173,25 @@ namespace CounterAttack.Online
         public OnlineCommandReply Submit(string authenticatedConnection, OnlineMatchCommand command)
         {
             if (executing || faulted) return new OnlineCommandReply(OnlineCommandStatus.NotReady, protocol.Revision);
-            Capture(); // Revalidate live target legality and pending roll before admission.
+            var state = Capture(); // Revalidate live target legality and pending roll before admission.
+            if (command != null && command.TestRoll != 0
+                && (!match.IsOnlineAuthorityControlled
+                    || command.ActionId != OnlineBoardActionPicker.Key(state, KeyCode.R)))
+                return new OnlineCommandReply(OnlineCommandStatus.IllegalAction, protocol.Revision);
             var reply = protocol.Admit(authenticatedConnection, command);
             if (reply.Status != OnlineCommandStatus.Accepted) return reply;
             executing = true;
             try
             {
+                if (command.TestRoll != 0)
+                {
+                    match.OnlineCommandRollOverride = new RollInputOverride
+                    {
+                        hasOverride = true,
+                        roll = command.TestRoll == 8 ? 6 : command.TestRoll,
+                        isJackpot = command.TestRoll == 8
+                    };
+                }
                 if (command.ActionId == StartAction) match.TriggerStandardPass();
                 else if (command.ActionId == RollAction) ground.PerformGroundInterceptionDiceRoll();
                 else if (additionalActions.TryGetValue(command.ActionId,out var execute)) execute();
@@ -193,6 +205,7 @@ namespace CounterAttack.Online
             }
             finally
             {
+                match.OnlineCommandRollOverride = null;
                 executing = false;
                 fingerprint = null;
                 Capture();

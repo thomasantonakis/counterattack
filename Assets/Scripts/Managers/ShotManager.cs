@@ -3349,6 +3349,8 @@ public partial class ShotManager : MonoBehaviour
 
     private IEnumerator StartShotBlockRoll(RollInputOverride? rollOverride)
     {
+        // The authenticated command ends before this coroutine resumes.
+        rollOverride = MatchManager.Instance.TakeOnlineCommandRollOverride() ?? rollOverride;
         int admissionVersion=headerSavePresentationVersion;
         yield return null; // Wait for next frame
         if(!IsOnlineShotContinuationCurrent(admissionVersion) || !isActivated || !isWaitingForBlockDiceRoll)yield break;

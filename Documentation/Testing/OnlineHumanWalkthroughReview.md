@@ -200,7 +200,7 @@ User reports reaching 33 match minutes and exercising high passes, headers,
 long passes and other actions without a reported gameplay defect. This is
 partial human coverage, not complete gameplay acceptance. The exact new session
 and Mac build have not been attributed from artifacts; do not mix these notes
-with the first run's logs. RigRolls is absent in packaged players, so specific
+with the first run's logs. RigRolls was absent from those packaged builds, so specific
 outcomes could not be forced.
 
 New and repeated findings, retained individually:

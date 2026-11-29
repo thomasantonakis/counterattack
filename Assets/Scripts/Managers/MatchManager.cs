@@ -2803,6 +2803,15 @@ public partial class MatchManager : MonoBehaviour
         AppendGameplayEvent(gameplayEvent);
     }
 
+    internal RollInputOverride? OnlineCommandRollOverride { private get; set; }
+
+    internal RollInputOverride? TakeOnlineCommandRollOverride()
+    {
+        var roll = OnlineCommandRollOverride;
+        OnlineCommandRollOverride = null;
+        return roll;
+    }
+
     public GameplayDiceRollResult ResolveGameplayDiceRoll(
         string context,
         RollInputOverride? rollOverride = null,
@@ -2819,6 +2828,7 @@ public partial class MatchManager : MonoBehaviour
         GameplayAudioEvents.PublishIncident(this, GameplayAudioEvents.IncidentKind.DiceRequested);
         luckModel ??= GameplayLuckModel.Capture(context, actor == null ? null : actor.isHomeTeam ? "Home" : "Away", actor, details);
         TimingRollSequence++;
+        rollOverride = TakeOnlineCommandRollOverride() ?? rollOverride;
         DecisionTiming.EndRoll();
         int randomRoll;
         bool randomJackpot;
