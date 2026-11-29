@@ -46,7 +46,9 @@ namespace CounterAttack.Online
             }
             return false;
         }
-        public bool TryKey(KeyCode key)
+        public bool TryKey(KeyCode key) => TryKey(key, Input.mousePosition);
+
+        public bool TryKey(KeyCode key, Vector2 pointerPosition)
         {
             if (OnlineRoomSession.IsSpectator && key != KeyCode.Space) return false;
             if (KeyboardOwnedByUI(key) && !CanRollCoinFromBoard(key)) return false;
@@ -60,11 +62,25 @@ namespace CounterAttack.Online
                 card.Close();
                 return true;
             }
-            var token = roomPresentation?.InspectionHoverToken;
+            var token = PreviewAtPointer(pointerPosition) ?? roomPresentation?.InspectionHoverToken;
             if (token == null) return false;
             card.Toggle(token);
             return card.IsOpen;
         }
+        private static PlayerToken PreviewAtPointer(Vector2 position)
+        {
+            var events = EventSystem.current;
+            if (events == null) return null;
+            var hits = new List<RaycastResult>();
+            events.RaycastAll(new PointerEventData(events) { position = position }, hits);
+            if (hits.Count == 0) return null;
+
+            var target = hits[0].gameObject;
+            if (target.GetComponentInParent<MatchStatsUI>() == null) return null;
+            return target.GetComponentInParent<PlayerCard>()?.DisplayedToken
+                ?? target.GetComponentInParent<GoalkeeperCard>()?.DisplayedToken;
+        }
+
         public static bool KeyboardOwnedByUI(KeyCode key)
         {
             var selected=EventSystem.current?.currentSelectedGameObject;

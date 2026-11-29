@@ -26,8 +26,10 @@ public sealed class RoomInspectionCard : MonoBehaviour
 
     public void InspectPreview(PlayerToken token)
     {
+        var session = CounterAttack.Online.OnlineRoomSession.Current;
         if (IsOpen || token == null || RoomInputOwnership.ReservePauseEscape
-            || GameInputManager.IsPresentationModalActive || MatchManager.Instance?.IsGameplayInputBlocked == true) return;
+            || GameInputManager.IsPresentationModalActive || MatchManager.Instance?.IsPauseMenuOpen == true
+            || session?.IntroPending == true || session?.ResumePending == true) return;
         Toggle(token);
     }
 

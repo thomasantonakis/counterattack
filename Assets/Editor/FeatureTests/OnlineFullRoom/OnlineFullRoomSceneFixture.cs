@@ -795,6 +795,41 @@ public sealed partial class OnlineFullRoomSceneFixture
         }
         finally{(flow as IDisposable)?.Dispose();}
     }
+    private static void AssertPreviewInspection(OnlineGroundPassBoard board, MatchStatsUI stats, PlayerToken token)
+    {
+        var card = token.IsGoalKeeper
+            ? (Component)stats.GetComponentsInChildren<GoalkeeperCard>().Single(view => view.DisplayedToken == token)
+            : stats.GetComponentsInChildren<PlayerCard>().Single(view => view.DisplayedToken == token);
+        var inspection = RoomInspectionCard.Instance;
+        board.boardInput.PresentHover(default, false);
+        Canvas.ForceUpdateCanvases();
+
+        var canvas = card.GetComponentInParent<Canvas>().rootCanvas;
+        var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+        var rect = (RectTransform)card.transform;
+        var position = RectTransformUtility.WorldToScreenPoint(camera, rect.TransformPoint(rect.rect.center));
+        var events = UnityEngine.EventSystems.EventSystem.current;
+        Assert.That(events, Is.Not.Null);
+        var pointer = new UnityEngine.EventSystems.PointerEventData(events)
+        {
+            position = position,
+            button = UnityEngine.EventSystems.PointerEventData.InputButton.Left,
+            clickCount = 2
+        };
+        var hits = new List<UnityEngine.EventSystems.RaycastResult>();
+        events.RaycastAll(pointer, hits);
+        Assert.That(hits, Is.Not.Empty);
+        Assert.That(UnityEngine.EventSystems.ExecuteEvents.ExecuteHierarchy(
+            hits[0].gameObject, pointer, UnityEngine.EventSystems.ExecuteEvents.pointerClickHandler), Is.SameAs(card.gameObject));
+        Assert.That(inspection.LockedPlayer, Is.SameAs(token));
+        inspection.Close();
+
+        Assert.That(board.boardInput.TryKey(KeyCode.Space, position), Is.True);
+        Assert.That(inspection.LockedPlayer, Is.SameAs(token));
+        Assert.That(board.boardInput.TryKey(KeyCode.Space, position), Is.True);
+        Assert.That(inspection.IsOpen, Is.False);
+    }
+
     public IEnumerator RunNativeRoom(bool guest)
     {
         InitializeFixture();
@@ -838,8 +873,9 @@ public sealed partial class OnlineFullRoomSceneFixture
                 Assert.That(smallCard.gameObject.activeInHierarchy, Is.True);
                 AssertAttributeBadge(smallCard.paceValueText, token.pace);
             }
+            AssertPreviewInspection(board, stats, token);
             input.SetLineupHoverToken(token);
-            Assert.That(board.boardInput.TryKey(KeyCode.Space), Is.True);
+            Assert.That(board.boardInput.TryKey(KeyCode.Space, new Vector2(-100, -100)), Is.True);
             Assert.That(inspection.LockedPlayer, Is.SameAs(token));
             board.controls.Escape();
             Assert.That(inspection.IsOpen, Is.False);
