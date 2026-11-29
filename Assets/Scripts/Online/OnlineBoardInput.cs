@@ -16,6 +16,11 @@ namespace CounterAttack.Online
         private GameInputManager roomPresentation;
         private Vector2 pressPosition;
         private bool pressArmed;
+        private PlayerToken pressedPreview;
+        private Vector2 previewPressPosition;
+        private PlayerToken lastClickedPreview;
+        private float lastPreviewClickTime;
+        private const float PreviewDoubleClickSeconds = 0.5f;
         private HexCell localGoalHover;
         private HexCell remoteGoalHover;
         private static readonly KeyCode[] CameraPresets = { KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3, KeyCode.Alpha4,
@@ -51,13 +56,14 @@ namespace CounterAttack.Online
             }
             return false;
         }
-        public bool TryKey(KeyCode key)
+        public bool TryKey(KeyCode key) => TryKey(key, Input.mousePosition);
+
+        public bool TryKey(KeyCode key, Vector2 pointerPosition)
         {
             if (OnlineRoomSession.IsSpectator && key != KeyCode.Space) return false;
             if (KeyboardOwnedByUI(key) && !CanRollCoinFromBoard(key)) return false;
             if (key != KeyCode.Space) return Submit(OnlineBoardActionPicker.Key(state,key));
-            if (RoomInputOwnership.IntroActive || RulesViewer.IsOpen
-                || !OnlineRoomSession.IsSpectator && GameInputManager.IsPresentationModalActive) return false;
+            if (!RoomInspectionCard.CanInspectOnline) return false;
             var card = RoomInspectionCard.Instance;
             if (card == null) return false;
             if (card.TryToggleHoveredReferee()) return true;
@@ -66,11 +72,52 @@ namespace CounterAttack.Online
                 card.Close();
                 return true;
             }
-            var token = roomPresentation?.InspectionHoverToken;
-            if (token == null) return false;
-            card.Toggle(token);
-            return card.IsOpen;
+            var token = PreviewAtPointer(pointerPosition) ?? roomPresentation?.InspectionHoverToken;
+            return card.InspectOnlinePreview(token);
         }
+        private PlayerToken PreviewAtPointer(Vector2 position)
+        {
+            var events = EventSystem.current;
+            if (events == null) return null;
+            var hits = new List<RaycastResult>();
+            events.RaycastAll(new PointerEventData(events) { position = position }, hits);
+            if (hits.Count > 0 && hits[0].gameObject.GetComponentInParent<MatchStatsUI>() == null)
+                return null;
+            return board?.match?.matchStatsUI?.PreviewAtScreenPoint(position);
+        }
+
+        public bool TryPreviewClick(Vector2 position, float unscaledTime)
+        {
+            var token = RoomInspectionCard.CanInspectOnline ? PreviewAtPointer(position) : null;
+            bool doubleClick = token != null && token == lastClickedPreview
+                && unscaledTime - lastPreviewClickTime <= PreviewDoubleClickSeconds;
+            lastClickedPreview = doubleClick ? null : token;
+            lastPreviewClickTime = unscaledTime;
+            return doubleClick && RoomInspectionCard.Instance?.InspectOnlinePreview(token) == true;
+        }
+
+        private void SamplePreviewClick(Vector2 position)
+        {
+            if (Input.GetMouseButtonDown(0))
+            {
+                pressedPreview = PreviewAtPointer(position);
+                previewPressPosition = position;
+                if (pressedPreview == null) lastClickedPreview = null;
+            }
+
+            if (Input.GetMouseButton(1) || pressedPreview != null && (previewPressPosition - position).sqrMagnitude
+                > Mathf.Pow(roomPresentation != null ? roomPresentation.dragThreshold : 10f, 2))
+            {
+                pressedPreview = null;
+                lastClickedPreview = null;
+            }
+
+            if (!Input.GetMouseButtonUp(0)) return;
+            if (pressedPreview != null && pressedPreview == PreviewAtPointer(position))
+                TryPreviewClick(position, Time.unscaledTime);
+            pressedPreview = null;
+        }
+
         public static bool KeyboardOwnedByUI(KeyCode key)
         {
             var selected=EventSystem.current?.currentSelectedGameObject;
@@ -94,7 +141,12 @@ namespace CounterAttack.Online
             if(!samplePhysicalInput || board==null || !board.liveFullRoom)return;
             if(RoomInputOwnership.CardOpen && Input.GetKeyDown(KeyCode.Space) && TryKey(KeyCode.Space)) return;
             if(RoomInputOwnership.BlocksHover)
-            { pressArmed=false;PresentHover(default,false);return; }
+            {
+                pressArmed = false;
+                pressedPreview = lastClickedPreview = null;
+                PresentHover(default, false);
+                return;
+            }
             if(Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)
                 || Input.GetKey(KeyCode.LeftCommand) || Input.GetKey(KeyCode.RightCommand)
                 || Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt))
@@ -110,11 +162,12 @@ namespace CounterAttack.Online
             if (!spectator)
                 foreach(var key in Keys)if(Input.GetKeyDown(key)){TryKey(key);break;}
             if(board.boardCamera==null)return;
-            bool overUi=PointerOwnedByUI();
+            bool overUi=PointerOwnedByUI() || board.match?.matchStatsUI?.PreviewAtScreenPoint(Input.mousePosition) != null;
             var ray=board.boardCamera.ScreenPointToRay(Input.mousePosition);
             PresentHover(ray,!overUi && (spectator || !GameInputManager.IsPresentationModalActive));
             if (Input.GetKeyDown(KeyCode.Space) && TryKey(KeyCode.Space))
             { pressArmed=false;return; }
+            SamplePreviewClick(Input.mousePosition);
             if (spectator) return;
             if(Input.GetMouseButtonDown(0))
             { pressArmed=!overUi && !Input.GetMouseButton(1);pressPosition=Input.mousePosition; }
