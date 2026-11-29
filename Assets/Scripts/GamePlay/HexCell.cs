@@ -262,6 +262,7 @@ public class HexCell : MonoBehaviour
     }
 
     private (float OriginalHeight, string Reason, float Darkness)? raisedGoalTargetPreview;
+    internal bool IsRaisedGoalTarget => raisedGoalTargetPreview.HasValue;
 
     internal (string Reason, float Darkness) BasePreviewHighlight => raisedGoalTargetPreview is { } preview
         ? (preview.Reason, preview.Darkness)
@@ -518,6 +519,11 @@ public class HexCell : MonoBehaviour
         if (isCommittedGoalTarget || localGoalHover || remoteGoalHover)
         {
             fillColor = new Color(1f, 0.48f, 0.05f, 1f);
+        }
+        else if (IsRaisedGoalTarget)
+        {
+            fillColor = currentHighlightReason is "ShotTargetHover" or "MovementDestinationHover"
+                ? new Color(1f, 0.48f, 0.05f, 1f) : Color.white;
         }
         else if (localPassPreviewReason != null && currentHighlightReason != "passTargetCommitted")
         {

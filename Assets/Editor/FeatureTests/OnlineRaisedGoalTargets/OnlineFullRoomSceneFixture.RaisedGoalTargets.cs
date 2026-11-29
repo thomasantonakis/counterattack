@@ -141,12 +141,18 @@ public sealed partial class OnlineFullRoomSceneFixture
             && cell.transform.position.y > originalHeights[cell]).ToArray();
         Assert.That(raised, Is.Not.Empty, $"{mode} raises goal-line targets");
         var hovered = raised.First(cell => cell.isInGoal == side);
+        var goalCoordinates = hovered.coordinates;
+        var orange = new Color(1f, .48f, .05f, 1f);
+        Assert.That(raised.Select(cell => cell.hexRenderer.material.color), Is.All.EqualTo(Color.white));
+        hovered.ResetHighlight();
+        Assert.That(hovered.hexRenderer.material.color, Is.EqualTo(Color.white), "A generic refresh preserves the lifted base fill");
         var authority = new OnlineGroundPassAuthority(match, protocol);
         var initial = authority.Capture();
         var input = Object.FindAnyObjectByType<GameInputManager>();
         input.hoveredHex = hovered;
         source.GetType().GetMethod("OnHoverReceived", Private).Invoke(source, new object[] { null, hovered });
         Assert.That(hovered.HighlightReason, Is.EqualTo(hoverReason));
+        AssertOrange(hovered, "Active host pointer");
         var duringHover = authority.Capture();
         OnlineRoomPointer hoverPointer = null;
         if (synchronizeHover)
@@ -173,6 +179,22 @@ public sealed partial class OnlineFullRoomSceneFixture
             Assert.That(hoverPointer, Is.Not.Null);
             Assert.That(hoverPointer.goalX, Is.EqualTo(hovered.coordinates.x), mode);
             Assert.That(hoverPointer.goalZ, Is.EqualTo(hovered.coordinates.z), mode);
+            Assert.That(typeof(OnlineBoardInput).GetMethod("CaptureSpectatorGoalHover", Private).Invoke(board.boardInput, null),
+                Is.EqualTo(goalCoordinates));
+            if (mode == "shot")
+            {
+                board.boardInput.PresentHover(default, false);
+                hovered.ResetHighlight();
+                ConfigureFixtureTeam(board, OnlineTeam.Away);
+                board.Display(duringHover, "Host observes the attack");
+                var presentPeer = typeof(OnlineBoardInput).GetMethod("PresentPeerHover", Private);
+                presentPeer.Invoke(board.boardInput, new object[] { hoverPointer });
+                AssertOrange(hovered, "Host receives the attacking guest's hover");
+                Assert.That(typeof(OnlineBoardInput).GetMethod("CaptureSpectatorGoalHover", Private)
+                    .Invoke(board.boardInput, null), Is.EqualTo(goalCoordinates));
+                presentPeer.Invoke(board.boardInput, new object[] { null });
+                Assert.That(hovered.hexRenderer.material.color, Is.EqualTo(Color.white));
+            }
         }
 
         input.hoveredHex = null;
@@ -211,9 +233,10 @@ public sealed partial class OnlineFullRoomSceneFixture
         ApplyPublication(replica, board, duringHover);
         Assert.That(targets.Select(cell => cell.transform.position.y), Is.EqualTo(raisedHeights), $"{mode} loses a raised goal target on hover");
         Assert.That(targets.Select(cell => cell.HighlightReason), Is.All.EqualTo(baseReason));
+        Assert.That(targets.Select(cell => cell.hexRenderer.material.color), Is.All.EqualTo(Color.white));
         if (synchronizeHover)
         {
-            var goal = board.grid.GetHexCellAt(hovered.coordinates);
+            var goal = board.grid.GetHexCellAt(goalCoordinates);
             Color baseColor = goal.hexRenderer.material.color;
             board.pointers.ShowRemote(hoverPointer, 1);
             yield return null;
@@ -224,11 +247,59 @@ public sealed partial class OnlineFullRoomSceneFixture
             yield return null;
             yield return null;
             Assert.That(Vector4.Distance(goal.hexRenderer.material.color, baseColor), Is.LessThan(.001f));
+            board.boardInput.samplePhysicalInput = false;
+            Physics.SyncTransforms();
+            var ray = new Ray(goal.GetHexCenter() + Vector3.up * 10f, Vector3.down);
+            board.boardInput.PresentHover(ray, true);
+            AssertOrange(goal, "Passive manager's own pointer");
+            board.boardInput.PresentHover(default, false);
+            Assert.That(goal.hexRenderer.material.color, Is.EqualTo(Color.white));
+
+            ConfigureFixtureTeam(board, OnlineTeam.Home);
+            board.Display(duringHover, "Guest controls the attack");
+            board.boardInput.PresentHover(ray, true);
+            var guestPointer = new OnlineRoomPointer();
+            typeof(OnlineBoardInput).GetMethod("CapturePointerHover", Private).Invoke(board.boardInput, new object[] { guestPointer });
+            Assert.That(guestPointer.goalX, Is.EqualTo(goalCoordinates.x));
+            AssertOrange(goal, "Active guest pointer");
+            board.boardInput.PresentHover(default, false);
+
+            const BindingFlags Static = BindingFlags.Static | BindingFlags.NonPublic;
+            var encode = typeof(OnlineSpectatorRoomWire).GetMethod("TryEncode", Static);
+            var project = typeof(OnlineSpectatorRoomWire).Assembly.GetType("CounterAttack.Online.OnlineSpectatorRoomProjection")
+                .GetMethod("Read", Static);
+            var display = typeof(OnlineGroundPassBoard).GetMethod("DisplaySpectator", Private);
+            var stream = new OnlineSpectatorStream(protocol.MatchId);
+            ShowPublic(initial, 1, null);
+            Assert.That(goal.hexRenderer.material.color, Is.EqualTo(Color.white));
+            ShowPublic(duringHover, 2, goalCoordinates);
+            AssertOrange(goal, "Spectator sees the acting manager's hover");
+            ShowPublic(duringHover, 3, null);
+            Assert.That(goal.hexRenderer.material.color, Is.EqualTo(Color.white));
+            Physics.SyncTransforms();
+            board.boardInput.PresentHover(ray, true);
+            AssertOrange(goal, "Spectator's own pointer");
+            board.boardInput.PresentHover(default, false);
+            ShowPublic(withdrawn, 4, null);
+            Assert.That(goal.transform.position.y, Is.EqualTo(guestHeights[System.Array.IndexOf(targets, goal)]));
+
+            void ShowPublic(OnlineGroundPassState state, long sequence, Vector3Int? hover)
+            {
+                object[] args = { state, data.gameSettings, protocol.MatchId, sequence, null, hover };
+                Assert.That(encode.Invoke(null, args), Is.True);
+                foreach (var packet in stream.Encode((byte[])args[4])) stream.Receive(packet, packet.Length);
+                Assert.That(stream.Latest["legalActions"], Is.Null);
+                var publicState = project.Invoke(null, new object[] { stream.Latest, board.match.playerTokenManager });
+                display.Invoke(board, new[] { publicState, stream.Latest });
+            }
         }
         ApplyPublication(replica, board, withdrawn);
         Assert.That(targets.Select(cell => cell.transform.position.y), Is.EqualTo(guestHeights));
         Assert.That(targets.Select(cell => cell.HighlightReason), Has.None.EqualTo(baseReason));
         Assert.That(hostHeights, Is.EqualTo(unsetHeights), "The host restores the authored goal heights");
+
+        void AssertOrange(HexCell cell, string context)
+            => Assert.That(Vector4.Distance(cell.hexRenderer.material.color, orange), Is.LessThan(.001f), context);
 
         void Place(PlayerToken token, HexCell destination)
         {

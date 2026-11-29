@@ -31,6 +31,7 @@ namespace CounterAttack.Online
         // A JSON-only display hint keeps it outside the Unity recovery digest.
         [JsonProperty("risk", DefaultValueHandling = DefaultValueHandling.Ignore)]
         public bool RiskyShotPath { get; set; }
+        internal bool IsRaisedGoalPreview => height > 0 && reason is ("CanShootFrom" or "MovementGoal");
         private static readonly HashSet<string> Reasons=new(StringComparer.Ordinal){"passTarget","passTargetCommitted","ballPath","dangerousPass","impossiblePass",
             "ShotSaveHex","highPass","longPass","longPassDifficult","PaceAvailable","PaceRisk","DangerousTackle","MovementGoal","HeaderTargetFree","HeaderTargetRisk",
             "DefenderZOI","reposition","nutmeggableDef","CanShootFrom"};

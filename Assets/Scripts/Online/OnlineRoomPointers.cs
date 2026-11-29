@@ -91,7 +91,7 @@ namespace CounterAttack.Online
             if (!hideNative) RestoreCursor();
             var other = OnlineRoomSession.IsSpectator || held || Time.unscaledTimeAsDouble - remoteReceivedAt > 0.6 ? null : remote;
             Draw(remoteMarker, remoteIcon, other, home ? settings?.awayKit : settings?.homeKit);
-            board.boardInput?.PresentPeerHover(other);
+            if (!OnlineRoomSession.IsSpectator) board.boardInput?.PresentPeerHover(other);
         }
 
         private bool Draw(TMP_Text marker, RawImage icon, OnlineRoomPointer pointer, string kit)

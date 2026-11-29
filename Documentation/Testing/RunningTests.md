@@ -7,6 +7,12 @@ Hot Seat and Single Player in Room, then applies host movement, duel, header
 and stoppage publications to a fresh guest. It requires no EOS login. Packaged
 presentation acceptance still uses the Windows and macOS paired walkthrough.
 
+For lifted CanShootTo colors and hover, run PlayMode fixture
+`OnlineRaisedGoalTargetsPlayModeTests`. It checks white at rest and orange on
+hover across the manager and spectator views. See the
+[raised goal target checklist](../../Assets/Editor/FeatureTests/OnlineRaisedGoalTargets/Verification.md)
+for test results and the packaged check.
+
 For online Room card inspection, filter PlayMode by
 `OnlineNativeRoomPlayModeTests.BothRolesStartInAuthoredRoom` and
 `OnlineSpectatorViewPlayModeTests.FollowsHostAndProjectsRoomWithoutManagerControls`.
