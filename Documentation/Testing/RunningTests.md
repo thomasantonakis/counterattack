@@ -1,5 +1,11 @@
 # Running gameplay regressions
 
+For goalkeeper [K] after a shot, run PlayMode fixture
+`OnlineGoalkeeperKickPlayModeTests` under
+`Assets/Tests/PlayMode/Features/OnlineGoalkeeperKick/`. It covers clean saves
+and off-target goal kicks, including switching from an uncommitted [P] preview.
+See the [verification checklist](../../Assets/Tests/PlayMode/Features/OnlineGoalkeeperKick/Verification.md).
+
 For the normal Online match scene, use PlayMode fixture
 OnlineNativeRoomPlayModeTests under
 Assets/Tests/PlayMode/Features/OnlineNativeRoom/. It checks both Online roles,

@@ -375,6 +375,8 @@ namespace CounterAttack.Online
             if ((state.stage == "action" || state.stage == "target" || state.stage == "long.target" || state.stage=="high.target") && match.longBallManager?.isAvailable == true)
                 AddAdditional(actions, LongStartAction, () => match.TriggerLongPass());
             if ((state.stage == "long.target" || state.stage=="high.target") && ground.isAvailable) actions.Add(StartAction);
+            if ((state.stage is "action" or "target") && match.OnlineCanStartGoalkeeperKick)
+                AddAdditional(actions, FinalThirdKickAction, () => match.TriggerGoalkeeperKick());
             bool preview = state.stage == "action" || state.stage == "target" || state.stage == "long.target" || state.stage=="high.target";
             if(preview && match.shotManager?.OnlineCanSelectShot==true)AddShotCommand(actions,ShotStartAction,OnlineShotIntent.Select);
             bool canHigh=match.highPassManager?.isAvailable==true && match.currentState!=MatchManager.GameState.GoalKick;

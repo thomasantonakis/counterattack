@@ -5290,6 +5290,9 @@ public partial class MatchManager : MonoBehaviour
         groundBallManager.CommitToThisAction();
     }
 
+    public bool OnlineCanStartGoalkeeperKick => currentState == GameState.GoalKick
+        && pendingGoalKickRestartTaker != null && highPassManager?.isAvailable == true;
+
     public void TriggerGoalkeeperKick(PlayerToken explicitGoalkeeper = null, bool commitImmediately = false)
     {
         if (finalThirdManager != null && finalThirdManager.isActivated) return;
