@@ -34,6 +34,23 @@ public class HexGrid : MonoBehaviour
     private Dictionary<HexCell, Dictionary<HexCell, List<HexCell>>> shootingPaths = new Dictionary<HexCell, Dictionary<HexCell, List<HexCell>>>();
     private Dictionary<HexCell, Dictionary<HexCell, List<HexCell>>> headingPaths = new Dictionary<HexCell, Dictionary<HexCell, List<HexCell>>>();
     public List<HexCell> highlightedHexes = new List<HexCell>();
+    private HashSet<HexCell> movementAvailability = new();
+    private HashSet<HexCell> nextMovementAvailability = new();
+
+    internal void ShowMovementAvailability(IEnumerable<HexCell> available)
+    {
+        if (available != null)
+            foreach (var hex in available)
+                if (hex != null) nextMovementAvailability.Add(hex);
+
+        foreach (var hex in movementAvailability)
+            if (hex != null && !nextMovementAvailability.Contains(hex)) hex.SetMovementAvailable(false);
+        foreach (var hex in nextMovementAvailability)
+            if (!movementAvailability.Contains(hex)) hex.SetMovementAvailable(true);
+
+        (movementAvailability, nextMovementAvailability) = (nextMovementAvailability, movementAvailability);
+        nextMovementAvailability.Clear();
+    }
     [Header("Dependencies")]
     public Ball ball;
     public GroundBallManager groundBallManager;

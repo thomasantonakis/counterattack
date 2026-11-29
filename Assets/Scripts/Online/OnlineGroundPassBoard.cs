@@ -103,6 +103,7 @@ namespace CounterAttack.Online
             var lastBall = displayedBall.position;
             var lastPlayers = smooth ? displayedTokens.Select(token => token.position).ToArray() : null;
             match.ApplyOnlineReplicaMatchState(state);
+            DisplayMovementAvailability(state);
             displayedBall.gameObject.SetActive(state.ballOnBoard);
             var motion = OnlineSpectatorRoomProjection.ReadMotion(publication, displayedBall.position);
             if (motion != null && smooth)
@@ -183,6 +184,7 @@ namespace CounterAttack.Online
                 HasOnlineConclusion |= OnlineManualSessionPolicy.CanFinish(state, continuous: true);
             }
             boardInput?.Display(state);
+            DisplayMovementAvailability(state);
             foreach (var token in state.tokens)
             {
                 if(liveFullRoom && !OnlineRoomSession.IsGuest)break;
@@ -221,6 +223,13 @@ namespace CounterAttack.Online
                     +" | defense: "+string.Join(", ",state.header.defenders)
                     +"\n"+string.Join(" | ",state.header.scores.Select(score=>score.actorId+" rolled "+score.roll+" = "+score.total))
                     +(string.IsNullOrEmpty(state.header.winner)?"":" | winner "+state.header.winner);
+        }
+
+        private void DisplayMovementAvailability(OnlineGroundPassState state)
+        {
+            grid?.ShowMovementAvailability(state.isSharedPaused || state.connectionHeld
+                || match?.difficulty_level is not (1 or 2) ? null
+                : state.MovementAvailableHexes?.Select(hex => grid.GetHexCellAt(new Vector3Int(hex.x, 0, hex.z))));
         }
 
         private void PresentGuestGoalAudio(OnlineGroundPassState state)

@@ -697,6 +697,8 @@ Authored online instructions: `Assets/Editor/FeatureTests/OnlineInstructions/` /
 
 Authority action previews use `Assets/Editor/FeatureTests/OnlineActionPreviews/` / `OnlineActionPreviewsEditorTests` (22 EditMode) and `Assets/Tests/PlayMode/Features/OnlineActionPreviews/` / `OnlineActionPreviewsPlayModeTests` (22 PlayMode), category `OnlineActionPreviews`. Use the test-name filter `OnlineActionPreviewsPlayModeTests.SharedNovice` for the six shared Novice shot, snapshot and direct free-kick preview cases. The feature Verification.md records exact runs and broader affected fixtures.
 
+Movement Phase availability uses `Assets/Tests/PlayMode/Features/MovementAvailability/` and the test-name filter `MovementAvailabilityPlayModeTests`. The fixture checks stable moved-token entries, phase transitions, assistance levels, and manager and spectator highlight rendering.
+
 
 Online off-target camera misses now publish their real ball motion through the
 existing Room v20 / wire v7 pose lanes and retire stale flight/restart work on

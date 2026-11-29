@@ -17,6 +17,7 @@ public sealed class OnlineMovementPanelFrame
     private static bool ValidRow(string[] row)=>row!=null && row.Length<=36 && row.All(OnlineProtocolIds.IsValid);
 }
 
+[DefaultExecutionOrder(-10)]
 public class MovementPhaseMovedTokensPanel : MonoBehaviour
 {
     [SerializeField] private MovementPhaseManager movementPhaseManager;
@@ -35,9 +36,10 @@ public class MovementPhaseMovedTokensPanel : MonoBehaviour
         Refresh(force: true);
     }
 
-    private void Update()
+    private void LateUpdate()
     {
         if(OnlineRoomSession.IsGuest)return;
+        // Resolve committed rows before the same frame's movement availability redraw.
         Refresh(force: false);
     }
 
