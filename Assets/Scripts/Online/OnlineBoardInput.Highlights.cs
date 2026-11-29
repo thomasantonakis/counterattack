@@ -12,6 +12,7 @@ namespace CounterAttack.Online
         private readonly HashSet<HexCell> passHoverHexes = new();
         private HexCell passHoverOrigin, passHoverTarget;
         private long passHoverRevision = -1;
+        private bool passHoverDangerous;
         private readonly List<HexCell> shotHoverPath = new();
         private HexCell shotHoverOrigin, shotHoverTarget;
         private string shotHoverReason;
@@ -31,7 +32,6 @@ namespace CounterAttack.Online
         private void RefreshPublishedHighlights(OnlineGroundPassState publication)
         {
             ClearPublishedHighlights();
-            PresentGroundPassHover(passHoverTarget);
             if(!isActiveAndEnabled || board==null || !board.liveFullRoom)return;
             if(publication==null || publication.connectionHeld || publication.isSharedPaused || publication.stage=="blocked")return;
             if (!OnlineRoomSession.IsGuest) return;
@@ -56,22 +56,14 @@ namespace CounterAttack.Online
             }
         }
 
-        private void PresentGroundPassHover(HexCell target)
+        private void PresentGroundPassHover(HexCell target, bool? peerDanger = null)
         {
             var origin = board?.match?.ball?.GetCurrentHex();
-            bool ftp = state?.stage == "ftp.target";
-            if (target != null)
-            {
-                var coordinates = target.coordinates;
-                var action = ftp ? $"ftp.target:{coordinates.x}:{coordinates.z}"
-                    : OnlineGroundPassAuthority.TargetAction(coordinates.x, coordinates.z);
-                if (origin == null || (!ftp && state?.stage != "target") || board.match.difficulty_level != 1
-                    || board.controls?.CanSubmitAction(action) != true)
-                    target = null;
-            }
+            if (origin == null) target = null;
 
             long revision = state?.revision ?? -1;
-            if (target == passHoverTarget && origin == passHoverOrigin && revision == passHoverRevision) return;
+            if (target == passHoverTarget && origin == passHoverOrigin && revision == passHoverRevision
+                && (target == null || peerDanger == null || peerDanger == passHoverDangerous)) return;
             foreach (var hex in passHoverHexes) if (hex != null) hex.SetLocalPassPreview(null);
             passHoverHexes.Clear();
             passHoverTarget = target;
@@ -80,30 +72,33 @@ namespace CounterAttack.Online
             if (target == null) return;
 
             var match = board.match;
-            bool safeKickoff = !ftp && state.kickoffGroundPass && GroundPassCommon.IsInAttackingTeamOwnHalf(match, target);
-            bool dangerous = !safeKickoff && GroundPassCommon.CountDangerousInteractions(
+            bool safeKickoff = state.kickoffGroundPass && GroundPassCommon.IsInAttackingTeamOwnHalf(match, target);
+            passHoverDangerous = peerDanger ?? (!safeKickoff && GroundPassCommon.CountDangerousInteractions(
                 GroundPassCommon.BuildOrderedBallPathInteractions(board.grid, match.ball, match.groundBallManager.goalKeeperManager, target,
-                    isQuickThrow: !ftp && match.currentState == MatchManager.GameState.QuickThrow)) > 0;
+                    isQuickThrow: state.gameState == nameof(MatchManager.GameState.QuickThrow))) > 0);
             var selected = state.hasSelectedTarget
                 ? board.grid.GetHexCellAt(new Vector3Int(state.selectedX, 0, state.selectedZ)) : null;
 
             passHoverHexes.UnionWith(GroundPassCommon.CalculateThickPath(board.grid, origin, target, match.ball.PhysicalRadius));
             passHoverHexes.Add(target);
             foreach (var hex in passHoverHexes)
-                if (hex != null) hex.SetLocalPassPreview(GroundPassCommon.HoverPreviewReason(hex, target, selected, dangerous));
+                if (hex != null) hex.SetLocalPassPreview(GroundPassCommon.HoverPreviewReason(hex, target, selected, passHoverDangerous));
         }
 
-        private bool IsAssistedTargetHover(HexCell hex)
+        private string AssistedHoverAction(HexCell hex, out bool passPath)
         {
-            if (hex == null || !board.liveFullRoom || board.match.difficulty_level >= 3) return false;
+            passPath = false;
+            if (hex == null || board == null || !board.liveFullRoom || board.match.difficulty_level >= 3) return null;
             var action = OnlineBoardActionPicker.Hex(state, hex.coordinates.x, hex.coordinates.z);
-            if (action == null || board.controls?.CanSubmitAction(action) != true) return false;
+            if (action == null) return null;
 
             var actionKind = action.Substring(0, action.IndexOf(':'));
-            return actionKind switch
+            passPath = board.match.difficulty_level == 1 && actionKind is ("ground.target" or "ftp.target");
+            bool assisted = actionKind switch
             {
-                "ground.target" or "ftp.target" or "ftp.move" => board.match.difficulty_level == 2,
-                "long.target" or "high.target" or "penalty.target" => true,
+                "ground.target" or "ftp.target" => true,
+                "ftp.move" => board.match.difficulty_level == 2,
+                "long.target" or "high.target" or "penalty.target" or "throw.target" => true,
                 "set-piece.target" => board.match.difficulty_level == 1,
                 "shot.target" => board.match.difficulty_level == 2,
                 "shot.move" => hex.BasePreviewHighlight.Reason != null,
@@ -111,14 +106,19 @@ namespace CounterAttack.Online
                 "kickoff.move" => false,
                 _ => hex.BasePreviewHighlight.Reason is "PaceAvailable" or "PaceRisk" or "DangerousTackle" or "reposition"
             };
+            return assisted ? action : null;
         }
 
         private void PresentTargetHover(HexCell hex)
         {
+            localHoveredHex = hex;
+            var targetAction = AssistedHoverAction(hex, out bool passPath);
+            bool legalTarget = targetAction != null && board.controls?.CanSubmitAction(targetAction) == true;
+            if (state?.owner == board?.localTeam.ToString()) PresentGroundPassHover(legalTarget && passPath ? hex : null);
             var goalAction = GoalHoverAction(hex);
             SetLocalGoalHover((hex != null && hex.IsRaisedGoalTarget && !hex.IsCommittedGoalTarget
                 && state is { connectionHeld: false, isSharedPaused: false })
-                || IsAssistedTargetHover(hex)
+                || (legalTarget && !passPath)
                 || (goalAction != null && board.controls?.CanSubmitAction(goalAction) == true) ? hex : null);
             RefreshShotHoverPath();
         }
@@ -174,6 +174,6 @@ namespace CounterAttack.Online
             foreach(var hex in publishedGoalMarkers)if(hex!=null)hex.SetCommittedGoalTarget(false);
             publishedGoalMarkers.Clear();
         }
-        private void OnDisable(){SetLocalGoalHover(null);PresentPeerHover(null);PresentGroundPassHover(null);ClearPublishedHighlights();}
+        private void OnDisable(){localHoveredHex=null;SetLocalGoalHover(null);PresentPeerHover(null);PresentGroundPassHover(null);ClearPublishedHighlights();}
     }
 }

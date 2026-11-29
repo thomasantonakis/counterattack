@@ -7,6 +7,12 @@ Hot Seat and Single Player in Room, then applies host movement, duel, header
 and stoppage publications to a fresh guest. It requires no EOS login. Packaged
 presentation acceptance still uses the Windows and macOS paired walkthrough.
 
+For shared online hover before target confirmation, filter PlayMode by
+`OnlineTargetHoverPlayModeTests`. The fixture covers Ground Ball Pass, First
+Time Pass, High Pass, Long Ball, and their restart variants. See the
+[verification checklist](../../Assets/Tests/PlayMode/Features/OnlineTargetHover/Verification.md)
+for the case scope and retained results.
+
 For lifted CanShootTo colors and hover, run PlayMode fixture
 `OnlineRaisedGoalTargetsPlayModeTests`. It checks white at rest and orange on
 hover across the manager and spectator views. See the
