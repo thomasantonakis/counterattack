@@ -29,7 +29,7 @@ public sealed partial class OnlineFullRoomSceneFixture
         yield return Load(data,true);board=Object.FindAnyObjectByType<OnlineFullRoomBootstrap>().board;
         var replica=new OnlineGroundPassReplica(state.matchId,board.tokens.Select(OnlineRollPublication.ActorId),OnlineFullRoomBootstrap.Catalog);Assert.That(replica.Apply(state),Is.True);
         var randomBefore=JsonUtility.ToJson(UnityEngine.Random.state);var rulesBefore=JsonUtility.ToJson(replica.State);var cellsBefore=board.tokens.Select(t=>t.GetCurrentHex()).ToArray();
-        int objects=Object.FindObjectsByType<Transform>(FindObjectsInactive.Include,FindObjectsSortMode.None).Length;
+        int objects=Object.FindObjectsByType<Transform>(FindObjectsInactive.Include).Length;
         var display = replica.State;
         display.hexPreviews = System.Array.Empty<OnlineHexPreview>();
         board.Display(display, "Guest legal choices without gameplay previews");
@@ -60,7 +60,7 @@ public sealed partial class OnlineFullRoomSceneFixture
         board.boardInput.enabled = false;
         Assert.That(target.HighlightReason, Is.Not.EqualTo("passTarget"));
         board.boardInput.enabled = true;
-        Assert.That(Object.FindObjectsByType<Transform>(FindObjectsInactive.Include,FindObjectsSortMode.None).Length,Is.EqualTo(objects));
+        Assert.That(Object.FindObjectsByType<Transform>(FindObjectsInactive.Include).Length,Is.EqualTo(objects));
         Assert.That(board.tokens.Select(t=>t.GetCurrentHex()),Is.EqualTo(cellsBefore));Assert.That(JsonUtility.ToJson(replica.State),Is.EqualTo(rulesBefore));
         Assert.That(JsonUtility.ToJson(UnityEngine.Random.state),Is.EqualTo(randomBefore));Assert.That(board.match.gameData.events,Is.Empty);Assert.That(board.match.CaptureOnlineDecisionTiming(),Is.Null);Assert.That(board.authorityRoot.activeSelf,Is.False);
     }

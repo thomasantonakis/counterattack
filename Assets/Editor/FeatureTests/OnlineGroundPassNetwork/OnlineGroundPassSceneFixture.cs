@@ -16,7 +16,7 @@ public sealed class OnlineGroundPassSceneFixture
     public IEnumerator Run(bool resolvePass)
     {
         yield return EditorSceneManager.LoadSceneAsyncInPlayMode(OnlineGroundPassSceneAuthoring.ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
-        board = UnityEngine.Object.FindFirstObjectByType<OnlineGroundPassBoard>();
+        board = UnityEngine.Object.FindAnyObjectByType<OnlineGroundPassBoard>();
         Assert.That(board, Is.Not.Null);
         Assert.That(board.authorityRoot.activeSelf, Is.False);
         Assert.That(board.authorityRoot.GetComponentsInChildren<MonoBehaviour>(true).All(c => !c.enabled), Is.True,
@@ -54,7 +54,7 @@ public sealed class OnlineGroundPassSceneFixture
         // Normal scene replacement creates a fresh guest. No additive loading or
         // guest-side rule execution is used to reproduce the authority outcome.
         yield return EditorSceneManager.LoadSceneAsyncInPlayMode(OnlineGroundPassSceneAuthoring.ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
-        board = UnityEngine.Object.FindFirstObjectByType<OnlineGroundPassBoard>();
+        board = UnityEngine.Object.FindAnyObjectByType<OnlineGroundPassBoard>();
         var replica = new OnlineGroundPassReplica("loopback"); var wire = new OnlineGroundPassWire();
         OnlineGroundPassMessage received = null;
         foreach (var packet in OnlineGroundPassWire.Encode(new OnlineGroundPassMessage { kind = "state", matchId = "loopback", state = final }))

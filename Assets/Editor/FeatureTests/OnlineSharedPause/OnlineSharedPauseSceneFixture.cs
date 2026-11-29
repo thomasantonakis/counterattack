@@ -11,7 +11,7 @@ public sealed class OnlineSharedPauseSceneFixture
     public IEnumerator Run()
     {
         yield return EditorSceneManager.LoadSceneAsyncInPlayMode(OnlineGroundPassSceneAuthoring.ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
-        var board = Object.FindFirstObjectByType<OnlineGroundPassBoard>();
+        var board = Object.FindAnyObjectByType<OnlineGroundPassBoard>();
         Assert.That(board.sharedPausePanel, Is.Not.Null, "pause panel is authored in edit mode");
         Assert.That(board.authorityRoot.activeSelf, Is.False);
         var state = new OnlineGroundPassState { isSharedPaused = true, pauseRequester = "Home", sharedPauseRevision = 1,

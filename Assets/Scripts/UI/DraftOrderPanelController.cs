@@ -54,7 +54,7 @@ public sealed partial class DraftOrderPanelController : MonoBehaviour
         HomeWon = null;
         coinToss = forCoinToss;
         this.rollAutomatically = rollAutomatically || !OnlineRoomControlled;
-        roomAudioDirector = roomMatch != null ? FindFirstObjectByType<GameplayAudioDirector>() : null;
+        roomAudioDirector = roomMatch != null ? FindAnyObjectByType<GameplayAudioDirector>() : null;
         coinTossChoices = choicesCopy;
         title.text = coinToss ? tossTitle : "ROLL FOR FIRST DRAFT PICK";
         homeTeam.text = TeamName(settings, true);

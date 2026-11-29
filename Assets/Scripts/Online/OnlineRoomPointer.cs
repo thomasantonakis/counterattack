@@ -10,10 +10,12 @@ namespace CounterAttack.Online
         public float x, z;
         public int icon;
         public string hoveredToken;
-        public int? goalX, goalZ;
-        public int? targetX, targetZ;
-        public long? targetRevision;
-        public bool? targetPathDangerous;
+        public int? goalX { get; set; }
+        public int? goalZ { get; set; }
+        public int? targetX { get; set; }
+        public int? targetZ { get; set; }
+        public long? targetRevision { get; set; }
+        public bool? targetPathDangerous { get; set; }
 
         internal bool Valid() => icon is >= 0 and <= 2 && Finite(x) && Finite(z)
             && (hoveredToken == null || OnlineProtocolIds.IsValid(hoveredToken))

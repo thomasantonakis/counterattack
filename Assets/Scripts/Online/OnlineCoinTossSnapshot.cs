@@ -5,7 +5,7 @@ namespace CounterAttack.Online
     {
         public string purpose,stage;
         public int homeRoll,awayRoll;
-        public int? rollSeconds;
+        public int? rollSeconds { get; set; }
         public bool hasWinner,winnerHome,choosingHome,canChooseKickoff;
         internal bool Valid()=>Enum.TryParse(purpose,out CoinTossPurpose parsed) && Enum.IsDefined(typeof(CoinTossPurpose),parsed)
             && (rollSeconds == null || (parsed is CoinTossPurpose.FirstHalf or CoinTossPurpose.PenaltyShootout) && stage is "home" or "away" && rollSeconds is >= 0 and <= 5)

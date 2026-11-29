@@ -35,7 +35,7 @@ public sealed partial class OnlineRoomActionSceneFixture
             while(!ready() && Time.realtimeSinceStartupAsDouble<deadline)yield return null;
             Assert.That(ready(),Is.True,reason);
         }
-        var throwIn=Object.FindObjectsByType<ThrowInManager>(FindObjectsSortMode.None).Single(m=>m.ball==board.match.ball);
+        var throwIn=Object.FindObjectsByType<ThrowInManager>().Single(m=>m.ball==board.match.ball);
         var spot=board.grid.GetHexCellAt(new Vector3Int(0,0,12));board.match.ball.PlaceAtCell(spot);
         throwIn.StartThrowInPreparation(spot,MatchManager.TeamInAttack.Home,false);Submit("throw.player:home:9");
         for(int i=0;i<16 && !throwIn.isWaitingForOptionalMovementDecision;i++)

@@ -389,7 +389,7 @@ public partial class PenaltyShootoutManager : MonoBehaviour
         }
 
         Debug.Log($"[Shootout] {(shooterWasHome ? "Home" : "Away")} {(scored ? "score" : "miss")}. Shootout score {homeShootoutScore}-{awayShootoutScore}.");
-        FindFirstObjectByType<GameplayAudioDirector>()?.PlayPenaltyShootoutOutcome(
+        FindAnyObjectByType<GameplayAudioDirector>()?.PlayPenaltyShootoutOutcome(
             $"shootout_{shootoutAudioEventId}_{homeAttempts + awayAttempts}", shooterWasHome, scored);
         previousShooter = currentShooter;
         previousDefendingGoalkeeper = currentDefendingGoalkeeper;
