@@ -106,6 +106,7 @@ namespace CounterAttack.Online
                 legalActions = Array.Empty<string>(),
                 tokens = ReadPlayers(snapshot),
                 roomSettings = settings == null ? null : OnlineRoomSettings.Capture(settings),
+                MovementAvailableHexes = ReadMovementAvailability(snapshot["movementAvailableHexes"]),
                 banners = new OnlineRoomBannerPublication
                 {
                     events = snapshot["announcements"]?.ToObject<OnlineRoomBannerEvent[]>() ?? Array.Empty<OnlineRoomBannerEvent>()
@@ -123,6 +124,20 @@ namespace CounterAttack.Online
                 player.inactiveX = bench.x; player.inactiveY = bench.y; player.inactiveZ = bench.z;
             }
             return state;
+        }
+
+        private static OnlineMovementAvailableHex[] ReadMovementAvailability(JToken value)
+        {
+            if (value is not JArray { Count: <= 22 }) return null;
+            try
+            {
+                var hexes = value.ToObject<OnlineMovementAvailableHex[]>();
+                return OnlineMovementAvailableHex.Valid(hexes) ? hexes : null;
+            }
+            catch (Newtonsoft.Json.JsonException)
+            {
+                return null;
+            }
         }
 
         internal static OnlineGroundPassPresentation ReadMotion(JObject snapshot, Vector3 ballPosition)

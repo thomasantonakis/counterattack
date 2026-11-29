@@ -49,6 +49,9 @@ namespace CounterAttack.Online
                 state.matchComplete,
                 ball = state.ballOnBoard ? new { x = state.ballX, z = state.ballZ } : null,
                 pose = PublicMotion(state),
+                movementAvailableHexes = !state.isSharedPaused && !state.connectionHeld
+                    && OnlineMovementAvailableHex.Valid(state.MovementAvailableHexes)
+                    ? state.MovementAvailableHexes?.Select(hex => new { hex.x, hex.z }) : null,
                 players = (state.tokens ?? Array.Empty<OnlineGroundPassTokenState>())
                     .Where(token => token?.runtime != null)
                     .Select(token => new

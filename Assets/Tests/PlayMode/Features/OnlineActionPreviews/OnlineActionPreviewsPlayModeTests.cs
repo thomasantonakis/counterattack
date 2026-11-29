@@ -14,6 +14,10 @@ public sealed class OnlineActionPreviewsPlayModeTests
         =>(IEnumerator)Bridge.GetMethod("Run").Invoke(fixture,new object[]{false,size,mirror,"action-preview:"+(risk?"risk":"safe")});
     [UnityTest] public IEnumerator ShotPreview([Values(false,true)]bool mirror)
         =>(IEnumerator)Bridge.GetMethod("Run").Invoke(fixture,new object[]{false,18,mirror,"action-preview:shot"});
+    [UnityTest] public IEnumerator SharedNoviceShotHover([Values(false,true)]bool mirror,[Values(false,true)]bool snapshot)
+        =>(IEnumerator)Bridge.GetMethod("Run").Invoke(fixture,new object[]{false,18,mirror,"action-preview:"+(snapshot?"snapshot-hover":"shot-hover")});
+    [UnityTest] public IEnumerator SharedNoviceFreeKickShotHover([Values(false,true)]bool mirror)
+        =>(IEnumerator)Bridge.GetMethod("Run").Invoke(fixture,new object[]{false,18,mirror,"action-preview:free-kick-hover"});
     [UnityTest] public IEnumerator MediumTargetDoesNotInventRisk([Values(false,true)]bool mirror)
         =>(IEnumerator)Bridge.GetMethod("Run").Invoke(fixture,new object[]{false,18,mirror,"action-preview:medium"});
     [UnityTest] public IEnumerator RaisedGoalPreviewClearsOnHolds([Values(false,true)]bool mirror)

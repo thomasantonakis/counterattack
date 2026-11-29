@@ -6,6 +6,7 @@ using TMPro;  // Import TextMeshPro namespace
 [ExecuteInEditMode]
 public class HexCell : MonoBehaviour
 {
+    private static readonly Color AvailablePlayerColor = new(0.18f, 0.83f, 1f, 1f);
     private static readonly int MainColorProperty = Shader.PropertyToID("_MainColor");
     private static readonly int BorderColorProperty = Shader.PropertyToID("_BorderColor");
     private static readonly int ColorProperty = Shader.PropertyToID("_Color");
@@ -367,7 +368,7 @@ public class HexCell : MonoBehaviour
                 colorToApply = new Color(1f, 0.48f, 0.05f, 1f);
                 break;
             case "ReachOverlayAttacker":
-                colorToApply = new Color(0.18f, 0.83f, 1f, 1f);
+                colorToApply = AvailablePlayerColor;
                 break;
             case "ReachOverlayDefender":
                 colorToApply = new Color(1f, 0.55f, 0.12f, 1f);
@@ -473,6 +474,22 @@ public class HexCell : MonoBehaviour
     }
 
     private string localPassPreviewReason;
+    private string onlineShotPathHover;
+    private bool movementAvailable;
+
+    internal void SetMovementAvailable(bool visible)
+    {
+        if (movementAvailable == visible) return;
+        movementAvailable = visible;
+        ApplyHexFillColor(currentFillColor);
+    }
+
+    internal void SetOnlineShotPathHover(string reason)
+    {
+        if (onlineShotPathHover == reason) return;
+        onlineShotPathHover = reason;
+        ApplyHexFillColor(currentFillColor);
+    }
 
     internal void SetLocalPassPreview(string reason)
     {
@@ -505,6 +522,14 @@ public class HexCell : MonoBehaviour
         else if (localPassPreviewReason != null && currentHighlightReason != "passTargetCommitted")
         {
             fillColor = PassPreviewFill(localPassPreviewReason);
+        }
+        else if (onlineShotPathHover != null)
+        {
+            fillColor = PassPreviewFill(onlineShotPathHover);
+        }
+        else if (movementAvailable && currentHighlightReason is null or "hover" or "isAttackOccupied" or "isDefenseOccupied")
+        {
+            fillColor = AvailablePlayerColor;
         }
 
         Material runtimeMaterial = Application.isPlaying ? hexRenderer.material : hexRenderer.sharedMaterial;

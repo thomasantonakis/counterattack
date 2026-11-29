@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 namespace CounterAttack.Online
 {
@@ -11,6 +12,9 @@ namespace CounterAttack.Online
         private readonly HashSet<HexCell> passHoverHexes = new();
         private HexCell passHoverOrigin, passHoverTarget;
         private long passHoverRevision = -1;
+        private readonly List<HexCell> shotHoverPath = new();
+        private HexCell shotHoverOrigin, shotHoverTarget;
+        private string shotHoverReason;
         private Vector3 publishedGoalBallPose;
         private void ClearPublishedHighlights()
         {
@@ -103,6 +107,51 @@ namespace CounterAttack.Online
             var goalAction = GoalHoverAction(hex);
             SetLocalGoalHover(IsAssistedTargetHover(hex)
                 || (goalAction != null && board.controls?.CanSubmitAction(goalAction) == true) ? hex : null);
+            RefreshShotHoverPath();
+        }
+
+        private void RefreshShotHoverPath()
+        {
+            HexCell origin = null;
+            HexCell target = null;
+            if (isActiveAndEnabled && board?.match?.difficulty_level == 1
+                && state is { connectionHeld: false, isSharedPaused: false, hasSelectedTarget: false, ballOnBoard: true }
+                && state.stage is "shot.confirm" or "shot.target" or "set-piece.execution")
+            {
+                bool ownsDecision = state.owner == board.localTeam.ToString();
+                var hovered = ownsDecision ? localGoalHover : remoteGoalHover;
+                if (GoalHoverAction(hovered) != null)
+                {
+                    origin = board.grid.GetHexCellAt(new Vector3Int(state.ballX, 0, state.ballZ));
+                    target = hovered;
+                }
+            }
+
+            string reason = null;
+            if (target != null)
+            {
+                var coordinates = target.coordinates;
+                bool risky = state.hexPreviews?.Any(preview => preview.RiskyShotPath
+                    && preview.x == coordinates.x && preview.z == coordinates.z) == true;
+                reason = risky ? "dangerousPass" : "ballPath";
+            }
+            if (origin == shotHoverOrigin && target == shotHoverTarget && reason == shotHoverReason) return;
+            foreach (var hex in shotHoverPath)
+                if (hex != null) hex.SetOnlineShotPathHover(null);
+            shotHoverPath.Clear();
+            shotHoverOrigin = origin;
+            shotHoverTarget = target;
+            shotHoverReason = reason;
+            if (origin == null || target == null) return;
+            var path = board.grid.GetPrecomputedShotPath(origin, target);
+            if (path == null) return;
+
+            foreach (var hex in path)
+            {
+                if (hex == null || hex == target) continue;
+                hex.SetOnlineShotPathHover(reason);
+                shotHoverPath.Add(hex);
+            }
         }
         internal void SynchronizePreviewMarkerPose()
         {if(board!=null && publishedGoalMarkers.Count>0)publishedGoalBallPose=board.displayedBall.position;}

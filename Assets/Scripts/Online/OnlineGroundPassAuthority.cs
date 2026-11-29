@@ -73,6 +73,8 @@ namespace CounterAttack.Online
         public OnlineCoinTossSnapshot coin;
         public OnlineInstructionObservation instruction;
         public OnlineHexPreview[] hexPreviews;
+        [Newtonsoft.Json.JsonProperty("movementAvailableHexes", NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+        public OnlineMovementAvailableHex[] MovementAvailableHexes { get; set; }
         public MatchOpeningSetup extraTimeOpening;
     }
 
@@ -130,6 +132,11 @@ namespace CounterAttack.Online
         {
             var state = ReadState();
             var next = JsonUtility.ToJson(state);
+            if (state.hexPreviews != null)
+                next += string.Concat(state.hexPreviews.Where(preview => preview.RiskyShotPath)
+                    .Select(preview => $"|{preview.x}:{preview.z}"));
+            if (state.MovementAvailableHexes != null)
+                next += string.Concat(state.MovementAvailableHexes.Select(hex => $"|move:{hex.x}:{hex.z}"));
             // The wire serializes the nullable countdown, which JsonUtility omits.
             var coinRollSeconds = state.coin?.rollSeconds;
             var boundary = JsonUtility.ToJson(new Boundary { stage=state.stage, owner=state.owner, gameState=state.gameState,
@@ -388,6 +395,13 @@ namespace CounterAttack.Online
             if(match.IsGameplayInputBlocked || state.isSharedPaused || state.connectionHeld)actions.Clear();
             if (state.catalogId == OnlineFullRoomBootstrap.Catalog)
             {
+                if (state.movementActive && !state.isSharedPaused && !state.connectionHeld && !match.IsGameplayInputBlocked)
+                {
+                    var available = match.movementPhaseManager.GetMovementAvailabilityHexes().Distinct()
+                        .OrderBy(hex => hex.coordinates.x).ThenBy(hex => hex.coordinates.z)
+                        .Select(hex => new OnlineMovementAvailableHex { x = hex.coordinates.x, z = hex.coordinates.z }).ToArray();
+                    if (available.Length > 0) state.MovementAvailableHexes = available;
+                }
                 state.instruction = OnlineInstructionObservation.Capture(match.OnlineInstructionMonitor, state.owner);
                 var roomSession=OnlineRoomSession.Current;
                 state.introPending=roomSession?.IntroPending==true;
@@ -428,7 +442,15 @@ namespace CounterAttack.Online
                     state.finalThirdLabelHome = home;
                 }
             }
-            if(state.catalogId==OnlineFullRoomBootstrap.Catalog)state.hexPreviews=OnlineHexPreview.Capture(match.hexGrid,match.ball.CommittedGoalTarget??(state.hasSelectedTarget?match.hexGrid.GetHexCellAt(new Vector3Int(state.selectedX,0,state.selectedZ)):null),HeaderRules?.PublishedHeaderAtGoalTargets);
+            if (state.catalogId == OnlineFullRoomBootstrap.Catalog)
+            {
+                Func<HexCell, bool> shotPathRisk = state.stage == "shot.target" && match.difficulty_level == 1
+                    ? match.shotManager.OnlineShotTargetHasPreviewRisk : null;
+                var target = match.ball.CommittedGoalTarget ?? (state.hasSelectedTarget
+                    ? match.hexGrid.GetHexCellAt(new Vector3Int(state.selectedX, 0, state.selectedZ)) : null);
+                state.hexPreviews = OnlineHexPreview.Capture(match.hexGrid, target,
+                    HeaderRules?.PublishedHeaderAtGoalTargets, shotPathRisk);
+            }
             state.legalActions = actions.OrderBy(a => a, StringComparer.Ordinal).ToArray();
             return state;
         }

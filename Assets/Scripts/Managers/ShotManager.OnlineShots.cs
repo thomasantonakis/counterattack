@@ -35,6 +35,14 @@ public partial class ShotManager
         :GetValidSnapshotBlockerDestinations(tokenMoveforDeflection).ToArray();
     public HexCell[] OnlineShotTargets=>shotTargetSelectionTargets.Where(h=>h!=null && GetShotOriginHex()?.ShootingPaths?.ContainsKey(h)==true).ToArray();
 
+    internal bool OnlineShotTargetHasPreviewRisk(HexCell target)
+    {
+        var paths = GetShotOriginHex()?.ShootingPaths;
+        if (paths == null || !paths.TryGetValue(target, out var path)) return false;
+        var (outfieldBlocks, saveHex) = GetShotPreviewInterceptionInfo(path);
+        return outfieldBlocks > 0 || saveHex != null;
+    }
+
     public bool TryExecuteOnlineShot(OnlineShotIntent intent,PlayerToken player=null,HexCell target=null)
     {
         if(OnlineRoomSession.IsGuest || MatchManager.Instance==null || MatchManager.Instance.IsGameplayInputBlocked || OnlineShotContextBlocked)return false;

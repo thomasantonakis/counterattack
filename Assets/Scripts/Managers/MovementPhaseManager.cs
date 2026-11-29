@@ -194,6 +194,29 @@ public partial class MovementPhaseManager : MonoBehaviour
         GameInputManager.OnKeyPress -= OnKeyReceived;
         hoveredMovementHex = null;
         ClearHeldReachOverlay();
+        hexGrid?.ShowMovementAvailability(null);
+    }
+
+    private HexCell selectedMovementOrigin;
+
+    internal IEnumerable<HexCell> GetMovementAvailabilityHexes()
+    {
+        var match = MatchManager.Instance;
+        if (!isActivated || match == null || match.difficulty_level is not (1 or 2)
+            || finalThirdManager?.isActivated == true) yield break;
+
+        var roster = match.playerTokenManager?.allTokens;
+        if (roster == null) yield break;
+        foreach (var token in roster)
+            if (token != null && token.isPlaying && IsSelectableMovementToken(token))
+                yield return token == selectedToken && selectedMovementOrigin != null
+                    ? selectedMovementOrigin : token.GetCurrentHex();
+    }
+
+    private void LateUpdate()
+    {
+        if (!CounterAttack.Online.OnlineRoomSession.IsGuest && MatchManager.Instance?.IsOnlineAuthorityControlled != true)
+            hexGrid?.ShowMovementAvailability(GetMovementAvailabilityHexes());
     }
 
     private void Update()
@@ -1225,6 +1248,7 @@ public partial class MovementPhaseManager : MonoBehaviour
         }
         // Select the token
         selectedToken = token;
+        selectedMovementOrigin = token.GetCurrentHex();
         isAwaitingHexDestination = true;
         // The selected token is a Defender that has not moved.
         if (
@@ -4037,6 +4061,8 @@ public partial class MovementPhaseManager : MonoBehaviour
 
     public void ResetMovementPhase()
     {
+        selectedMovementOrigin = null;
+        hexGrid?.ShowMovementAvailability(null);
         timingPhaseAttackIsHome = null;
         normalCompletionPending = false;
         goalKeeperManager?.CancelDeferredPickup();
@@ -4843,6 +4869,7 @@ public partial class MovementPhaseManager : MonoBehaviour
                 return false;
             }
 
+            if (throwInProtectedHex == null) return true;
             List<PlayerToken> defendersInsideThrowInZone = GetThrowInDefendersInsideProtectedZone();
             return defendersInsideThrowInZone.Count == 0 || defendersInsideThrowInZone.Contains(token);
         }
