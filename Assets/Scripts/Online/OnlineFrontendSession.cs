@@ -37,7 +37,18 @@ namespace CounterAttack.Online
         private OnlineSpectatorAdmission spectatorAdmission;
         private EosLiveSpectators viewerLobby;
         private bool viewerJoined;
-        internal Func<GameSettings> CaptureEarlySpectatorSetup { private get; set; }
+        internal Func<GameSettings> CaptureEarlySetup { private get; set; }
+        private GameSettings lastValidEarlySetup;
+        private GameSettings SampleEarlySetup()
+        {
+            if (CaptureEarlySetup != null)
+            {
+                var candidate = OnlineSetupRules.Normalize(CaptureEarlySetup());
+                if (string.IsNullOrEmpty(OnlineSetupRules.Validate(candidate, allowUnnamedTeams: true)))
+                    lastValidEarlySetup = candidate;
+            }
+            return lastValidEarlySetup ?? initial;
+        }
         internal bool IsSpectator { get; private set; }
         internal string SpectatorScene { get; private set; }
         public JObject SpectatorPublication { get; private set; }
@@ -55,7 +66,7 @@ namespace CounterAttack.Online
             string scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
             var setup = scene is "CreateNewGameScene" or "Draft" ? Client?.Capture() : null;
             if (setup == null && scene == "CreateNewGameScene" && initial != null)
-                setup = new OnlineSetupState { settings = CaptureEarlySpectatorSetup?.Invoke() ?? initial };
+                setup = new OnlineSetupState { settings = SampleEarlySetup() };
             return OnlineSpectatorPregameWire.TryEncode(spectatorMatchId, sequence, initial,
                 setup, scene == "Draft" ? Draft?.Capture() : null, out payload);
         }
@@ -72,7 +83,7 @@ namespace CounterAttack.Online
         public bool Busy {get;private set;}
         public bool Hosting {get;private set;}
         public GameSettings AgreedSettings=>OnlineSetupRules.Copy(agreedSettings);
-        internal GameSettings CaptureHostedSetup() => Hosting && !HostingResume ? OnlineSetupRules.Copy(initial) : null;
+        internal GameSettings CaptureHostedSetup() => Hosting && !HostingResume ? OnlineSetupRules.Copy(lastValidEarlySetup ?? initial) : null;
         public OnlineLatencySummary Latency=>channel?.Latency.Capture()??new OnlineLatencySummary();
         internal OnlineConnectionQuality ConnectionState
         {
@@ -139,6 +150,7 @@ namespace CounterAttack.Online
             if(Busy || running!=null)throw new InvalidOperationException("An online session is already running");
             initial=OnlineSetupRules.Normalize(settings);var invalid=OnlineSetupRules.Validate(initial,allowUnnamedTeams:true);
             if(!string.IsNullOrEmpty(invalid))throw new ArgumentException(invalid,nameof(settings));
+            lastValidEarlySetup = initial;
             spectatorAdmission = new OnlineSpectatorAdmission();
             Begin(true,null,forceRelay);
         }
@@ -297,6 +309,15 @@ namespace CounterAttack.Online
             Retain(failure);
             if(stop && !disposed)Destroy(gameObject);
         }
+        private OnlineSetupHostChannel CreateHostSetupChannel(OnlineMatchProtocol protocol, string peerAccount, Func<double> clock)
+        {
+            // EOS has admitted the Away identity. Publish the waiting-room defaults in the
+            // first setup snapshot and stop sampling the host's Away controls at this point.
+            var settings = HostingResume ? initial : SampleEarlySetup();
+            CaptureEarlySetup = null;
+            return new OnlineSetupHostChannel(protocol, "frontend-host", peerAccount, settings, clock);
+        }
+
         private IEnumerator Exchange(EOSStandaloneSession session,ProductUserId remote,SocketId socketId,string lobby)
         {
             native=session;peer=remote;socket=socketId;lobbyId=lobby;
@@ -305,7 +326,7 @@ namespace CounterAttack.Online
             {
                 var protocol=OnlineFrontendSessionPolicy.CreateMatchProtocol(match,session.UserId.ToString(),remote.ToString(),compatibility);
                 protocol.BindAuthenticatedAccount(session.UserId.ToString(),"frontend-host",compatibility);
-                var hostChannel=new OnlineSetupHostChannel(protocol,"frontend-host",remote.ToString(),initial,()=>Time.realtimeSinceStartupAsDouble);
+                var hostChannel=CreateHostSetupChannel(protocol,remote.ToString(),()=>Time.realtimeSinceStartupAsDouble);
                 if (HostingResume)
                 {
                     if (!resumeCheckpoint.IsHost(session.UserId.ToString()) || !resumeCheckpoint.IsGuest(remote.ToString()))
@@ -517,6 +538,8 @@ namespace CounterAttack.Online
         }
         private void Update()
         {
+            if (Hosting && channel == null && !stop && CaptureEarlySetup != null)
+                SampleEarlySetup();
             if(!IsSpectator && !stop && roomLaunch==null && announcedDraft!=null && Draft==null && Client?.Phase=="setup"
                 && SceneManager.GetActiveScene().name=="Draft")
             {
