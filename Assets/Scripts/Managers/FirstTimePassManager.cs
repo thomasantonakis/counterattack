@@ -633,14 +633,16 @@ public partial class FirstTimePassManager : MonoBehaviour
 
     public IReadOnlyList<HexCell> GetLegalFirstTimePassTargetsForDecisionPreview()
     {
-        if (hexGrid == null || ball == null || ball.GetCurrentHex() == null)
+        var origin = ball != null ? ball.GetCurrentHex() : null;
+        if (hexGrid == null || origin == null)
         {
             return System.Array.Empty<HexCell>();
         }
 
-        return HexGrid.GetHexesInRange(hexGrid, ball.GetCurrentHex(), FtpMaxDistance)
+        var defenders = hexGrid.GetDefenderHexes();
+        return HexGrid.GetHexesInRange(hexGrid, origin, FtpMaxDistance)
             .Where(hex => IsPlausibleFirstTimePassDecisionTarget(hex)
-                && ValidateFirstTimePassTargetForDecision(hex).IsValid)
+                && GroundPassCommon.IsLegalTarget(origin, hex, ball.PhysicalRadius, FtpMaxDistance, defenders))
             .ToList();
     }
 
