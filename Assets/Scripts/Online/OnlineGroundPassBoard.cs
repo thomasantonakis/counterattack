@@ -103,6 +103,8 @@ namespace CounterAttack.Online
             var lastBall = displayedBall.position;
             var lastPlayers = smooth ? displayedTokens.Select(token => token.position).ToArray() : null;
             match.ApplyOnlineReplicaMatchState(state);
+            boardInput?.Display(state);
+            boardInput?.DisplaySpectatorGoalHover(publication["goalHover"]);
             DisplayMovementAvailability(state);
             displayedBall.gameObject.SetActive(state.ballOnBoard);
             var motion = OnlineSpectatorRoomProjection.ReadMotion(publication, displayedBall.position);

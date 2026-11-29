@@ -107,6 +107,7 @@ namespace CounterAttack.Online
                 tokens = ReadPlayers(snapshot),
                 roomSettings = settings == null ? null : OnlineRoomSettings.Capture(settings),
                 MovementAvailableHexes = ReadMovementAvailability(snapshot["movementAvailableHexes"]),
+                hexPreviews = ReadGoalTargets(snapshot["goalTargets"]),
                 banners = new OnlineRoomBannerPublication
                 {
                     events = snapshot["announcements"]?.ToObject<OnlineRoomBannerEvent[]>() ?? Array.Empty<OnlineRoomBannerEvent>()
@@ -124,6 +125,17 @@ namespace CounterAttack.Online
                 player.inactiveX = bench.x; player.inactiveY = bench.y; player.inactiveZ = bench.z;
             }
             return state;
+        }
+
+        private static OnlineHexPreview[] ReadGoalTargets(JToken value)
+        {
+            if (value is not JArray { Count: <= OnlineHexPreview.Limit }) return null;
+            try
+            {
+                var targets = value.ToObject<OnlineHexPreview[]>();
+                return OnlineHexPreview.Valid(targets) && targets.All(hex => hex.IsRaisedGoalPreview) ? targets : null;
+            }
+            catch (Newtonsoft.Json.JsonException) { return null; }
         }
 
         private static OnlineMovementAvailableHex[] ReadMovementAvailability(JToken value)
