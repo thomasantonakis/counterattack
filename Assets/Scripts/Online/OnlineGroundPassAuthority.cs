@@ -397,9 +397,12 @@ namespace CounterAttack.Online
             if(match.IsGameplayInputBlocked || state.isSharedPaused || state.connectionHeld)actions.Clear();
             if (state.catalogId == OnlineFullRoomBootstrap.Catalog)
             {
-                if (state.movementActive && !state.isSharedPaused && !state.connectionHeld && !match.IsGameplayInputBlocked)
+                bool finalThirdActive = state.stage.StartsWith("final-third.", StringComparison.Ordinal);
+                if ((state.movementActive || finalThirdActive) && !state.isSharedPaused && !state.connectionHeld && !match.IsGameplayInputBlocked)
                 {
-                    var available = match.movementPhaseManager.GetMovementAvailabilityHexes().Distinct()
+                    var eligibleHexes = finalThirdActive ? match.finalThirdManager.GetMovementAvailabilityHexes()
+                        : match.movementPhaseManager.GetMovementAvailabilityHexes();
+                    var available = eligibleHexes.Distinct()
                         .OrderBy(hex => hex.coordinates.x).ThenBy(hex => hex.coordinates.z)
                         .Select(hex => new OnlineMovementAvailableHex { x = hex.coordinates.x, z = hex.coordinates.z }).ToArray();
                     if (available.Length > 0) state.MovementAvailableHexes = available;

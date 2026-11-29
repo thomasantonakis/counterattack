@@ -59,6 +59,17 @@ public partial class FinalThirdManager : MonoBehaviour
     [SerializeField]
     private List<PlayerToken> forfeitedTokens;
 
+    internal IEnumerable<HexCell> GetMovementAvailabilityHexes()
+    {
+        if (!isActivated || isWaitingForWhatToDo || forfeitWasPressed || currentMovableTokens == null
+            || !(isWaitingForTokenSelection || isWaitingForTargetHex || isMovingToken)
+            || MatchManager.Instance?.difficulty_level is not (1 or 2)) yield break;
+
+        foreach (var token in currentMovableTokens)
+            if (IsActiveTokenOnPitch(token))
+                yield return token.GetCurrentHex();
+    }
+
     private void OnEnable()
     {
         GameInputManager.OnClick += OnClickReceived;
