@@ -35,6 +35,14 @@ namespace CounterAttack.Editor
             }
 
             var movedPanel = Object.FindAnyObjectByType<MovementPhaseMovedTokensPanel>(FindObjectsInactive.Include);
+            Transform movedPanelParent = movedPanel != null ? movedPanel.transform.parent : null;
+            if (movedPanelParent != null
+                && movedPanelParent.name == MovementPhaseMovedTokensPanelEditorTools.HudLayoutName
+                && movedPanelParent.Find(PanelName)?.GetComponent<MovementPhaseTokenStatusPanel>() != null)
+            {
+                return;
+            }
+
             Canvas canvas = movedPanel != null ? movedPanel.GetComponentInParent<Canvas>(true) : null;
             if (canvas == null)
             {
