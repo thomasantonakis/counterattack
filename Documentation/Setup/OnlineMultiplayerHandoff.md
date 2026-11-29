@@ -68,7 +68,11 @@ Human coverage: Windows host/Mac guest completed setup/Draft/kickoff/FTP/movemen
 later user played 33 match minutes including high/long passes and headers,
 reporting presentation gaps. This is partial gameplay coverage, not full
 acceptance. Second session/Mac revision not independently attributed from logs.
-RigRolls is absent in packaged players, limiting forced outcome coverage.
+For a private Room test, launch both packaged players with `-ca-online-rig-rolls`.
+The manager who owns the current roll presses **Ctrl+Shift+1–6** or
+**Ctrl+Shift+8** for STAR. On macOS, **Command+Shift** also works. The
+shortcut submits the roll immediately. The host must opt in to accept these
+commands. On Windows, the game build helper accepts `-Launch -RigRolls`.
 Never combine first/second match evidence without session attribution.
 
 No hosting watcher/lobby should be assumed active. Auth soak has finished.

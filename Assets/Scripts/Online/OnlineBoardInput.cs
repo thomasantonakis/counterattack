@@ -23,6 +23,9 @@ namespace CounterAttack.Online
         private const float PreviewDoubleClickSeconds = 0.5f;
         private HexCell localGoalHover;
         private HexCell remoteGoalHover;
+        private static readonly KeyCode[] TestRollKeys = { KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3,
+            KeyCode.Alpha4, KeyCode.Alpha5, KeyCode.Alpha6, KeyCode.Alpha8, KeyCode.Keypad1, KeyCode.Keypad2,
+            KeyCode.Keypad3, KeyCode.Keypad4, KeyCode.Keypad5, KeyCode.Keypad6, KeyCode.KeypadMultiply };
         private static readonly KeyCode[] CameraPresets = { KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3, KeyCode.Alpha4,
             KeyCode.Keypad1, KeyCode.Keypad2, KeyCode.Keypad3, KeyCode.Keypad4 };
         private static readonly KeyCode[] Keys={KeyCode.P,KeyCode.L,KeyCode.C,KeyCode.F,KeyCode.M,KeyCode.S,KeyCode.R,KeyCode.D,KeyCode.B,KeyCode.N,KeyCode.T,KeyCode.X,
@@ -147,13 +150,22 @@ namespace CounterAttack.Online
                 PresentHover(default, false);
                 return;
             }
-            if(Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)
-                || Input.GetKey(KeyCode.LeftCommand) || Input.GetKey(KeyCode.RightCommand)
+            bool control = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)
+                || Input.GetKey(KeyCode.LeftCommand) || Input.GetKey(KeyCode.RightCommand);
+            bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+            if (OnlineGroundPassAuthority.TestRollsRequested && control && shift)
+            {
+                foreach (var key in TestRollKeys)
+                {
+                    if (Input.GetKeyDown(key) && TryTestRollKey(key))
+                        break;
+                }
+            }
+            if(control
                 || Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt))
             { pressArmed=false;PresentHover(default,false);return; }
             if (board.boardCamera != null && board.boardCamera.TryGetComponent<CameraController>(out var camera))
             {
-                bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
                 foreach (var key in CameraPresets)
                     if (Input.GetKeyDown(key) && !KeyboardOwnedByUI(key))
                         camera.TryHandlePresetKey(new KeyPressData(key, shift, ctrl: false, alt: false));
@@ -176,6 +188,16 @@ namespace CounterAttack.Online
                 pressArmed=false;
             if(Input.GetMouseButtonUp(0))
             { if(pressArmed)TryRay(ray);pressArmed=false; }
+        }
+
+        private bool TryTestRollKey(KeyCode key)
+        {
+            if (OnlineRoomSession.IsSpectator || KeyboardOwnedByUI(key)
+                || !RollInputOverride.TryParse(new KeyPressData(key, shift: true, ctrl: true, alt: false), out var roll))
+                return false;
+
+            string action = OnlineBoardActionPicker.Key(state, KeyCode.R);
+            return action != null && board?.controls?.TrySubmitTestRoll(action, roll.isJackpot ? 8 : roll.roll) == true;
         }
 
         public PlayerToken PresentHover(Ray ray,bool allow)

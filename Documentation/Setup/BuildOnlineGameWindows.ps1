@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch] $Launch)
+param([switch] $Launch, [switch] $RigRolls)
 
 $ErrorActionPreference = 'Stop'
 $root = (git -C $PSScriptRoot rev-parse --show-toplevel)
@@ -104,5 +104,7 @@ if ($build.status -ne 'completed' -or $build.result -ne 'Succeeded') {
 }
 Write-Host "Build succeeded: $exe"
 if ($Launch) {
-    Start-Process -FilePath $exe -WorkingDirectory (Split-Path -Parent $exe)
+    $launchOptions = @{ FilePath = $exe; WorkingDirectory = (Split-Path -Parent $exe) }
+    if ($RigRolls) { $launchOptions.ArgumentList = '-ca-online-rig-rolls' }
+    Start-Process @launchOptions
 }

@@ -3191,8 +3191,9 @@ public partial class MovementPhaseManager : MonoBehaviour
             isNutmegInProgress = false;
             nutmegVictim = null;
             remainingDribblerPace = 0;
-            RegisterMovedToken(attackerToken);
-            // TODO: in case of a Loose Ball, is the attacker stunned? I think not!, but cannot further move
+            // A defensive tackle cannot spend the carrier's attacking move.
+            if (!isMovementPhaseDef)
+                RegisterMovedToken(attackerToken);
             StartCoroutine(looseBallManager.ResolveLooseBall(selectedDefender, LooseBallSourceType.GroundDeflection,
                 presentationContext: LooseBallPresentationContext.GroundDuelResolution));
             // No further handling from here, LooseBallManager needs to handle everything from here on.

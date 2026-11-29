@@ -79,8 +79,7 @@ namespace CounterAttack.Online
     /// <summary>
     /// Isolated authority adapter for ordinary ground passes. The caller authenticates
     /// connections before binding the protocol and calls this on Unity's main thread.
-    /// No network message can name a method, synthetic key, team or rigged roll.
-    /// Not installed into Room until guest startup/input and clock ownership are wired.
+    /// Gameplay commands use authenticated decisions and semantic action IDs.
     /// </summary>
     public sealed partial class OnlineGroundPassAuthority
     {
@@ -89,6 +88,8 @@ namespace CounterAttack.Online
         private readonly MatchManager match;
         private readonly GroundBallManager ground;
         private readonly OnlineMatchProtocol protocol;
+        internal static readonly bool TestRollsRequested = Environment.GetCommandLineArgs().Contains("-ca-online-rig-rolls");
+        private readonly bool allowTestRolls;
         private readonly Dictionary<string, HexCell> targetActions = new(StringComparer.Ordinal);
         private string fingerprint, decisionId;
         private int? publishedCoinRollSeconds;
@@ -111,10 +112,11 @@ namespace CounterAttack.Online
             public OnlineHeaderObservation header;
         }
 
-        public OnlineGroundPassAuthority(MatchManager match, OnlineMatchProtocol protocol)
+        public OnlineGroundPassAuthority(MatchManager match, OnlineMatchProtocol protocol, bool? allowTestRolls = null)
         {
             this.match = match != null ? match : throw new ArgumentNullException(nameof(match));
             this.protocol = protocol ?? throw new ArgumentNullException(nameof(protocol));
+            this.allowTestRolls = allowTestRolls ?? TestRollsRequested;
             ground = match.groundBallManager != null ? match.groundBallManager
                 : throw new ArgumentException("Ground pass manager is required", nameof(match));
             if (match.hexGrid == null || match.ball == null || match.playerTokenManager == null)
@@ -174,12 +176,25 @@ namespace CounterAttack.Online
         public OnlineCommandReply Submit(string authenticatedConnection, OnlineMatchCommand command)
         {
             if (executing || faulted) return new OnlineCommandReply(OnlineCommandStatus.NotReady, protocol.Revision);
-            Capture(); // Revalidate live target legality and pending roll before admission.
+            var state = Capture(); // Revalidate live target legality and pending roll before admission.
+            if (command != null && command.TestRoll != 0
+                && (!allowTestRolls || !match.IsOnlineAuthorityControlled
+                    || command.ActionId != OnlineBoardActionPicker.Key(state, KeyCode.R)))
+                return new OnlineCommandReply(OnlineCommandStatus.IllegalAction, protocol.Revision);
             var reply = protocol.Admit(authenticatedConnection, command);
             if (reply.Status != OnlineCommandStatus.Accepted) return reply;
             executing = true;
             try
             {
+                if (command.TestRoll != 0)
+                {
+                    match.OnlineCommandRollOverride = new RollInputOverride
+                    {
+                        hasOverride = true,
+                        roll = command.TestRoll == 8 ? 6 : command.TestRoll,
+                        isJackpot = command.TestRoll == 8
+                    };
+                }
                 if (command.ActionId == StartAction) match.TriggerStandardPass();
                 else if (command.ActionId == RollAction) ground.PerformGroundInterceptionDiceRoll();
                 else if (additionalActions.TryGetValue(command.ActionId,out var execute)) execute();
@@ -193,6 +208,7 @@ namespace CounterAttack.Online
             }
             finally
             {
+                match.OnlineCommandRollOverride = null;
                 executing = false;
                 fingerprint = null;
                 Capture();
