@@ -15,6 +15,16 @@ public sealed partial class GoalkeeperBoxEntryFixture
         Place(defender,blockingHex);ball.PlaceAtCell(attacker.currentHex);match.SetLastToken(attacker);match.UpdatePossessionAfterPass(attacker.currentHex);
         attacker.shooting=3;defender.tackling=4;awayGK.saving=6;awayGK.handling=4;
         match.RefreshAvailableActionsForCurrentState();AttachAuthoredPanels();duelPanel.resultSeconds=.1f;match.isClockRunning=true;
+        if (branch.StartsWith("goal-kick"))
+        {
+            var outOfBounds = Add<OutOfBoundsManager>();
+            outOfBounds.hexGrid = grid;
+            outOfBounds.ball = ball;
+            outOfBounds.finalThirdManager = match.finalThirdManager;
+            outOfBounds.playerTokenManager = match.playerTokenManager;
+        }
+        if (branch is "saved-kick" or "goal-kick")
+            match.difficulty_level = 1;
         var shot=match.shotManager;using var pause=new OnlineSharedPause(protocol,match);pause.Capture(authority);
         void Submit(string connection,string action)=>OnlineAccepted(authority,connection,
             protocol.LastAcceptedSequence(connection=="home"?OnlineTeam.Home:OnlineTeam.Away)+1,action);
@@ -67,12 +77,23 @@ public sealed partial class GoalkeeperBoxEntryFixture
                 if(branch=="automatic")match.AdvanceOnlineAuthorityTime(DecisionTimingConfig.AutomaticRollSeconds+.1f);
                 else Submit(connection,action);
             }
+            if (branch.StartsWith("goal-kick"))
+            {
+                RigOnlineOffTargetShot();
+                Submit("home", OnlineGroundPassAuthority.ShotRollAction);
+                yield return VerifyOnlineGoalkeeperKick(authority, protocol, branch);
+                yield break;
+            }
             Roll("home",OnlineGroundPassAuthority.ShotRollAction,2);
             yield return Until(()=>authority.Capture().stage=="shot.save","shot after failed block reaches keeper");Roll("away",OnlineGroundPassAuthority.ShotSaveAction,2);
             yield return Until(()=>authority.Capture().stage=="shot.handling","shot after failed block reaches handling");Roll("away",OnlineGroundPassAuthority.ShotHandlingAction,1);
             yield return Until(()=>authority.Capture().stage=="keeper.distribution","failed-block shot completes save/hold");
             Assert.That(match.TimingRollSequence,Is.EqualTo(4));Assert.That(match.gameData.stats.GetPlayerStats(defender).shotBlocksMade,Is.Zero);
-            Submit("away",OnlineGroundPassAuthority.KeeperQuickAction);yield return null;
+            if (branch == "saved-kick")
+                yield return VerifyOnlineGoalkeeperKick(authority, protocol, branch);
+            else
+                Submit("away",OnlineGroundPassAuthority.KeeperQuickAction);
+            yield return null;
         }
         Assert.That(match.gameData.stats.GetPlayerStats(defender).shotBlocksAttempted,Is.EqualTo(1));
         Assert.That(match.gameData.stats.GetPlayerStats(attacker).shotsAttempted,Is.EqualTo(1));
