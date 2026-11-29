@@ -46,7 +46,7 @@ Room framework coverage above, not a paired native acceptance claim.
 
 ## Eligible hex highlights
 
-- [x] Reuse the Movement Phase highlight for eligible Final Third tokens in Novice and Experienced.
+- [x] Reuse the Movement Phase highlight for eligible Final Third tokens in Novice and Intermediate.
 - [x] Verify both attacking directions in the authored Room, including the selection preview, removal on movement, and spectator publication.
 - [ ] Check the overlay in a paired standalone match with a spectator.
 
