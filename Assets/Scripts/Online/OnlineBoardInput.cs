@@ -23,6 +23,8 @@ namespace CounterAttack.Online
         private const float PreviewDoubleClickSeconds = 0.5f;
         private HexCell localGoalHover;
         private HexCell remoteGoalHover;
+        private HexCell localHoveredHex;
+        private OnlineRoomPointer peerPointer;
         private static readonly KeyCode[] TestRollKeys = { KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3,
             KeyCode.Alpha4, KeyCode.Alpha5, KeyCode.Alpha6, KeyCode.Alpha8, KeyCode.Keypad1, KeyCode.Keypad2,
             KeyCode.Keypad3, KeyCode.Keypad4, KeyCode.Keypad5, KeyCode.Keypad6, KeyCode.KeypadMultiply };
@@ -34,7 +36,8 @@ namespace CounterAttack.Online
         {
             state = publication;
             RefreshPublishedHighlights(publication);
-            PresentTargetHover(localGoalHover);
+            PresentTargetHover(localHoveredHex);
+            PresentPeerHover(publication is { connectionHeld: false, isSharedPaused: false } ? peerPointer : null);
         }
         private bool Submit(string action)=>action!=null && board!=null && board.controls!=null && board.controls.TrySubmitAction(action);
         public bool TryToken(PlayerToken token)
@@ -221,7 +224,6 @@ namespace CounterAttack.Online
             }
             if(token!=null && token.IsMoving)token=null;
             roomPresentation?.PresentOnlineHover(token,hex);
-            PresentGroundPassHover(hex);
             PresentTargetHover(hex);
             return token;
         }
@@ -249,29 +251,50 @@ namespace CounterAttack.Online
         {
             if (roomPresentation?.hoveredToken is { } token && token.GetCurrentHex() != null)
                 pointer.hoveredToken = OnlineRollPublication.ActorId(token);
-            var action = GoalHoverAction(localGoalHover);
-            if (action == null || board.controls?.CanSubmitAction(action) != true) return;
-            pointer.goalX = localGoalHover.coordinates.x;
-            pointer.goalZ = localGoalHover.coordinates.z;
+            var goalAction = GoalHoverAction(localGoalHover);
+            if (goalAction != null && board.controls?.CanSubmitAction(goalAction) == true)
+            {
+                pointer.goalX = localGoalHover.coordinates.x;
+                pointer.goalZ = localGoalHover.coordinates.z;
+            }
+            var targetAction = AssistedHoverAction(localHoveredHex, out bool passPath);
+            if (targetAction == null || board.controls?.CanSubmitAction(targetAction) != true) return;
+            pointer.targetX = localHoveredHex.coordinates.x;
+            pointer.targetZ = localHoveredHex.coordinates.z;
+            pointer.targetRevision = state.revision;
+            if (passPath && passHoverTarget == localHoveredHex) pointer.targetPathDangerous = passHoverDangerous;
         }
 
         internal void PresentPeerHover(OnlineRoomPointer pointer)
         {
+            peerPointer = pointer;
             bool canShow = isActiveAndEnabled && board != null && pointer != null && pointer.icon != 2
                 && !RoomInputOwnership.BlocksHover && !GameInputManager.IsPresentationModalActive;
             PlayerToken token = null;
             HexCell goal = null;
+            HexCell pass = null;
             if (canShow)
             {
                 if (pointer.hoveredToken != null)
                     token = board.tokens.FirstOrDefault(candidate => candidate.GetCurrentHex() != null && !candidate.IsMoving
                         && OnlineRollPublication.ActorId(candidate) == pointer.hoveredToken);
-                if (pointer.goalX is int x && pointer.goalZ is int z
-                    && state?.owner == (board.localTeam == OnlineTeam.Home ? "Away" : "Home")
+                if (state?.owner == (board.localTeam == OnlineTeam.Home ? "Away" : "Home")
                     && !state.connectionHeld && !state.isSharedPaused)
                 {
-                    var hex = board.grid.GetHexCellAt(new Vector3Int(x, 0, z));
-                    if (GoalHoverAction(hex) != null) goal = hex;
+                    if (pointer.goalX is int x && pointer.goalZ is int z)
+                    {
+                        var hex = board.grid.GetHexCellAt(new Vector3Int(x, 0, z));
+                        if (GoalHoverAction(hex) != null) goal = hex;
+                    }
+                    if (pointer.targetRevision == state.revision && pointer.targetX is int tx && pointer.targetZ is int tz)
+                    {
+                        var hex = board.grid.GetHexCellAt(new Vector3Int(tx, 0, tz));
+                        if (AssistedHoverAction(hex, out bool passPath) != null)
+                        {
+                            if (passPath) pass = hex;
+                            else goal ??= hex;
+                        }
+                    }
                 }
             }
             if (roomPresentation == null)
@@ -283,6 +306,7 @@ namespace CounterAttack.Online
                 remoteGoalHover = goal;
                 if (remoteGoalHover != null) remoteGoalHover.SetRemoteGoalHover(true);
             }
+            if (state?.owner != board?.localTeam.ToString()) PresentGroundPassHover(pass, pointer?.targetPathDangerous);
             RefreshShotHoverPath();
         }
 
