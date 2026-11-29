@@ -2,9 +2,9 @@
 
 ## Work on a feature branch
 
-1. Run `git status --short --branch` and `git fetch origin`. Preserve existing local edits. Use a separate worktree if changing branches would mix those edits into your task.
+1. Run `git status --short --branch` and `git fetch origin`. Preserve existing local edits. Always work from the existing repository checkout in the current directory. Never create or use a separate Git worktree for repository tasks.
 2. Choose the pull request target before starting. Base work that depends on the online foundation on `origin/codex/online-foundation-personal-mac`. Base independent work on `origin/master`. Use a short branch name that identifies the task, such as `feature/online-save-resume` or `fix/kickoff-selection`.
-3. Create the branch with `git switch -c <feature-branch> origin/<target-branch>`. For an isolated checkout, use `git worktree add -b <feature-branch> <worktree-path> origin/<target-branch>`.
+3. Create the branch with `git switch -c <feature-branch> origin/<target-branch>`. If Git blocks the switch because of local edits, preserve those edits and resolve the conflict in the current checkout before continuing.
 4. Keep commits scoped to the task. Follow [AGENTS.md](AGENTS.md) for Unity Editor operations and focused validation. Review the changes you intend to stage and run `git diff --cached --check` before committing.
 5. Push the feature branch with `git push -u origin <feature-branch>`. Always open a PR against the chosen target, including for documentation and automation changes. Use a draft PR when work is incomplete. Include what changed, how you verified it, and any remaining checks. Merge through the PR after its checks pass and required reviews are complete. Use this flow for changes to both target branches.
 
