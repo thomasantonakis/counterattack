@@ -27,11 +27,23 @@ public sealed class RoomInspectionCard : MonoBehaviour
     private void Awake() { Instance = this; Close(); }
     private void OnDisable() { Close(); if (Instance == this) Instance = null; }
 
+    internal static bool CanInspectOnline => !RoomInputOwnership.IntroActive && !RulesViewer.IsOpen
+        && (CounterAttack.Online.OnlineRoomSession.IsSpectator || !GameInputManager.IsPresentationModalActive);
+
     public void InspectPreview(PlayerToken token)
     {
-        if (IsOpen || token == null || RoomInputOwnership.ReservePauseEscape
-            || GameInputManager.IsPresentationModalActive || MatchManager.Instance?.IsGameplayInputBlocked == true) return;
+        if (CounterAttack.Online.OnlineRoomSession.Current?.HasInitialData == true
+            || IsOpen || token == null || RoomInputOwnership.ReservePauseEscape
+            || GameInputManager.IsPresentationModalActive || MatchManager.Instance?.IsGameplayInputBlocked == true)
+            return;
         Toggle(token);
+    }
+
+    internal bool InspectOnlinePreview(PlayerToken token)
+    {
+        if (IsOpen || token == null || !CanInspectOnline) return false;
+        Toggle(token);
+        return IsOpen;
     }
 
     public void Toggle(PlayerToken token)

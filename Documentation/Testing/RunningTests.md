@@ -7,6 +7,13 @@ Hot Seat and Single Player in Room, then applies host movement, duel, header
 and stoppage publications to a fresh guest. It requires no EOS login. Packaged
 presentation acceptance still uses the Windows and macOS paired walkthrough.
 
+For online Room card inspection, filter PlayMode by
+`OnlineNativeRoomPlayModeTests.BothRolesStartInAuthoredRoom` and
+`OnlineSpectatorViewPlayModeTests.FollowsHostAndProjectsRoomWithoutManagerControls`.
+These cases check a preview double-click, Space over the preview, and Space
+with the lineup hover target set. In packaged Room, repeat those interactions
+with the macOS guest and a spectator, using the host as a reference.
+
 For the paired walkthrough follow-up, use the scoped filters and native result
 links in [Online Room walkthrough follow-up](OnlineRoomWalkthroughFollowUp.md).
 The checks cover authored Draft and setup views, native roll and pause projection,

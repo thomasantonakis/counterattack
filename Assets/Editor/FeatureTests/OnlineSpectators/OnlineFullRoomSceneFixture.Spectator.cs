@@ -143,6 +143,14 @@ public sealed partial class OnlineFullRoomSceneFixture
         Assert.That(board.boardInput.TryToken(player), Is.False);
         RoomInspectionCard.Instance.Close();
 
+        AssertPreviewInspection(board, board.match.matchStatsUI, player);
+        var input = Object.FindAnyObjectByType<GameInputManager>();
+        input.SetLineupHoverToken(player);
+        Assert.That(board.boardInput.TryKey(KeyCode.Space, new Vector2(-100, -100)), Is.True);
+        Assert.That(RoomInspectionCard.Instance.LockedPlayer, Is.SameAs(player));
+        RoomInspectionCard.Instance.Close();
+        input.SetLineupHoverToken(null);
+
         room.rollPanel = roll;
         Assert.That(OnlineSpectatorRoomWire.TryEncode(room, data.gameSettings, 6, out roomPayload), Is.True);
         Publish(roomPayload);

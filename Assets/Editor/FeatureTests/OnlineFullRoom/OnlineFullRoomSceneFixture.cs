@@ -805,6 +805,32 @@ public sealed partial class OnlineFullRoomSceneFixture
         }
         finally{(flow as IDisposable)?.Dispose();}
     }
+    private static void AssertPreviewInspection(OnlineGroundPassBoard board, MatchStatsUI stats, PlayerToken token)
+    {
+        var card = token.IsGoalKeeper
+            ? (Component)stats.GetComponentsInChildren<GoalkeeperCard>().Single(view => view.DisplayedToken == token)
+            : stats.GetComponentsInChildren<PlayerCard>().Single(view => view.DisplayedToken == token);
+        var inspection = RoomInspectionCard.Instance;
+        board.boardInput.PresentHover(default, false);
+        Canvas.ForceUpdateCanvases();
+
+        var canvas = card.GetComponentInParent<Canvas>().rootCanvas;
+        var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+        var anchor = (RectTransform)card.transform.parent;
+        var position = RectTransformUtility.WorldToScreenPoint(camera, anchor.TransformPoint(anchor.rect.center));
+
+        Assert.That(board.boardInput.TryPreviewClick(position, 1f), Is.False);
+        Assert.That(inspection.IsOpen, Is.False);
+        Assert.That(board.boardInput.TryPreviewClick(position, 1.4f), Is.True);
+        Assert.That(inspection.LockedPlayer, Is.SameAs(token));
+        inspection.Close();
+
+        Assert.That(board.boardInput.TryKey(KeyCode.Space, position), Is.True);
+        Assert.That(inspection.LockedPlayer, Is.SameAs(token));
+        Assert.That(board.boardInput.TryKey(KeyCode.Space, position), Is.True);
+        Assert.That(inspection.IsOpen, Is.False);
+    }
+
     public IEnumerator RunNativeRoom(bool guest)
     {
         InitializeFixture();
@@ -848,8 +874,9 @@ public sealed partial class OnlineFullRoomSceneFixture
                 Assert.That(smallCard.gameObject.activeInHierarchy, Is.True);
                 AssertAttributeBadge(smallCard.paceValueText, token.pace);
             }
+            AssertPreviewInspection(board, stats, token);
             input.SetLineupHoverToken(token);
-            Assert.That(board.boardInput.TryKey(KeyCode.Space), Is.True);
+            Assert.That(board.boardInput.TryKey(KeyCode.Space, new Vector2(-100, -100)), Is.True);
             Assert.That(inspection.LockedPlayer, Is.SameAs(token));
             board.controls.Escape();
             Assert.That(inspection.IsOpen, Is.False);
@@ -857,9 +884,9 @@ public sealed partial class OnlineFullRoomSceneFixture
         input.SetLineupHoverToken(null);
         if (guest)
         {
-            var before = board.match.CaptureOnlineDecisionTiming();
+            var before = JsonConvert.SerializeObject(board.match.CaptureOnlineDecisionTiming());
             board.match.AdvanceOnlineAuthorityTime(5f);
-            Assert.That(board.match.CaptureOnlineDecisionTiming(), Is.EqualTo(before));
+            Assert.That(JsonConvert.SerializeObject(board.match.CaptureOnlineDecisionTiming()), Is.EqualTo(before));
         }
         else
         {

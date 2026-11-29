@@ -1195,6 +1195,28 @@ public class MatchStatsUI : MonoBehaviour
         RefreshHoverCards();
     }
 
+    internal PlayerToken PreviewAtScreenPoint(Vector2 position)
+    {
+        var canvas = GetComponentInParent<Canvas>();
+        var camera = canvas == null || canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+        return PreviewWithin(homeHoverCardAnchor, homeHoverCard, homeGoalkeeperHoverCard, position, camera)
+            ?? PreviewWithin(awayHoverCardAnchor, awayHoverCard, awayGoalkeeperHoverCard, position, camera);
+    }
+
+    private static PlayerToken PreviewWithin(RectTransform anchor, PlayerCard player, GoalkeeperCard goalkeeper,
+        Vector2 position, Camera camera)
+    {
+        if (anchor == null || !RectTransformUtility.RectangleContainsScreenPoint(anchor, position, camera))
+            return null;
+        if (player != null && player.isActiveAndEnabled
+            && RectTransformUtility.RectangleContainsScreenPoint((RectTransform)player.transform, position, camera))
+            return player.DisplayedToken;
+        if (goalkeeper != null && goalkeeper.isActiveAndEnabled
+            && RectTransformUtility.RectangleContainsScreenPoint((RectTransform)goalkeeper.transform, position, camera))
+            return goalkeeper.DisplayedToken;
+        return null;
+    }
+
     private void RefreshHoverCards()
     {
         EnsureHoverCards();
