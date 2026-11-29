@@ -21798,7 +21798,7 @@ RectTransform:
   m_Children:
   - {fileID: 1231112655}
   - {fileID: 3032004080563601798}
-  - {fileID: 1963438231}
+  - {fileID: 1298460034}
   m_Father: {fileID: 1354388930}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -169129,7 +169129,7 @@ PrefabInstance:
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 1963438231}
+    m_TransformParent: {fileID: 147508604}
     m_Modifications:
     - target: {fileID: 853597407530352030, guid: 65099ec559a864d1088d709f1108a803, type: 3}
       propertyPath: faceGroup
@@ -180697,6 +180697,7 @@ RectTransform:
   - {fileID: 1878649140}
   - {fileID: 5632206114869796203}
   - {fileID: 147508604}
+  - {fileID: 1963438231}
   - {fileID: 236568963}
   - {fileID: 316962984}
   - {fileID: 586182328}
@@ -266024,14 +266025,13 @@ RectTransform:
   m_Children:
   - {fileID: 1939904010}
   - {fileID: 1542240580}
-  - {fileID: 1298460034}
-  m_Father: {fileID: 147508604}
+  m_Father: {fileID: 1354388930}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 472}
-  m_Pivot: {x: 0, y: 0.5}
+  m_AnchoredPosition: {x: 48, y: 1154}
+  m_SizeDelta: {x: 608, y: 312}
+  m_Pivot: {x: 0, y: 1}
 --- !u!114 &1963438232
 MonoBehaviour:
   m_ObjectHideFlags: 0

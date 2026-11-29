@@ -34,10 +34,11 @@ namespace CounterAttack.Editor
                 scene = EditorSceneManager.OpenScene(RoomScenePath, OpenSceneMode.Single);
             }
 
-            Canvas canvas = ResolveMainCanvas();
+            var movedPanel = Object.FindAnyObjectByType<MovementPhaseMovedTokensPanel>(FindObjectsInactive.Include);
+            Canvas canvas = movedPanel != null ? movedPanel.GetComponentInParent<Canvas>(true) : null;
             if (canvas == null)
             {
-                Debug.LogError("Could not find the main Canvas in Room scene.");
+                Debug.LogError("Could not find the Movement Phase panel under a Canvas in Room scene.");
                 return;
             }
 
@@ -64,7 +65,7 @@ namespace CounterAttack.Editor
             EnsureTitle(panel);
             RectTransform stunnedSection = EnsureSection(panel, "StunnedSection", "Stunned Tokens");
             RectTransform jumpedSection = EnsureSection(panel, "JumpedSection", "Jumped Tokens");
-            RectTransform stunnedNextSection = EnsureSection(panel, "StunnedNextSection", "Stunned Next MP");
+            RectTransform stunnedNextSection = EnsureSection((RectTransform)movedPanel.transform, "NextMPStunnedSection", "Stunned Next MP");
 
             MovementPhaseMovedTokenSlotView[] stunnedSlots = EnsureSlots(stunnedSection, MaxTokensPerSection);
             MovementPhaseMovedTokenSlotView[] jumpedSlots = EnsureSlots(jumpedSection, MaxTokensPerSection);
@@ -112,11 +113,11 @@ namespace CounterAttack.Editor
             EnsureComponent<VerticalLayoutGroup>(panel.gameObject);
             EnsureComponent<MovementPhaseTokenStatusPanel>(panel.gameObject);
 
-            panel.anchorMin = new Vector2(0f, 0.5f);
-            panel.anchorMax = new Vector2(0f, 0.5f);
-            panel.pivot = new Vector2(0f, 0.5f);
-            panel.anchoredPosition = new Vector2(20f, -220f);
-            panel.sizeDelta = new Vector2(610f, 268f);
+            panel.anchorMin = Vector2.zero;
+            panel.anchorMax = Vector2.zero;
+            panel.pivot = new Vector2(0f, 1f);
+            panel.anchoredPosition = new Vector2(48f, 1154f);
+            panel.sizeDelta = new Vector2(610f, 312f);
 
             Image image = panel.GetComponent<Image>();
             image.color = Color.clear;
@@ -331,20 +332,6 @@ namespace CounterAttack.Editor
             }
         }
 
-        private static Canvas ResolveMainCanvas()
-        {
-            Canvas[] canvases = Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include);
-            Canvas namedCanvas = canvases.FirstOrDefault(candidate => candidate != null && candidate.name == "Canvas");
-            if (namedCanvas != null)
-            {
-                return namedCanvas;
-            }
-
-            return canvases.FirstOrDefault(candidate =>
-                candidate != null
-                && candidate.isRootCanvas
-                && candidate.name != "HoveredTokenNameCanvas");
-        }
     }
 }
 #endif
