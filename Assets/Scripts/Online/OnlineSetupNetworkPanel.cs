@@ -19,15 +19,12 @@ namespace CounterAttack.Online
         public TMP_Text connectionStatus;
         public OnlineFrontendSession sessionPrefab;
         private OnlineFrontendSession bound;
-        private OnlineSetupClient seededClient;
-        private GameSettings pendingSetupSelection;
         private bool preparingHostSetup;
         private bool online;
         private bool joining;
         private string startError;
         private bool watching;
         private JObject displayedPublication;
-        private GameSettings lastValidEarlySetup;
         private TMP_Text leaveLabel;
         private void Start()
         {
@@ -83,7 +80,13 @@ namespace CounterAttack.Online
             var error=OnlineSetupRules.Validate(settings,allowUnnamedTeams:true);
             if(!string.IsNullOrEmpty(error)){Show(error);return;}
             startError=null;
-            try{var session=Instantiate(sessionPrefab);Bind(session);session.Host(settings,relayOnly!=null && relayOnly.isOn);}
+            try
+            {
+                var session = Instantiate(sessionPrefab);
+                Bind(session);
+                session.Host(settings, relayOnly != null && relayOnly.isOn);
+                if (session.Client == null) BindEarlySetup();
+            }
             catch(Exception connectionError){startError=connectionError.Message;Show(startError);bound?.Close();}
         }
         public void Join()
@@ -95,8 +98,6 @@ namespace CounterAttack.Online
                 return;
             }
             startError=null;
-            // Menu-driven joins open setup with placeholder values.
-            pendingSetupSelection=joining?null:setup.CaptureOnlineSetupDraft();
             try{var session=Instantiate(sessionPrefab);Bind(session);session.Join(code,relayOnly!=null && relayOnly.isOn);}
             catch(Exception connectionError){startError=connectionError.Message;Show(startError);bound?.Close();}
         }
@@ -105,39 +106,21 @@ namespace CounterAttack.Online
             if(bound!=null)bound.ClientAvailable-=Connected;
             bound=session;bound.ClientAvailable+=Connected;
             if(bound.Client!=null)Connected(bound.Client);
-            else if(bound.CaptureHostedSetup() is { } settings)
+            else BindEarlySetup();
+        }
+        private void BindEarlySetup()
+        {
+            if (bound.CaptureHostedSetup() is { } settings)
             {
                 setup.ApplyOnlineSetupSettings(settings, ownsHome: true);
                 preparingHostSetup = true;
-                lastValidEarlySetup = settings;
-                bound.CaptureEarlySpectatorSetup = CaptureEarlySetup;
+                bound.CaptureEarlySetup = setup.CaptureOnlineSetupDraft;
             }
-        }
-        private GameSettings CaptureEarlySetup()
-        {
-            var settings = OnlineSetupRules.Normalize(setup.CaptureOnlineSetupDraft());
-            if (string.IsNullOrEmpty(OnlineSetupRules.Validate(settings, allowUnnamedTeams: true)))
-                lastValidEarlySetup = settings;
-            return lastValidEarlySetup;
         }
         private void Connected(OnlineSetupClient client)
         {
-            if (preparingHostSetup)
-            {
-                bound.CaptureEarlySpectatorSetup = null;
-                pendingSetupSelection = setup.CaptureOnlineSetupDraft();
-                preparingHostSetup = false;
-            }
+            preparingHostSetup = false;
             view.Configure(client);
-            if(pendingSetupSelection==null)return;
-            seededClient=client;seededClient.Changed+=SeedSetupSelection;SeedSetupSelection();
-        }
-        private void SeedSetupSelection()
-        {
-            if(seededClient?.Capture()==null || pendingSetupSelection==null)return;
-            var proposed=pendingSetupSelection;pendingSetupSelection=null;
-            var client=seededClient;client.Changed-=SeedSetupSelection;seededClient=null;
-            client.Edit(proposed);view.RefreshSelections();
         }
         public void Leave()
         {
@@ -222,9 +205,8 @@ namespace CounterAttack.Online
         private void OnDestroy()
         {
             if (watching) return;
-            if (bound != null && preparingHostSetup) bound.CaptureEarlySpectatorSetup = null;
+            if (bound != null && preparingHostSetup) bound.CaptureEarlySetup = null;
             if(bound!=null)bound.ClientAvailable-=Connected;
-            if(seededClient!=null)seededClient.Changed-=SeedSetupSelection;
             // Leaving setup before agreement cancels its native lifetime; agreed
             // sessions remain alive for the scene-transition coordinator.
             if(bound!=null && bound.AgreedSettings==null && !bound.LaunchingRoom)bound.Close();
