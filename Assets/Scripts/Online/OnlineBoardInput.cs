@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Newtonsoft.Json.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -300,14 +301,31 @@ namespace CounterAttack.Online
             if (roomPresentation == null)
                 roomPresentation = FindAnyObjectByType<GameInputManager>(FindObjectsInactive.Include);
             if (roomPresentation != null) roomPresentation.PresentOnlinePeerHover(token);
-            if (remoteGoalHover != goal)
-            {
-                if (remoteGoalHover != null) remoteGoalHover.SetRemoteGoalHover(false);
-                remoteGoalHover = goal;
-                if (remoteGoalHover != null) remoteGoalHover.SetRemoteGoalHover(true);
-            }
+            SetRemoteGoalHover(goal);
             if (state?.owner != board?.localTeam.ToString()) PresentGroundPassHover(pass, pointer?.targetPathDangerous);
             RefreshShotHoverPath();
+        }
+
+        internal Vector3Int? CaptureSpectatorGoalHover()
+        {
+            var hex = state?.owner == board.localTeam.ToString() ? localGoalHover : remoteGoalHover;
+            return GoalHoverAction(hex) != null && hex.IsRaisedGoalTarget ? hex.coordinates : null;
+        }
+
+        internal void DisplaySpectatorGoalHover(JToken hover)
+        {
+            var hex = hover is JObject point && int.TryParse(point["x"]?.ToString(), out int x)
+                && int.TryParse(point["z"]?.ToString(), out int z)
+                ? board.grid.GetHexCellAt(new Vector3Int(x, 0, z), logErrorIfOutOfBounds: false) : null;
+            SetRemoteGoalHover(hex != null && hex.IsRaisedGoalTarget ? hex : null);
+        }
+
+        private void SetRemoteGoalHover(HexCell hex)
+        {
+            if (remoteGoalHover == hex) return;
+            if (remoteGoalHover != null) remoteGoalHover.SetRemoteGoalHover(false);
+            remoteGoalHover = hex;
+            if (remoteGoalHover != null) remoteGoalHover.SetRemoteGoalHover(true);
         }
 
         private bool CanRollCoinFromBoard(KeyCode key) => key == KeyCode.R

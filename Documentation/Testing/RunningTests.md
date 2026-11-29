@@ -13,6 +13,12 @@ Time Pass, High Pass, Long Ball, and their restart variants. See the
 [verification checklist](../../Assets/Tests/PlayMode/Features/OnlineTargetHover/Verification.md)
 for the case scope and retained results.
 
+For lifted CanShootTo colors and hover, run PlayMode fixture
+`OnlineRaisedGoalTargetsPlayModeTests`. It checks white at rest and orange on
+hover across the manager and spectator views. See the
+[raised goal target checklist](../../Assets/Editor/FeatureTests/OnlineRaisedGoalTargets/Verification.md)
+for test results and the packaged check.
+
 For online Room card inspection, filter PlayMode by
 `OnlineNativeRoomPlayModeTests.BothRolesStartInAuthoredRoom` and
 `OnlineSpectatorViewPlayModeTests.FollowsHostAndProjectsRoomWithoutManagerControls`.

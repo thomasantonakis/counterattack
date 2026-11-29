@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Text;
 using Newtonsoft.Json;
+using UnityEngine;
 
 namespace CounterAttack.Online
 {
@@ -19,13 +20,17 @@ namespace CounterAttack.Online
             TryEncode(state, settings, state?.matchId, sequence, out payload);
 
         internal static bool TryEncode(OnlineGroundPassState state, MatchManager.GameSettings settings,
-            string spectatorMatchId, long sequence, out byte[] payload)
+            string spectatorMatchId, long sequence, out byte[] payload, Vector3Int? hoveredGoal = null)
         {
             payload = null;
             if (state?.catalogId != OnlineFullRoomBootstrap.Catalog || !OnlineProtocolIds.IsValid(spectatorMatchId)
                 || sequence < 1 || settings == null)
                 return false;
 
+            var goalTargets = !state.isSharedPaused && !state.connectionHeld && OnlineHexPreview.Valid(state.hexPreviews)
+                ? state.hexPreviews?.Where(hex => hex.IsRaisedGoalPreview).ToArray() : null;
+            var goalHover = hoveredGoal is Vector3Int goal
+                ? goalTargets?.FirstOrDefault(hex => hex.x == goal.x && hex.z == goal.z) : null;
             var publication = new
             {
                 version = Version,
@@ -49,6 +54,8 @@ namespace CounterAttack.Online
                 state.matchComplete,
                 ball = state.ballOnBoard ? new { x = state.ballX, z = state.ballZ } : null,
                 pose = PublicMotion(state),
+                goalTargets = goalTargets?.Select(hex => new { hex.x, hex.z, r = hex.reason, y = hex.height }),
+                goalHover = goalHover == null ? null : new { goalHover.x, goalHover.z },
                 movementAvailableHexes = !state.isSharedPaused && !state.connectionHeld
                     && OnlineMovementAvailableHex.Valid(state.MovementAvailableHexes)
                     ? state.MovementAvailableHexes?.Select(hex => new { hex.x, hex.z }) : null,

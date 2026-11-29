@@ -19,6 +19,8 @@ namespace CounterAttack.Online
         private Vector3 publishedGoalBallPose;
         private void ClearPublishedHighlights()
         {
+            foreach (var hex in publishedHintHexes)
+                if (hex != null) hex.ClearRaisedGoalTarget();
             foreach(var item in publishedPreviewHeights)if(item.Key!=null)
             {
                 item.Key.SetCommittedGoalTarget(false);var position=item.Key.transform.position;position.y=item.Value;item.Key.transform.position=position;
@@ -40,8 +42,17 @@ namespace CounterAttack.Online
                 var hex=board.grid.GetHexCellAt(new Vector3Int(preview.x,0,preview.z));if(hex==null)continue;
                 if(preview.committedGoal || Mathf.Abs(hex.transform.position.y-preview.height)>.000001f)publishedPreviewHeights[hex]=hex.transform.position.y;
                 if(preview.committedGoal)publishedGoalMarkers.Add(hex);
-                hex.SetCommittedGoalTarget(preview.committedGoal);var position=hex.transform.position;position.y=preview.height;hex.transform.position=position;
-                hex.HighlightHex(preview.reason,preview.darkness);publishedHintHexes.Add(hex);
+                hex.SetCommittedGoalTarget(preview.committedGoal);
+                if (hex.isInGoal != 0 && preview.IsRaisedGoalPreview)
+                    hex.HighlightRaisedGoalTarget(preview.reason, preview.height, preview.darkness);
+                else
+                {
+                    var position = hex.transform.position;
+                    position.y = preview.height;
+                    hex.transform.position = position;
+                    hex.HighlightHex(preview.reason, preview.darkness);
+                }
+                publishedHintHexes.Add(hex);
             }
         }
 
@@ -105,7 +116,9 @@ namespace CounterAttack.Online
             bool legalTarget = targetAction != null && board.controls?.CanSubmitAction(targetAction) == true;
             if (state?.owner == board?.localTeam.ToString()) PresentGroundPassHover(legalTarget && passPath ? hex : null);
             var goalAction = GoalHoverAction(hex);
-            SetLocalGoalHover((legalTarget && !passPath)
+            SetLocalGoalHover((hex != null && hex.IsRaisedGoalTarget && !hex.IsCommittedGoalTarget
+                && state is { connectionHeld: false, isSharedPaused: false })
+                || (legalTarget && !passPath)
                 || (goalAction != null && board.controls?.CanSubmitAction(goalAction) == true) ? hex : null);
             RefreshShotHoverPath();
         }
