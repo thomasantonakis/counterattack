@@ -6,11 +6,32 @@ using UnityEngine;
 
 public sealed partial class GoalkeeperBoxEntryFixture
 {
+    public IEnumerator RunOfflineLooseBallRigRolls()
+    {
+        Board(1);
+        Place(attacker, Hex(0));
+        Place(defender, Hex(10, 8));
+        ball.PlaceAtCell(attacker.currentHex);
+        match.SetLastToken(attacker);
+        Assert.That(match.IsOnlineAuthorityControlled, Is.False);
+
+        loose.StartCoroutine(loose.ResolveLooseBall(attacker, LooseBallSourceType.GroundDeflection, false));
+        yield return Until(() => loose.isWaitingForDirectionRoll, "offline loose ball awaits direction");
+        var direction = new KeyPressData(KeyCode.Alpha3, shift: true, ctrl: true, alt: false);
+        Invoke(loose, "OnKeyReceived", direction);
+        Assert.That(direction.isConsumed, Is.True);
+        yield return Until(() => loose.isWaitingForDistanceRoll, "offline loose ball awaits distance");
+        var distance = new KeyPressData(KeyCode.Alpha2, shift: true, ctrl: true, alt: false);
+        Invoke(loose, "OnKeyReceived", distance);
+        Assert.That(distance.isConsumed, Is.True);
+        yield return Until(() => !loose.isActivated, "offline scatter lands");
+        Assert.That(match.CaptureOnlineRolls().Select(roll => roll.roll), Is.EqualTo(new[] { 3, 2 }));
+        Assert.That(ball.GetCurrentHex(), Is.SameAs(Hex(-2, 1)));
+    }
+
     public IEnumerator RunLooseBallMovementEligibility(int side, bool movedInAttack)
     {
-        var authority = OnlineGroundBoard(side, true, false, out var protocol, out _, allowTestRolls: true);
-        var normalProtocol = new OnlineMatchProtocol("normal-room", "home-account", "away-account", "away-account", OnlineGroundVersion());
-        var normalAuthority = new OnlineGroundPassAuthority(match, normalProtocol, allowTestRolls: false);
+        var authority = OnlineGroundBoard(side, true, false, out var protocol, out _);
         Place(defender, Hex(3 * side));
         Subscribe(movement);
         AttachAuthoredPanels();
@@ -49,7 +70,6 @@ public sealed partial class GoalkeeperBoxEntryFixture
             Assert.That(decoded, Is.Not.Null);
             if (match.TimingRollSequence == 0)
             {
-                Assert.That(normalAuthority.Submit(connection, decoded.ToCommand()).Status, Is.EqualTo(OnlineCommandStatus.IllegalAction));
                 decoded.sequence = protocol.LastAcceptedSequence(OnlineTeam.Home) + 1;
                 Assert.That(authority.Submit(other, decoded.ToCommand()).Status, Is.EqualTo(OnlineCommandStatus.WrongTeam));
                 decoded.sequence = protocol.LastAcceptedSequence(team) + 1;
@@ -59,6 +79,9 @@ public sealed partial class GoalkeeperBoxEntryFixture
             board.controls.Reply(new OnlineGroundPassMessage { status = "Accepted" });
         }
 
+        var opening = authority.Capture();
+        var riggedNonRoll = new OnlineMatchCommand(opening.matchId, 1, opening.revision, opening.decisionId, "movement.start", testRoll: 3);
+        Assert.That(authority.Submit("home", riggedNonRoll).Status, Is.EqualTo(OnlineCommandStatus.IllegalAction));
         Submit("home", "movement.start");
         if (movedInAttack)
         {

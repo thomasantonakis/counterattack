@@ -153,7 +153,7 @@ namespace CounterAttack.Online
             bool control = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)
                 || Input.GetKey(KeyCode.LeftCommand) || Input.GetKey(KeyCode.RightCommand);
             bool shift = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
-            if (OnlineGroundPassAuthority.TestRollsRequested && control && shift)
+            if (control && shift)
             {
                 foreach (var key in TestRollKeys)
                 {

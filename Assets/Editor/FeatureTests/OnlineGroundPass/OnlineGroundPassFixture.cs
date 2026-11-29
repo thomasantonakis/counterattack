@@ -7,8 +7,7 @@ using UnityEngine;
 public sealed partial class GoalkeeperBoxEntryFixture
 {
     private static OnlineCompatibility OnlineGroundVersion() => new("ground-v1", "rules-v1", "fixture-v1");
-    private OnlineGroundPassAuthority OnlineGroundBoard(int side, bool hostAway, bool dangerous, out OnlineMatchProtocol protocol,
-        out PlayerToken receiver, bool? allowTestRolls = null)
+    private OnlineGroundPassAuthority OnlineGroundBoard(int side, bool hostAway, bool dangerous, out OnlineMatchProtocol protocol, out PlayerToken receiver)
     {
         Board(side);
         Place(attacker, Hex(0)); ball.PlaceAtCell(Hex(0));
@@ -21,7 +20,7 @@ public sealed partial class GoalkeeperBoxEntryFixture
             hostAway ? "away-account" : "home-account", OnlineGroundVersion());
         Assert.That(protocol.BindAuthenticatedAccount("home-account", "home", OnlineGroundVersion()), Is.True);
         Assert.That(protocol.BindAuthenticatedAccount("away-account", "away", OnlineGroundVersion()), Is.True);
-        return new OnlineGroundPassAuthority(match, protocol, allowTestRolls);
+        return new OnlineGroundPassAuthority(match, protocol);
     }
 
     private static OnlineMatchCommand OnlineGroundCommand(OnlineGroundPassState state, long sequence, string action)

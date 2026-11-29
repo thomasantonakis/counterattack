@@ -9,7 +9,7 @@ public sealed partial class GoalkeeperBoxEntryFixture
     public IEnumerator RunOnlineShotBlock(int side,string branch)
     {
         bool rigged = branch == "rigged";
-        var authority=OnlineGroundBoard(side,true,false,out var protocol,out _, allowTestRolls: rigged);
+        var authority=OnlineGroundBoard(side,true,false,out var protocol,out _);
         Invoke(grid,"LoadPrecomputedShootingPaths");Place(attacker,Hex(13*side));Place(awayGK,Hex(16*side));
         var target=Hex(19*side);var blockingHex=attacker.currentHex.ShootingPaths[target].First(h=>h.coordinates.x==15*side);
         Place(defender,blockingHex);ball.PlaceAtCell(attacker.currentHex);match.SetLastToken(attacker);match.UpdatePossessionAfterPass(attacker.currentHex);

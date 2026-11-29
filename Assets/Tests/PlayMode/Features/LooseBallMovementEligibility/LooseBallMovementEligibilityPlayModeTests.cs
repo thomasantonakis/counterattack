@@ -31,4 +31,8 @@ public sealed class LooseBallMovementEligibilityPlayModeTests
     [UnityTest]
     public IEnumerator RiggedRollReachesDeferredShotBlock([Values(1, -1)] int side)
         => (IEnumerator)Bridge.GetMethod("RunOnlineShotBlock").Invoke(fixture, new object[] { side, "rigged" });
+
+    [UnityTest]
+    public IEnumerator OfflineScatterUsesRigRollShortcutsByDefault()
+        => (IEnumerator)Bridge.GetMethod("RunOfflineLooseBallRigRolls").Invoke(fixture, null);
 }

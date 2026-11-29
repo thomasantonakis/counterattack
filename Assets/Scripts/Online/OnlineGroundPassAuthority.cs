@@ -88,8 +88,6 @@ namespace CounterAttack.Online
         private readonly MatchManager match;
         private readonly GroundBallManager ground;
         private readonly OnlineMatchProtocol protocol;
-        internal static readonly bool TestRollsRequested = Environment.GetCommandLineArgs().Contains("-ca-online-rig-rolls");
-        private readonly bool allowTestRolls;
         private readonly Dictionary<string, HexCell> targetActions = new(StringComparer.Ordinal);
         private string fingerprint, decisionId;
         private int? publishedCoinRollSeconds;
@@ -112,11 +110,10 @@ namespace CounterAttack.Online
             public OnlineHeaderObservation header;
         }
 
-        public OnlineGroundPassAuthority(MatchManager match, OnlineMatchProtocol protocol, bool? allowTestRolls = null)
+        public OnlineGroundPassAuthority(MatchManager match, OnlineMatchProtocol protocol)
         {
             this.match = match != null ? match : throw new ArgumentNullException(nameof(match));
             this.protocol = protocol ?? throw new ArgumentNullException(nameof(protocol));
-            this.allowTestRolls = allowTestRolls ?? TestRollsRequested;
             ground = match.groundBallManager != null ? match.groundBallManager
                 : throw new ArgumentException("Ground pass manager is required", nameof(match));
             if (match.hexGrid == null || match.ball == null || match.playerTokenManager == null)
@@ -178,7 +175,7 @@ namespace CounterAttack.Online
             if (executing || faulted) return new OnlineCommandReply(OnlineCommandStatus.NotReady, protocol.Revision);
             var state = Capture(); // Revalidate live target legality and pending roll before admission.
             if (command != null && command.TestRoll != 0
-                && (!allowTestRolls || !match.IsOnlineAuthorityControlled
+                && (!match.IsOnlineAuthorityControlled
                     || command.ActionId != OnlineBoardActionPicker.Key(state, KeyCode.R)))
                 return new OnlineCommandReply(OnlineCommandStatus.IllegalAction, protocol.Revision);
             var reply = protocol.Admit(authenticatedConnection, command);
