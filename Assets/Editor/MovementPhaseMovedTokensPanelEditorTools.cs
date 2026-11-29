@@ -13,6 +13,7 @@ namespace CounterAttack.Editor
     {
         private const string RoomScenePath = "Assets/Scenes/Room.unity";
         private const string PanelName = "MovedTokensPanel";
+        internal const string HudLayoutName = "MovementAndTokenStatus";
         private const float SlotSize = 46f;
         private const float FaceSize = 38f;
         private const float PlainNumberFontSize = 24f;
@@ -31,6 +32,12 @@ namespace CounterAttack.Editor
             if (scene.path != RoomScenePath)
             {
                 scene = EditorSceneManager.OpenScene(RoomScenePath, OpenSceneMode.Single);
+            }
+
+            var existingPanel = Object.FindAnyObjectByType<MovementPhaseMovedTokensPanel>(FindObjectsInactive.Include);
+            if (existingPanel != null && existingPanel.transform.parent?.name == HudLayoutName)
+            {
+                return;
             }
 
             Canvas canvas = ResolveMainCanvas();

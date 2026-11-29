@@ -12,7 +12,7 @@ namespace CounterAttack.Online
         public OnlineDraftRequest draftRequest;
         public OnlineDraftState draftState;
         public OnlineDraftDragFrame draftDrag;
-        public MatchManager.GameData resumeData;
+        public MatchManager.GameData resumeData { get; set; }
         public string resumeToken;
     }
     // Dedicated frontend control channel; it cannot be decoded as a gameplay packet.

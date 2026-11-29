@@ -284,7 +284,7 @@ public class GoalFlowManager : MonoBehaviour
         bool scoringTeamIsHome = scoringTeamIsHomeOverride ?? (shooterToken != null && shooterToken.isHomeTeam);
         CaptureGoalInstructionContext(shooterToken, scoringTeamIsHome, isOwnGoal);
         instructionPhase = GoalInstructionPhase.Celebration;
-        FindFirstObjectByType<RoomLightingController>()?.BeginGoalEffects(scoringTeamIsHome);
+        FindAnyObjectByType<RoomLightingController>()?.BeginGoalEffects(scoringTeamIsHome);
         hexGrid.RemoveHighlightsFromAllHexes();
         string shooterName = shooterToken != null ? shooterToken.name : "Unknown scorer";
         Debug.Log($"GOAL! {shooterName} scores! Starting celebration on goal side {activeGoalSide}.");
@@ -332,7 +332,7 @@ public class GoalFlowManager : MonoBehaviour
         yield return StartCoroutine(MovePlayersToHexes(attackers, attackerResetHexes, false, false, true));
         attackersAreBack = true;
         yield return new WaitUntil(() => defendersAreBack);
-        FindFirstObjectByType<RoomLightingController>()?.EndGoalEffects();
+        FindAnyObjectByType<RoomLightingController>()?.EndGoalEffects();
         yield return StartCoroutine(FinalizePostGoalReset(scoringTeamIsHome));
     }
 
@@ -692,7 +692,7 @@ public class GoalFlowManager : MonoBehaviour
 
     private void CleanUpGoalFlow()
     {
-        FindFirstObjectByType<RoomLightingController>()?.EndGoalEffects();
+        FindAnyObjectByType<RoomLightingController>()?.EndGoalEffects();
         isActivated = false;
         attackersAreBack = false;
         defendersAreBack = false;
@@ -969,7 +969,7 @@ public class GoalFlowManager : MonoBehaviour
         }
         // Wait for all coroutines to finish before moving forward
         if (recordPostGoalResetHexes && !isDefense)
-            FindFirstObjectByType<RoomLightingController>()?.BeginGoalReturn(longestReturnDuration);
+            FindAnyObjectByType<RoomLightingController>()?.BeginGoalReturn(longestReturnDuration);
         foreach (var coroutine in movementCoroutines)
         {
             yield return coroutine;

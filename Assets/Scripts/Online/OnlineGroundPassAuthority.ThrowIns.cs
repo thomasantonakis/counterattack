@@ -8,7 +8,7 @@ namespace CounterAttack.Online
     {
         private ThrowInManager throwInRules;
         private ThrowInManager ThrowInRules=>throwInRules!=null?throwInRules:throwInRules=UnityEngine.Object
-            .FindObjectsByType<ThrowInManager>(FindObjectsSortMode.None).FirstOrDefault(m=>m.ball==match.ball && m.hexGrid==match.hexGrid);
+            .FindObjectsByType<ThrowInManager>().FirstOrDefault(m=>m.ball==match.ball && m.hexGrid==match.hexGrid);
         private void ReadThrowInDecision(OnlineGroundPassState state,List<string> actions)
         {
             var manager=ThrowInRules;var phase=manager.OnlineThrowInStage;

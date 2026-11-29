@@ -19,7 +19,7 @@ public static class OnlineSharedPauseAuthoring
         try
         {
             var scene = EditorSceneManager.OpenScene(OnlineGroundPassSceneAuthoring.ScenePath, OpenSceneMode.Single);
-            var board = UnityEngine.Object.FindFirstObjectByType<OnlineGroundPassBoard>();
+            var board = UnityEngine.Object.FindAnyObjectByType<OnlineGroundPassBoard>();
             if (board.sharedPausePanel == null)
             {
                 var canvas = board.statusText.GetComponentInParent<Canvas>();

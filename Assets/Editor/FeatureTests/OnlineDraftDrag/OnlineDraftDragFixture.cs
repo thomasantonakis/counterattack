@@ -61,7 +61,7 @@ public sealed partial class OnlineDraftSceneFixture
         int destination=branch=="last-card"?Array.FindIndex(own,c=>c==null)+1:branch=="large"?18:branch=="keeper"?12:pool?(branch=="gk-card"?1:2):branch is "roster" or "ready"?3:branch=="same"?1:branch=="kind"?1:12;
         var target=(branch=="foreign"?foreign:slots)[destination-1].GetComponent<OnlineDraftClickTarget>();
         var rect=start.GetComponent<RectTransform>();var original=rect.anchoredPosition;var parent=rect.parent;int sibling=rect.GetSiblingIndex();var group=start.GetComponent<CanvasGroup>();Assert.That(group,Is.Not.Null,"Use the authored drag canvas group");float alpha=group.alpha;bool raycasts=group.blocksRaycasts;
-        int hierarchy=Object.FindObjectsByType<Transform>(FindObjectsInactive.Include,FindObjectsSortMode.None).Length;var randomBefore=UnityEngine.Random.state;int requests=0;OnlineDraftRequest request=null;
+        int hierarchy=Object.FindObjectsByType<Transform>(FindObjectsInactive.Include).Length;var randomBefore=UnityEngine.Random.state;int requests=0;OnlineDraftRequest request=null;
         Action<OnlineDraftRequest> observe=r=>{requests++;request=r;};client.Requested+=observe;
         var canvas=start.GetComponentInParent<Canvas>();var data=new PointerEventData(EventSystem.current){button=PointerEventData.InputButton.Left,pointerDrag=start.gameObject,position=RectTransformUtility.WorldToScreenPoint(canvas.worldCamera,rect.position),dragging=true,pointerPressRaycast=new RaycastResult{gameObject=start.gameObject,module=canvas.GetComponent<GraphicRaycaster>()}};
         bool invalidBegin=branch is "empty" or "roll-blocked";
@@ -130,7 +130,7 @@ public sealed partial class OnlineDraftSceneFixture
             bool emptyOffer = pool && !after.freeSelection && after.cards.ElementAtOrDefault(offerIndex) == null;
             Assert.That(group.alpha,Is.EqualTo(emptyOffer ? 0 : alpha), "A picked offer leaves an empty slot in the same position");
             Assert.That(group.blocksRaycasts,Is.EqualTo(!emptyOffer && raycasts));
-            Assert.That(Object.FindObjectsByType<Transform>(FindObjectsInactive.Include,FindObjectsSortMode.None).Length,Is.EqualTo(hierarchy),"Drag reuses authored objects without runtime placeholders");Assert.That(UnityEngine.Random.state,Is.EqualTo(randomBefore));
+            Assert.That(Object.FindObjectsByType<Transform>(FindObjectsInactive.Include).Length,Is.EqualTo(hierarchy),"Drag reuses authored objects without runtime placeholders");Assert.That(UnityEngine.Random.state,Is.EqualTo(randomBefore));
             Assert.That(border.gameObject.activeSelf, Is.False);
             if(poolRow)Assert.That(view.localPoolDragPreview.gameObject.activeSelf,Is.False);
             Assert.That(app.LastSavedFileName,Is.EqualTo(previousSave));Assert.That(app.HasExplicitSaveContext,Is.EqualTo(explicitSave));
