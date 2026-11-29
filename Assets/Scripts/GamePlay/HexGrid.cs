@@ -1152,6 +1152,20 @@ public class HexGrid : MonoBehaviour
         CalculateGoalDistanceAndDangerousTackleCaches();
     }
 
+    internal IReadOnlyList<HexCell> GetPrecomputedShotPath(HexCell origin, HexCell target)
+    {
+        // Online guests can display authored trajectories without enabling gameplay caches.
+        if (shootingPaths == null || shootingPaths.Count == 0)
+        {
+            var asset = Resources.Load<TextAsset>(ShootingPathsResource);
+            if (asset == null) return null;
+            shootingPaths = DeserializeShootingPaths(asset.text);
+        }
+
+        return shootingPaths.TryGetValue(origin, out var paths) && paths.TryGetValue(target, out var path)
+            ? path : null;
+    }
+
     private void LoadPrecomputedShootingPaths()
     {
         // Runtime only consumes the authored JSON assets. Regeneration is editor-only.

@@ -130,6 +130,9 @@ namespace CounterAttack.Online
         {
             var state = ReadState();
             var next = JsonUtility.ToJson(state);
+            if (state.hexPreviews != null)
+                next += string.Concat(state.hexPreviews.Where(preview => preview.RiskyShotPath)
+                    .Select(preview => $"|{preview.x}:{preview.z}"));
             // The wire serializes the nullable countdown, which JsonUtility omits.
             var coinRollSeconds = state.coin?.rollSeconds;
             var boundary = JsonUtility.ToJson(new Boundary { stage=state.stage, owner=state.owner, gameState=state.gameState,
@@ -428,7 +431,15 @@ namespace CounterAttack.Online
                     state.finalThirdLabelHome = home;
                 }
             }
-            if(state.catalogId==OnlineFullRoomBootstrap.Catalog)state.hexPreviews=OnlineHexPreview.Capture(match.hexGrid,match.ball.CommittedGoalTarget??(state.hasSelectedTarget?match.hexGrid.GetHexCellAt(new Vector3Int(state.selectedX,0,state.selectedZ)):null),HeaderRules?.PublishedHeaderAtGoalTargets);
+            if (state.catalogId == OnlineFullRoomBootstrap.Catalog)
+            {
+                Func<HexCell, bool> shotPathRisk = state.stage == "shot.target" && match.difficulty_level == 1
+                    ? match.shotManager.OnlineShotTargetHasPreviewRisk : null;
+                var target = match.ball.CommittedGoalTarget ?? (state.hasSelectedTarget
+                    ? match.hexGrid.GetHexCellAt(new Vector3Int(state.selectedX, 0, state.selectedZ)) : null);
+                state.hexPreviews = OnlineHexPreview.Capture(match.hexGrid, target,
+                    HeaderRules?.PublishedHeaderAtGoalTargets, shotPathRisk);
+            }
             state.legalActions = actions.OrderBy(a => a, StringComparer.Ordinal).ToArray();
             return state;
         }

@@ -473,6 +473,14 @@ public class HexCell : MonoBehaviour
     }
 
     private string localPassPreviewReason;
+    private string onlineShotPathHover;
+
+    internal void SetOnlineShotPathHover(string reason)
+    {
+        if (onlineShotPathHover == reason) return;
+        onlineShotPathHover = reason;
+        ApplyHexFillColor(currentFillColor);
+    }
 
     internal void SetLocalPassPreview(string reason)
     {
@@ -505,6 +513,10 @@ public class HexCell : MonoBehaviour
         else if (localPassPreviewReason != null && currentHighlightReason != "passTargetCommitted")
         {
             fillColor = PassPreviewFill(localPassPreviewReason);
+        }
+        else if (onlineShotPathHover != null)
+        {
+            fillColor = PassPreviewFill(onlineShotPathHover);
         }
 
         Material runtimeMaterial = Application.isPlaying ? hexRenderer.material : hexRenderer.sharedMaterial;

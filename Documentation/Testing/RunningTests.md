@@ -695,7 +695,7 @@ Online Room pitch previews: PlayMode `OnlinePublishedHighlightsPlayModeTests` (f
 
 Authored online instructions: `Assets/Editor/FeatureTests/OnlineInstructions/` / `OnlineInstructionsEditorTests` (13 EditMode) and `Assets/Tests/PlayMode/Features/OnlineInstructions/` / `OnlineInstructionsPlayModeTests` (ten PlayMode), category `OnlineInstructions`. The authored monitor stays disabled; tests cover exact host/guest text, bounded optional observations, kickoff ownership, live pass continuation and hold recovery. Room catalog v19, wire v7.
 
-Authority action previews: `Assets/Editor/FeatureTests/OnlineActionPreviews/` / `OnlineActionPreviewsEditorTests` (22 EditMode) and `Assets/Tests/PlayMode/Features/OnlineActionPreviews/` / `OnlineActionPreviewsPlayModeTests` (16 PlayMode), category `OnlineActionPreviews`. Source pass/shot colors, assistance visibility, goal markers, streamed motion/hold lifecycle and maximum full-roster/pitch payload are covered. Room v20/wire v7. Exact runs and broader user-only checks are in the feature Verification.md.
+Authority action previews use `Assets/Editor/FeatureTests/OnlineActionPreviews/` / `OnlineActionPreviewsEditorTests` (22 EditMode) and `Assets/Tests/PlayMode/Features/OnlineActionPreviews/` / `OnlineActionPreviewsPlayModeTests` (22 PlayMode), category `OnlineActionPreviews`. Use the test-name filter `OnlineActionPreviewsPlayModeTests.SharedNovice` for the six shared Novice shot, snapshot and direct free-kick preview cases. The feature Verification.md records exact runs and broader affected fixtures.
 
 
 Online off-target camera misses now publish their real ball motion through the

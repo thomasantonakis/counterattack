@@ -234,9 +234,15 @@ namespace CounterAttack.Online
                 || action.StartsWith("header.goal:", System.StringComparison.Ordinal)
                 || action.StartsWith("movement.target:", System.StringComparison.Ordinal)
                 || action.StartsWith("duel.target:", System.StringComparison.Ordinal))) return action;
-            return state?.legalActions?.Contains("shot.confirm") == true
+            var declaration = state?.stage switch
+            {
+                "shot.confirm" => OnlineGroundPassAuthority.ShotConfirmAction,
+                "set-piece.execution" => "set-piece.shot",
+                _ => null
+            };
+            return declaration != null && state.legalActions?.Contains(declaration) == true
                 && state.hexPreviews?.Any(preview => preview.x == hex.coordinates.x && preview.z == hex.coordinates.z
-                    && preview.reason == "CanShootFrom") == true ? "shot.confirm" : null;
+                    && preview.reason == "CanShootFrom") == true ? declaration : null;
         }
 
         internal void CapturePointerHover(OnlineRoomPointer pointer)
@@ -271,10 +277,13 @@ namespace CounterAttack.Online
             if (roomPresentation == null)
                 roomPresentation = FindAnyObjectByType<GameInputManager>(FindObjectsInactive.Include);
             if (roomPresentation != null) roomPresentation.PresentOnlinePeerHover(token);
-            if (remoteGoalHover == goal) return;
-            if (remoteGoalHover != null) remoteGoalHover.SetRemoteGoalHover(false);
-            remoteGoalHover = goal;
-            if (remoteGoalHover != null) remoteGoalHover.SetRemoteGoalHover(true);
+            if (remoteGoalHover != goal)
+            {
+                if (remoteGoalHover != null) remoteGoalHover.SetRemoteGoalHover(false);
+                remoteGoalHover = goal;
+                if (remoteGoalHover != null) remoteGoalHover.SetRemoteGoalHover(true);
+            }
+            RefreshShotHoverPath();
         }
 
         private bool CanRollCoinFromBoard(KeyCode key) => key == KeyCode.R

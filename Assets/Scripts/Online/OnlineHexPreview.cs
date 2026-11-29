@@ -14,6 +14,9 @@ namespace CounterAttack.Online
         [JsonProperty("d")] public float darkness;
         [JsonProperty("y")] public float height;
         [JsonProperty("g")] public bool committedGoal;
+        // A JSON-only display hint keeps it outside the Unity recovery digest.
+        [JsonProperty("risk", DefaultValueHandling = DefaultValueHandling.Ignore)]
+        public bool RiskyShotPath { get; set; }
         private static readonly HashSet<string> Reasons=new(StringComparer.Ordinal){"passTarget","passTargetCommitted","ballPath","dangerousPass","impossiblePass",
             "ShotSaveHex","highPass","longPass","longPassDifficult","PaceAvailable","PaceRisk","DangerousTackle","MovementGoal","HeaderTargetFree","HeaderTargetRisk",
             "DefenderZOI","reposition","nutmeggableDef","CanShootFrom"};
@@ -23,11 +26,13 @@ namespace CounterAttack.Online
             if(values==null)return true;if(values.Length>Limit)return false;var seen=new HashSet<Vector2Int>();
             foreach(var p in values)
                 if(p==null || p.x< -25 || p.x>24 || p.z< -19 || p.z>18 || !Shareable(p.reason)
+                    || p.RiskyShotPath && p.reason != "CanShootFrom"
                     || float.IsNaN(p.darkness) || float.IsInfinity(p.darkness) || p.darkness<0 || p.darkness>10
                     || float.IsNaN(p.height) || float.IsInfinity(p.height) || p.height< -1 || p.height>1 || !seen.Add(new Vector2Int(p.x,p.z)))return false;
             return true;
         }
-        public static OnlineHexPreview[] Capture(HexGrid grid, HexCell selected, IEnumerable<HexCell> headerAtGoalTargets = null)
+        public static OnlineHexPreview[] Capture(HexGrid grid, HexCell selected, IEnumerable<HexCell> headerAtGoalTargets = null,
+            Func<HexCell, bool> shotPathRisk = null)
         {
             var result = (grid.highlightedHexes ?? new List<HexCell>()).Append(selected)
                 .Concat(headerAtGoalTargets ?? Enumerable.Empty<HexCell>())
@@ -45,7 +50,8 @@ namespace CounterAttack.Online
                         reason = reason,
                         darkness = darkness,
                         height = hex.transform.position.y,
-                        committedGoal = hex.IsCommittedGoalTarget
+                        committedGoal = hex.IsCommittedGoalTarget,
+                        RiskyShotPath = reason == "CanShootFrom" && shotPathRisk?.Invoke(hex) == true
                     };
                 })
                 .Where(preview => preview != null).ToArray();

@@ -64,3 +64,20 @@ Zero C# errors, nine normal/two proof warnings and the known nonfatal EOS
 missing-vswhere post-build diagnostic (one reported post-build error/profile).
 
 Final affected evidence: 20261117T071134665Z (four published hints), 20261117T071238307Z (four clock cases), 20261117T071323623Z (15 payload cases). Packaged checks passed at 20261117T072436843Z-Room-local, 20261117T072458877Z-Gameplay-local and 20261117T072513600Z-Room-login (liveness registration true). The 13 report-tool unit tests passed. Local proof roles are not fresh-guest or paired transport evidence.
+
+## Shared Novice shot previews
+
+- [x] Show the declared shot path before commitment for standard shots, snapshots and direct free kicks.
+- [x] Match the authority's blue or magenta path color after the attacker enters target selection.
+- [x] Verify both pitch directions, the authority and guest views, pointer withdrawal, and state wire round-tripping.
+
+Unity compiled with zero C# errors. The six focused PlayMode cases under
+`OnlineActionPreviewsPlayModeTests.SharedNovice` passed with zero failures or skips.
+Native results and per-case progress are under
+`TestResults/GameplayRegression/Runs/20261129T130029343Z/`. Verification used
+separate authority and guest scenes in the running Windows Editor.
+
+For broader verification, `Assets/Tests/PlayMode/Features/OnlineRaisedGoalTargets/`
+fixture `OnlineRaisedGoalTargetsPlayModeTests` exercises shared hover and raised
+marker cleanup. `Assets/Editor/FeatureTests/OnlineActionPreviews/` fixture
+`OnlineActionPreviewsEditorTests` covers preview validation and wire capacity.
