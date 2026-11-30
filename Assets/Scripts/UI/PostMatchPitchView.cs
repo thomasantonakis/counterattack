@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 public sealed class PostMatchPitchView : MonoBehaviour
 {
@@ -12,23 +13,29 @@ public sealed class PostMatchPitchView : MonoBehaviour
     [SerializeField] private PostMatchDropdown periodDropdown;
     [SerializeField] private PostMatchDropdown possessionDropdown;
     [SerializeField] private PostMatchDropdown heatmapDropdown;
+    [SerializeField] private Toggle subsToggle;
     private IReadOnlyList<PostMatchPitchData.Half> periodChoices;
     private MatchManager.GameData data;
+    private IReadOnlyList<RoomTokenSnapshot> roster;
     private PostMatchLeaderboard.Team team;
     private PostMatchPitchData.Half half;
     private PostMatchPitchData.Possession possession;
     private PostMatchPitchData.Player pinned;
     private PostMatchPitchData.Player hovered;
-    private bool movement;
+    private bool movement, includeSubs;
 
     public void Configure(PostMatchPitchGraphic graphic, PostMatchPitchMarker[] playerMarkers, TMP_Text help, TMP_Text detail,
         PostMatchDropdown periods, PostMatchDropdown possessions, PostMatchDropdown heatmaps)
     { pitch = graphic; markers = playerMarkers; status = help; playerDetail = detail; periodDropdown = periods; possessionDropdown = possessions; heatmapDropdown = heatmaps; }
 
-    public void Show(MatchManager.GameData match, PostMatchLeaderboard.Team selectedTeam, bool reset = false)
+    public void ConfigureSubs(Toggle toggle) => subsToggle = toggle;
+
+    public void Show(MatchManager.GameData match, PostMatchLeaderboard.Team selectedTeam,
+        IReadOnlyList<RoomTokenSnapshot> reportRoster, bool reset = false)
     {
-        data = match; team = selectedTeam;
-        if (reset) { half = PostMatchPitchData.Half.All; possession = PostMatchPitchData.Possession.All; movement = false; }
+        data = match; team = selectedTeam; roster = reportRoster;
+        if (reset) { half = PostMatchPitchData.Half.All; possession = PostMatchPitchData.Possession.All; movement = includeSubs = false; }
+        if (subsToggle != null) subsToggle.SetIsOnWithoutNotify(includeSubs);
         pinned = hovered = null;
         periodChoices = PostMatchPitchData.AvailablePeriods(data);
         if (!periodChoices.Contains(half)) half = PostMatchPitchData.Half.All;
@@ -52,12 +59,14 @@ public sealed class PostMatchPitchView : MonoBehaviour
         if (periodDropdown != null) periodDropdown.onValueChanged.AddListener(PeriodChanged);
         if (possessionDropdown != null) possessionDropdown.onValueChanged.AddListener(PossessionChanged);
         if (heatmapDropdown != null) heatmapDropdown.onValueChanged.AddListener(HeatmapChanged);
+        if (subsToggle != null) subsToggle.onValueChanged.AddListener(SubsChanged);
     }
     private void Unbind()
     {
         if (periodDropdown != null) periodDropdown.onValueChanged.RemoveListener(PeriodChanged);
         if (possessionDropdown != null) possessionDropdown.onValueChanged.RemoveListener(PossessionChanged);
         if (heatmapDropdown != null) heatmapDropdown.onValueChanged.RemoveListener(HeatmapChanged);
+        if (subsToggle != null) subsToggle.onValueChanged.RemoveListener(SubsChanged);
     }
     private void PeriodChanged(int index)
     {
@@ -66,11 +75,12 @@ public sealed class PostMatchPitchView : MonoBehaviour
     }
     private void PossessionChanged(int index) { possession = (PostMatchPitchData.Possession)index; pinned = hovered = null; Refresh(); }
     private void HeatmapChanged(int index) { movement = index == 1; RefreshHeatmap(); }
+    private void SubsChanged(bool included) { includeSubs = included; pinned = hovered = null; Refresh(); }
 
     private void Refresh()
     {
         if (markers == null || pitch == null) return;
-        var players = PostMatchPitchData.Build(data, team, half, possession);
+        var players = PostMatchPitchData.Build(data, team, half, possession, includeSubs, roster);
         var settings = data?.gameSettings;
         var homePalette = TokenKitCatalog.ResolveInstructionPalette(settings?.homeKit,
             new Color(.12f, .45f, .65f), Color.white);

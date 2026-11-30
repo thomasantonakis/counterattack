@@ -28,9 +28,44 @@ public static class PostMatchRatingData
     }
     private static double Count(int value) => Math.Max(0d, value);
     public static IReadOnlyList<Row> Build(MatchManager.Stats stats)
+        => BuildRows(stats, _ => true);
+
+    public static IReadOnlyList<Row> BuildForMatch(MatchManager.GameData match, IReadOnlyList<RoomTokenSnapshot> roster)
+    {
+        var known = new HashSet<string>(StringComparer.Ordinal);
+        var appeared = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var token in roster ?? match?.runtimeSnapshot?.tokens ?? (IReadOnlyList<RoomTokenSnapshot>)Array.Empty<RoomTokenSnapshot>())
+        {
+            if (string.IsNullOrEmpty(token?.tokenKey)) continue;
+            known.Add(token.tokenKey);
+            if (token.isPlaying || token.wasSubbedOn || token.wasSubbedOff || token.isSentOff)
+                appeared.Add(token.tokenKey);
+        }
+        foreach (var entry in match?.events ?? Enumerable.Empty<GameplayEvent>())
+        foreach (var token in entry?.snapshot?.tokens ?? Enumerable.Empty<GameplayTokenStateSummary>())
+        {
+            if (string.IsNullOrEmpty(token?.tokenKey)) continue;
+            known.Add(token.tokenKey);
+            if ((token.status ?? "").Split(',').Any(flag => flag is "playing" or "subbed_on" or "subbed_off" or "sent_off"))
+                appeared.Add(token.tokenKey);
+        }
+        return BuildRows(match?.stats, entry => appeared.Contains(entry.playerKey)
+            || !known.Contains(entry.playerKey) && HasRecordedActivity(entry.stats));
+    }
+
+    private static bool HasRecordedActivity(MatchManager.PlayerStats s) =>
+        s.goals > 0 || s.shotsAttempted > 0 || s.shotsOnTarget > 0 || s.shotsBlocked > 0 || s.shotsOffTarget > 0
+        || s.shotBlocksAttempted > 0 || s.shotBlocksMade > 0 || s.passesAttempted > 0 || s.passesCompleted > 0
+        || s.aerialPassesAttempted > 0 || s.aerialPassesTargeted > 0 || s.aerialPassesCompleted > 0 || s.pacesRan > 0
+        || s.assists > 0 || s.possessionWon > 0 || s.possessionLost > 0 || s.groundDuelsInvolved > 0 || s.groundDuelsWon > 0
+        || s.dribblesMade > 0 || s.tacklesMade > 0 || s.interceptionsAttempted > 0 || s.interceptionsMade > 0
+        || s.aerialChallengesInvolved > 0 || s.aerialChallengesWon > 0 || s.attemptsFaced > 0 || s.attemptsSaved > 0
+        || s.yellowCards > 0 || s.redCards > 0 || s.injuries > 0 || s.xRecoveries > 0 || s.xDribbles > 0 || s.xTackles > 0 || s.xGoals > 0;
+
+    private static IReadOnlyList<Row> BuildRows(MatchManager.Stats stats, Func<MatchManager.PlayerStatsEntry, bool> include)
     {
         if (stats?.playerStats == null) return Array.Empty<Row>();
-        return stats.playerStats.Where(e => e?.stats != null).Select(Project)
+        return stats.playerStats.Where(e => e?.stats != null && include(e)).Select(Project)
             .OrderByDescending(r => r.Rating.HasValue).ThenByDescending(r => r.Rating ?? 0)
             .ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ThenBy(r => r.Side, StringComparer.Ordinal)
             .ThenBy(r => r.Jersey).ThenBy(r => r.Key, StringComparer.Ordinal).ToArray();

@@ -44,6 +44,7 @@ public sealed class PostMatchReportController : MonoBehaviour
 
     private readonly List<(UnityEngine.UI.Button button, UnityAction action)> listeners = new();
     private MatchManager.GameData matchData;
+    private IReadOnlyList<RoomTokenSnapshot> reportRoster;
     private PostMatchLeaderboard.Metric metric;
     private PostMatchLeaderboard.Team team;
     private int page;
@@ -77,12 +78,13 @@ public sealed class PostMatchReportController : MonoBehaviour
         if (isActiveAndEnabled) Bind();
     }
 
-    public void ShowReport(MatchManager.GameData data, bool available)
+    public void ShowReport(MatchManager.GameData data, bool available, IReadOnlyList<RoomTokenSnapshot> roster = null)
     {
         // Explicit initialization also supports inspecting the authored report in Edit Mode.
         // Rebinding owns only our listeners and is safe after a runtime OnEnable callback.
         Bind();
         matchData = data;
+        reportRoster = roster;
         reportAvailable = available;
         SetHistoryAvailable(true);
         metric = PostMatchLeaderboard.Metric.Distance;
@@ -94,9 +96,9 @@ public sealed class PostMatchReportController : MonoBehaviour
         RefreshTeamColumns();
         ShowStats();
         RefreshPlayers();
-        if (pitchPage != null) pitchPage.Show(data, team, reset: true);
+        if (pitchPage != null) pitchPage.Show(data, team, reportRoster, reset: true);
         if (luckPage != null) luckPage.Show(data);
-        if (ratingsPage != null) ratingsPage.Show(data);
+        if (ratingsPage != null) ratingsPage.Show(data, reportRoster);
     }
 
     internal void SetHistoryAvailable(bool available)
@@ -122,7 +124,7 @@ public sealed class PostMatchReportController : MonoBehaviour
         }
         matchData.runtimeSnapshot = new RoomRuntimeSnapshot { clock = new RoomClockSnapshot { currentHalf = half } };
         SetHistoryAvailable(true);
-        if (pitchPage != null) pitchPage.Show(matchData, team);
+        if (pitchPage != null) pitchPage.Show(matchData, team, reportRoster);
         if (luckPage != null) luckPage.Show(matchData);
     }
 
@@ -205,7 +207,7 @@ public sealed class PostMatchReportController : MonoBehaviour
     public void SelectTeam(PostMatchLeaderboard.Team selected)
     {
         team = selected; page = 0; RefreshTeamColumns(); RefreshPlayers();
-        if (pitchPage != null) pitchPage.Show(matchData, team);
+        if (pitchPage != null) pitchPage.Show(matchData, team, reportRoster);
     }
 
     private void SetTeamLabel(int index, string name, string fallback)

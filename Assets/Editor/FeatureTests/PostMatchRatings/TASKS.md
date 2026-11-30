@@ -44,3 +44,7 @@ remain for discussion/calibration; this is not a validated football rating.
   synchronously before reopening; incidental font changes removed.
 - Unexecuted: complete played-match/shootout flows, hardware-pointer acceptance,
   whole suites and calibration against manager judgment. Weights remain a prototype.
+# Player appearance verification
+
+- [x] Ratings excludes unused bench entries and retains participants with zero rating contributions.
+- [x] `PostMatchRatingEditorTests` passed all 10 cases in `TestResults/GameplayRegression/Runs/20261130T164651190Z/`.
