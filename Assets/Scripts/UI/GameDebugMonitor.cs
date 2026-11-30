@@ -947,6 +947,7 @@ public partial class GameDebugMonitor : MonoBehaviour
             || lowerInstruction.Contains("click an attacker")
             || lowerInstruction.Contains("click on a defender")
             || lowerInstruction.Contains("click a defender")
+            || lowerInstruction.Contains("click on an attacking player")
             || lowerInstruction.Contains("click on a player")
             || lowerInstruction.Contains("click a player");
         bool expectsHexClick = lowerInstruction.Contains("click on a hex")

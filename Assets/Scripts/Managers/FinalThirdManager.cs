@@ -1352,9 +1352,9 @@ public partial class FinalThirdManager : MonoBehaviour
             }
         }
         AppendOobGoalKickInstructionDetails(sb);
-        if (isWaitingForTokenSelection) sb.Append($"Click on a Token from {GetTeamNameByCurrentTeamMoving()}, to select for movement, ");
+        if (isWaitingForTokenSelection) sb.Append($"Click on a Player from {GetTeamNameByCurrentTeamMoving()}, to select for movement, ");
         if (isWaitingForTargetHex && selectedToken != null) sb.Append($" or Click on a Hex to move {selectedToken.name} there, ");
-        if (isMovingToken) sb.Append("moving selected F3 token, ");
+        if (isMovingToken) sb.Append("moving selected F3 player, ");
         if (isActivated && !isWaitingForWhatToDo && !isMovingToken && CanForfeitCurrentF3Move(logWarnings: false)) sb.Append($"Press [Enter] to Forfeit {GetTeamNameByCurrentTeamMoving()}'s current F3 Move, ");
         if (isWaitingForSetPieceGoalKickChoice) sb.Append($"Press [P] to take a Goal Kick Standard Pass, or [K] to take a Goalkeeper Kick, ");
         else if (isWaitingForWhatToDo) sb.Append($"Press [D] to Drop the ball and commit to Movement Phase, or [K] to take a Goal Kick, ");

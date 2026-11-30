@@ -2013,11 +2013,11 @@ public partial class FreeKickManager : MonoBehaviour
         {
             if (isCornerKick && GetPotentialKickersAroundBall().Count == 0)
             {
-                sb.Append("Click on an Attacker Token to Move to the Set Piece Spot as potential Kicker. ");
+                sb.Append("Click on an Attacking Player to Move to the Set Piece Spot as potential Kicker. ");
             }
             else
             {
-                sb.Append("Click on an Attacker Token to Move to the Set Piece Spot as potential Kicker, or Press [X] to forfeit option. ");
+                sb.Append("Click on an Attacking Player to Move to the Set Piece Spot as potential Kicker, or Press [X] to forfeit option. ");
             }
         }
         if (isWaitingForSetupPhase)
@@ -2060,11 +2060,11 @@ public partial class FreeKickManager : MonoBehaviour
                 case MatchManager.GameState.FreeKickAtt3:
                     if (selectedToken != null)
                     {
-                        sb.Append($"Click another Attacking Token to move, or Click on a Hex to move {selectedToken.name} to, or Press [X] to skip this sequence part. ");
+                        sb.Append($"Click another Attacking Player to move, or Click on a Hex to move {selectedToken.name} to, or Press [X] to skip this sequence part. ");
                     }
                     else
                     {
-                        sb.Append("Click on an Attacking Token to move or Press [X] to skip this sequence part. ");
+                        sb.Append("Click on an Attacking Player to move or Press [X] to skip this sequence part. ");
                     }
                     break;
                 case MatchManager.GameState.FreeKickDef1:
@@ -2072,17 +2072,17 @@ public partial class FreeKickManager : MonoBehaviour
                 case MatchManager.GameState.FreeKickDef3:
                     if (selectedToken != null)
                     {
-                        sb.Append(FormatSetupSkipInstruction($"Click another Defending Token to move, or Click on a Hex to move {selectedToken.name} to, or Press [X] to skip this sequence part. "));
+                        sb.Append(FormatSetupSkipInstruction($"Click another Defending Player to move, or Click on a Hex to move {selectedToken.name} to, or Press [X] to skip this sequence part. "));
                     }
                     else
                     {
-                        sb.Append(FormatSetupSkipInstruction("Click on a Defending Token to move or Press [X] to skip this sequence part. "));
+                        sb.Append(FormatSetupSkipInstruction("Click on a Defending Player to move or Press [X] to skip this sequence part. "));
                     }
                     break;
                 case MatchManager.GameState.FreeKickAttMovement3:
                     if (isCornerKick)
                     {
-                        sb.Append("Click an Attacking Token to move up to 3 Hexes for FREE, or Press [X] to skip. ");
+                        sb.Append("Click an Attacking Player to move up to 3 Hexes for FREE, or Press [X] to skip. ");
                     }
                     else if (selectedToken != null)
                     {
@@ -2090,13 +2090,13 @@ public partial class FreeKickManager : MonoBehaviour
                     }
                     else
                     {
-                        sb.Append("Click an Attacking Token to move up to 3 hexes, or Press [X] to skip this movement, ");
+                        sb.Append("Click an Attacking Player to move up to 3 hexes, or Press [X] to skip this movement, ");
                     }
                     break;
                 case MatchManager.GameState.FreeKickDefMovement3:
                     if (isCornerKick)
                     {
-                        sb.Append(FormatSetupSkipInstruction("Click a Defending Token to move up to 3 Hexes for FREE, or Press [X] to skip. "));
+                        sb.Append(FormatSetupSkipInstruction("Click a Defending Player to move up to 3 Hexes for FREE, or Press [X] to skip. "));
                     }
                     else if (selectedToken != null)
                     {
@@ -2104,7 +2104,7 @@ public partial class FreeKickManager : MonoBehaviour
                     }
                     else
                     {
-                        sb.Append(FormatSetupSkipInstruction("Click a Defending Token to move up to 3 hexes, or Press [X] to skip this movement, "));
+                        sb.Append(FormatSetupSkipInstruction("Click a Defending Player to move up to 3 hexes, or Press [X] to skip this movement, "));
                     }
                     break;
             }

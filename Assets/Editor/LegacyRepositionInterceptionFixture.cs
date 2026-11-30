@@ -49,7 +49,7 @@ public sealed partial class GoalkeeperBoxEntryFixture
         Assert.That(movement.isWaitingForTackleRoll, Is.True);
         string instructions = movement.GetInstructions();
         Assert.That(instructions, Does.Contain("Press [R] to roll with McNulty for the tackle"));
-        foreach (string stale in new[] { "Click on a Defender", "Click on a Free Hex", "Click on a Token" })
+        foreach (string stale in new[] { "Click on a Defender", "Click on a Free Hex", "Click on a Player" })
             Assert.That(instructions, Does.Not.Contain(stale));
         yield return WinLegacyAttackerDuel();
         input.TryExecuteSyntheticHexClick(Hex(4, 6), "Legacy migration", out _);

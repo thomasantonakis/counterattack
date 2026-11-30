@@ -720,11 +720,11 @@ public partial class KickoffManager : MonoBehaviour
         {
             KickoffFlowPhase.PostGoalSetup => selectedToken != null
                 ? $"Post-goal setup: click an empty hex in {selectedToken.name}'s own half, or click a teammate to swap positions. The center spot stays empty until taker selection. Defenders cannot stand in the center circle. Press [Enter] twice when both teams are ready ({setupConfirmCount}/2)."
-                : $"Post-goal setup: click any token to reposition it in its own half, including the halfway line, except the center spot. The kicker will be selected later. Defenders cannot stand in the center circle. Press [Enter] twice when both teams are ready ({setupConfirmCount}/2).",
-            KickoffFlowPhase.TakerSelection => "Kick-off taker selection: click an attacking token to move it to (0,0) and start the committed kick-off ground pass.",
+                : $"Post-goal setup: click any player to reposition them in their own half, including the halfway line, except the center spot. The kicker will be selected later. Defenders cannot stand in the center circle. Press [Enter] twice when both teams are ready ({setupConfirmCount}/2).",
+            KickoffFlowPhase.TakerSelection => "Kick-off taker selection: click an attacking player to move them to (0,0) and start the committed kick-off ground pass.",
             KickoffFlowPhase.InitialSetup => selectedToken != null
                 ? $"Pre-kickoff setup: click an empty hex in {selectedToken.name}'s own half, or click a teammate to swap positions. Defenders cannot stand in the center circle. Press [Enter] twice to continue ({setupConfirmCount}/2)."
-                : $"Pre-kickoff setup: click tokens to reposition them. Press [Enter] twice to continue ({setupConfirmCount}/2).",
+                : $"Pre-kickoff setup: click players to reposition them. Press [Enter] twice to continue ({setupConfirmCount}/2).",
             _ => string.Empty,
         };
     }

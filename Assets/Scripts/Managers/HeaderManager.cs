@@ -1103,7 +1103,7 @@ public partial class HeaderManager : MonoBehaviour
             ? "attempt the ball control"
             : "take the free Header";
 
-        return $"Click on a Token among: ({FormatTokenCandidateList(GetChallengeWinnerCandidates())}) to {actionLabel}, ";
+        return $"Click on a Player among: ({FormatTokenCandidateList(GetChallengeWinnerCandidates())}) to {actionLabel}, ";
     }
 
     private string BuildHeaderRollInstruction()
@@ -2922,7 +2922,7 @@ public partial class HeaderManager : MonoBehaviour
         {
             sb.Append($"Please 1-2 attackers among {string.Join(", ", attEligibleToHead.Select(t => t.name))} to jump for the header, ");
             if (attEligibleToHead.Count <= 2) sb.Append($"Press [A] to select all available and confirm, ");
-            if (attackerWillJump.Count == 0) sb.Append($"Attack must choose a Token to jump, ");
+            if (attackerWillJump.Count == 0) sb.Append($"Attack must choose a Player to jump, ");
             else sb.Append($"Press [Enter] to confirm current selection: {string.Join(", ", attackerWillJump.Select(t => t.name))}, ");
         }
         if (isWaitingForDefenderSelection)

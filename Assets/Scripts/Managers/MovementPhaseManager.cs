@@ -4448,7 +4448,7 @@ public partial class MovementPhaseManager : MonoBehaviour
         if (isAwaitingTokenSelection) sb.Append(GetTokenSelectionInstructions());
         if (isAwaitingHexDestination)
         {
-            string movingTokenName = selectedToken != null ? selectedToken.playerName : "the selected token";
+            string movingTokenName = selectedToken != null ? selectedToken.playerName : "the selected player";
             if (isWaitingForNutmegDecisionWithoutMoving)
             {
                 sb.Append($"Click on a Nutmeggable Defender to nutmeg immediately, press [N] to choose a nutmeg, or click on a Free Hex to move {movingTokenName} there, ");
@@ -4464,7 +4464,7 @@ public partial class MovementPhaseManager : MonoBehaviour
         }
         if (isAwaitingHexDestination && isBallPickable && CanSelectedTokenCollectCurrentBall())
         {
-            string movingTokenName = selectedToken != null ? selectedToken.playerName : "the selected token";
+            string movingTokenName = selectedToken != null ? selectedToken.playerName : "the selected player";
             if (MatchManager.Instance != null
                 && MatchManager.Instance.offsideManager != null
                 && MatchManager.Instance.offsideManager.ShouldWarnForToken(selectedToken))
@@ -4476,7 +4476,7 @@ public partial class MovementPhaseManager : MonoBehaviour
         }
         if (isAwaitingHexDestination && selectedToken != null && ballHex != null && !CanSelectedTokenCollectCurrentBall())
         {
-            sb.Append($"{selectedToken?.playerName ?? "Selected token"} cannot collect this hanging pass, ");
+            sb.Append($"{selectedToken?.playerName ?? "Selected player"} cannot collect this hanging pass, ");
         }
         if (isWaitingForNutmegDecision && !isWaitingForGKWallDiveDecision) sb.Append("Press [N] to nutmeg, or [X] to allow interceptions, ");
         if (lookingForNutmegVictim) sb.Append("Click on one of the Nutmeggable Defenders to choose which one to nutmeg, ");
@@ -4498,7 +4498,7 @@ public partial class MovementPhaseManager : MonoBehaviour
                     ? "Press [X] to end your move, "
                     : "Press [S] to take a Snapshot, or [X] to end your move, ");
             }
-            string selectedTokenName = selectedToken != null ? selectedToken.playerName : "the selected token";
+            string selectedTokenName = selectedToken != null ? selectedToken.playerName : "the selected player";
             if (isDribblerRunning && !isWaitingForGKWallDiveDecision && !isWaitingForReposition &&!isWaitingForInterceptionDiceRoll && !isWaitingForSnapshotDecision && !isWaitingForNutmegDecision && !isWaitingForTackleRoll) sb.Append($"Press [X] to forfeit {selectedTokenName}'s remaining pace ({remainingDribblerPace}), ");
             if (isWaitingForTackleDecision) sb.Append(BuildTackleDecisionInstruction(selectedTokenName, false));
             if (isWaitingForTackleDecisionWithoutMoving) sb.Append(BuildTackleDecisionInstruction(selectedTokenName, true));
@@ -5503,7 +5503,7 @@ public partial class MovementPhaseManager : MonoBehaviour
             sectionName = "2f2";
         }
 
-        return $"Click on a Token to Select them for Movement! Press [X] to forfeit {movesRemaining} remaining moves of {sectionName} part of phase, ";
+        return $"Click on a Player to Select them for Movement! Press [X] to forfeit {movesRemaining} remaining moves of {sectionName} part of phase, ";
     }
     public bool IsDribblerinOpponentPenaltyBox(PlayerToken token)
     {
