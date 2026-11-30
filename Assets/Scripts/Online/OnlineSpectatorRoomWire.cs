@@ -20,7 +20,8 @@ namespace CounterAttack.Online
             TryEncode(state, settings, state?.matchId, sequence, out payload);
 
         internal static bool TryEncode(OnlineGroundPassState state, MatchManager.GameSettings settings,
-            string spectatorMatchId, long sequence, out byte[] payload, Vector3Int? hoveredGoal = null)
+            string spectatorMatchId, long sequence, out byte[] payload, Vector3Int? hoveredGoal = null,
+            OnlineRoomPointer homePointer = null, OnlineRoomPointer awayPointer = null)
         {
             payload = null;
             if (state?.catalogId != OnlineFullRoomBootstrap.Catalog || !OnlineProtocolIds.IsValid(spectatorMatchId)
@@ -37,6 +38,8 @@ namespace CounterAttack.Online
                 matchId = spectatorMatchId,
                 sequence,
                 stage = "room",
+                homePointer = homePointer?.PublicGeometry(),
+                awayPointer = awayPointer?.PublicGeometry(),
                 home = new { name = settings.homeTeamName, stats = state.homeStats, scorers = Goals(state.homeScorers) },
                 away = new { name = settings.awayTeamName, stats = state.awayStats, scorers = Goals(state.awayScorers) },
                 settings = new

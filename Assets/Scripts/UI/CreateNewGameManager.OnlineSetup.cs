@@ -8,6 +8,8 @@ public partial class CreateNewGameManager
         =>onlineSetupConfirmation=submit??throw new ArgumentNullException(nameof(submit));
     public void UnbindOnlineSetupConfirmation()=>onlineSetupConfirmation=null;
     public GameSettings CaptureOnlineSetupDraft()=>CaptureSettingsFromUi(GetHomeTeamNameForSettings(),GetAwayTeamNameForSettings(),false);
+    internal (string home, string away) CaptureOnlinePointerKits() =>
+        (GetSelectedKitPresetId(homeKitDropdown), GetSelectedKitPresetId(awayKitDropdown));
     public void ApplyOnlineSetupSettings(GameSettings settings, bool? ownsHome = null)
     {
         var localName = ownsHome == true ? homeTeamInputField : ownsHome == false ? awayTeamInputField : null;

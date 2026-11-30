@@ -142,7 +142,7 @@ namespace CounterAttack.Online
         public void Display(OnlineGroundPassState state, string role)
         {
             ResetPresentationMotion(state.connectionHeld || state.isSharedPaused);
-            pointers?.SetHold(state.connectionHeld || state.isSharedPaused);
+            pointers?.SetHold(state.connectionHeld, state.isSharedPaused);
             if (liveFullRoom && boardCamera != null && boardCamera.TryGetComponent<CameraController>(out var camera))
                 camera.SetOnlinePresentationHold(state.connectionHeld || state.isSharedPaused);
             if(liveFullRoom)instructionMonitor?.DisplayOnlineInstruction(state.instruction,state.connectionHeld || state.isSharedPaused || state.stage=="blocked");

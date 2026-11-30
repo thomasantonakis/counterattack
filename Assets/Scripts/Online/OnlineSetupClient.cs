@@ -34,6 +34,9 @@ namespace CounterAttack.Online
         {OnlineProtocolIds.Require(matchId,nameof(matchId));if(!Enum.IsDefined(typeof(OnlineTeam),team))throw new ArgumentOutOfRangeException(nameof(team));this.matchId=matchId;Team=team;}
         public OnlineSetupState Capture()=>state==null?null:JsonConvert.DeserializeObject<OnlineSetupState>(JsonConvert.SerializeObject(state));
         public GameSettings ViewSettings()=>state==null?null:draft==null?OnlineSetupRules.Copy(state.settings):OnlineSetupRules.MergeOwnedSelection(state.settings,draft,Team,IsHost);
+        internal (string home, string away) PointerKits =>
+            (Team == OnlineTeam.Home && draft != null ? draft.homeKit : state?.settings.homeKit,
+             Team == OnlineTeam.Away && draft != null ? draft.awayKit : state?.settings.awayKit);
         private bool CanApply(OnlineSetupState snapshot)
         {
             if(snapshot==null || snapshot.matchId!=matchId || snapshot.revision<0 || snapshot.configurationRevision<0

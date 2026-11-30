@@ -7,7 +7,7 @@ namespace CounterAttack.Online
     public static class OnlineSpectatorPregameWire
     {
         public static bool TryEncode(string matchId, long sequence, GameSettings initial, OnlineSetupState setup,
-            OnlineDraftState draft, out byte[] payload)
+            OnlineDraftState draft, out byte[] payload, OnlineRoomPointer homePointer = null, OnlineRoomPointer awayPointer = null)
         {
             payload = null;
             if (!OnlineProtocolIds.IsValid(matchId) || sequence < 1)
@@ -22,6 +22,8 @@ namespace CounterAttack.Online
                 matchId,
                 sequence,
                 stage = draft != null ? "draft" : setup != null ? "setup" : "lobby",
+                homePointer = homePointer?.PublicGeometry(),
+                awayPointer = awayPointer?.PublicGeometry(),
                 teams = new
                 {
                     home = new { name = settings.homeTeamName, kit = settings.homeKit, keeperKit = settings.homeGKKit },

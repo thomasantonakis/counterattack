@@ -68,12 +68,63 @@ namespace CounterAttack.Online
             if (setup == null && scene == "CreateNewGameScene" && initial != null)
                 setup = new OnlineSetupState { settings = SampleEarlySetup() };
             return OnlineSpectatorPregameWire.TryEncode(spectatorMatchId, sequence, initial,
-                setup, scene == "Draft" ? Draft?.Capture() : null, out payload);
+                setup, scene == "Draft" ? Draft?.Capture() : null, out payload,
+                localPointerStage == PointerStage ? localPointer : null, PeerPointer);
         }
         private OnlineGroundPassBoard roomBoard;
         public MatchManager.GameData CaptureRoomLaunch()=>OnlineRoomLaunchData.Copy(roomLaunch);
         private OnlineDraftClient announcedDraft;
         public OnlineSetupClient Client=>channel?.Client;
+        internal OnlineTeam PointerTeam => Client?.Team ?? OnlineTeam.Home;
+        internal (string home, string away) PointerKits
+        {
+            get
+            {
+                if (IsSpectator)
+                    return ((string)SpectatorPublication?["teams"]?["home"]?["kit"],
+                        (string)SpectatorPublication?["teams"]?["away"]?["kit"]);
+                var (home, away) = Client?.PointerKits ?? default;
+                var settings = agreedSettings ?? lastValidEarlySetup ?? initial;
+                return (home ?? settings?.homeKit, away ?? settings?.awayKit);
+            }
+        }
+        private double nextPointer;
+        private string localPointerStage;
+        private OnlineRoomPointer localPointer;
+        private JObject lastPointerPublication;
+        private (OnlineRoomPointer home, OnlineRoomPointer away) spectatorPointers;
+        private double spectatorPointerReceivedAt;
+        internal static string PointerStage => SceneManager.GetActiveScene().name switch
+        {
+            "CreateNewGameScene" => "setup",
+            "Draft" => "draft",
+            _ => null
+        };
+        internal OnlineRoomPointer PeerPointer => channel?.ReadPeerPointer(PointerStage);
+        internal (OnlineRoomPointer home, OnlineRoomPointer away) SpectatorPointers(string stage)
+        {
+            var publication = SpectatorPublication;
+            if ((string)publication?["stage"] != stage) return default;
+            if (!ReferenceEquals(lastPointerPublication, publication))
+            {
+                lastPointerPublication = publication;
+                spectatorPointers = (OnlineRoomPointer.ReadPublic(publication?["homePointer"]),
+                    OnlineRoomPointer.ReadPublic(publication?["awayPointer"]));
+                spectatorPointerReceivedAt = Time.realtimeSinceStartupAsDouble;
+            }
+            return Time.realtimeSinceStartupAsDouble - spectatorPointerReceivedAt <= 0.6 ? spectatorPointers : default;
+        }
+        internal void PublishPointer(OnlineRoomPointer pointer)
+        {
+            var stage = PointerStage;
+            localPointerStage = stage;
+            localPointer = pointer;
+            double now = Time.realtimeSinceStartupAsDouble;
+            if (stage == null || now < nextPointer || stop || roomLifetime != null
+                || channel?.Ready != true || recovery?.Recovering == true || outgoing.Count != 0) return;
+            channel.PublishPointer(stage, pointer);
+            nextPointer = now + 0.08;
+        }
         public string LobbyCode {get;private set;}
         private string pendingHostedCode;
         private string lobbyId;

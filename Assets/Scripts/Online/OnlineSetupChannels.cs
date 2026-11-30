@@ -21,6 +21,10 @@ namespace CounterAttack.Online
         protected OnlineSessionWire wire=new();
         private long ping;
         private double nextHeartbeat;
+        private long pointerSequence, peerPointerSequence;
+        private double peerPointerReceivedAt;
+        private string peerPointerStage;
+        private OnlineRoomPointer peerPointer;
         public double LastReceived {get;private set;}
         protected OnlineSessionChannel(string matchId,string remoteAccount,OnlineCompatibility compatibility,Func<double> monotonicSeconds)
         {
@@ -36,6 +40,24 @@ namespace CounterAttack.Online
         protected OnlineSessionMessage Hello(OnlineSetupState state=null)=>new(){kind="hello",protocol=compatibility.Protocol,rules=compatibility.Rules,catalog=compatibility.Catalog,state=state};
         protected bool Compatible(OnlineSessionMessage message)=>message.protocol==compatibility.Protocol && message.rules==compatibility.Rules && message.catalog==compatibility.Catalog;
         protected static bool ValidNonce(string nonce)=>Guid.TryParseExact(nonce,"N",out var guid) && guid!=Guid.Empty;
+        internal void PublishPointer(string stage, OnlineRoomPointer pointer)
+        {
+            if (Ready && !PeerLeft)
+                Send(new OnlineSessionMessage { kind = "pointer", status = stage, sequence = ++pointerSequence, pointer = pointer });
+        }
+
+        internal OnlineRoomPointer ReadPeerPointer(string stage) =>
+            Ready && !PeerLeft && stage == peerPointerStage && clock() - peerPointerReceivedAt <= 0.6 ? peerPointer : null;
+
+        private bool ReceivePointer(OnlineSessionMessage message)
+        {
+            if (!Ready || message.sequence <= peerPointerSequence) return false;
+            peerPointerSequence = message.sequence;
+            peerPointerStage = message.status;
+            peerPointer = message.pointer;
+            peerPointerReceivedAt = clock();
+            return true;
+        }
         protected void BindDraftDrag()
         {
             var draft=Draft;
@@ -64,6 +86,7 @@ namespace CounterAttack.Online
                     else if(accepted)Latency.Replied(message.sequence);
                 }
                 else if(message.kind=="draft-drag")accepted=Ready && Draft?.ReceiveDrag(message.draftDrag)==true;
+                else if(message.kind=="pointer")accepted=ReceivePointer(message);
                 else accepted=Dispatch(message);
             }
             if(accepted)LastReceived=clock();return accepted;
@@ -83,7 +106,8 @@ namespace CounterAttack.Online
             PeerResumeFailed=resumeFailed;
             TransportLost();
         }
-        public void TransportLost(){Client.SetTransportAvailable(false);Draft?.SetTransportAvailable(false);Lost();}
+        public void TransportLost(){peerPointer=null;Client.SetTransportAvailable(false);Draft?.SetTransportAvailable(false);Lost();}
+        protected void ResetPeerPointer(){peerPointer=null;peerPointerSequence=0;}
         protected virtual void Lost(){}
         protected void RestartLiveness(){PeerLeft=false;LastReceived=clock();Client.SetTransportAvailable(true);Draft?.SetTransportAvailable(true);}
         public abstract bool Ready {get;}
@@ -115,6 +139,7 @@ namespace CounterAttack.Online
         {
             if(remoteConnection!=null)protocol.Disconnect(remoteConnection);
             remoteConnection=null;Nonce=Guid.NewGuid().ToString("N");wire=new();Fault=null;Latency.ResetConnection();RestartLiveness();
+            ResetPeerPointer();
             Client.Apply(Authority.Capture());Send(Hello(Authority.Capture()));
             if(DraftAuthority!=null)Draft.Apply(DraftAuthority.Capture());
         }
@@ -239,7 +264,7 @@ namespace CounterAttack.Online
             if(!Compatible(message)){Fault="Both games must use the same version and player catalog.";return false;}
             if(!Client.Apply(message.state))return false;
             RetireDraftInSetup();
-            if (Nonce != message.nonce) Latency.ResetConnection();
+            if (Nonce != message.nonce) { Latency.ResetConnection(); ResetPeerPointer(); }
             if(Nonce!=null && Nonce!=message.nonce)
             {retired.Add(Nonce);order.Enqueue(Nonce);while(order.Count>64)retired.Remove(order.Dequeue());wire=new();}
             Nonce=message.nonce;Fault=null;RestartLiveness();Send(Hello());return true;

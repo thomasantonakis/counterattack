@@ -10,17 +10,28 @@ namespace CounterAttack.Online
         public OnlineGroundPassBoard board;
         public TMP_Text localMarker, remoteMarker;
         public RawImage localIcon, remoteIcon;
+        [SerializeField] private TMP_Text spectatorAwayMarker;
+        [SerializeField] private RawImage spectatorAwayIcon;
         public Texture2D hoverIcon, grabIcon, cameraDragIcon;
+        [SerializeField] private bool frontend;
         private RectTransform overlay;
+        private CreateNewGameManager setup;
         private Rect pitch;
         private OnlineRoomPointer remote;
-        private long remoteSequence;
+        private long remoteSequence, remoteGeneration;
         private double remoteReceivedAt;
-        private bool held, ownsCursor, previousCursorVisible;
+        private bool held, paused, ownsCursor, previousCursorVisible;
 
         private void Awake()
         {
+            overlay = (RectTransform)localMarker.transform.parent;
             if (board != null) Bind(board);
+        }
+
+        private void Start()
+        {
+            if (frontend && OnlineFrontendSession.PointerStage == "setup")
+                setup = FindFirstObjectByType<CreateNewGameManager>();
         }
 
         internal void Bind(OnlineGroundPassBoard source)
@@ -34,11 +45,25 @@ namespace CounterAttack.Online
 
         public OnlineRoomPointer CaptureLocal()
         {
-            if (board == null || held || !Application.isFocused || GameInputManager.IsCameraPointerOverUi)
-                return new OnlineRoomPointer();
-            int icon = Input.GetMouseButton(1) ? 2 : !OnlineRoomSession.IsSpectator && Input.GetMouseButton(0) ? 1 : 0;
-            return CaptureBoardPointer(Input.mousePosition, icon);
+            return CaptureHand(false);
         }
+
+        private OnlineRoomPointer CaptureHand(bool localOnly)
+        {
+            var pointer = new OnlineRoomPointer();
+            if (!Application.isFocused || (!frontend && board == null) || (!localOnly && held)) return pointer;
+            bool spectator = frontend ? OnlineFrontendSession.Current?.IsSpectator == true : OnlineRoomSession.IsSpectator;
+            Vector2 screen = Input.mousePosition;
+            bool overUi = !frontend && GameInputManager.IsCameraPointerOverUi;
+            int icon = !overUi && !held && !paused && !frontend && Input.GetMouseButton(1) ? 2
+                : !spectator && Input.GetMouseButton(0) ? 1 : 0;
+            if (!localOnly && !frontend && !overUi && !held && !paused) pointer = CaptureBoardPointer(screen, icon);
+            pointer.icon = icon;
+            pointer.CaptureScreen(screen, DisplaySize);
+            return pointer;
+        }
+
+        private static Vector2 DisplaySize => new(Screen.width, Screen.height);
 
         internal OnlineRoomPointer CaptureBoardPointer(Vector2 screen, int icon)
         {
@@ -61,27 +86,42 @@ namespace CounterAttack.Online
                 : new OnlineRoomPointer();
         }
 
-        public void ShowRemote(OnlineRoomPointer pointer, long sequence)
+        public void ShowRemote(OnlineRoomPointer pointer, long sequence, long generation = 0)
         {
-            if (pointer == null || !pointer.Valid() || sequence <= remoteSequence) return;
+            if (pointer == null || !pointer.Valid() || generation < remoteGeneration
+                || generation == remoteGeneration && sequence <= remoteSequence) return;
+            remoteGeneration = generation;
             remoteSequence = sequence;
             remote = pointer;
             remoteReceivedAt = Time.unscaledTimeAsDouble;
         }
 
-        public void SetHold(bool blocked)
+        public void SetHold(bool blocked, bool sharedPaused = false)
         {
             held = blocked;
+            paused = sharedPaused;
             if (blocked) remote = null;
         }
 
+        internal OnlineRoomPointer RecentRemote =>
+            !held && Time.unscaledTimeAsDouble - remoteReceivedAt <= 0.6 ? remote : null;
+
         private void LateUpdate()
         {
-            if (board == null) return;
-            var settings = board.match.gameData?.gameSettings;
-            bool home = board.localTeam == OnlineTeam.Home;
-            var here = CaptureLocal();
-            bool hideNative = Draw(localMarker, localIcon, here, home ? settings?.homeKit : settings?.awayKit);
+            var session = frontend ? OnlineFrontendSession.Current : null;
+            bool onlineSetup = setup != null
+                && ApplicationManager.Instance?.SelectedRoomGameMode == ApplicationManager.OnlineGameMode;
+            bool active = frontend ? onlineSetup || session?.Busy == true : board != null;
+            bool spectator = frontend ? session?.IsSpectator == true : OnlineRoomSession.IsSpectator;
+            var settings = board?.match?.gameData?.gameSettings;
+            var (homeKit, awayKit) = frontend ? session?.PointerKits ?? default : (settings?.homeKit, settings?.awayKit);
+            if (onlineSetup && session?.Client == null && !spectator)
+                (homeKit, awayKit) = setup.CaptureOnlinePointerKits();
+            bool home = frontend ? (session?.PointerTeam ?? OnlineTeam.Home) == OnlineTeam.Home : board?.localTeam == OnlineTeam.Home;
+            var here = active ? CaptureHand(true) : null;
+            if (frontend && active && !spectator) session?.PublishPointer(here);
+            bool hideNative = Draw(localMarker, localIcon, here,
+                spectator ? null : home ? homeKit : awayKit, preferScreen: true);
             if (hideNative && !ownsCursor)
             {
                 previousCursorVisible = Cursor.visible;
@@ -89,26 +129,39 @@ namespace CounterAttack.Online
                 Cursor.visible = false;
             }
             if (!hideNative) RestoreCursor();
-            var other = OnlineRoomSession.IsSpectator || held || Time.unscaledTimeAsDouble - remoteReceivedAt > 0.6 ? null : remote;
-            Draw(remoteMarker, remoteIcon, other, home ? settings?.awayKit : settings?.homeKit);
-            if (!OnlineRoomSession.IsSpectator) board.boardInput?.PresentPeerHover(other);
+            if (spectator && active)
+            {
+                var (homePointer, awayPointer) = OnlineFrontendSession.Current?.SpectatorPointers(
+                    frontend ? OnlineFrontendSession.PointerStage : "room") ?? default;
+                Draw(remoteMarker, remoteIcon, homePointer, homeKit);
+                if (spectatorAwayMarker != null) Draw(spectatorAwayMarker, spectatorAwayIcon, awayPointer, awayKit);
+            }
+            else
+            {
+                var other = frontend ? session?.PeerPointer : RecentRemote;
+                Draw(remoteMarker, remoteIcon, other, home ? awayKit : homeKit);
+                if (!frontend) board?.boardInput?.PresentPeerHover(other);
+                if (spectatorAwayMarker != null && spectatorAwayMarker.gameObject.activeSelf)
+                    spectatorAwayMarker.gameObject.SetActive(false);
+            }
         }
 
-        private bool Draw(TMP_Text marker, RawImage icon, OnlineRoomPointer pointer, string kit)
+        private bool Draw(TMP_Text marker, RawImage icon, OnlineRoomPointer pointer, string kit, bool preferScreen = false)
         {
-            if (pointer?.visible != true || !pitch.Contains(new Vector2(pointer.x, pointer.z)))
+            Vector2? screen = pointer?.ScreenPoint(DisplaySize);
+            var camera = board?.boardCamera;
+            if (!preferScreen && pointer?.visible == true && camera != null && pitch.Contains(new Vector2(pointer.x, pointer.z)))
             {
-                marker.gameObject.SetActive(false);
-                return false;
+                var projected = camera.WorldToScreenPoint(new Vector3(pointer.x, 0f, pointer.z));
+                if (projected.z > 0 && camera.pixelRect.Contains(projected)) screen = projected;
             }
-            var screen = board.boardCamera.WorldToScreenPoint(new Vector3(pointer.x, 0f, pointer.z));
             Vector2 local = default;
-            bool visible = screen.z > 0 && board.boardCamera.pixelRect.Contains(screen)
-                && RectTransformUtility.ScreenPointToLocalPointInRectangle(overlay, screen, null, out local);
+            bool visible = screen.HasValue
+                && RectTransformUtility.ScreenPointToLocalPointInRectangle(overlay, screen.Value, null, out local);
             marker.gameObject.SetActive(visible);
             if (visible)
             {
-                marker.color = OnlineRoomSession.IsSpectator ? Color.white
+                marker.color = kit == null ? Color.white
                     : TokenKitCatalog.ResolveInstructionPalette(kit, Color.white, Color.black).Primary;
                 marker.rectTransform.anchoredPosition = local;
                 if (icon != null)
