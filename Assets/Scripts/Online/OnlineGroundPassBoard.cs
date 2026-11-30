@@ -20,6 +20,7 @@ namespace CounterAttack.Online
         internal bool usesNativeRoom;
         internal bool HasOnlineConclusion { get; private set; }
         internal bool HasOnlineReportHistory { get; private set; }
+        private OnlineFullTimeReport.Receiver spectatorReport;
         internal OnlineNativeRoomPause nativePause;
         internal PenaltyShootoutOrderPanelController nativeShootout;
         internal bool GuestRulesInactive => usesNativeRoom
@@ -136,7 +137,31 @@ namespace CounterAttack.Online
             {
                 text = state.matchComplete ? "Full time" : "Spectating the match"
             }, blocked: false);
-            if (state.matchComplete) EndGamePanelManager.ShowPublishedOnlineConclusion(state);
+            if (state.matchComplete)
+            {
+                EndGamePanelManager.ShowPublishedOnlineConclusion(state);
+                HasOnlineConclusion = true;
+                ReceiveSpectatorReport(state, publication["fullTimeReport"]);
+            }
+        }
+
+        private void ReceiveSpectatorReport(OnlineGroundPassState state, JToken value)
+        {
+            if (HasOnlineReportHistory || value is not JObject) return;
+            OnlineGroundPassMessage part;
+            try { part = value.ToObject<OnlineGroundPassMessage>(); }
+            catch (Newtonsoft.Json.JsonException) { return; }
+            if (part == null || part.matchId != state.matchId || !OnlineFullTimeReport.ValidEnvelope(part)) return;
+            if (part.kind == OnlineFullTimeReport.Unavailable)
+            {
+                EndGamePanelManager.ShowOnlineHistoryUnavailable();
+                return;
+            }
+            if (part.kind != OnlineFullTimeReport.Part) return;
+            spectatorReport ??= new OnlineFullTimeReport.Receiver(state.matchId, part.revision);
+            spectatorReport.Accept(part);
+            if (spectatorReport.Events != null) PresentFullTimeHistory(spectatorReport, state.half);
+            else if (spectatorReport.Failed) EndGamePanelManager.ShowOnlineHistoryUnavailable();
         }
 
         public void Display(OnlineGroundPassState state, string role)
@@ -261,10 +286,10 @@ namespace CounterAttack.Online
             }
         }
 
-        internal void PresentFullTimeHistory(System.Collections.Generic.IReadOnlyList<GameplayEvent> events, int half)
+        internal void PresentFullTimeHistory(OnlineFullTimeReport.Receiver report, int half)
         {
             if (!usesNativeRoom || !OnlineRoomSession.IsGuest || !HasOnlineConclusion || HasOnlineReportHistory) return;
-            EndGamePanelManager.ApplyPublishedOnlineHistory(events, half);
+            EndGamePanelManager.ApplyPublishedOnlineHistory(report, half);
             HasOnlineReportHistory = true;
         }
 

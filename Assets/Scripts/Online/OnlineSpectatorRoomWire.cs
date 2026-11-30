@@ -21,7 +21,8 @@ namespace CounterAttack.Online
 
         internal static bool TryEncode(OnlineGroundPassState state, MatchManager.GameSettings settings,
             string spectatorMatchId, long sequence, out byte[] payload, Vector3Int? hoveredGoal = null,
-            OnlineRoomPointer homePointer = null, OnlineRoomPointer awayPointer = null)
+            OnlineRoomPointer homePointer = null, OnlineRoomPointer awayPointer = null,
+            OnlineGroundPassMessage report = null)
         {
             payload = null;
             if (state?.catalogId != OnlineFullRoomBootstrap.Catalog || !OnlineProtocolIds.IsValid(spectatorMatchId)
@@ -55,6 +56,11 @@ namespace CounterAttack.Online
                 paused = state.isSharedPaused,
                 held = state.connectionHeld,
                 state.matchComplete,
+                fullTimeReport = state.matchComplete && report != null ? new
+                {
+                    report.kind, matchId = spectatorMatchId, report.revision, report.sequence,
+                    report.reportPartCount, report.reportExpandedBytes, report.digest, report.reportChunk
+                } : null,
                 ball = state.ballOnBoard ? new { x = state.ballX, z = state.ballZ } : null,
                 pose = PublicMotion(state),
                 goalTargets = goalTargets?.Select(hex => new { hex.x, hex.z, r = hex.reason, y = hex.height }),

@@ -27,16 +27,22 @@ namespace CounterAttack.Online
         {
             public int version;
             public List<GameplayEvent> events;
+            public bool? homeAttacksRight, extraTimeHomeAttacksRight;
         }
 
-        public static OnlineGroundPassMessage[] Encode(string match, long terminalPublication, IEnumerable<GameplayEvent> history)
+        public static OnlineGroundPassMessage[] Encode(string match, long terminalPublication, IEnumerable<GameplayEvent> history,
+            bool? homeAttacksRight = null, bool? extraTimeHomeAttacksRight = null)
         {
             if (!OnlineProtocolIds.IsValid(match) || terminalPublication <= 0)
                 throw new ArgumentException("A terminal publication is required.");
             var events = history.Where(IsReportEvent).Take(MaxEvents + 1).Select(Project).ToList();
             if (events.Count > MaxEvents || !ValidEvents(events))
                 throw new InvalidDataException("Full Time report history exceeded its limits.");
-            byte[] bytes = Utf8.GetBytes(JsonConvert.SerializeObject(new Payload { version = Version, events = events }, Settings));
+            byte[] bytes = Utf8.GetBytes(JsonConvert.SerializeObject(new Payload
+            {
+                version = Version, events = events, homeAttacksRight = homeAttacksRight,
+                extraTimeHomeAttacksRight = extraTimeHomeAttacksRight
+            }, Settings));
             if (bytes.Length > MaxExpanded) throw new InvalidDataException("Full Time report exceeded its expansion budget.");
             using var output = new MemoryStream();
             using (var zip = new GZipStream(output, CompressionLevel.Fastest, leaveOpen: true))
@@ -80,6 +86,8 @@ namespace CounterAttack.Online
             private string digest;
             private int expectedBytes, received;
             public IReadOnlyList<GameplayEvent> Events { get; private set; }
+            public bool? HomeAttacksRight { get; private set; }
+            public bool? ExtraTimeHomeAttacksRight { get; private set; }
             public bool Failed { get; private set; }
 
             public Receiver(string match, long publication)
@@ -126,6 +134,8 @@ namespace CounterAttack.Online
                     if (output.Length != expectedBytes) throw new InvalidDataException();
                     var payload = JsonConvert.DeserializeObject<Payload>(Utf8.GetString(output.ToArray()), Settings);
                     if (payload?.version != Version || !ValidEvents(payload.events)) throw new InvalidDataException();
+                    HomeAttacksRight = payload.homeAttacksRight;
+                    ExtraTimeHomeAttacksRight = payload.extraTimeHomeAttacksRight;
                     Events = payload.events;
                     return true;
                 }
