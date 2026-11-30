@@ -116,8 +116,10 @@ namespace CounterAttack.Online
                         {
                             try
                             {
-                                reportParts = OnlineFullTimeReport.Encode(matchId, state.publicationSequence,
-                                    board.match.gameData.events);
+                                var data = board.match.gameData;
+                                reportParts = OnlineFullTimeReport.Encode(matchId, state.publicationSequence, data.events,
+                                    data.openingSetup?.homeAttacksLeftToRight ?? true,
+                                    data.extraTimeOpeningSetup?.homeAttacksLeftToRight ?? true);
                             }
                             catch (Exception error) when (error is InvalidDataException or Newtonsoft.Json.JsonException)
                             {
@@ -125,6 +127,7 @@ namespace CounterAttack.Online
                                 reportParts = new[] { new OnlineGroundPassMessage {
                                     kind = OnlineFullTimeReport.Unavailable, revision = state.publicationSequence } };
                             }
+                            spectatorReportParts ??= reportParts;
                         }
                     }
                     board.Display(state, board.liveFullRoom?$"Online match | {protocol.HostTeam} authority":"Authority Away | enter target X/Z; Home chooses the pass");
@@ -142,14 +145,15 @@ namespace CounterAttack.Online
                         nextTimedSnapshot = RecoveryNow + .25; nextPublication = RecoveryNow + 1;
                     }
                     if (finishingSnapshot != null && sent == finishingSnapshot.publicationSequence
-                        && ready && recovery.CanSubmit && reportParts != null && nextReportPart < reportParts.Length
+                        && ready && recovery.CanSubmit && reportParts != null
                         && RecoveryNow >= nextReportSend)
                     {
-                        var part = reportParts[nextReportPart++];
+                        var part = reportParts[nextReportPart];
                         part.peerNonce = nonce;
                         part.connectionGeneration = recovery.Generation;
                         Send(part);
-                        nextReportSend = RecoveryNow + .05;
+                        nextReportPart = (nextReportPart + 1) % reportParts.Length;
+                        nextReportSend = RecoveryNow + (nextReportPart == 0 ? 1 : .05);
                     }
                     if (ready && recovery.CanSubmit && !done && board.pointers != null && RecoveryNow >= nextPointer)
                     {
@@ -216,6 +220,7 @@ namespace CounterAttack.Online
                         {
                             board.controls.SetConnected(false); nonce = Guid.NewGuid().ToString("N"); generation = 0; heartbeat = 0; doneSent = false;
                             terminalConfirmed = false;
+                            terminalPublication = 0;
                             SendCurrent(new OnlineGroundPassMessage { kind = "hello" }); continue;
                         }
                         generation = message.connectionGeneration;
@@ -247,7 +252,7 @@ namespace CounterAttack.Online
                             if (message.kind == OnlineFullTimeReport.Part) report.Accept(message);
                             if (report.Events != null)
                             {
-                                board.PresentFullTimeHistory(report.Events, replica.State.half);
+                                board.PresentFullTimeHistory(report, replica.State.half);
                                 reportResolved = true;
                             }
                             else if (report.Failed || message.kind == OnlineFullTimeReport.Unavailable)
@@ -274,6 +279,7 @@ namespace CounterAttack.Online
                         {
                             transportUnavailable = false; nonce = Guid.NewGuid().ToString("N"); generation = 0; heartbeat = 0; doneSent = false;
                             terminalConfirmed = false;
+                            terminalPublication = 0;
                             SendCurrent(new OnlineGroundPassMessage { kind = "hello" }); lastHost = RecoveryNow; nextRejoin = RecoveryNow + 1;
                         }
                     }

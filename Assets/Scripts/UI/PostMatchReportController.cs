@@ -108,10 +108,20 @@ public sealed class PostMatchReportController : MonoBehaviour
         if (luckTab != null) luckTab.interactable = available;
     }
 
-    internal void ApplyOnlineHistory(IReadOnlyList<GameplayEvent> events, int half)
+    internal void ApplyOnlineHistory(CounterAttack.Online.OnlineFullTimeReport.Receiver report, int half)
     {
         if (matchData == null) return;
-        matchData.events = new List<GameplayEvent>(events);
+        matchData.events = new List<GameplayEvent>(report.Events);
+        if (report.HomeAttacksRight is bool homeAttacksRight)
+        {
+            matchData.openingSetup ??= new MatchOpeningSetup();
+            matchData.openingSetup.homeAttacksLeftToRight = homeAttacksRight;
+        }
+        if (report.ExtraTimeHomeAttacksRight is bool extraTimeHomeAttacksRight)
+        {
+            matchData.extraTimeOpeningSetup ??= new MatchOpeningSetup();
+            matchData.extraTimeOpeningSetup.homeAttacksLeftToRight = extraTimeHomeAttacksRight;
+        }
         matchData.runtimeSnapshot = new RoomRuntimeSnapshot { clock = new RoomClockSnapshot { currentHalf = half } };
         SetHistoryAvailable(true);
         if (pitchPage != null) pitchPage.Show(matchData, team, reportRoster);

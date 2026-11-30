@@ -21,6 +21,10 @@ public sealed class OnlineFullTimeReportPlayModeTests
     public IEnumerator MissingHistoryLeavesTheFinalScoreAndPlayersUsable()
         => Run("RunCheckpointPause", false, false, true, false);
 
+    [UnityTest]
+    public IEnumerator SpectatorCanOpenPitchAndLuckAfterReceivingTheTerminalReport()
+        => Run("RunNativeFullTimeReport", "spectator");
+
     private IEnumerator Run(string method, params object[] arguments)
     {
         var bridge = AppDomain.CurrentDomain.GetAssemblies()
@@ -33,7 +37,7 @@ public sealed class OnlineFullTimeReportPlayModeTests
     [UnityTearDown]
     public IEnumerator Cleanup()
     {
-        if (fixture != null) yield return (IEnumerator)fixture.GetType().GetMethod("Cleanup").Invoke(fixture, null);
+        if (fixture != null) yield return (IEnumerator)fixture.GetType().GetMethod("CleanupSpectatorView").Invoke(fixture, null);
         fixture = null;
     }
 }

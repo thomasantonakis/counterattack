@@ -86,16 +86,15 @@ public class EndGamePanelManager : MonoBehaviour
         if (guest)
         {
             manager.GetComponent<PostMatchReportController>()?.SetHistoryAvailable(false);
-            if (!CounterAttack.Online.OnlineRoomSession.IsSpectator)
-                manager.recapText.text = "Receiving Pitch and Luck history from the host…";
+            manager.recapText.text = "Receiving Pitch and Luck history from the host…";
         }
     }
 
-    internal static void ApplyPublishedOnlineHistory(System.Collections.Generic.IReadOnlyList<GameplayEvent> events, int half)
+    internal static void ApplyPublishedOnlineHistory(CounterAttack.Online.OnlineFullTimeReport.Receiver report, int half)
     {
         var manager = ResolveExisting(logIfMissing: false);
         if (manager == null || !manager.root.activeSelf) return;
-        manager.GetComponent<PostMatchReportController>()?.ApplyOnlineHistory(events, half);
+        manager.GetComponent<PostMatchReportController>()?.ApplyOnlineHistory(report, half);
         manager.UpdateScoreRecapFields();
     }
 
