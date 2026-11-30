@@ -40,6 +40,15 @@ public static class DiscPathGeometry
         return ConvexIntersectionArea(hexPolygon, capsulePolygon) >= MinimumPathOverlapArea;
     }
 
+    internal static bool CapsuleCoversPathHex(Vector2 start, Vector2 end, float radius,
+        Vector2[] hexPolygon, ref Vector2[] capsulePolygon)
+    {
+        if (!CapsuleTouchesPolygon(start, end, radius, hexPolygon)) return false;
+        if (radius <= 0f) return true;
+        capsulePolygon ??= BuildCapsulePolygon(start, end, radius);
+        return ConvexIntersectionArea(hexPolygon, capsulePolygon) >= MinimumPathOverlapArea;
+    }
+
     public static float ConvexIntersectionArea(Vector2[] polygon, Vector2[] clipper)
     {
         if (polygon == null || polygon.Length < 3 || clipper == null || clipper.Length < 3) return 0f;

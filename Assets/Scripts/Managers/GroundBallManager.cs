@@ -1561,15 +1561,19 @@ public partial class GroundBallManager : MonoBehaviour
     public IReadOnlyList<HexCell> GetLegalGroundPassTargetsForDecisionPreview()
     {
         List<HexCell> legalTargets = new();
-        if (hexGrid == null || ball == null || ball.GetCurrentHex() == null)
+        var origin = ball != null ? ball.GetCurrentHex() : null;
+        if (hexGrid == null || origin == null)
         {
             return legalTargets;
         }
 
+        var defenders = isQuickThrow ? null : hexGrid.GetDefenderHexes();
         foreach (HexCell hex in GetGroundPassDecisionCandidateHexes())
         {
             if (IsPlausibleGroundPassDecisionTarget(hex)
-                && ValidateGroundPassPathForDecision(hex, imposedDistance).IsValid)
+                && GetDecisionTargetFailure(hex) == PassValidationFailureReason.None
+                && GroundPassCommon.IsLegalTarget(origin, hex, ball.PhysicalRadius, imposedDistance,
+                    defenders, isQuickThrow, IsOwnHalfKickoffPassTarget(hex)))
             {
                 legalTargets.Add(hex);
             }
@@ -1605,19 +1609,9 @@ public partial class GroundBallManager : MonoBehaviour
 
     private GroundPassValidationResult ValidateGroundPassPathForDecision(HexCell targetHex, int distance)
     {
-        PlayerToken targetToken = targetHex != null ? targetHex.GetOccupyingToken() : null;
-        if (IsDifficultyOneOffsideTarget(targetToken))
-        {
-            return new GroundPassValidationResult(false, false, null, PassValidationFailureReason.TargetOffside);
-        }
-
-        if (targetToken != null
-            && MatchManager.Instance != null
-            && (!MatchManager.Instance.CanTokenCollectHangingPass(targetToken)
-                || targetToken == pendingSetPieceTakerForCommit))
-        {
-            return new GroundPassValidationResult(false, false, null, PassValidationFailureReason.TargetExcludedFromNextTouch);
-        }
+        var failure = GetDecisionTargetFailure(targetHex);
+        if (failure != PassValidationFailureReason.None)
+            return new GroundPassValidationResult(false, false, null, failure);
 
         bool useOwnHalfKickoffRules = IsOwnHalfKickoffPassTarget(targetHex);
         return GroundPassCommon.ValidateStandardPassPath(
@@ -1629,6 +1623,25 @@ public partial class GroundBallManager : MonoBehaviour
             ignoreMaxDistance: useOwnHalfKickoffRules,
             suppressInterceptions: useOwnHalfKickoffRules,
             logFailures: false);
+    }
+
+    private PassValidationFailureReason GetDecisionTargetFailure(HexCell targetHex)
+    {
+        PlayerToken targetToken = targetHex != null ? targetHex.GetOccupyingToken() : null;
+        if (IsDifficultyOneOffsideTarget(targetToken))
+        {
+            return PassValidationFailureReason.TargetOffside;
+        }
+
+        if (targetToken != null
+            && MatchManager.Instance != null
+            && (!MatchManager.Instance.CanTokenCollectHangingPass(targetToken)
+                || targetToken == pendingSetPieceTakerForCommit))
+        {
+            return PassValidationFailureReason.TargetExcludedFromNextTouch;
+        }
+
+        return PassValidationFailureReason.None;
     }
 
     private static void AddInstructionDetail(Dictionary<string, string> details, string key, object value)

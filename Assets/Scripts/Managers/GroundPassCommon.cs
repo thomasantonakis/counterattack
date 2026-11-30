@@ -207,6 +207,33 @@ public static class GroundPassCommon
         return new GroundPassValidationResult(true, isDangerous, pathHexes, PassValidationFailureReason.None);
     }
 
+    internal static bool IsLegalTarget(HexCell origin, HexCell target, float ballRadius, int maxDistance,
+        IReadOnlyList<HexCell> defenders, bool isQuickThrow = false, bool ignoreMaxDistance = false)
+    {
+        if (origin == null || target == null
+            || !ignoreMaxDistance && HexGridUtils.GetHexStepDistance(origin, target) > maxDistance)
+            return false;
+        if (isQuickThrow) return !target.isDefenseOccupied;
+
+        var a = origin.coordinates;
+        var b = target.coordinates;
+        int minX = Mathf.Min(a.x, b.x) - 1, maxX = Mathf.Max(a.x, b.x) + 1;
+        int minZ = Mathf.Min(a.z, b.z) - 1, maxZ = Mathf.Max(a.z, b.z) + 1;
+        Vector3 startCenter = origin.GetHexCenter(), endCenter = target.GetHexCenter();
+        Vector2 start = new(startCenter.x, startCenter.z), end = new(endCenter.x, endCenter.z);
+        Vector2[] capsule = null;
+        foreach (var defender in defenders)
+        {
+            if (defender == origin) continue;
+            var coordinates = defender.coordinates;
+            if (coordinates.x < minX || coordinates.x > maxX || coordinates.z < minZ || coordinates.z > maxZ)
+                continue;
+            if (DiscPathGeometry.CapsuleCoversPathHex(start, end, ballRadius, PathHexPolygon(defender), ref capsule))
+                return false;
+        }
+        return true;
+    }
+
     public static string GetValidationFailureInstruction(PassValidationFailureReason failureReason)
     {
         return failureReason switch
@@ -486,10 +513,7 @@ public static class GroundPassCommon
 
         foreach (HexCell candidateHex in candidateHexes)
         {
-            Vector3[] corners = candidateHex.GetHexCorners();
-            Vector2[] polygon = new Vector2[corners.Length];
-            for (int i = 0; i < corners.Length; i++) polygon[i] = new Vector2(corners[i].x, corners[i].z);
-            if (DiscPathGeometry.CapsuleCoversPathHex(start, end, ballRadius, polygon, capsule))
+            if (DiscPathGeometry.CapsuleCoversPathHex(start, end, ballRadius, PathHexPolygon(candidateHex), capsule))
             {
                 path.Add(candidateHex);
             }
@@ -509,6 +533,14 @@ public static class GroundPassCommon
             .ThenBy(hex => hex.coordinates.x)
             .ThenBy(hex => hex.coordinates.z)
             .ToList();
+    }
+
+    private static Vector2[] PathHexPolygon(HexCell hex)
+    {
+        Vector3[] corners = hex.GetHexCorners();
+        Vector2[] polygon = new Vector2[corners.Length];
+        for (int i = 0; i < corners.Length; i++) polygon[i] = new Vector2(corners[i].x, corners[i].z);
+        return polygon;
     }
 
     public static List<HexCell> GetCandidateGroundPathHexes(HexGrid hexGrid, HexCell startHex, HexCell endHex)
