@@ -113,7 +113,7 @@ namespace CounterAttack.Online
                     events = snapshot["announcements"]?.ToObject<OnlineRoomBannerEvent[]>() ?? Array.Empty<OnlineRoomBannerEvent>()
                 },
                 coin = snapshot["coin"]?.ToObject<OnlineCoinTossSnapshot>(),
-                shootout = ReadShootout(snapshot["shootout"])
+                shootout = ReadShootout(snapshot["shootout"], home, away)
             };
             if (state.matchComplete)
                 state.gameState = MatchManager.GameState.MatchEnded.ToString();
@@ -167,11 +167,13 @@ namespace CounterAttack.Online
             };
         }
 
-        private static OnlineShootoutSnapshot ReadShootout(JToken payload)
+        private static OnlineShootoutSnapshot ReadShootout(JToken payload, JToken home, JToken away)
         {
             if (payload == null) return null;
             var state = payload.ToObject<OnlineShootoutSnapshot>();
             state.homeOrder = state.awayOrder = Array.Empty<string>();
+            state.homePreGoals = (int?)payload["homePreGoals"] ?? (int?)home?["stats"]?["totalGoals"] ?? 0;
+            state.awayPreGoals = (int?)payload["awayPreGoals"] ?? (int?)away?["stats"]?["totalGoals"] ?? 0;
             state.homeResults ??= Array.Empty<bool>();
             state.awayResults ??= Array.Empty<bool>();
             state.homeAttempts = state.homeResults.Length;

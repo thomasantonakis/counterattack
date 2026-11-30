@@ -97,10 +97,13 @@ namespace CounterAttack.Online
                 dice = PublicDice(state.rollPanel),
                 announcements = state.banners?.events?.Where(entry => entry != null)
                     .Select(entry => new { entry.sequence, entry.kind, entry.detail }),
-                shootout = state.shootout == null || state.shootout.selecting ? null : new
+                shootout = state.shootout == null ? null : new
                 {
+                    state.shootout.selecting, state.shootout.homePreGoals, state.shootout.awayPreGoals,
                     state.shootout.homeScore, state.shootout.awayScore,
                     state.shootout.homeResults, state.shootout.awayResults, state.shootout.complete, state.shootout.active,
+                    shooter = state.shootout.active && state.tokens?.Any(token => token?.id == state.shootout.shooter) == true
+                        ? state.shootout.shooter : null,
                     winnerHome = state.shootout.complete ? (bool?)state.shootout.winnerIsHome : null
                 }
             };

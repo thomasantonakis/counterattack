@@ -24,10 +24,14 @@ public static class PenaltyShootoutPresentation
     private const int ExtraTimeMinutes = 30;
 
     public static bool TryGetDisplayState(MatchManager matchManager, out PenaltyShootoutDisplayState state)
+        => TryGetDisplayState(matchManager,
+            PenaltyShootoutManager.ActiveShootout ?? UnityEngine.Object.FindAnyObjectByType<PenaltyShootoutManager>(), out state);
+
+    internal static bool TryGetDisplayState(MatchManager matchManager, PenaltyShootoutManager shootout,
+        out PenaltyShootoutDisplayState state)
     {
         state = default;
 
-        PenaltyShootoutManager shootout = PenaltyShootoutManager.ActiveShootout ?? UnityEngine.Object.FindAnyObjectByType<PenaltyShootoutManager>();
         if (shootout == null || !shootout.IsOrderSelectionOrShootoutStarted)
         {
             return false;
