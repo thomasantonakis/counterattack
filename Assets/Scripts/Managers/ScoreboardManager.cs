@@ -46,13 +46,17 @@ public class ScoreboardManager : MonoBehaviour
         if (penaltyDots != null) penaltyDots.SetActive(visible);
         RefreshClockVisibility();
         if (!visible) return;
-        var shootout = PenaltyShootoutManager.ActiveShootout ?? FindAnyObjectByType<PenaltyShootoutManager>();
+        var shootout = ResolveShootout();
         if (shootout == null) return;
         bool? upcomingHomeTeam = shootout.currentShooter != null ? shootout.currentShooter.isHomeTeam : (bool?)null;
         int displayRound = GetPenaltyDotDisplayRound(shootout.HomeResults.Count, shootout.AwayResults.Count, upcomingHomeTeam);
         PaintDots(homePenaltyDots, shootout.HomeResults, displayRound);
         PaintDots(awayPenaltyDots, shootout.AwayResults, displayRound);
     }
+
+    private PenaltyShootoutManager ResolveShootout() => CounterAttack.Online.OnlineRoomSession.IsGuest
+        ? matchManager?.OnlineShootoutManager
+        : PenaltyShootoutManager.ActiveShootout ?? FindAnyObjectByType<PenaltyShootoutManager>();
 
     private void LateUpdate() => RefreshClockVisibility();
 
@@ -164,7 +168,7 @@ public class ScoreboardManager : MonoBehaviour
             EnsureLayout();
         }
 
-        if (PenaltyShootoutPresentation.TryGetDisplayState(matchManager, out PenaltyShootoutDisplayState shootoutState))
+        if (PenaltyShootoutPresentation.TryGetDisplayState(matchManager, ResolveShootout(), out PenaltyShootoutDisplayState shootoutState))
         {
             RefreshPenaltyDots(true);
             if (homeScoreText != null)

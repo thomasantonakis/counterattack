@@ -78,7 +78,9 @@ public sealed class OnlineSpectatorRoomWireEditorTests
         var json = Encode(state);
         Assert.That(json.ToString(), Does.Not.Contain(privateValue));
         Assert.That(json["players"][0]["position"], Is.Null);
-        Assert.That(json["shootout"], Is.Null);
+        Assert.That((bool)json["shootout"]["selecting"], Is.True);
+        Assert.That(json["shootout"]["homeOrder"], Is.Null);
+        Assert.That(json["shootout"]["shooter"], Is.Null);
         Assert.That((bool)json["dice"]["faces"][0]["rolling"], Is.True);
         Assert.That((int)json["dice"]["faces"][0]["value"], Is.Zero);
         Assert.That((int)json["dice"]["faces"][1]["value"], Is.EqualTo(4));

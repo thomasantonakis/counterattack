@@ -118,7 +118,9 @@ namespace CounterAttack.Online
                 teamPointers.Bind(board);
                 teamPointers.gameObject.SetActive(true);
             }
-            board.liveScoreboard = GetComponentInRoom<ScoreboardManager>();
+            board.liveScoreboard = gameObject.scene.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<ScoreboardManager>(true))
+                .FirstOrDefault(scoreboard => scoreboard.penaltyDots != null);
             board.instructionMonitor = GetComponentInRoom<GameDebugMonitor>();
             match.OnlineInstructionMonitor = board.instructionMonitor;
             match.OnlineEventBanner = GetComponentInRoom<MatchEventBannerController>();
