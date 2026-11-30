@@ -914,7 +914,8 @@ public partial class LooseBallManager : MonoBehaviour
 
     public IEnumerator ResolveLooseBall(PlayerToken startingToken, LooseBallSourceType sourceType, bool allowGKBoxMove = true,
         LooseBallPresentationContext presentationContext = LooseBallPresentationContext.Standalone,
-        HeaderChallengePanelController presentationOwner = null, bool isHeaderShotContinuation = false)
+        HeaderChallengePanelController presentationOwner = null, bool isHeaderShotContinuation = false,
+        bool isTiedGoalkeeperSave = false)
     {
         int version=++onlineLoosePhaseVersion;
         // Keep the aerial participants unavailable throughout this save/spill continuation,
@@ -943,6 +944,12 @@ public partial class LooseBallManager : MonoBehaviour
             && sourceType == LooseBallSourceType.GroundDeflection
             && presentationContext == LooseBallPresentationContext.ShotResolution;
         allowDeflectionGKBoxMove = allowGKBoxMoveForLooseBallMovement;
+        void LogTiedSave()
+        {
+            if (isTiedGoalkeeperSave)
+                MatchManager.Instance.gameData.gameLog.LogEvent(startingToken, MatchManager.ActionType.SaveMade, saveType: "loose");
+        }
+
         // Step 1: Move the ball to the starting token's hex
         HexCell defenderHex = startingToken.GetCurrentHex();
         bool gkBoxMoveOfferedForThisLooseBall = false;
@@ -1123,6 +1130,7 @@ public partial class LooseBallManager : MonoBehaviour
                 if (!isHeaderShotJumper && tokenOnHex.isAttacker
                     && MatchManager.Instance.TryHandleOffsideCollection(tokenOnHex, ResolveOffsideLooseBallSource(sourceType), hex))
                 {
+                    LogTiedSave();
                     EndLooseBallPhase(completeDeferredShotResolution: false);
                     yield break;
                 }
@@ -1236,6 +1244,7 @@ public partial class LooseBallManager : MonoBehaviour
                         if(!IsLoosePhaseCurrent(version))yield break;
                         movementPhaseManager.EndMovementPhase(false);
                         MatchManager.Instance.BroadcastDefensiveRecoveryOutcome(potentialInterceptor, neighbor);
+                        LogTiedSave();
                         EndLooseBallPhase();
                         yield break; // End ball movement
                     }
@@ -1262,6 +1271,7 @@ public partial class LooseBallManager : MonoBehaviour
         gkBoxMoveOfferedForThisLooseBall = finalGkCheckpointResult.GkMoveOffered;
         if (finalGkCheckpointResult.RecoveredByGoalkeeper)
         {
+            LogTiedSave();
             EndLooseBallPhase();
             yield break;
         }
@@ -1296,6 +1306,7 @@ public partial class LooseBallManager : MonoBehaviour
             {
                 if (MatchManager.Instance.TryHandleOffsideCollection(closestToken, ResolveOffsideLooseBallSource(sourceType), closestToken.GetCurrentHex()))
                 {
+                    LogTiedSave();
                     EndLooseBallPhase(completeDeferredShotResolution: false);
                     yield break;
                 }
@@ -1439,6 +1450,7 @@ public partial class LooseBallManager : MonoBehaviour
                 outOfBoundsManager.HandleOutOfBounds(startingToken.GetCurrentHex(), directionRoll, ResolveOutOfBoundsSource(startingToken), startingToken);
             }
         }
+        LogTiedSave();
         EndLooseBallPhase(completeDeferredShotResolution: !looseBallRestingHex.isOutOfBounds);
     }
 

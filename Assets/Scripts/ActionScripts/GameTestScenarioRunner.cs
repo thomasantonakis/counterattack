@@ -2914,7 +2914,7 @@ public class GameTestScenarioRunner : MonoBehaviour
         if (IsShootingBlockRollSuccessful(blocker, requiredNaturalRoll, rigRoll, effectiveTackling))
         {
             IncrementExpectedCount(expectedShootingShotBlocksMade, blockerName);
-            expectedShootingShotBlocked = true;
+            expectedShootingShotBlocked = !expectedShootingShotOnTarget;
             expectedShootingXGoals ??= CalculateCurrentShootingExpectedGoal();
         }
     }
@@ -2934,23 +2934,11 @@ public class GameTestScenarioRunner : MonoBehaviour
         }
     }
 
-    private void RecordShootingGkSaveExpectation(object gkInteraction, int rigRoll)
+    private void RecordShootingGkSaveExpectation()
     {
         expectedShootingXGoals ??= CalculateCurrentShootingExpectedGoal();
 
-        PlayerToken gk = GetShotInteractionDefender(gkInteraction);
-        int gkPenalty = GetShotInteractionNullableInt(gkInteraction, "gkPenalty") ?? 0;
-        int shotPower = shotManager != null ? shotManager.totalShotPower : 0;
-        int savePower = gk != null ? rigRoll + gk.saving + gkPenalty : rigRoll + gkPenalty;
-
-        if (savePower == shotPower)
-        {
-            expectedShootingShotBlocked = true;
-        }
-        else if (savePower > shotPower)
-        {
-            expectedShootingShotOnTarget = true;
-        }
+        expectedShootingShotOnTarget = true;
     }
 
     private static bool IsShootingBlockRollSuccessful(PlayerToken blocker, int requiredNaturalRoll, int roll, int? effectiveTackling = null)
@@ -4467,7 +4455,7 @@ public class GameTestScenarioRunner : MonoBehaviour
         );
 
         object currentInteraction = GetCurrentShotInteractionObject();
-        RecordShootingGkSaveExpectation(currentInteraction, rigRoll);
+        RecordShootingGkSaveExpectation();
         Log($"Rigging {expectedGoalkeeperName} save roll to {rigRoll}");
         IEnumerator coroutine = InvokePrivateShotCoroutine("ResolveGKSavingAttempt", new[] { currentInteraction, (object)(int?)rigRoll }, currentInteraction?.GetType(), typeof(int?));
         AssertTrue(coroutine != null, "GK save roll coroutine should be available for the Shooting branch.");

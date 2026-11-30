@@ -1,5 +1,10 @@
 # Running gameplay regressions
 
+For shot outcome statistics, run PlayMode fixture `ShotOutcomeStatsPlayModeTests`
+under `Assets/Tests/PlayMode/Features/ShotOutcomeStats/`. It checks defender
+blocks on either side of the goalkeeper roll, a natural-one miss, a held save,
+and direct and deflected goals. Header keeper ties run toward both goals.
+
 For goalkeeper [K] after a shot, run PlayMode fixture
 `OnlineGoalkeeperKickPlayModeTests` under
 `Assets/Tests/PlayMode/Features/OnlineGoalkeeperKick/`. It covers clean saves
