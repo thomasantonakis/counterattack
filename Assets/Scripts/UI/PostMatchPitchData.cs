@@ -48,11 +48,21 @@ public static class PostMatchPitchData
     }
 
     public static IReadOnlyList<Player> Build(MatchManager.GameData data, PostMatchLeaderboard.Team team = PostMatchLeaderboard.Team.Both,
-        Half half = Half.All, Possession possession = Possession.All)
+        Half half = Half.All, Possession possession = Possession.All, bool includeSubs = true,
+        IReadOnlyList<RoomTokenSnapshot> roster = null)
     {
         if (data?.events == null) return Array.Empty<Player>();
         var players = new Dictionary<string, Player>(StringComparer.Ordinal);
         var seen = new HashSet<int>();
+        var substitutes = new HashSet<string>(StringComparer.Ordinal);
+        if (!includeSubs)
+        {
+            foreach (var token in roster ?? data.runtimeSnapshot?.tokens ?? (IReadOnlyList<RoomTokenSnapshot>)Array.Empty<RoomTokenSnapshot>())
+                if (token?.wasSubbedOn == true) substitutes.Add(token.tokenKey);
+            foreach (var entry in data.events)
+            foreach (var token in entry?.snapshot?.tokens ?? Enumerable.Empty<GameplayTokenStateSummary>())
+                if (token?.status?.Split(',').Contains("subbed_on") == true) substitutes.Add(token.tokenKey);
+        }
         foreach (var entry in data.events.Where(e => e != null).OrderBy(e => e.sequenceNumber))
         {
             if (entry.sequenceNumber > 0 && !seen.Add(entry.sequenceNumber)) continue;
@@ -87,7 +97,7 @@ public static class PostMatchPitchData
 
         Player Get(string key)
         {
-            if (string.IsNullOrWhiteSpace(key)) return null;
+            if (string.IsNullOrWhiteSpace(key) || substitutes.Contains(key)) return null;
             var parts = key.Split(':');
             if (parts.Length != 2 || (parts[0] != "Home" && parts[0] != "Away") || !int.TryParse(parts[1], out int number)) return null;
             if (team != PostMatchLeaderboard.Team.Both && parts[0] != team.ToString()) return null;

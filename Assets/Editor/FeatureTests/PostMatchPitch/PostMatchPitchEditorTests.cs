@@ -147,6 +147,43 @@ public sealed class PostMatchPitchEditorTests
     }
 
     [Test]
+    public void AuthoredSubsCheckboxAddsOnlyAppearingSubstitutesAndKeepsTheTeamFilter()
+    {
+        var root = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(PostMatchReportEditorTools.PrefabPath));
+        try
+        {
+            var data = Data(
+                Boundary(1, 1, Token("Home:9", -10), Token("Home:12", 7, status: "bench")),
+                Boundary(2, 1, Token("Home:9", -8), Token("Home:14", 0, status: "playing,subbed_on"),
+                    Token("Away:14", 5, status: "playing,subbed_on")),
+                Boundary(3, 1, Token("Home:9", -8, status: "subbed_off"),
+                    Token("Home:14", 4, status: "playing,subbed_on")));
+            var report = root.GetComponent<PostMatchReportController>();
+            report.ShowReport(data, true);
+            report.ShowPitch();
+            report.SelectTeam(PostMatchLeaderboard.Team.Home);
+            var toggle = root.GetComponentsInChildren<UnityEngine.UI.Toggle>(true).Single(t => t.name == "SubsToggle");
+            var markers = root.GetComponentsInChildren<PostMatchPitchMarker>(true);
+            Assert.That(toggle.isOn, Is.False);
+            Assert.That(ActiveNumbers(), Is.EqualTo(new[] { "9" }));
+
+            toggle.OnPointerClick(new PointerEventData(null) { button = PointerEventData.InputButton.Left });
+            Assert.That(toggle.isOn, Is.True);
+            Assert.That(ActiveNumbers(), Is.EqualTo(new[] { "9", "14" }));
+            var sub = markers.Single(marker => marker.gameObject.activeSelf && marker.number.text == "14");
+            Assert.That(sub.disc.rectTransform.anchorMin.x, Is.EqualTo(20f / 36).Within(.0001));
+            sub.OnPointerEnter(new PointerEventData(null));
+            Assert.That(root.GetComponentsInChildren<TMP_Text>(true).Single(text => text.name == "PitchPlayerDetail").text,
+                Does.Contain("2 position samples"));
+            toggle.OnPointerClick(new PointerEventData(null) { button = PointerEventData.InputButton.Left });
+            Assert.That(ActiveNumbers(), Is.EqualTo(new[] { "9" }));
+
+            string[] ActiveNumbers() => markers.Where(marker => marker.gameObject.activeSelf).Select(marker => marker.number.text).ToArray();
+        }
+        finally { Object.DestroyImmediate(root); }
+    }
+
+    [Test]
     public void PitchMarkersUseBothColorsFromEachTeamKit()
     {
         var root = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(PostMatchReportEditorTools.PrefabPath));

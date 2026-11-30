@@ -1,6 +1,7 @@
 using System.Linq;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 public static class PostMatchPitchEditorTools
 {
@@ -94,6 +95,7 @@ public static class PostMatchPitchEditorTools
             }
         }
         row.SetSiblingIndex(1);
+        AuthorSubsToggle(page);
         var frame = page.transform.Find("PitchFrame");
         if (frame == null)
         {
@@ -121,5 +123,53 @@ public static class PostMatchPitchEditorTools
         page.GetComponent<PostMatchPitchView>().Configure(map.GetComponent<PostMatchPitchGraphic>(), map.GetComponentsInChildren<PostMatchPitchMarker>(true),
             page.transform.Find("PitchStatus").GetComponent<TMP_Text>(), page.transform.Find("PitchPlayerDetail").GetComponent<TMP_Text>(),
             dropdowns.Single(d => d.name == "PeriodDropdown"), dropdowns.Single(d => d.name == "PossessionDropdown"), dropdowns.Single(d => d.name == "HeatmapDropdown"));
+    }
+
+    public static void AuthorSubsToggle(GameObject page)
+    {
+        var row = page.transform.Find("PitchFilters");
+        var existing = row.Find("SubsToggle");
+        if (existing != null)
+        {
+            page.GetComponent<PostMatchPitchView>().ConfigureSubs(existing.GetComponent<Toggle>());
+            return;
+        }
+
+        row.GetComponent<HorizontalLayoutGroup>().childForceExpandWidth = false;
+        var control = new GameObject("SubsToggle", typeof(RectTransform), typeof(Image), typeof(Toggle), typeof(LayoutElement));
+        control.transform.SetParent(row, false);
+        control.GetComponent<LayoutElement>().preferredWidth = 104;
+        control.GetComponent<LayoutElement>().preferredHeight = 70;
+        control.GetComponent<Image>().color = Color.clear;
+        var box = AddImage("Box", control.transform, new Color(.10f, .15f, .22f), new Vector2(8, -18), new Vector2(28, 28));
+        var check = AddImage("Checkmark", box.transform, Color.white, Vector2.zero, new Vector2(22, 22));
+        check.sprite = UnityEditor.AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Checkmark.psd");
+        check.rectTransform.anchorMin = check.rectTransform.anchorMax = check.rectTransform.pivot = new Vector2(.5f, .5f);
+        var font = row.GetComponentsInChildren<TMP_Text>(true).First(t => t.font != null).font;
+        var label = PostMatchReportEditorTools.Text("Label", control.transform, "Subs", font, 21, 32);
+        label.color = new Color(.12f, .26f, .33f);
+        label.verticalAlignment = VerticalAlignmentOptions.Middle;
+        label.rectTransform.anchorMin = new Vector2(0, .5f);
+        label.rectTransform.anchorMax = new Vector2(1, .5f);
+        label.rectTransform.offsetMin = new Vector2(44, -34);
+        label.rectTransform.offsetMax = new Vector2(0, -2);
+        var toggle = control.GetComponent<Toggle>();
+        toggle.targetGraphic = box;
+        toggle.graphic = check;
+        toggle.isOn = false;
+        page.GetComponent<PostMatchPitchView>().ConfigureSubs(toggle);
+
+        static Image AddImage(string name, Transform parent, Color color, Vector2 position, Vector2 size)
+        {
+            var image = new GameObject(name, typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            image.transform.SetParent(parent, false);
+            image.color = color;
+            image.raycastTarget = false;
+            var rect = image.rectTransform;
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, .5f);
+            rect.anchoredPosition = position;
+            rect.sizeDelta = size;
+            return image;
+        }
     }
 }

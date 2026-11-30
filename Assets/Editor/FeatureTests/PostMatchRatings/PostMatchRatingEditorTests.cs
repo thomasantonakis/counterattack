@@ -81,13 +81,46 @@ public sealed class PostMatchRatingEditorTests
     }
 
     [Test]
+    public void RatingsKeepPlayersWhoAppearedAndExcludeUnusedBenchEntries()
+    {
+        var data = new MatchManager.GameData
+        {
+            stats = Stats(
+                Entry("Home:1", "Quiet starter", new MatchManager.PlayerStats()),
+                Entry("Home:9", "Replaced starter", new MatchManager.PlayerStats()),
+                Entry("Home:12", "Unused reserve", new MatchManager.PlayerStats { yellowCards = 1 }),
+                Entry("Home:14", "Substitute", new MatchManager.PlayerStats()),
+                Entry("Away:4", "Historical appearance", new MatchManager.PlayerStats()),
+                Entry("Legacy", "Legacy player", new MatchManager.PlayerStats { pacesRan = 1 }),
+                Entry("Unused", "Empty row", new MatchManager.PlayerStats()))
+        };
+        data.events.Add(new GameplayEvent
+        {
+            kind = "snapshot.action_boundary",
+            snapshot = new GameplaySnapshotSummary
+            {
+                tokens = { new GameplayTokenStateSummary { tokenKey = "Away:4", status = "playing" } }
+            }
+        });
+        var roster = new[]
+        {
+            new RoomTokenSnapshot { tokenKey = "Home:1", isPlaying = true },
+            new RoomTokenSnapshot { tokenKey = "Home:9", wasSubbedOff = true },
+            new RoomTokenSnapshot { tokenKey = "Home:12" },
+            new RoomTokenSnapshot { tokenKey = "Home:14", wasSubbedOn = true, wasSubbedOff = true }
+        };
+        Assert.That(PostMatchRatingData.BuildForMatch(data, roster).Select(row => row.Key),
+            Is.EquivalentTo(new[] { "Home:1", "Home:9", "Home:14", "Away:4", "Legacy" }));
+    }
+
+    [Test]
     public void AuthoredPrototypeSupportsSelectionPagingEmptyStateAndTabIsolationWithoutCreatingObjects()
     {
         var root=Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(PostMatchReportEditorTools.PrefabPath));
         try
         {
             var data=new MatchManager.GameData(); data.gameSettings.homeTeamName="Inverness"; data.gameSettings.awayTeamName="Aurora";
-            for(int i=0;i<12;i++) data.stats.playerStats.Add(Entry("Home:"+i,"Player "+i,new MatchManager.PlayerStats {goals=i}));
+            for(int i=1;i<=12;i++) data.stats.playerStats.Add(Entry("Home:"+i,"Player "+i,new MatchManager.PlayerStats {goals=i}));
             var report=root.GetComponent<PostMatchReportController>(); int count=root.GetComponentsInChildren<Transform>(true).Length;
             report.ShowReport(data,true); var content=root.transform.Find(PostMatchReportEditorTools.ContentPath);
             content.Find("ReportTabs/RatingsTab").GetComponent<Button>().onClick.Invoke();

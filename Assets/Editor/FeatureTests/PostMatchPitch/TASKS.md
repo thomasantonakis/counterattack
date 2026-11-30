@@ -66,3 +66,8 @@ flows; no full gameplay suites are required for the read-only projection.
 Unexecuted: real played-match history acceptance, all match variants and whole
 gameplay suites. Native UI checks invoke the real marker handlers/button callbacks
 but do not claim a complete hardware-pointer/raycast test.
+# Subs checkbox verification
+
+- [x] The authored checkbox starts unchecked, adds only substitutes with recorded positions, and respects the selected team.
+- [x] The substitute marker uses its average recorded position and still opens the heatmap.
+- [x] `PostMatchPitchEditorTests` passed all 20 cases in `TestResults/GameplayRegression/Runs/20261130T164637284Z/`.

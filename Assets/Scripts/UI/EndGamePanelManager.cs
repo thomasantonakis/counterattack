@@ -82,7 +82,7 @@ public class EndGamePanelManager : MonoBehaviour
                 guestReport.stats.playerStats.RemoveAll(entry => !recorded.Contains(entry.playerKey));
             }
         }
-        manager.ShowPanelWithData(guestReport ?? MatchManager.Instance?.gameData);
+        manager.ShowPanelWithData(guestReport ?? MatchManager.Instance?.gameData, state.tokens.Select(token => token.runtime).ToArray());
         if (guest)
         {
             manager.GetComponent<PostMatchReportController>()?.SetHistoryAvailable(false);
@@ -219,9 +219,15 @@ public class EndGamePanelManager : MonoBehaviour
         EnsurePanelReferences();
     }
 
-    private void ShowPanel() => ShowPanelWithData(MatchManager.Instance?.gameData);
+    private void ShowPanel()
+    {
+        var match = MatchManager.Instance;
+        var tokens = match?.playerTokenManager;
+        var roster = tokens?.allTokens?.Concat(tokens.benchTokens).Select(match.CaptureOnlineRosterToken).ToArray();
+        ShowPanelWithData(match?.gameData, roster);
+    }
 
-    private void ShowPanelWithData(MatchManager.GameData data)
+    private void ShowPanelWithData(MatchManager.GameData data, RoomTokenSnapshot[] roster)
     {
         if (!EnsurePanelReferences())
         {
@@ -235,7 +241,7 @@ public class EndGamePanelManager : MonoBehaviour
         GameplayInputConsumer.Ensure(root, blocksGameplayWhileActive: true);
         root.SetActive(true);
         EnterReportPause();
-        GetComponent<PostMatchReportController>()?.ShowReport(data, string.IsNullOrWhiteSpace(recapOverride));
+        GetComponent<PostMatchReportController>()?.ShowReport(data, string.IsNullOrWhiteSpace(recapOverride), roster);
         Canvas.ForceUpdateCanvases();
 
         if (recapScroll != null)

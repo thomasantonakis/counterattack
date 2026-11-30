@@ -17,9 +17,9 @@ public sealed class PostMatchRatingView : MonoBehaviour
     private int page, selected;
     public void Configure(PlayerRow[] authoredRows, TMP_Text paging, TMP_Text breakdown, Button before, Button after)
     { rows = authoredRows; pageLabel = paging; detail = breakdown; previous = before; next = after; }
-    public void Show(MatchManager.GameData match)
+    public void Show(MatchManager.GameData match, IReadOnlyList<RoomTokenSnapshot> roster)
     {
-        data = match; players = PostMatchRatingData.Build(match?.stats); page = selected = 0;
+        data = match; players = PostMatchRatingData.BuildForMatch(match, roster); page = selected = 0;
         Bind(); Render();
     }
     private void OnEnable() { Bind(); Render(); }
