@@ -1146,6 +1146,7 @@ public partial class ShotManager : MonoBehaviour
         ClearPendingOutsideBoxGKShotDecision();
         outsideBoxGKShotDecisionResolved = false;
         alreadyInterceptedDefs?.Clear();
+        shotOnTargetLogged = false;
         headerAttackerTotalScore = 0;
         headerAttacker = null;
         headerTargetHex = null;
@@ -2038,12 +2039,12 @@ public partial class ShotManager : MonoBehaviour
         // TODO: Retrieve the path from the JSON
         List<HexCell> path = ball.GetCurrentHex().HeadingPaths[headerTargetHex];
         saveHex = GetClosestGKSaveHexOnPath(path, gkHex);
+        LogShotOnTarget(attacker);
 
         if (saveHex == null)
         {
             // No save possible, goal!
             Debug.Log("No saveHex found, header at goal is a GOAL!");
-            MatchManager.Instance.gameData.gameLog.LogEvent(attacker, MatchManager.ActionType.ShotOnTarget);
             MatchManager.Instance.gameData.gameLog.LogEvent(attacker, MatchManager.ActionType.GoalScored);
             // Animate ball to target, then trigger goal flow
             await helperFunctions.StartCoroutineAndWait(groundBallManager.HandleGroundBallMovement(headerTargetHex, allowGKBoxMove: false));
@@ -2066,6 +2067,7 @@ public partial class ShotManager : MonoBehaviour
     }
 
     private int headerSavePresentationVersion;
+    private bool shotOnTargetLogged;
     private bool UsesGroundShotPresentation => !isHeaderAtGoal;
 
     public static string FreeKickShotGuidance(int naturalRoll, int power)
@@ -2251,22 +2253,12 @@ public partial class ShotManager : MonoBehaviour
         {
             Debug.Log($"{gkToken.name} ties the attacker's header! Loose Ball situation initiated.");
             MatchManager.Instance.SetLastToken(headerAttacker);
-            MatchManager.Instance.gameData.gameLog.LogEvent(
-                headerAttacker,
-                MatchManager.ActionType.ShotBlocked,
-                connectedToken: gkToken
-            );
-            MatchManager.Instance.gameData.gameLog.LogEvent(
-                gkToken
-                , MatchManager.ActionType.SaveMade
-                , saveType: "loose"
-            );
             MatchManager.Instance.SetHangingPass("shot");
             await helperFunctions.StartCoroutineAndWait(groundBallManager.HandleGroundBallMovement(saveHex, allowGKBoxMove: false));
             if(!IsOnlineShotContinuationCurrent(presentationVersion))return;
             await helperFunctions.StartCoroutineAndWait(MoveGoalkeeperToSaveHex(gkToken));
             if(!IsOnlineShotContinuationCurrent(presentationVersion))return;
-            await helperFunctions.StartCoroutineAndWait(looseBallManager.ResolveLooseBall(gkToken, LooseBallSourceType.GroundDeflection, allowGKBoxMove: false, presentationContext: LooseBallPresentationContext.ShotResolution, isHeaderShotContinuation: true));
+            await helperFunctions.StartCoroutineAndWait(looseBallManager.ResolveLooseBall(gkToken, LooseBallSourceType.GroundDeflection, allowGKBoxMove: false, presentationContext: LooseBallPresentationContext.ShotResolution, isHeaderShotContinuation: true, isTiedGoalkeeperSave: true));
             if(!IsOnlineShotContinuationCurrent(presentationVersion))return;
             ResetShotProcess();
         }
@@ -2286,7 +2278,6 @@ public partial class ShotManager : MonoBehaviour
             Debug.Log($"{headerAttacker.name} wins the header at goal! GOAL!");
             await helperFunctions.StartCoroutineAndWait(groundBallManager.HandleGroundBallMovement(headerTargetHex, headerAttackerTotalScore/2, allowGKBoxMove: false));
             if(!IsOnlineShotContinuationCurrent(presentationVersion))return;
-            MatchManager.Instance.gameData.gameLog.LogEvent(headerAttacker, MatchManager.ActionType.ShotOnTarget);
             MatchManager.Instance.gameData.gameLog.LogEvent(
                         headerAttacker
                         , MatchManager.ActionType.GoalScored
@@ -3409,12 +3400,14 @@ public partial class ShotManager : MonoBehaviour
                 {
                     hexGrid.ClearHighlightedHexes();
                     Debug.Log($"Shot blocked by {defenderName}! Loose Ball from {currentDefenderBlockingHex.coordinates}!");
-                    LogExpectedGoalForCurrentShot("blocked");
-                    MatchManager.Instance.gameData.gameLog.LogEvent(
-                        MatchManager.Instance.LastTokenToTouchTheBallOnPurpose
-                        , MatchManager.ActionType.ShotBlocked
-                        , connectedToken: defenderToken
-                    );
+                    LogExpectedGoalForCurrentShot(shotOnTargetLogged ? "on target" : "blocked");
+                    if (!shotOnTargetLogged)
+                    {
+                        MatchManager.Instance.gameData.gameLog.LogEvent(
+                            MatchManager.Instance.LastTokenToTouchTheBallOnPurpose,
+                            MatchManager.ActionType.ShotBlocked,
+                            connectedToken: defenderToken);
+                    }
                     MatchManager.Instance.gameData.gameLog.LogEvent(
                         defenderToken
                         , MatchManager.ActionType.ShotBlockMade
@@ -3901,6 +3894,14 @@ public partial class ShotManager : MonoBehaviour
         ResetShotProcess();
     }
 
+    private void LogShotOnTarget(PlayerToken attacker)
+    {
+        if (shotOnTargetLogged) return;
+
+        MatchManager.Instance.gameData.gameLog.LogEvent(attacker, MatchManager.ActionType.ShotOnTarget);
+        shotOnTargetLogged = true;
+    }
+
     private void LogGoalScoredForCurrentShot(PlayerToken scorer)
     {
         if (scorer == null)
@@ -3914,7 +3915,7 @@ public partial class ShotManager : MonoBehaviour
             MatchManager.Instance.MarkNextGoalAsPenalty();
         }
 
-        MatchManager.Instance.gameData.gameLog.LogEvent(scorer, MatchManager.ActionType.ShotOnTarget);
+        LogShotOnTarget(scorer);
         MatchManager.Instance.gameData.gameLog.LogEvent(scorer, MatchManager.ActionType.GoalScored);
     }
 
@@ -4016,6 +4017,7 @@ public partial class ShotManager : MonoBehaviour
         else Debug.Log($"GK {gkToken.name} rolls {gkRoll} + Saving: {gkToken.saving} + Penalty: {gkPenalty} = {totalSavingPower}");
         if (!IsPenaltyShootoutShot())
         {
+            LogShotOnTarget(shooter);
             MatchManager.Instance.gameData.gameLog.LogEvent(
                 gkToken
                 , MatchManager.ActionType.SaveAttempt
@@ -4042,17 +4044,7 @@ public partial class ShotManager : MonoBehaviour
 
             yield return null;
             Debug.Log($"{gkToken.name} ties the attacker's roll!! Loose Ball situation initiated.");
-            LogExpectedGoalForCurrentShot("blocked");
-            MatchManager.Instance.gameData.gameLog.LogEvent(
-                MatchManager.Instance.LastTokenToTouchTheBallOnPurpose
-                , MatchManager.ActionType.ShotBlocked
-                , connectedToken: gkToken
-            );
-            MatchManager.Instance.gameData.gameLog.LogEvent(
-                gkToken
-                , MatchManager.ActionType.SaveMade
-                , saveType: "loose"
-            );
+            LogExpectedGoalForCurrentShot("on target");
             MatchManager.Instance.SetHangingPass("shot");
             yield return StartCoroutine(MoveBallAndGoalkeeperToSaveHex(gkToken));
             if (IsPenaltyShot())
@@ -4060,7 +4052,7 @@ public partial class ShotManager : MonoBehaviour
                 looseBallManager.MarkNextLooseBallGoalAsPenalty();
             }
             DeferShotActionResolutionUntilExternalRestart();
-            yield return StartCoroutine(looseBallManager.ResolveLooseBall(gkToken, LooseBallSourceType.GroundDeflection, allowGKBoxMove: false, presentationContext: LooseBallPresentationContext.ShotResolution));
+            yield return StartCoroutine(looseBallManager.ResolveLooseBall(gkToken, LooseBallSourceType.GroundDeflection, allowGKBoxMove: false, presentationContext: LooseBallPresentationContext.ShotResolution, isTiedGoalkeeperSave: true));
             ResetShotProcess();
         }
         else if (totalSavingPower > totalShotPower)
@@ -4073,10 +4065,6 @@ public partial class ShotManager : MonoBehaviour
             }
 
             LogExpectedGoalForCurrentShot("on target");
-            MatchManager.Instance.gameData.gameLog.LogEvent(
-                MatchManager.Instance.LastTokenToTouchTheBallOnPurpose
-                , MatchManager.ActionType.ShotOnTarget
-            );
             yield return StartCoroutine(MoveBallAndGoalkeeperToSaveHex(gkToken));
             // yield return null;
             Debug.Log($"{gkToken.name} saves the shot! Will they hold the ball? {gkToken} needs to roll lower than {gkToken.handling} to hold the ball. Press [R] to roll for Handling Test!");
@@ -4520,6 +4508,7 @@ public partial class ShotManager : MonoBehaviour
         IsMovingSnapshotBlocker = false;
         isWaitingForTargetSelection = false;
         ResetExpectedGoalContext();
+        shotOnTargetLogged = false;
         ClearShotTargetSelectionHighlights();
         shooter = null;
         freeKickShotOriginHex = null;

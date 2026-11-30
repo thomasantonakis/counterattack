@@ -116,7 +116,7 @@ public sealed partial class GoalkeeperBoxEntryFixture
                 var block = CurrentLegacyShotInteraction(); var blocker = LegacyShotField<PlayerToken>(block, "defender");
                 Assert.That(blocker.playerName, Is.EqualTo(step.PlayerName)); CountBranch(shotBlocksAttempted, step.PlayerName);
                 if (step.Roll >= LegacyShotField<int>(block, "requiredNaturalRoll") || step.Roll + (LegacyShotField<int?>(block, "effectiveTackling") ?? blocker.tackling) >= 10)
-                { CountBranch(shotBlocksMade, step.PlayerName); expectedBlocked = true; branchExpectedGoals ??= NativeShotExpectedGoal(); }
+                { CountBranch(shotBlocksMade, step.PlayerName); expectedBlocked = !expectedOnTarget; branchExpectedGoals ??= NativeShotExpectedGoal(); }
                 shot.StartCoroutine(InvokeLegacyShotRoll("StartShotBlockRoll", step.Roll));
                 yield return DismissNativeShotResult(); break;
             case ShootingBranchStepType.ShooterRoll:
@@ -150,9 +150,7 @@ public sealed partial class GoalkeeperBoxEntryFixture
                 Assert.That(gk.playerName, Is.EqualTo(step.PlayerName));
                 Assert.That(match.LastTokenToTouchTheBallOnPurpose.playerName, Is.EqualTo(nativeShotShooter));
                 branchExpectedGoals ??= NativeShotExpectedGoal();
-                int savePower = step.Roll + gk.saving + (LegacyShotField<int?>(save, "gkPenalty") ?? 0);
-                if (savePower == shot.totalShotPower) expectedBlocked = true;
-                else if (savePower > shot.totalShotPower) expectedOnTarget = true;
+                expectedOnTarget = true;
                 shot.StartCoroutine(InvokeLegacyShotRoll("ResolveGKSavingAttempt", step.Roll, save));
                 yield return DismissNativeShotResult(); break;
             case ShootingBranchStepType.HandlingRoll:

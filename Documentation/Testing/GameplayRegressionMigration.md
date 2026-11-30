@@ -741,3 +741,10 @@ ground pass, box loose, loose snapshot, box entry, room presentation (2 cases),
 shot corner and free-kick branches. Native focused XML files remain under
 `TestResults/GameplayRegression/Runs/20261119T*/results.xml`. This is not a
 fresh full-suite verdict; the user should run the full PlayMode tab again.
+
+## Shot outcome statistics
+
+The focused `ShotOutcomeStatsPlayModeTests` fixture reuses the migrated
+shooting, free-kick and header gameplay paths, and adds tied header deflections
+toward both goals. Windows Editor compilation completed cleanly and all 11 cases
+passed with zero failures or skips. See the [verification checklist](../../Assets/Tests/PlayMode/Features/ShotOutcomeStats/Verification.md).

@@ -1461,7 +1461,6 @@ public partial class HeaderManager : MonoBehaviour
         if (presentationVersion != challengePresentationVersion) yield break;
         if (bestAttackerRoll > 1)
         {
-            MatchManager.Instance.gameData.gameLog.LogEvent(bestAttacker, MatchManager.ActionType.ShotOnTarget);
             shotManager.ProcessHeaderAtGoal(bestAttacker, bestAttackerScore, headerAtGoalTarget,
                 bestAttackerRoll, GetHeaderPenalty(bestAttacker), headerXGoals);
             CleanUpHeader();
@@ -1772,7 +1771,6 @@ public partial class HeaderManager : MonoBehaviour
                         else // TODO: GK was not in the challenge and can attempt to save
                         {
                             MatchManager.Instance.gameData.gameLog.LogEvent(bestAttacker, MatchManager.ActionType.ShotAttempt, shotType: "header");
-                            MatchManager.Instance.gameData.gameLog.LogEvent(bestAttacker, MatchManager.ActionType.ShotOnTarget);
                             shotManager.ProcessHeaderAtGoal(bestAttacker, bestAttackerScore, headerAtGoalTarget,
                                 bestAttackerRoll, GetHeaderPenalty(bestAttacker), headerXGoals);
                             CleanUpHeader();
