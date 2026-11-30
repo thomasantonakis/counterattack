@@ -70,16 +70,17 @@ public sealed partial class OnlineFullRoomSceneFixture
         }
         else typeof(MatchManager).GetMethod("BeginHalfEndFlow", FullTimeFields).Invoke(match, null);
         Assert.That(match.OnlineMatchComplete, Is.True);
-        yield return VerifyFullTimeReport(board, authority, protocol, data, expectHistory: true);
+        yield return VerifyFullTimeReport(board, authority, protocol, data, expectHistory: true,
+            verifySpectator: ending == "spectator");
     }
 
     private IEnumerator VerifyFullTimeReport(OnlineGroundPassBoard host, OnlineGroundPassAuthority authority,
-        OnlineMatchProtocol protocol, MatchManager.GameData guestBootstrap, bool expectHistory)
+        OnlineMatchProtocol protocol, MatchManager.GameData guestBootstrap, bool expectHistory, bool verifySpectator = false)
     {
         var match = host.match;
         var expectedRows = PostMatchRatingData.Build(match.gameData.stats).Select(r => (r.Key, r.DisplayRating)).ToArray();
         var expectedLuck = PostMatchLuckData.Build(match.gameData);
-        var expectedPitch = PostMatchPitchData.Build(match.gameData).Select(p => (p.Key, p.Positions.Count)).ToArray();
+        var expectedPitch = PostMatchPitchData.Build(match.gameData);
         Assert.That(expectedRows.Any(r => r.Key.StartsWith("Home:")), Is.True);
         Assert.That(expectedLuck.TotalRolls, Is.GreaterThan(0));
         Assert.That(expectedPitch, Is.Not.Empty);
@@ -115,8 +116,14 @@ public sealed partial class OnlineFullRoomSceneFixture
                 connectionGeneration=resync.connectionGeneration, digest=(string)digest.Invoke(null, new object[] {resync.state})});
             for (int i = 0; i < 8; i++) { time += .15; Assert.That(hostFlow.MoveNext(), Is.True); }
             terminal = outgoing.Last(message => message.kind == "state" && OnlineManualSessionPolicy.CanFinish(message.state, true));
+            var firstTransfer = outgoing.Where(message => message.kind == OnlineFullTimeReport.Part).ToArray();
+            Assert.That(firstTransfer, Is.Not.Empty);
+            outgoing.Clear();
+            // Drop the original transfer and feed only the retry to the guest.
+            for (int i = 0; i < 8; i++) { time += .15; Assert.That(hostFlow.MoveNext(), Is.True); }
             parts = outgoing.Where(message => message.kind == OnlineFullTimeReport.Part).ToArray();
-            Assert.That(parts, Is.Not.Empty);
+            Assert.That(parts.Select(part => part.sequence).Distinct(),
+                Is.EquivalentTo(firstTransfer.Select(part => part.sequence).Distinct()));
             Assert.That(parts.All(part => part.revision == terminal.state.publicationSequence));
             var hostPanel = GetPanel();
             expectedScore = ReadScore(hostPanel);
@@ -131,6 +138,65 @@ public sealed partial class OnlineFullRoomSceneFixture
 
         pause.Dispose();
         pause = null;
+        if (verifySpectator)
+        {
+            const string viewerMatchId = "full-time-viewer";
+            var stream = new OnlineSpectatorStream(viewerMatchId);
+            terminal.state.matchId = viewerMatchId;
+            terminal.state.homeDirection = match.gameData.openingSetup?.homeAttacksLeftToRight == false ? "LeftToRight" : "RightToLeft";
+            Assert.That(OnlineSpectatorRoomWire.TryEncode(terminal.state, match.gameData.gameSettings,
+                1, out var terminalPayload), Is.True);
+            var encodedReports = new List<byte[]>();
+            var capture = exchangeType.GetMethod("TryEncodeSpectatorRoom", FullTimeFields);
+            for (long sequence = 2; sequence < 2 + parts.Select(part => part.sequence).Distinct().Count(); sequence++)
+            {
+                object[] arguments = { viewerMatchId, sequence, null };
+                Assert.That(capture.Invoke(exchange, arguments), Is.True);
+                encodedReports.Add((byte[])arguments[2]);
+            }
+            session.Dispose();
+            session = null;
+            app.ClearActiveSaveContext();
+            yield return SceneManager.LoadSceneAsync(OnlineModeMenu.SceneName);
+            var viewer = testSpectator = Object.Instantiate(Object.FindAnyObjectByType<OnlineModeMenu>().sessionPrefab);
+            var frontend = typeof(OnlineFrontendSession);
+            frontend.GetProperty("IsSpectator", FullTimeFields).SetValue(viewer, true);
+            Publish(terminalPayload);
+            yield return WaitForScene("Room");
+            var startup = Object.FindAnyObjectByType<OnlineRoomStartup>();
+            double deadline = Time.realtimeSinceStartupAsDouble + 15;
+            while (!EndGamePanelManager.IsVisible && startup.Failure == null && Time.realtimeSinceStartupAsDouble < deadline)
+                yield return null;
+            var report = GetPanel().GetComponent<PostMatchReportController>();
+            Assert.That(ReadScore(GetPanel()), Is.EqualTo(expectedScore));
+            var pitch = (Button)typeof(PostMatchReportController).GetField("pitchTab", FullTimeFields).GetValue(report);
+            var luck = (Button)typeof(PostMatchReportController).GetField("luckTab", FullTimeFields).GetValue(report);
+            Assert.That(pitch.IsInteractable() || luck.IsInteractable(), Is.False);
+            foreach (var payload in encodedReports)
+            {
+                Publish(payload);
+                yield return null;
+                yield return null;
+            }
+            Assert.That(pitch.IsInteractable() && luck.IsInteractable(), Is.True);
+            pitch.onClick.Invoke();
+            Assert.That(report.ShowingPitch, Is.True);
+            luck.onClick.Invoke();
+            Assert.That(report.ShowingLuck, Is.True);
+            var projected = (MatchManager.GameData)typeof(PostMatchReportController).GetField("matchData", FullTimeFields).GetValue(report);
+            AssertPitch(projected);
+            Assert.That(PostMatchLuckData.Build(projected).TotalRolls, Is.EqualTo(expectedLuck.TotalRolls));
+            Assert.That(startup.Board.match.gameData.events, Is.Empty);
+            yield break;
+
+            void Publish(byte[] payload)
+            {
+                foreach (var packet in stream.Encode(payload)) stream.Receive(packet, packet.Length);
+                frontend.GetProperty("SpectatorPublication").SetValue(viewer, stream.Latest);
+                frontend.GetMethod("FollowSpectatorStage", FullTimeFields).Invoke(viewer, null);
+            }
+        }
+
         yield return LoadPresentationGuest(guestBootstrap, protocol.MatchId, nativeRoom: true);
         var guest = Object.FindAnyObjectByType<OnlineRoomStartup>().Board;
         var replica = new OnlineGroundPassReplica(protocol.MatchId, guest.tokens.Select(OnlineRollPublication.ActorId), OnlineFullRoomBootstrap.Catalog);
@@ -182,8 +248,10 @@ public sealed partial class OnlineFullRoomSceneFixture
                 Assert.That(PostMatchRatingData.Build(projected.stats).Select(r => (r.Key, r.DisplayRating)), Is.EqualTo(expectedRows));
                 Assert.That(PostMatchLuckData.Build(projected).TotalRolls, Is.EqualTo(expectedLuck.TotalRolls));
                 Assert.That(PostMatchLuckData.Build(projected).ForcedRolls, Is.EqualTo(expectedLuck.ForcedRolls));
-                Assert.That(PostMatchPitchData.Build(projected).Select(p => (p.Key, p.Positions.Count)), Is.EqualTo(expectedPitch));
+                AssertPitch(projected);
                 Assert.That(guest.match.gameData.events, Is.Empty, "Report history must never become the guest's gameplay history");
+                report.ShowPitch();
+                Assert.That(report.ShowingPitch, Is.True);
                 var secondView = Object.Instantiate(Resources.Load<GameObject>("UI/EndGamePanel")).GetComponent<PostMatchReportController>();
                 try
                 {
@@ -198,7 +266,7 @@ public sealed partial class OnlineFullRoomSceneFixture
                 Assert.That(outgoing.Any(message => message.kind == "done"), Is.True);
             }
             typeof(OnlineGroundPassBoard).GetMethod("PresentSessionDeparture", FullTimeFields)
-                .Invoke(guest, new object[] {"The host left."});
+                .Invoke(guest, new object[] {"The host left.", false});
             Assert.That(guestPanel.gameObject.activeInHierarchy, Is.True);
         }
         finally { (guestFlow as IDisposable)?.Dispose(); }
@@ -208,6 +276,14 @@ public sealed partial class OnlineFullRoomSceneFixture
         yield return null;
         yield return null;
         Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("MainMenu"));
+
+        void AssertPitch(MatchManager.GameData projected)
+        {
+            var actual = PostMatchPitchData.Build(projected);
+            Assert.That(actual.Select(p => p.Key), Is.EqualTo(expectedPitch.Select(p => p.Key)));
+            for (int i = 0; i < actual.Count; i++)
+                Assert.That(actual[i].Positions, Is.EqualTo(expectedPitch[i].Positions));
+        }
 
         EndGamePanelManager GetPanel()
         {

@@ -59,9 +59,11 @@ For the authored online Full Time report, run `OnlineFullTimeReportEditorTests`
 and `OnlineFullTimeReportPlayModeTests` in the same-named feature folders,
 category `OnlineFullTimeReport`. EditMode checks multi-part Pitch and Luck
 history, parity and validation. PlayMode checks the native Room panel for a
-resumed win, draw, extra time, penalties and unavailable history. See the
-[online Full Time report plan](../Plans/OnlineFullTimeReport.md) for paired
-packaged verification.
+resumed win, draw, extra time, penalties and unavailable history. It also
+checks guest recovery after a dropped transfer and verifies that the spectator
+can open Pitch and Luck with the host's data. See the
+[online Full Time report plan](../Plans/OnlineFullTimeReport.md) for packaged
+verification.
 
 For host/Home and guest/Away assignment, use `OnlineSeatOwnershipEditorTests`
 and `OnlineSeatOwnershipPlayModeTests`, category `OnlineSeatOwnership`, in the

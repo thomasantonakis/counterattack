@@ -10,7 +10,9 @@ transport. The save and resume case uses a temporary checkpoint.
 - [x] Preserve inherited and new event history, including forced-roll classification.
 - [x] Preserve local navigation while history loads and after the other manager leaves.
 - [x] Reject stale or corrupt parts, accept duplicates and handle unavailable history.
-- [ ] Verify two real EOS players in the packaged macOS and Windows apps.
+- [x] Verify the guest receives Pitch and Luck after the first transfer is dropped.
+- [x] Verify a spectator can click Pitch and Luck after the terminal history arrives and sees the host's pitch orientation and roll totals.
+- [ ] Verify host, guest and spectator in packaged EOS apps.
 
 See the [Full Time plan](../../../../Documentation/Plans/OnlineFullTimeReport.md)
 for native results and the paired walkthrough.

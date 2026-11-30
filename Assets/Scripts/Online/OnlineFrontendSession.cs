@@ -467,7 +467,17 @@ namespace CounterAttack.Online
                                 gameplay=Hosting?exchange.Host(native,peer,socket,lobbyId):exchange.Guest(native,peer,socket,lobbyId);
                             }
                         }
-                        if(gameplay!=null && !gameplay.MoveNext()){Status="Online match finished.";break;}
+                        if (gameplay != null && !gameplay.MoveNext())
+                        {
+                            Status = "Online match finished.";
+                            // Keep the final publication available to viewers until the host leaves.
+                            while (Hosting && viewerLobby != null && !stop && !disposed)
+                            {
+                                session.Tick();
+                                yield return null;
+                            }
+                            break;
+                        }
                         Status=recovery.Recovering?"Connection interrupted. Waiting for the other manager...":"Online match connected";
                     }
                     else if(recovery.Recovering)Status="Connection interrupted. Waiting for the other manager to reconnect...";

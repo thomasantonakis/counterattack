@@ -25,6 +25,8 @@ The paired feedback changes advance compatibility to `frontend-rules-v11` and `s
 
 For the paired Full Time check, host a saved match close to the final whistle on the original host. Let the original guest join using the new code, compare the score and player stats, then both select Ready. After Full Time, compare the Players and Ratings tabs, and choose different tabs or filters at the same time. Check that Pitch and Luck include play from before and after the save. Have one manager return to the main menu while the other continues browsing.
 
+For the spectator check, enable viewing and join the watch lobby from a third client before Full Time. Open Pitch and Luck on both the guest and spectator, then compare the heatmap and roll totals with the host. Have the guest leave while the host keeps the Full Time panel open, and check that the spectator can still browse the report.
+
 ## Automated results
 
 Unity 6000.5.3f1 compiled with zero errors. The focused runs passed 132 EditMode and 31 PlayMode cases with zero failures or skips on the final runs. They include the online save fixtures, regulation and extra-time conclusions, a complete shootout, the offline report and save browser, and Draft and Full Time audio. Native results are under `TestResults/GameplayRegression/Runs/`.
@@ -34,3 +36,11 @@ Unity 6000.5.3f1 compiled with zero errors. The focused runs passed 132 EditMode
 | `OnlineFullTimeReportEditorTests` | 4 | `20261125T002804707Z` |
 | `OnlineFullTimeReportPlayModeTests` | 5 | `20261125T002834095Z` |
 | `PostMatchAudioPlayModeTests` | 2 | `20261125T002819421Z` |
+
+The guest retry and spectator follow-up compiled with zero errors. The focused
+fixtures reported zero failures and zero skips.
+
+| Fixture | Passed | Native run directory |
+| --- | ---: | --- |
+| `OnlineFullTimeReportEditorTests` | 4 | `20261130T162050521Z` |
+| `OnlineFullTimeReportPlayModeTests` | 6 | `20261130T161805718Z` |
