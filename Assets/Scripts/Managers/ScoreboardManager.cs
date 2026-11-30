@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 public class ScoreboardManager : MonoBehaviour
 {
@@ -13,6 +14,8 @@ public class ScoreboardManager : MonoBehaviour
     public TMP_Text timeText;  // Drag and drop the TextMeshPro element here
     public TMP_Text homeScoreText;  // Drag and drop the TextMeshPro element here
     public TMP_Text awayScoreText;  // Drag and drop the TextMeshPro element here
+    [SerializeField] private RawImage homeKitImage;
+    [SerializeField] private RawImage awayKitImage;
 
     private RectTransform timerPanelRect;
     private bool showingPenaltyDots;
@@ -133,11 +136,20 @@ public class ScoreboardManager : MonoBehaviour
             TeamNameAbbreviator.EnsureAbbreviations(settings);
             homeTeamText.text = settings.homeTeamAbbreviation;
             awayTeamText.text = settings.awayTeamAbbreviation;
+            RenderKit(homeKitImage, settings.homeKit);
+            RenderKit(awayKitImage, settings.awayKit);
         }
         else
         {
             Debug.LogError("ScoreboardManager: Game settings are not loaded!");
         }
+    }
+
+    private static void RenderKit(RawImage image, string kit)
+    {
+        if (image == null) return;
+
+        TokenFaceUiRenderer.Render(image, null, TokenKitCatalog.ResolveStyle(kit), 0);
     }
 
     private void UpdateScoreboardData()
