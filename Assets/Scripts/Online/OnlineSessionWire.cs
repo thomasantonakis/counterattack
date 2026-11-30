@@ -12,6 +12,7 @@ namespace CounterAttack.Online
         public OnlineDraftRequest draftRequest;
         public OnlineDraftState draftState;
         public OnlineDraftDragFrame draftDrag;
+        public OnlineRoomPointer pointer;
         public MatchManager.GameData resumeData { get; set; }
         public string resumeToken;
     }
@@ -24,7 +25,10 @@ namespace CounterAttack.Online
         public const int PayloadLimit=OnlineReliableJsonWire<OnlineSessionMessage>.PayloadLimit;
         private readonly OnlineReliableJsonWire<OnlineSessionMessage> framing=new(0xCA11,Valid);
         private static bool Valid(OnlineSessionMessage m)=>m.version==Version && OnlineProtocolIds.IsValid(m.matchId)
-            && new[]{"hello","setup-request","setup-state","setup-reply","heartbeat","leave","phase-ready","phase-ack","draft-request","draft-state","draft-reply","draft-drag","resume-bootstrap","resume-ack"}.Contains(m.kind);
+            && new[]{"hello","setup-request","setup-state","setup-reply","heartbeat","leave","phase-ready","phase-ack","draft-request","draft-state","draft-reply","draft-drag","resume-bootstrap","resume-ack","pointer"}.Contains(m.kind)
+            && (m.kind == "pointer"
+                ? m.sequence > 0 && m.status is "setup" or "draft" && m.pointer?.Valid() == true && !m.pointer.visible
+                : m.pointer == null);
         public static IEnumerable<byte[]> Encode(OnlineSessionMessage message)
         {
             message.version=Version;

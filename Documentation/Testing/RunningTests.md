@@ -93,6 +93,12 @@ run `BothNamesAppearWhileOnlyLocalHoverUpdatesThePreview` in
 `Assets/Tests/PlayMode/Features/OnlineTeamPointers/`. Both roles receive the
 peer hover and keep their own preview selection.
 
+For hand pointers across Online Game Setup, Draft, and Room, use EditMode
+fixture `OnlineHandPointerEditorTests` under
+`Assets/Editor/FeatureTests/OnlineHandPointers/`. Follow its
+[verification checklist](../../Assets/Editor/FeatureTests/OnlineHandPointers/Verification.md)
+for paired packaged checks.
+
 For Room coin toss/half transitions, use EditMode `OnlineRoomCoinTossEditorTests`
 (13 cases) and PlayMode `OnlineRoomCoinTossPlayModeTests` (24 cases), category
 `OnlineRoomCoinToss`, under the same-named Editor/PlayMode feature folders.

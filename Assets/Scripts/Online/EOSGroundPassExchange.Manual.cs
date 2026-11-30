@@ -87,11 +87,14 @@ namespace CounterAttack.Online
                         // No queued command or finish from a retired lifetime may mutate
                         // state, even when EOS still authenticates the same product user.
                         if (message.peerNonce != nonce || message.connectionGeneration != recovery.Generation || !recovery.CanSubmit) continue;
+                        if (message.kind == "pointer" && board.liveFullRoom)
+                        {
+                            if (ready) board.pointers?.ShowRemote(message.pointer, message.sequence, message.connectionGeneration);
+                            continue;
+                        }
                         EOSProofCheck.Require(ready, "Manual handshake before commands");
                         if (message.kind == "command" || message.kind == "control")
                         { if (finishingSnapshot == null) Dispatch(guestConnection, message, false); }
-                        else if (message.kind == "pointer" && board.liveFullRoom)
-                            board.pointers?.ShowRemote(message.pointer, message.sequence);
                         else if (message.kind == "done")
                         {
                             var final = finishingSnapshot ?? pause.Capture(authority);
@@ -205,7 +208,7 @@ namespace CounterAttack.Online
                         if (message.kind == "pointer" && board.liveFullRoom)
                         {
                             if (generation > 0 && generation == message.connectionGeneration)
-                                board.pointers?.ShowRemote(message.pointer, message.sequence);
+                                board.pointers?.ShowRemote(message.pointer, message.sequence, generation);
                             continue;
                         }
                         lastHost = RecoveryNow;
