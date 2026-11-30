@@ -13,7 +13,7 @@
 - When the user says “wrap this up,” merge the current feature branch into its remote PR base through GitHub once required checks and reviews pass. Then switch to the local base branch, pull its remote counterpart with `--ff-only`, verify it includes the merged work, and delete the local feature branch with `git branch -d`. Preserve unrelated local changes throughout.
 - Release versioning: GitHub Actions creates the next patch Git tag after PRs merge to `master` (`v0.11.x`, starting at `v0.11.0``) or `codex/online-foundation-personal-mac` (`v0.10.x`, starting at `v0.10.20`). It cannot update protected branch files under current repository Actions permissions, so `ProjectSettings/ProjectSettings.asset` must be changed in a normal PR.
 - For every release or product PR to either release branch, advance `bundleVersion` to match that branch's next release tag. The repository owner has authorized this by default, so no confirmation is needed. The menu reads `Application.version`; online protocol/rules/catalog labels come from the live compatibility handshake. See [ReleaseVersioning.md](Documentation/Setup/ReleaseVersioning.md).
-- For every release version bump, verify that the game main menu shows the same version as the GitHub release tag. Update `bundleVersion` so the main menu receives it through `Application.version`. If the menu cannot be checked in a built player, report that verification as pending.
+- For every release version bump, align `bundleVersion` with the next GitHub release tag so the main menu receives it through `Application.version`. Include the packaged main-menu version check in the user's build handoff and report it as pending until verified.
 
 - The project owner authorizes Codex to run Unity CLI commands for this project, subject to the Unity workflow rules below. These authorizations do not bypass sandbox controls that require tool-level escalation.
 
@@ -39,6 +39,8 @@
 - Before each test run, wait for compilation/reload to finish, inspect every loaded scene's dirty state through Unity CLI, save dirty scenes with `save_all`, then recheck that they are clean before starting tests. Check after recompilation, since editor initializers can modify Room during reload. Do not overwrite unsaved scene changes with on-disk files. A test-start timeout may be a blocking Scene(s) Have Been Modified dialog: inspect this possibility before attributing it to a freeze or restarting anything. An already-open modal needs the user's manual Save action; never use GUI scripting to dismiss it.
 
 ## macOS and Windows game build handoffs
+
+- Standalone builds and player launches are user-run by default. Provide the build and launch commands in the handoff. Run a standalone build or launch only when the user explicitly asks Codex to execute it.
 
 - Include two complete, copyable command blocks in the final handoff for every pushed game change, including follow-up fixes, and whenever the user asks for build commands. Provide the macOS shell and Windows PowerShell blocks even when paired online testing was not requested or no tests were run. Repeat the complete blocks after each new push so the branch and commit match the latest handoff.
 - Each block must fetch, switch to the actual pushed feature branch, fast-forward pull, print and verify the exact commit, build the normal standalone game through the running Unity Editor, and launch it after the build succeeds. Pin both machines to the same commit, include the built app paths, and preserve local edits.
