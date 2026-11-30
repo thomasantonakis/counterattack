@@ -1337,6 +1337,19 @@ public partial class FinalThirdManager : MonoBehaviour
         StringBuilder sb = new();
         if (isActivated && !isWaitingForWhatToDo)
         {
+            MatchManager match = MatchManager.Instance;
+            if (match.difficulty_level == 1 && !bothSides && !thisIsTheSecond)
+            {
+                int ballSide = ball != null ? ball.GetCurrentHex()?.isInFinalThird ?? 0 : 0;
+                if (ballSide != 0 && match.gameData?.gameSettings != null)
+                {
+                    int homeDefensiveSide = match.homeTeamDirection == MatchManager.TeamAttackingDirection.LeftToRight ? -1 : 1;
+                    string teamName = ballSide == homeDefensiveSide
+                        ? match.gameData.gameSettings.homeTeamName
+                        : match.gameData.gameSettings.awayTeamName;
+                    sb.AppendLine($"The action ended with the ball in {teamName}'s defensive third. Eligible players in the opposite Final Third can each move up to {StandardMovementRange} hexes for free. The attacking team moves first.");
+                }
+            }
             sb.Append("F3: ");
             if (bothSides)
             {
