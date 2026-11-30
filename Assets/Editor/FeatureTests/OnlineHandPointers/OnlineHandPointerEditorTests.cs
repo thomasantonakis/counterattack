@@ -115,13 +115,14 @@ public sealed class OnlineHandPointerEditorTests
     }
 
     [Test]
-    public void AuthoredOverlayRendersAboveMenusWithoutInterceptingInput()
+    public void AuthoredOverlayRendersAboveOpenDropdownsWithoutInterceptingInput()
     {
         var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(OverlayPath);
         var overlay = prefab.GetComponent<OnlineRoomPointers>();
         var spectatorAway = new SerializedObject(overlay).FindProperty("spectatorAwayIcon").objectReferenceValue;
         Assert.That(spectatorAway, Is.Not.Null);
-        Assert.That(prefab.GetComponent<Canvas>().sortingOrder, Is.GreaterThan(501));
+        // Unity's Dropdown and TMP_Dropdown create popup canvases at order 30000.
+        Assert.That(prefab.GetComponent<Canvas>().sortingOrder, Is.GreaterThan(30000));
         Assert.That(prefab.GetComponentsInChildren<UnityEngine.UI.Graphic>(true).All(graphic => !graphic.raycastTarget), Is.True);
         Assert.That(overlay.hoverIcon, Is.Not.Null);
     }
