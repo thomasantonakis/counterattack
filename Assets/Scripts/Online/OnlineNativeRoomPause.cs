@@ -350,7 +350,7 @@ namespace CounterAttack.Online
             {
                 var roster = board.tokens.Where(token => token.isHomeTeam == home)
                     .OrderBy(token => token.jerseyNumber).ToArray();
-                substitutions.PopulateTokenRoster(substitutions.GetPlayingRows(home), roster.Where(token => token.isPlaying || token.isSentOff).ToArray());
+                substitutions.PopulatePlayingTokenRoster(home, roster.Where(token => token.isPlaying || token.isSentOff));
                 substitutions.PopulateTokenRoster(substitutions.GetBenchRows(home), roster.Where(token => !token.isPlaying && !token.isSentOff).ToArray());
             }
             RefreshIncoming();

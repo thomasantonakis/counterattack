@@ -15,7 +15,7 @@ public class SubstitutionRosterAttributesEditorTests
     [SetUp]
     public void SetUp()
     {
-        instance = new GameObject("Test substitution view", typeof(RectTransform), typeof(SubstitutionMenuView));
+        instance = new GameObject("Test substitution view", typeof(RectTransform), typeof(Canvas), typeof(SubstitutionMenuView));
         view = instance.GetComponent<SubstitutionMenuView>();
         row = new GameObject("Test player row", typeof(RectTransform), typeof(TextMeshProUGUI))
             .GetComponent<TextMeshProUGUI>();
@@ -50,6 +50,10 @@ public class SubstitutionRosterAttributesEditorTests
             Assert.That(text.alignment, Is.EqualTo(TextAlignmentOptions.Center));
             Assert.That(text.font, Is.SameAs(cardFont));
             Assert.That(text.color, Is.EqualTo(Color.white));
+            text.text = (i + 1).ToString();
+            text.ForceMeshUpdate();
+            Assert.That(text.textInfo.characterCount, Is.EqualTo(1));
+            Assert.That(text.textInfo.characterInfo[0].isVisible, Is.True);
             Assert.That(text.rectTransform.offsetMin, Is.EqualTo(Vector2.zero));
             Assert.That(text.rectTransform.offsetMax, Is.EqualTo(Vector2.zero));
         }
@@ -98,17 +102,42 @@ public class SubstitutionRosterAttributesEditorTests
 
         view.PopulateTokenRoster(new[] { row }, new[] { token });
 
-        Assert.That(row.text, Is.EqualTo("<sprite=\"LineupStatusIcons\" name=\"Injury\"> 6. Example"));
+        Assert.That(row.text, Is.EqualTo("6. Example <sprite=\"LineupStatusIcons\" name=\"Injury\">"));
         Assert.That(background.color, Is.EqualTo(striping));
         Assert.That(background.gameObject.activeSelf, Is.True);
         Assert.That(strip.GetChild(0).GetComponentInChildren<TextMeshProUGUI>().text, Is.EqualTo("4"));
 
         token.MarkSubbedOff();
         view.PopulateTokenRoster(new[] { row }, new[] { token });
-        Assert.That(row.text, Is.EqualTo("<sprite=\"LineupStatusIcons\" name=\"SubOff\"> 6. Example"));
+        Assert.That(row.text, Is.EqualTo("6. Example <sprite=\"LineupStatusIcons\" name=\"SubOff\">"));
 
         view.PopulateTokenRoster(new[] { row }, new PlayerToken[0]);
         Assert.That(background.gameObject.activeSelf, Is.False);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void IncomingGoalkeeperStaysAtTheTopOfPlaying(bool home)
+    {
+        var nextRow = new GameObject("Second player row", typeof(RectTransform), typeof(TextMeshProUGUI))
+            .GetComponent<TextMeshProUGUI>();
+        nextRow.transform.SetParent(instance.transform, false);
+        if (home) view.homePlayingRows = new[] { row, nextRow };
+        else view.awayPlayingRows = new[] { row, nextRow };
+
+        var outfielder = new GameObject("Outfielder", typeof(PlayerToken)).GetComponent<PlayerToken>();
+        outfielder.transform.SetParent(instance.transform, false);
+        outfielder.InitializeAttributesFromRoster(new MatchManager.RosterPlayer { name = "Outfielder" }, 2);
+        var keeper = new GameObject("Incoming goalkeeper", typeof(PlayerToken)).GetComponent<PlayerToken>();
+        keeper.transform.SetParent(instance.transform, false);
+        keeper.InitializeAttributesFromRoster(new MatchManager.RosterPlayer { name = "Keeper" }, 12);
+        keeper.MarkSubbedOn();
+
+        view.PopulatePlayingTokenRoster(home, new[] { outfielder, keeper });
+
+        Assert.That(row.text, Does.StartWith("12. Keeper (GK)"));
+        Assert.That(row.text, Does.Contain("SubOn"));
+        Assert.That(nextRow.text, Is.EqualTo("2. Outfielder"));
     }
 
 }

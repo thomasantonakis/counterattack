@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -62,7 +64,7 @@ public class SubstitutionMenuView : MonoBehaviour
         {
             string markers = MatchStatsUI.LineupMarkerText(token.wasSubbedOn, token.wasSubbedOff,
                 token.isInjured || token.requiresSubstitution);
-            if (markers.Length > 0) label.text = markers + " " + displayName;
+            if (markers.Length > 0) label.text = displayName + " " + markers;
         }
 
         if (label.transform.Find(DisciplineCardName)?.GetComponent<Image>() is { } icon)
@@ -109,6 +111,12 @@ public class SubstitutionMenuView : MonoBehaviour
             badge.GetComponent<Image>().color = value >= 5 ? new Color32(26, 180, 167, 255)
                 : value >= 3 ? new Color32(247, 144, 87, 255) : new Color32(225, 98, 85, 255);
         }
+    }
+
+    public void PopulatePlayingTokenRoster(bool home, IEnumerable<PlayerToken> roster)
+    {
+        PopulateTokenRoster(GetPlayingRows(home), roster
+            .OrderByDescending(token => token.isPlaying && token.IsGoalKeeper).ToArray());
     }
 
     public void PopulateTokenRoster(TextMeshProUGUI[] rows, PlayerToken[] roster)

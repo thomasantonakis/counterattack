@@ -15,3 +15,8 @@ The readability follow-up passed all four EditMode cases in
 `OnlineSharedSubstitutionReviewPlayModeTests`, the both-manager and cancellation
 cases passed in `20261201T142835295Z`. The single-manager case passed in
 `20261201T143020250Z` after a Pipeline transport error interrupted that case in the preceding run.
+
+Final focused EditMode run: 6 passed, 0 failed, 0 skipped in
+`TestResults/GameplayRegression/Runs/20261201T144648840Z/results.xml`. It
+checks visible badge glyphs, trailing status sprites, and the incoming
+goalkeeper at the top of Playing for each side.

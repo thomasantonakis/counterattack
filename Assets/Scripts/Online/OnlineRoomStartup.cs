@@ -132,7 +132,7 @@ namespace CounterAttack.Online
             foreach (bool home in new[] { true, false })
             {
                 var squad = board.tokens.Where(token => token.isHomeTeam == home).OrderBy(token => token.jerseyNumber).ToArray();
-                view.PopulateTokenRoster(view.GetPlayingRows(home), squad.Where(token => token.isPlaying || token.isSentOff).ToArray());
+                view.PopulatePlayingTokenRoster(home, squad.Where(token => token.isPlaying || token.isSentOff));
                 view.PopulateTokenRoster(view.GetBenchRows(home), squad.Where(token => !token.isPlaying && !token.isSentOff).ToArray());
             }
         }

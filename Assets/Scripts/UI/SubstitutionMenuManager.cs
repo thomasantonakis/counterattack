@@ -355,7 +355,9 @@ public class SubstitutionMenuManager : MonoBehaviour
             })
             .ToList();
 
-        FillRosterList(playingRows, entries.Where(IsPlayingRosterEntry).OrderBy(entry => entry.jersey));
+        FillRosterList(playingRows, entries.Where(IsPlayingRosterEntry)
+            .OrderByDescending(entry => IsGoalkeeperRosterEntry(entry.jersey, entry.token))
+            .ThenBy(entry => entry.jersey));
         FillRosterList(benchRows, entries.Where(entry => !IsPlayingRosterEntry(entry)).OrderBy(entry => entry.jersey));
     }
 

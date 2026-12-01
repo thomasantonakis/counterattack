@@ -360,7 +360,7 @@ namespace CounterAttack.Editor
                 label.fontSizeMax = 29f;
                 label.textWrappingMode = TextWrappingModes.NoWrap;
                 label.overflowMode = TextOverflowModes.Ellipsis;
-                label.margin = new Vector4(43f, 0f, 620f, 0f);
+                label.margin = new Vector4(8f, 0f, 660f, 0f);
                 label.spriteAsset = iconSheet;
                 label.richText = true;
 
@@ -370,8 +370,9 @@ namespace CounterAttack.Editor
                 card.preserveAspect = true;
                 card.raycastTarget = false;
                 card.enabled = false;
-                var left = new Vector2(0f, 0.5f);
-                SetAnchors(card.rectTransform, left, left, left, new Vector2(6f, -16f), new Vector2(38f, 16f));
+                var right = new Vector2(0.39f, 0.5f);
+                SetAnchors(card.rectTransform, right, right, new Vector2(0.5f, 0.5f),
+                    new Vector2(-36f, -16f), new Vector2(-4f, 16f));
 
                 var strip = label.transform.Find(SubstitutionMenuView.AttributeLabelName)
                     ?? ((GameObject)PrefabUtility.InstantiatePrefab(attributeStrip, label.transform)).transform;
@@ -418,7 +419,8 @@ namespace CounterAttack.Editor
                     value.font = valueFont;
                     value.color = Color.white;
                     value.fontSize = 24f;
-                    value.fontStyle = FontStyles.Bold;
+                    value.fontStyle = FontStyles.Normal;
+                    value.overflowMode = TextOverflowModes.Overflow;
                     value.alignment = TextAlignmentOptions.Center;
                     Stretch(value.rectTransform);
                 }

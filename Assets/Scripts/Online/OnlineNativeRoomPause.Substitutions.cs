@@ -58,7 +58,7 @@ namespace CounterAttack.Online
                     .OrderBy(token => token.jerseyNumber).ToArray();
                 var playing = roster.Where(token => token.isPlaying && token.currentHex != null && !token.isSentOff).ToArray();
                 var bench = roster.Where(token => !token.isPlaying && !token.wasSubbedOff && !token.isSentOff).ToArray();
-                substitutions.PopulateTokenRoster(substitutions.GetPlayingRows(home), playing.Concat(roster.Where(token => token.isSentOff)).ToArray());
+                substitutions.PopulatePlayingTokenRoster(home, playing.Concat(roster.Where(token => token.isSentOff)));
                 substitutions.PopulateTokenRoster(substitutions.GetBenchRows(home),
                     roster.Where(token => !token.isPlaying && !token.isSentOff).ToArray());
                 var orders = review.Orders(home);
