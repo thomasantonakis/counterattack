@@ -82,6 +82,9 @@ public class SubstitutionRosterAttributesEditorTests
         {
             new SubstitutionMenuView.RosterRowBackground { label = row, background = background }
         };
+        background.color = new Color32(231, 240, 240, 255);
+        background.gameObject.AddComponent<Outline>();
+        var striping = background.color;
         var token = new GameObject("Test player", typeof(PlayerToken)).GetComponent<PlayerToken>();
         token.transform.SetParent(instance.transform, false);
         token.jerseyNumber = 6;
@@ -91,9 +94,17 @@ public class SubstitutionRosterAttributesEditorTests
 
         view.PopulateTokenRoster(new[] { row }, new[] { token });
 
-        Assert.That(row.text, Is.EqualTo("6. Example"));
-        Assert.That(background.color, Is.EqualTo((Color)new Color32(255, 192, 112, 255)));
+        Assert.That(row.text, Is.EqualTo("<sprite=\"LineupStatusIcons\" name=\"Injury\"> 6. Example"));
+        Assert.That(background.color, Is.EqualTo(striping));
+        Assert.That(background.gameObject.activeSelf, Is.True);
         Assert.That(strip.GetChild(0).GetComponentInChildren<TextMeshProUGUI>().text, Is.EqualTo("4"));
+
+        token.MarkSubbedOff();
+        view.PopulateTokenRoster(new[] { row }, new[] { token });
+        Assert.That(row.text, Is.EqualTo("<sprite=\"LineupStatusIcons\" name=\"SubOff\"> 6. Example"));
+
+        view.PopulateTokenRoster(new[] { row }, new PlayerToken[0]);
+        Assert.That(background.gameObject.activeSelf, Is.False);
     }
 
 }

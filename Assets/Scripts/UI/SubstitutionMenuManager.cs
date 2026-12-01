@@ -403,17 +403,15 @@ public class SubstitutionMenuManager : MonoBehaviour
             rowText.gameObject.SetActive(hasEntry);
             if (!hasEntry)
             {
-                rowText.text = string.Empty;
-                substitutionView.SetRosterStatus(rowText, Color.clear);
+                substitutionView.SetRosterPlayer(rowText, string.Empty, null);
                 substitutionView.SetRosterAttributes(rowText, null);
                 continue;
             }
 
             RosterEntry entry = entryList[i];
-            rowText.text = BuildPlayerDisplay(entry.jersey, entry.playerName, entry.token);
             rowText.richText = true;
             rowText.color = Color.black;
-            substitutionView.SetRosterStatus(rowText, RosterStatusColor(entry.token));
+            substitutionView.SetRosterPlayer(rowText, BuildPlayerDisplay(entry.jersey, entry.playerName, entry.token), entry.token);
             substitutionView.SetRosterAttributes(rowText, entry.token, entry.player,
                 IsGoalkeeperRosterEntry(entry.jersey, entry.token));
         }
@@ -422,8 +420,7 @@ public class SubstitutionMenuManager : MonoBehaviour
     private string BuildPlayerDisplay(int jersey, string playerName, PlayerToken token)
     {
         string goalkeeperSuffix = IsGoalkeeperRosterEntry(jersey, token) ? " (GK)" : string.Empty;
-        string status = BuildStatusTags(token);
-        return $"{jersey}. {playerName}{goalkeeperSuffix}{status}";
+        return $"{jersey}. {playerName}{goalkeeperSuffix}";
     }
 
     private static bool IsGoalkeeperRosterEntry(int jersey, PlayerToken token)
@@ -443,26 +440,6 @@ public class SubstitutionMenuManager : MonoBehaviour
         if (token.isInjured || token.requiresSubstitution) return new Color32(255, 192, 112, 255);
         if (token.isBooked) return new Color32(255, 226, 113, 255);
         return Color.clear;
-    }
-
-    internal static string BuildStatusTags(PlayerToken token)
-    {
-        if (token == null)
-        {
-            return string.Empty;
-        }
-
-        List<string> tags = new();
-        if (token.wasSubbedOn)
-        {
-            tags.Add(" · IN");
-        }
-        if (token.wasSubbedOff)
-        {
-            tags.Add(" · OUT");
-        }
-
-        return tags.Count == 0 ? string.Empty : string.Join("", tags);
     }
 
     private SelectionRow BindSelectionRow(SubstitutionDropdownRowView rowView, bool isHomeTeam)

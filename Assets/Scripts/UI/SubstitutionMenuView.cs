@@ -37,6 +37,9 @@ public class SubstitutionMenuView : MonoBehaviour
     }
 
     public RosterRowBackground[] rosterRowBackgrounds;
+    [SerializeField] private Sprite yellowCard;
+    [SerializeField] private Sprite redCard;
+    public const string DisciplineCardName = "DisciplineCard";
 
     public void SetRosterStatus(TextMeshProUGUI label, Color color)
     {
@@ -44,9 +47,30 @@ public class SubstitutionMenuView : MonoBehaviour
         foreach (var row in rosterRowBackgrounds)
             if (row.label == label && row.background != null)
             {
-                row.background.color = color;
+                if (row.background.TryGetComponent<Outline>(out _))
+                    row.background.gameObject.SetActive(label.gameObject.activeSelf);
+                else
+                    row.background.color = color;
                 return;
             }
+    }
+
+    public void SetRosterPlayer(TextMeshProUGUI label, string displayName, PlayerToken token)
+    {
+        label.text = displayName;
+        if (token != null)
+        {
+            string markers = MatchStatsUI.LineupMarkerText(token.wasSubbedOn, token.wasSubbedOff,
+                token.isInjured || token.requiresSubstitution);
+            if (markers.Length > 0) label.text = markers + " " + displayName;
+        }
+
+        if (label.transform.Find(DisciplineCardName)?.GetComponent<Image>() is { } icon)
+        {
+            icon.sprite = token == null ? null : token.isSentOff ? redCard : token.isBooked ? yellowCard : null;
+            icon.enabled = icon.sprite != null;
+        }
+        SetRosterStatus(label, SubstitutionMenuManager.RosterStatusColor(token));
     }
 
     public const string AttributeLabelName = "SubstitutionAttributeStrip";
@@ -96,12 +120,9 @@ public class SubstitutionMenuView : MonoBehaviour
             var token = i < roster.Length ? roster[i] : null;
             label.gameObject.SetActive(token != null);
             SetRosterAttributes(label, token);
-            SetRosterStatus(label, SubstitutionMenuManager.RosterStatusColor(token));
-            if (token == null) continue;
-
-            label.text = $"{token.jerseyNumber}. {token.playerName}" + (token.IsGoalKeeper ? " (GK)" : "");
-            if (token.isSentOff) label.text += " · Sent off";
-            label.text += SubstitutionMenuManager.BuildStatusTags(token);
+            string displayName = token == null ? string.Empty
+                : $"{token.jerseyNumber}. {token.playerName}" + (token.IsGoalKeeper ? " (GK)" : "");
+            SetRosterPlayer(label, displayName, token);
         }
     }
 

@@ -7,6 +7,14 @@ using UnityEngine;
 
 public sealed partial class OnlineFullRoomSceneFixture
 {
+    private static void AssertSentOffSubstitutionBadge(SubstitutionMenuView roster)
+    {
+        var row = roster.GetPlayingRows(true).Single(label => label.gameObject.activeSelf && label.text.StartsWith("11."));
+        var badge = row.transform.Find(SubstitutionMenuView.DisciplineCardName).GetComponent<UnityEngine.UI.Image>();
+        Assert.That(badge.isActiveAndEnabled, Is.True);
+        Assert.That(badge.sprite, Is.EqualTo(UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/UI/MatchEvents/red-card.png")));
+    }
+
     public IEnumerator RunNativeSubstitutionReview(string scenario)
     {
         InitializeFixture();
@@ -52,7 +60,7 @@ public sealed partial class OnlineFullRoomSceneFixture
         Assert.That(roster.gameObject.activeInHierarchy, Is.True);
         Assert.That(roster.GetRows(false)[0].outgoingDropdown.interactable, Is.True);
         Assert.That(roster.GetRows(true)[0].outgoingDropdown.interactable, Is.False);
-        Assert.That(roster.GetPlayingRows(true).Any(label => label.gameObject.activeSelf && label.text.StartsWith("11.") && label.text.Contains("Sent off")), Is.True);
+        AssertSentOffSubstitutionBadge(roster);
         Assert.That(roster.GetRows(true)[0].outgoingDropdown.options.Any(option => option.text.StartsWith("11.")), Is.False);
         Assert.That(roster.GetRows(true)[0].incomingDropdown.options.Any(option => option.text.StartsWith("11.")), Is.False);
 
@@ -108,7 +116,7 @@ public sealed partial class OnlineFullRoomSceneFixture
         AssertSentOffLineup(board);
         Assert.That(roster.gameObject.activeInHierarchy, Is.True);
         Assert.That(roster.GetRows(true)[0].outgoingDropdown.interactable, Is.True);
-        Assert.That(roster.GetPlayingRows(true).Any(label => label.gameObject.activeSelf && label.text.StartsWith("11.") && label.text.Contains("Sent off")), Is.True);
+        AssertSentOffSubstitutionBadge(roster);
         Assert.That(roster.GetRows(false)[0].outgoingDropdown.interactable, Is.False);
         OnlineGroundPassMessage choice = null;
         board.controls.Requested += message => choice = message;

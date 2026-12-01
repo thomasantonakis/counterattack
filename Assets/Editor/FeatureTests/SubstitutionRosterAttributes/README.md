@@ -9,3 +9,9 @@ Unity 6000.5.3f1 compiled cleanly. The focused run was 4 passed, 0 failed,
 0 skipped (`TestResults/GameplayRegression/Runs/20261201T141039787Z/results.xml`).
 Editor geometry checks confirmed 252 badges centered against their headers and
 positive clearance from open Match Stats at both 16:9 and 16:10.
+
+The readability follow-up passed all four EditMode cases in
+`TestResults/GameplayRegression/Runs/20261201T142552252Z/results.xml`. For
+`OnlineSharedSubstitutionReviewPlayModeTests`, the both-manager and cancellation
+cases passed in `20261201T142835295Z`. The single-manager case passed in
+`20261201T143020250Z` after a Pipeline transport error interrupted that case in the preceding run.

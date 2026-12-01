@@ -647,14 +647,18 @@ public class MatchStatsUI : MonoBehaviour
         return WithLineupMarkers(player, $"<color={GetLineupPlayerColor(player)}>{formattedName}</color>", isHomeSide);
     }
 
-    private static string LineupMarkers(LineupPlayerRow player)
+    private static string LineupMarkers(LineupPlayerRow player) =>
+        LineupMarkerText(player.subOns > 0 || player.liveToken != null && player.liveToken.wasSubbedOn,
+            player.subOffs > 0 || player.isSubbedOff, player.isInjured);
+
+    public static string LineupMarkerText(bool subOn, bool subOff, bool injured)
     {
         string icons = string.Empty;
-        if (player.subOns > 0 || player.liveToken != null && player.liveToken.wasSubbedOn)
+        if (subOn)
             icons += "<sprite=\"LineupStatusIcons\" name=\"SubOn\">";
-        if (player.subOffs > 0 || player.isSubbedOff)
+        if (subOff)
             icons += "<sprite=\"LineupStatusIcons\" name=\"SubOff\">";
-        if (player.isInjured)
+        if (injured)
             icons += "<sprite=\"LineupStatusIcons\" name=\"Injury\">";
         return icons;
     }

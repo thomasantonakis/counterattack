@@ -254,29 +254,46 @@ namespace CounterAttack.Editor
         {
             var attributeStrip = AssetDatabase.LoadAssetAtPath<GameObject>(AttributeStripPath)
                 ?? CreateAttributeStrip(view.homePlayingRows[0]);
+            var serializedView = new SerializedObject(view);
+            serializedView.FindProperty("yellowCard").objectReferenceValue =
+                AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/UI/MatchEvents/yellow-card.png");
+            serializedView.FindProperty("redCard").objectReferenceValue =
+                AssetDatabase.LoadAssetAtPath<Sprite>("Assets/Art/UI/MatchEvents/red-card.png");
+            serializedView.ApplyModifiedPropertiesWithoutUndo();
+            var backgrounds = new System.Collections.Generic.List<SubstitutionMenuView.RosterRowBackground>();
             foreach (bool home in new[] { true, false })
             {
                 Transform playing = home ? view.homePlayingListContent : view.awayPlayingListContent;
                 Transform bench = home ? view.homeBenchListContent : view.awayBenchListContent;
                 var roster = (RectTransform)playing.parent.parent;
-                const float headerHeight = 38f;
-                const float rowHeight = 32f;
-                float playingHeight = headerHeight + view.GetPlayingRows(home).Length * rowHeight;
-                float benchHeight = headerHeight + view.GetBenchRows(home).Length * rowHeight;
+                const float headerHeight = 42f;
+                const float playingRowHeight = 38f;
+                const float benchRowHeight = 40f;
+                const float benchGap = 14f;
+                float playingHeight = headerHeight + view.GetPlayingRows(home).Length * playingRowHeight;
+                float benchHeight = headerHeight + view.GetBenchRows(home).Length * benchRowHeight;
+                float rosterHeight = playingHeight + benchGap + benchHeight;
                 SetStretchTop((RectTransform)playing.parent, 0f, 0f, playingHeight);
-                SetStretchTop((RectTransform)bench.parent, 0f, 0f, benchHeight, playingHeight);
-                ConfigureAttributeList(view, playing, view.GetPlayingRows(home), "Playing", headerHeight, rowHeight, attributeStrip);
-                ConfigureAttributeList(view, bench, view.GetBenchRows(home), "Bench", headerHeight, rowHeight, attributeStrip);
+                SetStretchTop((RectTransform)bench.parent, 0f, 0f, benchHeight, playingHeight + benchGap);
+                ConfigureAttributeList(view, playing, view.GetPlayingRows(home), "Playing", headerHeight,
+                    playingRowHeight, attributeStrip, backgrounds);
+                ConfigureAttributeList(view, bench, view.GetBenchRows(home), "Bench", headerHeight,
+                    benchRowHeight, attributeStrip, backgrounds);
 
-                if (!sceneLayout)
+                float rosterTop = sceneLayout ? 62f : 38f;
+                SetStretchTop(roster, 12f, 12f, rosterHeight, rosterTop);
+                var remaining = home ? view.homeSubsRemainingText : view.awaySubsRemainingText;
+                SetStretchTop(remaining.rectTransform, 12f, 12f, sceneLayout ? 40f : 24f, rosterTop + rosterHeight + 9f);
+                if (sceneLayout)
                 {
-                    float rosterTop = -roster.offsetMax.y;
-                    SetStretchTop(roster, 12f, 12f, playingHeight + benchHeight, rosterTop);
-                    var remaining = home ? view.homeSubsRemainingText : view.awaySubsRemainingText;
-                    SetStretchTop(remaining.rectTransform, 12f, 12f, 24f,
-                        rosterTop + playingHeight + benchHeight + 6f);
+                    var teamTitle = home ? view.homeTeamTitleText : view.awayTeamTitleText;
+                    SetStretchTop(teamTitle.rectTransform, 12f, 12f, 50f);
+                    var dropdowns = (RectTransform)(home ? view.homeSubstitutionRowsContainer : view.awaySubstitutionRowsContainer);
+                    float dropdownHeight = dropdowns.rect.height;
+                    SetStretchTop(dropdowns, 12f, 12f, dropdownHeight, rosterTop + rosterHeight + 55f);
                 }
             }
+            view.rosterRowBackgrounds = backgrounds.ToArray();
 
             var footer = (RectTransform)view.backButton.transform.parent;
             var backRect = (RectTransform)view.backButton.transform;
@@ -305,13 +322,15 @@ namespace CounterAttack.Editor
         }
 
         private static void ConfigureAttributeList(SubstitutionMenuView view, Transform content,
-            TextMeshProUGUI[] rows, string section, float headerHeight, float rowHeight, GameObject attributeStrip)
+            TextMeshProUGUI[] rows, string section, float headerHeight, float rowHeight, GameObject attributeStrip,
+            System.Collections.Generic.List<SubstitutionMenuView.RosterRowBackground> backgrounds)
         {
             DestroyLayoutDriver(content.gameObject);
             SetStretch((RectTransform)content, 10f, 10f, 0f, headerHeight);
 
             var header = content.parent.Find(section + "Header").GetComponent<TextMeshProUGUI>();
             SetStretchTop(header.rectTransform, 10f, 10f, headerHeight);
+            header.fontSize = 29f;
             var headings = AttributeArea(header.transform);
             string[] headingsByColumn = { "Pace", "Drib.", "Head.", "H. Pass", "Resil.", "Shoot", "Tackle" };
             for (int column = 0; column < headingsByColumn.Length; column++)
@@ -319,7 +338,7 @@ namespace CounterAttack.Editor
                 var heading = GetOrCreateLabel($"Column{column}", headings, header);
                 heading.text = headingsByColumn[column];
                 heading.color = header.color;
-                heading.fontSize = 19f;
+                heading.fontSize = 21f;
                 heading.alignment = TextAlignmentOptions.Center;
                 float min = (float)column / headingsByColumn.Length;
                 float max = (float)(column + 1) / headingsByColumn.Length;
@@ -327,24 +346,47 @@ namespace CounterAttack.Editor
                     new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
             }
 
+            var iconSheet = AssetDatabase.LoadAssetAtPath<TMP_SpriteAsset>("Assets/Resources/Sprite Assets/LineupStatusIcons.asset");
             for (int i = 0; i < rows.Length; i++)
             {
                 var label = rows[i];
                 DestroyLayoutDriver(label.gameObject);
                 SetStretchTop(label.rectTransform, 0f, 0f, rowHeight, i * rowHeight);
-                label.fontSize = 25f;
+                label.fontSize = 29f;
                 label.enableAutoSizing = true;
-                label.fontSizeMin = 18f;
-                label.fontSizeMax = 25f;
+                label.fontSizeMin = 20f;
+                label.fontSizeMax = 29f;
                 label.textWrappingMode = TextWrappingModes.NoWrap;
                 label.overflowMode = TextOverflowModes.Ellipsis;
-                label.margin = new Vector4(4f, 0f, 500f, 0f);
+                label.margin = new Vector4(43f, 0f, 620f, 0f);
+                label.spriteAsset = iconSheet;
+                label.richText = true;
 
-                if (label.transform.Find(SubstitutionMenuView.AttributeLabelName) == null)
-                    PrefabUtility.InstantiatePrefab(attributeStrip, label.transform);
+                string iconName = SubstitutionMenuView.DisciplineCardName;
+                var card = label.transform.Find(iconName)?.GetComponent<Image>()
+                    ?? CreateRect(iconName, label.transform, typeof(Image)).GetComponent<Image>();
+                card.preserveAspect = true;
+                card.raycastTarget = false;
+                card.enabled = false;
+                var left = new Vector2(0f, 0.5f);
+                SetAnchors(card.rectTransform, left, left, left, new Vector2(6f, -16f), new Vector2(38f, 16f));
+
+                var strip = label.transform.Find(SubstitutionMenuView.AttributeLabelName)
+                    ?? ((GameObject)PrefabUtility.InstantiatePrefab(attributeStrip, label.transform)).transform;
+                SetAnchors((RectTransform)strip, new Vector2(0.39f, 0f), Vector2.one,
+                    new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
                 var status = view.rosterRowBackgrounds?.FirstOrDefault(entry => entry.label == label)?.background;
-                if (status != null)
-                    SetStretchTop(status.rectTransform, 0f, 0f, rowHeight, i * rowHeight);
+                if (status == null)
+                    status = CreateRect(label.name + "StatusBackground", content, typeof(Image)).GetComponent<Image>();
+                status.transform.SetAsFirstSibling();
+                status.raycastTarget = false;
+                status.color = i % 2 == 0 ? new Color32(250, 252, 251, 255) : new Color32(231, 240, 240, 255);
+                var border = status.GetComponent<Outline>() ?? status.gameObject.AddComponent<Outline>();
+                border.effectColor = new Color32(166, 190, 195, 255);
+                border.effectDistance = new Vector2(1f, 1f);
+                SetStretchTop(status.rectTransform, 1f, 1f, rowHeight - 4f, i * rowHeight + 2f);
+                status.gameObject.SetActive(label.gameObject.activeSelf);
+                backgrounds.Add(new SubstitutionMenuView.RosterRowBackground { label = label, background = status });
             }
         }
 
@@ -355,7 +397,7 @@ namespace CounterAttack.Editor
             var root = CreateRect(SubstitutionMenuView.AttributeLabelName, null);
             try
             {
-                SetAnchors((RectTransform)root.transform, new Vector2(0.5f, 0f), Vector2.one,
+                SetAnchors((RectTransform)root.transform, new Vector2(0.39f, 0f), Vector2.one,
                     new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
                 for (int column = 0; column < SubstitutionMenuView.AttributeCount; column++)
                 {
@@ -366,12 +408,12 @@ namespace CounterAttack.Editor
                     float center = (column + 0.5f) / SubstitutionMenuView.AttributeCount;
                     var anchor = new Vector2(center, 0.5f);
                     SetAnchors(badge.rectTransform, anchor, anchor, new Vector2(0.5f, 0.5f),
-                        new Vector2(-14f, -14f), new Vector2(14f, 14f));
+                        new Vector2(-16f, -16f), new Vector2(16f, 16f));
 
                     var value = GetOrCreateLabel("Value", badge.transform, reference);
                     value.text = "–";
                     value.color = new Color32(19, 30, 39, 255);
-                    value.fontSize = 21f;
+                    value.fontSize = 24f;
                     value.fontStyle = FontStyles.Bold;
                     value.alignment = TextAlignmentOptions.Center;
                     Stretch(value.rectTransform);
@@ -388,7 +430,7 @@ namespace CounterAttack.Editor
         {
             const string name = "Attributes";
             var area = (RectTransform)(parent.Find(name) ?? CreateRect(name, parent).transform);
-            SetAnchors(area, new Vector2(0.5f, 0f), Vector2.one, new Vector2(0.5f, 0.5f),
+            SetAnchors(area, new Vector2(0.39f, 0f), Vector2.one, new Vector2(0.5f, 0.5f),
                 Vector2.zero, Vector2.zero);
             return area;
         }
