@@ -57,19 +57,28 @@ namespace CounterAttack.Online
             }
         }
 
-        internal static bool TryApplyCommand(MatchManager match, string action)
+        internal static bool CanEdit(OnlineTeam team, Field field) => team switch
+        {
+            OnlineTeam.Home => field is Field.Tiebreaker or Field.Assistance or Field.Weather
+                or Field.Lighting or Field.Ball or Field.HomeKit or Field.HomeKeeper,
+            OnlineTeam.Away => field is Field.AwayKit or Field.AwayKeeper,
+            _ => false
+        };
+
+        internal static OnlineCommandStatus ApplyCommand(MatchManager match, string action, OnlineTeam? owner)
         {
             var parts = action.Split(':');
             if (parts.Length != 3 || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int index)
-                || index < 0 || index >= Fields.Length || action != Action((Field)index, parts[2])) return false;
+                || index < 0 || index >= Fields.Length || action != Action((Field)index, parts[2])) return OnlineCommandStatus.IllegalAction;
             var field = (Field)index;
+            if (owner.HasValue && !CanEdit(owner.Value, field)) return OnlineCommandStatus.WrongTeam;
             var settings = match.gameData.gameSettings;
             if (field == Field.Tiebreaker && !match.CanChangeTiebreaker()
-                || !Options(field, settings).Any(option => option.value == parts[2])) return false;
+                || !Options(field, settings).Any(option => option.value == parts[2])) return OnlineCommandStatus.IllegalAction;
             var values = Capture(settings);
             values[index] = parts[2];
             if (field == Field.Weather && parts[2] == "Snow") values[(int)Field.Ball] = "Orange";
-            return Apply(match, values);
+            return Apply(match, values) ? OnlineCommandStatus.Accepted : OnlineCommandStatus.IllegalAction;
         }
 
         internal static bool Valid(string[] values)

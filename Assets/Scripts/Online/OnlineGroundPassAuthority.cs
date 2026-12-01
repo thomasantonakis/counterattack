@@ -37,6 +37,7 @@ namespace CounterAttack.Online
         public long revision, publicationSequence, rollSequence, sharedPauseRevision;
         public long homeAcceptedSequence, awayAcceptedSequence, homePauseSequence, awayPauseSequence;
         public bool isSharedPaused, connectionHeld;
+        public bool settingsOpen;
         public bool ballOnBoard, ballMoving, attackHasPossession, passActive, awaitingTarget, awaitingRoll;
         [Newtonsoft.Json.JsonProperty(DefaultValueHandling = Newtonsoft.Json.DefaultValueHandling.Ignore)]
         public bool kickoffGroundPass;
@@ -267,6 +268,7 @@ namespace CounterAttack.Online
                 rollSequence = match.TimingRollSequence,
                 sharedPauseRevision = sharedPause?.Revision ?? 0,
                 isSharedPaused = sharedPause?.IsPaused == true,
+                settingsOpen = sharedPause?.SettingsOpen == true,
                 pauseRequester = sharedPause?.Requester?.ToString(),
                 connectionHeld = sharedPause?.ConnectionHeld == true,
                 ballOnBoard = ballHex != null, ballX = ballHex == null ? 0 : ballHex.coordinates.x,

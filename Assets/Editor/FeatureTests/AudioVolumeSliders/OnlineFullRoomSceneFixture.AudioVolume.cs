@@ -29,7 +29,16 @@ public sealed partial class OnlineFullRoomSceneFixture
         var board = Object.FindAnyObjectByType<OnlineRoomStartup>().Board;
         board.controls.Configure(board.localTeam);
         int sharedCommands = 0;
-        board.controls.Requested += _ => sharedCommands++;
+        board.controls.Requested += message =>
+        {
+            if (message.actionId is OnlineSharedPause.OpenSettingsAction or OnlineSharedPause.CloseSettingsAction)
+            {
+                publication.settingsOpen = message.actionId == OnlineSharedPause.OpenSettingsAction;
+                board.controls.Reply(new OnlineGroundPassMessage { status = OnlineCommandStatus.Accepted.ToString() });
+                board.Display(publication, guest ? "guest" : "host");
+            }
+            else sharedCommands++;
+        };
         board.Display(publication, guest ? "guest" : "host");
 
         var menu = Object.FindAnyObjectByType<PauseMenuManager>(FindObjectsInactive.Include);

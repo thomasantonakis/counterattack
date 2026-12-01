@@ -142,6 +142,7 @@ namespace CounterAttack.Online
                 || !OnlineRoomBannerPublication.Valid(state.banners) || state.finalThirdLabelSide is < -1 or > 1
                 || !OnlineRoomSettings.Valid(state.roomSettings) || state.rollPanel?.Valid() == false)
                 return false;
+            if (state.settingsOpen && (!state.isSharedPaused || state.connectionHeld || state.substitutionReview != null || state.roomSettings == null)) return false;
             if (state.substitutionReview != null && (!state.isSharedPaused || !state.substitutionReview.IsValid()
                     || state.substitutionReview.id > state.sharedPauseRevision)) return false;
             if(!string.IsNullOrEmpty(state.selectedPlayer) && !state.tokens.Any(token=>token.id==state.selectedPlayer)) return false;
