@@ -1211,7 +1211,9 @@ public partial class MatchManager : MonoBehaviour
     public TeamAttackingDirection homeTeamDirection = TeamAttackingDirection.LeftToRight;
     public TeamAttackingDirection awayTeamDirection = TeamAttackingDirection.RightToLeft;
 
-    public GameState currentState; // Tracks the current state of the match
+    // A cached Inspector edit can reapply serialized state after a coroutine advances play.
+    // The live phase and clock gates belong to gameplay and its explicit Room snapshots.
+    [NonSerialized] public GameState currentState = GameState.KickOffSetup;
     public TeamInAttack teamInAttack; // Tracks which team is in Attack
     public bool attackHasPossession; 
     // Singleton instance for easy access
@@ -1262,7 +1264,7 @@ public partial class MatchManager : MonoBehaviour
     public int currentHalf = 1;
     public int completedActionsThisHalf = 0;
     public int totalCompletedActions = 0;
-    public bool isClockRunning = false;
+    [NonSerialized] public bool isClockRunning;
     public bool isHalfExpired = false;
     public bool extraActionsDetermined = false;
     public int extraActionsTotal = 0;
@@ -1270,7 +1272,7 @@ public partial class MatchManager : MonoBehaviour
     [SerializeField] private float currentHalfRegulationSeconds = 0f;
     [SerializeField] private bool isWaitingForExtraActionsRoll = false;
     [SerializeField] private bool isMatchComplete = false;
-    [SerializeField] private bool isHalfTimeFlowRunning = false;
+    [NonSerialized] private bool isHalfTimeFlowRunning;
     [SerializeField] private bool isPauseMenuOpen = false;
     [SerializeField] private bool areSubstitutionsAvailable = false;
     [SerializeField] private string substitutionsAvailabilityReason = string.Empty;
