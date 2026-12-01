@@ -36199,8 +36199,6 @@ MonoBehaviour:
       m_Calls: []
   grass: {r: 0.1, g: 0.29, b: 0.25, a: 1}
   lines: {r: 0.8, g: 0.89, b: 0.85, a: 0.8}
-  homeRecovery: {r: 0.3, g: 0.76, b: 1, a: 1}
-  awayRecovery: {r: 1, g: 0.62, b: 0.23, a: 1}
 --- !u!114 &7296599988485082584
 MonoBehaviour:
   m_ObjectHideFlags: 0

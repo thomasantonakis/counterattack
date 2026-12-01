@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
-/// <summary>Authored UI graphic: schematic pitch and a player's normalized occupancy distribution.</summary>
+/// <summary>Authored UI graphic: schematic pitch with player heatmaps or team recovery spots.</summary>
 [AddComponentMenu("UI/Counter Attack/Post Match Pitch")]
 [RequireComponent(typeof(CanvasRenderer))]
 public sealed class PostMatchPitchGraphic : UnityEngine.UI.MaskableGraphic
@@ -10,8 +10,7 @@ public sealed class PostMatchPitchGraphic : UnityEngine.UI.MaskableGraphic
     [SerializeField] private Color grass = new(.10f, .29f, .25f, 1);
     [SerializeField] private Color lines = new(.80f, .89f, .85f, .8f);
     private IReadOnlyList<Vector2> samples;
-    [SerializeField] private Color homeRecovery = new(.30f, .76f, 1f);
-    [SerializeField] private Color awayRecovery = new(1f, .62f, .23f);
+    private TokenKitInstructionPalette homeRecovery, awayRecovery;
     private IReadOnlyList<PostMatchPitchData.Recovery> recoveries;
 
     public void ShowHeatmap(IReadOnlyList<Vector2> points)
@@ -21,10 +20,13 @@ public sealed class PostMatchPitchGraphic : UnityEngine.UI.MaskableGraphic
         SetVerticesDirty();
     }
 
-    public void ShowRecoveries(IReadOnlyList<PostMatchPitchData.Recovery> points)
+    public void ShowRecoveries(IReadOnlyList<PostMatchPitchData.Recovery> points,
+        TokenKitInstructionPalette homePalette, TokenKitInstructionPalette awayPalette)
     {
         samples = null;
         recoveries = points;
+        homeRecovery = homePalette;
+        awayRecovery = awayPalette;
         SetVerticesDirty();
     }
 
@@ -80,11 +82,17 @@ public sealed class PostMatchPitchGraphic : UnityEngine.UI.MaskableGraphic
             }
         }
 
-        void Dot(Vector2 center, int count, Color tint)
+        void Dot(Vector2 center, int count, TokenKitInstructionPalette palette)
         {
             float radius = rect.height / 115f * Mathf.Min(1.7f, Mathf.Sqrt(count));
             center.x = Mathf.Clamp(center.x, rect.xMin + radius, rect.xMax - radius);
             center.y = Mathf.Clamp(center.y, rect.yMin + radius, rect.yMax - radius);
+            Disc(center, radius, palette.Secondary);
+            Disc(center, radius * .78f, palette.Primary);
+        }
+
+        void Disc(Vector2 center, float radius, Color tint)
+        {
             const int segments = 12;
             int index = mesh.currentVertCount;
             mesh.AddVert(center, tint, Vector2.zero);

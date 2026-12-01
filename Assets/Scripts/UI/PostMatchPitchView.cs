@@ -102,24 +102,24 @@ public sealed class PostMatchPitchView : MonoBehaviour
         if (heatmapDropdown != null) heatmapDropdown.transform.parent.gameObject.SetActive(!showRecoveries);
         if (subsToggle != null) subsToggle.gameObject.SetActive(!showRecoveries);
         if (pitchMethod != null) pitchMethod.gameObject.SetActive(!showRecoveries);
-        if (showRecoveries)
-        {
-            foreach (var marker in markers) marker.gameObject.SetActive(false);
-            var recoveries = PostMatchPitchData.BuildRecoveries(data, team, half);
-            int home = recoveries.Count(point => point.Team == PostMatchLeaderboard.Team.Home);
-            pitch.ShowRecoveries(recoveries);
-            status.text = recoveries.Count == 0 ? "No recorded recoveries for this selection."
-                : $"Recoveries · Home {home} / Away {recoveries.Count - home} · Home → / Away ←";
-            playerDetail.text = "Home: blue · Away: orange · Larger dots show repeated recoveries.";
-            return;
-        }
-
-        var players = PostMatchPitchData.Build(data, team, half, possession, includeSubs, roster);
         var settings = data?.gameSettings;
         var homePalette = TokenKitCatalog.ResolveInstructionPalette(settings?.homeKit,
             new Color(.12f, .45f, .65f), Color.white);
         var awayPalette = TokenKitCatalog.ResolveInstructionPalette(settings?.awayKit,
             new Color(.78f, .36f, .12f), Color.white);
+        if (showRecoveries)
+        {
+            foreach (var marker in markers) marker.gameObject.SetActive(false);
+            var recoveries = PostMatchPitchData.BuildRecoveries(data, team, half);
+            int home = recoveries.Count(point => point.Team == PostMatchLeaderboard.Team.Home);
+            pitch.ShowRecoveries(recoveries, homePalette, awayPalette);
+            status.text = recoveries.Count == 0 ? "No recorded recoveries for this selection."
+                : $"Recoveries · Home {home} / Away {recoveries.Count - home} · Home → / Away ←";
+            playerDetail.text = "Dots use team kit colors. Larger dots show repeated recoveries.";
+            return;
+        }
+
+        var players = PostMatchPitchData.Build(data, team, half, possession, includeSubs, roster);
         for (int i = 0; i < markers.Length; i++)
         {
             var marker = markers[i]; marker.gameObject.SetActive(i < players.Count);

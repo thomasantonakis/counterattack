@@ -9,3 +9,8 @@
 Native XML: `TestResults/GameplayRegression/Runs/20261201T151213634Z/results.xml`.
 
 Additional affected coverage: `PostMatchPitchEditorTests` in `Assets/Editor/FeatureTests/PostMatchPitch/` for the existing heatmap controls, and `OnlineFullTimeReportEditorTests` in `Assets/Editor/FeatureTests/OnlineFullTimeReport/` for the existing report transfer and size limits.
+
+Kit colors follow-up: Unity compiled cleanly. The authored report mesh showed the
+correct primary fill and concentric secondary border for both teams. The focused
+EditMode fixture passed all three cases under
+`TestResults/GameplayRegression/Runs/20261201T194739595Z/results.xml`.
