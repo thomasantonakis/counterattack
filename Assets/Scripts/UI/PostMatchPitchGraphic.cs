@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 /// <summary>Authored UI graphic: schematic pitch and a player's normalized occupancy distribution.</summary>
@@ -9,7 +10,23 @@ public sealed class PostMatchPitchGraphic : UnityEngine.UI.MaskableGraphic
     [SerializeField] private Color grass = new(.10f, .29f, .25f, 1);
     [SerializeField] private Color lines = new(.80f, .89f, .85f, .8f);
     private IReadOnlyList<Vector2> samples;
-    public void ShowHeatmap(IReadOnlyList<Vector2> points) { samples = points; SetVerticesDirty(); }
+    [SerializeField] private Color homeRecovery = new(.30f, .76f, 1f);
+    [SerializeField] private Color awayRecovery = new(1f, .62f, .23f);
+    private IReadOnlyList<PostMatchPitchData.Recovery> recoveries;
+
+    public void ShowHeatmap(IReadOnlyList<Vector2> points)
+    {
+        recoveries = null;
+        samples = points;
+        SetVerticesDirty();
+    }
+
+    public void ShowRecoveries(IReadOnlyList<PostMatchPitchData.Recovery> points)
+    {
+        samples = null;
+        recoveries = points;
+        SetVerticesDirty();
+    }
 
     protected override void OnPopulateMesh(UnityEngine.UI.VertexHelper mesh)
     {
@@ -45,6 +62,38 @@ public sealed class PostMatchPitchGraphic : UnityEngine.UI.MaskableGraphic
             mesh.AddVert(start - normal, lines, Vector2.zero); mesh.AddVert(start + normal, lines, Vector2.zero);
             mesh.AddVert(end + normal, lines, Vector2.zero); mesh.AddVert(end - normal, lines, Vector2.zero);
             mesh.AddTriangle(index, index + 1, index + 2); mesh.AddTriangle(index, index + 2, index + 3);
+        }
+
+        if (recoveries != null)
+        {
+            foreach (var spot in recoveries.GroupBy(point => new Vector2Int(
+                Mathf.RoundToInt(point.Position.x * 36), Mathf.RoundToInt(point.Position.y * 50))))
+            {
+                int home = spot.Count(point => point.Team == PostMatchLeaderboard.Team.Home);
+                int away = spot.Count() - home;
+                float size = rect.height / 115f;
+                Vector2 center = new(rect.xMin + spot.Key.x / 36f * rect.width, rect.yMin + spot.Key.y / 50f * rect.height);
+                if (home > 0 && away > 0)
+                    center.x = Mathf.Clamp(center.x, rect.xMin + size * 3.5f, rect.xMax - size * 3.5f);
+                if (home > 0) Dot(center + Vector2.left * (away > 0 ? size * 1.8f : 0f), home, homeRecovery);
+                if (away > 0) Dot(center + Vector2.right * (home > 0 ? size * 1.8f : 0f), away, awayRecovery);
+            }
+        }
+
+        void Dot(Vector2 center, int count, Color tint)
+        {
+            float radius = rect.height / 115f * Mathf.Min(1.7f, Mathf.Sqrt(count));
+            center.x = Mathf.Clamp(center.x, rect.xMin + radius, rect.xMax - radius);
+            center.y = Mathf.Clamp(center.y, rect.yMin + radius, rect.yMax - radius);
+            const int segments = 12;
+            int index = mesh.currentVertCount;
+            mesh.AddVert(center, tint, Vector2.zero);
+            for (int i = 0; i < segments; i++)
+            {
+                float angle = -i * Mathf.PI * 2f / segments;
+                mesh.AddVert(center + radius * new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)), tint, Vector2.zero);
+                mesh.AddTriangle(index, index + 1 + i, index + 1 + (i + 1) % segments);
+            }
         }
 
         void Outline(float x, float y, float width, float height)

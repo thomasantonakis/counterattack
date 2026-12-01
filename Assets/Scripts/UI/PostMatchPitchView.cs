@@ -14,6 +14,8 @@ public sealed class PostMatchPitchView : MonoBehaviour
     [SerializeField] private PostMatchDropdown possessionDropdown;
     [SerializeField] private PostMatchDropdown heatmapDropdown;
     [SerializeField] private Toggle subsToggle;
+    [SerializeField] private PostMatchDropdown viewDropdown;
+    [SerializeField] private TMP_Text pitchMethod;
     private IReadOnlyList<PostMatchPitchData.Half> periodChoices;
     private MatchManager.GameData data;
     private IReadOnlyList<RoomTokenSnapshot> roster;
@@ -22,7 +24,7 @@ public sealed class PostMatchPitchView : MonoBehaviour
     private PostMatchPitchData.Possession possession;
     private PostMatchPitchData.Player pinned;
     private PostMatchPitchData.Player hovered;
-    private bool movement, includeSubs;
+    private bool movement, includeSubs, showRecoveries;
 
     public void Configure(PostMatchPitchGraphic graphic, PostMatchPitchMarker[] playerMarkers, TMP_Text help, TMP_Text detail,
         PostMatchDropdown periods, PostMatchDropdown possessions, PostMatchDropdown heatmaps)
@@ -30,11 +32,17 @@ public sealed class PostMatchPitchView : MonoBehaviour
 
     public void ConfigureSubs(Toggle toggle) => subsToggle = toggle;
 
+    public void ConfigureView(PostMatchDropdown views, TMP_Text method)
+    {
+        viewDropdown = views;
+        pitchMethod = method;
+    }
+
     public void Show(MatchManager.GameData match, PostMatchLeaderboard.Team selectedTeam,
         IReadOnlyList<RoomTokenSnapshot> reportRoster, bool reset = false)
     {
         data = match; team = selectedTeam; roster = reportRoster;
-        if (reset) { half = PostMatchPitchData.Half.All; possession = PostMatchPitchData.Possession.All; movement = includeSubs = false; }
+        if (reset) { half = PostMatchPitchData.Half.All; possession = PostMatchPitchData.Possession.All; movement = includeSubs = showRecoveries = false; }
         if (subsToggle != null) subsToggle.SetIsOnWithoutNotify(includeSubs);
         pinned = hovered = null;
         periodChoices = PostMatchPitchData.AvailablePeriods(data);
@@ -42,6 +50,7 @@ public sealed class PostMatchPitchView : MonoBehaviour
         Options(periodDropdown, periodChoices.Select(PostMatchPitchData.PeriodLabel), periodChoices.ToList().IndexOf(half));
         Options(possessionDropdown, new[] { "All game", "Attacking", "Defending" }, (int)possession);
         Options(heatmapDropdown, new[] { "Position", "Movement" }, movement ? 1 : 0);
+        Options(viewDropdown, new[] { "Heatmap", "Recovery spots" }, showRecoveries ? 1 : 0);
         Bind(); Refresh();
     }
 
@@ -56,6 +65,7 @@ public sealed class PostMatchPitchView : MonoBehaviour
     private void Bind()
     {
         Unbind();
+        if (viewDropdown != null) viewDropdown.onValueChanged.AddListener(ViewChanged);
         if (periodDropdown != null) periodDropdown.onValueChanged.AddListener(PeriodChanged);
         if (possessionDropdown != null) possessionDropdown.onValueChanged.AddListener(PossessionChanged);
         if (heatmapDropdown != null) heatmapDropdown.onValueChanged.AddListener(HeatmapChanged);
@@ -63,6 +73,7 @@ public sealed class PostMatchPitchView : MonoBehaviour
     }
     private void Unbind()
     {
+        if (viewDropdown != null) viewDropdown.onValueChanged.RemoveListener(ViewChanged);
         if (periodDropdown != null) periodDropdown.onValueChanged.RemoveListener(PeriodChanged);
         if (possessionDropdown != null) possessionDropdown.onValueChanged.RemoveListener(PossessionChanged);
         if (heatmapDropdown != null) heatmapDropdown.onValueChanged.RemoveListener(HeatmapChanged);
@@ -77,9 +88,32 @@ public sealed class PostMatchPitchView : MonoBehaviour
     private void HeatmapChanged(int index) { movement = index == 1; RefreshHeatmap(); }
     private void SubsChanged(bool included) { includeSubs = included; pinned = hovered = null; Refresh(); }
 
+    private void ViewChanged(int index)
+    {
+        showRecoveries = index == 1;
+        pinned = hovered = null;
+        Refresh();
+    }
+
     private void Refresh()
     {
         if (markers == null || pitch == null) return;
+        if (possessionDropdown != null) possessionDropdown.transform.parent.gameObject.SetActive(!showRecoveries);
+        if (heatmapDropdown != null) heatmapDropdown.transform.parent.gameObject.SetActive(!showRecoveries);
+        if (subsToggle != null) subsToggle.gameObject.SetActive(!showRecoveries);
+        if (pitchMethod != null) pitchMethod.gameObject.SetActive(!showRecoveries);
+        if (showRecoveries)
+        {
+            foreach (var marker in markers) marker.gameObject.SetActive(false);
+            var recoveries = PostMatchPitchData.BuildRecoveries(data, team, half);
+            int home = recoveries.Count(point => point.Team == PostMatchLeaderboard.Team.Home);
+            pitch.ShowRecoveries(recoveries);
+            status.text = recoveries.Count == 0 ? "No recorded recoveries for this selection."
+                : $"Recoveries · Home {home} / Away {recoveries.Count - home} · Home → / Away ←";
+            playerDetail.text = "Home: blue · Away: orange · Larger dots show repeated recoveries.";
+            return;
+        }
+
         var players = PostMatchPitchData.Build(data, team, half, possession, includeSubs, roster);
         var settings = data?.gameSettings;
         var homePalette = TokenKitCatalog.ResolveInstructionPalette(settings?.homeKit,
@@ -107,7 +141,7 @@ public sealed class PostMatchPitchView : MonoBehaviour
     public void Pin(PostMatchPitchData.Player player) { pinned = pinned?.Key == player?.Key ? null : player; hovered = null; RefreshHeatmap(); }
     private void RefreshHeatmap()
     {
-        if (pitch == null || playerDetail == null) return;
+        if (showRecoveries || pitch == null || playerDetail == null) return;
         var player = hovered ?? pinned;
         pitch.ShowHeatmap(player == null ? null : movement ? player.Movement : player.Positions);
         playerDetail.text = player == null ? "Hover a number to see its heatmap. Click to pin; click again to release."

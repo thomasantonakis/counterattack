@@ -94,6 +94,20 @@ public static class PostMatchPitchEditorTools
                 PostMatchDropdownEditorTools.Create(titles[i] + "Dropdown", column.transform, captions[i], font);
             }
         }
+        var viewColumn = row.Find("ViewFilter");
+        if (viewColumn == null)
+        {
+            viewColumn = PostMatchReportEditorTools.Group("ViewFilter", row, false, 70).transform;
+            viewColumn.GetComponent<LayoutElement>().flexibleWidth = 1.3f;
+            var title = PostMatchReportEditorTools.Text("Title", viewColumn, "View", font, 17, 20);
+            title.color = new Color(.40f, .46f, .51f);
+            var views = PostMatchDropdownEditorTools.Create("ViewDropdown", viewColumn, "Heatmap", font);
+            views.options.Add(new TMP_Dropdown.OptionData("Recovery spots"));
+            views.FitOptions();
+        }
+        viewColumn.SetSiblingIndex(0);
+        page.GetComponent<PostMatchPitchView>().ConfigureView(viewColumn.GetComponentInChildren<PostMatchDropdown>(),
+            page.transform.Find("PitchMethod").GetComponent<TMP_Text>());
         row.SetSiblingIndex(1);
         AuthorSubsToggle(page);
         var frame = page.transform.Find("PitchFrame");
