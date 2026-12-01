@@ -14,6 +14,8 @@ namespace CounterAttack.Online
     public sealed class OnlineSharedPause : IDisposable
     {
         public const string RequestAction = "pause.request";
+        public const string OpenSettingsAction = "pause.settings.open";
+        public const string CloseSettingsAction = "pause.settings.close";
         public const string ResumeAction = "pause.resume";
         public const string ResumeReadyAction = "resume.ready";
         public static string SubstitutionAction(int outgoing,int incoming)=>"roster.substitute:"+outgoing+":"+incoming;
@@ -50,6 +52,8 @@ namespace CounterAttack.Online
         public bool ConnectionHeld { get; private set; }
 
         public bool IsPaused { get; private set; }
+        private long settingsOpenedAt;
+        public bool SettingsOpen => settingsOpenedAt > 0;
         public OnlineTeam? Requester { get; private set; }
         public long Revision { get; private set; }
         public long LastAcceptedSequence(OnlineTeam team) => lastSequence[team];
@@ -92,6 +96,12 @@ namespace CounterAttack.Online
             if (!resumeReady && room?.ResumePending == true) return Reply(OnlineCommandStatus.NotReady);
             bool rosterReview = control.ActionId.StartsWith(OnlineSubstitutionReview.Prefix, StringComparison.Ordinal);
             bool shootout=control.ActionId.StartsWith("shootout.",StringComparison.Ordinal);
+            bool settings = control.ActionId.StartsWith(OnlineRoomSettings.Prefix, StringComparison.Ordinal);
+            bool opensSettings = control.ActionId == OpenSettingsAction;
+            bool closesSettings = control.ActionId == CloseSettingsAction;
+            bool settingsView = opensSettings || closesSettings;
+            bool currentSettings = nativeRoom && (settings || closesSettings) && SettingsOpen
+                && control.Revision >= settingsOpenedAt && control.Revision <= Revision;
             bool currentReview = rosterReview && control.ActionId != OnlineSubstitutionReview.OpenAction
                 && substitutionReview != null && control.Revision >= substitutionReview.id && control.Revision <= Revision;
             bool currentShootout = nativeRoom && shootout && control.Revision >= lastNonShootoutRevision
@@ -99,27 +109,29 @@ namespace CounterAttack.Online
             // Changes by the other manager can overlap. A manager still has to see
             // their latest accepted change before editing or confirming again.
             acceptedRevision.TryGetValue((team, lastSequence[team]), out long ownRevision);
-            if (control.Revision != Revision && (!(currentReview || currentShootout) || control.Revision < ownRevision))
+            if (control.Revision != Revision && (!(currentReview || currentShootout || currentSettings) || control.Revision < ownRevision))
                 return Reply(OnlineCommandStatus.StaleRevision);
             if (control.DecisionId != (resumeReady ? "resume-ready" : shootout?"shootout-order":"shared-pause"))
                 return Reply(OnlineCommandStatus.WrongDecision);
             bool substitution=ParseSubstitution(control.ActionId,out int outgoing,out int incoming);
             bool nomination=ParseEmergencyKeeper(control.ActionId,out int nominee);
-            bool settings = control.ActionId.StartsWith(OnlineRoomSettings.Prefix, StringComparison.Ordinal);
             bool rollAck = control.ActionId.StartsWith(OnlineRoomRollPanels.AcknowledgePrefix, StringComparison.Ordinal);
             bool introAck = control.ActionId == "intro.ready";
             var requiredTeam=default(OnlineTeam);bool required=full && match.TryGetOnlineRequiredKeeperTeam(out requiredTeam);
-            if (control.ActionId != RequestAction && control.ActionId != ResumeAction && !substitution && !nomination && !shootout && !settings && !rollAck && !introAck && !rosterReview && !resumeReady) return Reply(OnlineCommandStatus.IllegalAction);
-            if (rosterReview && (!nativeRoom || !IsPaused || ConnectionHeld || required || !match.AreSubstitutionsAvailable))
+            if (control.ActionId != RequestAction && control.ActionId != ResumeAction && !substitution && !nomination && !shootout && !settings && !settingsView && !rollAck && !introAck && !rosterReview && !resumeReady) return Reply(OnlineCommandStatus.IllegalAction);
+            if (rosterReview && (!nativeRoom || !IsPaused || ConnectionHeld || SettingsOpen || required || !match.AreSubstitutionsAvailable))
                 return Reply(OnlineCommandStatus.NotReady);
             if (nativeRoom && substitution && !required) return Reply(OnlineCommandStatus.IllegalAction);
             if(introAck && (!full || ConnectionHeld || OnlineRoomSession.Current?.ShowOpeningIntro!=true))return Reply(OnlineCommandStatus.NotReady);
             if(shootout && (!full || IsPaused || ConnectionHeld || match.OnlineShootoutManager?.OnlineOrderSelection!=true))return Reply(OnlineCommandStatus.NotReady);
             if((substitution || nomination) && required && requiredTeam!=team)return Reply(OnlineCommandStatus.WrongTeam);
             // Required team choices do not transfer another manager's user pause.
-            if (IsPaused && Requester != team && !settings && !rosterReview && !((substitution || nomination) && required && requiredTeam==team)) return Reply(OnlineCommandStatus.WrongTeam);
+            if (IsPaused && Requester != team && !settings && !settingsView && !rosterReview && !((substitution || nomination) && required && requiredTeam==team)) return Reply(OnlineCommandStatus.WrongTeam);
             if (rollAck && (!full || IsPaused || ConnectionHeld)) return Reply(OnlineCommandStatus.NotReady);
-            if (settings && (!full || !IsPaused || ConnectionHeld)) return Reply(OnlineCommandStatus.NotReady);
+            if (settingsView && (!nativeRoom || !IsPaused || ConnectionHeld || substitutionReview != null
+                || opensSettings == SettingsOpen)) return Reply(OnlineCommandStatus.NotReady);
+            if (settings && (!full || !IsPaused || ConnectionHeld || nativeRoom && !SettingsOpen))
+                return Reply(OnlineCommandStatus.NotReady);
             if (control.ActionId == RequestAction && (IsPaused || match.IsPauseMenuOpen && !ConnectionHeld)
                 || control.ActionId == ResumeAction && !IsPaused) return Reply(OnlineCommandStatus.NotReady);
             if(substitution && (!IsPaused || ConnectionHeld || !match.AreSubstitutionsAvailable))return Reply(OnlineCommandStatus.NotReady);
@@ -157,8 +169,16 @@ namespace CounterAttack.Online
             }
             else if (settings)
             {
-                try { if (!OnlineRoomSettings.TryApplyCommand(match, control.ActionId)) return Reply(OnlineCommandStatus.IllegalAction); }
+                try
+                {
+                    var result = OnlineRoomSettings.ApplyCommand(match, control.ActionId, nativeRoom ? team : null);
+                    if (result != OnlineCommandStatus.Accepted) return Reply(result);
+                }
                 catch { faulted = true; throw; }
+            }
+            else if (settingsView)
+            {
+                settingsOpenedAt = opensSettings ? nextRevision : 0;
             }
             else if(substitution)
             {
@@ -191,7 +211,7 @@ namespace CounterAttack.Online
             }
             else
             {
-                IsPaused = false; Requester = null;
+                IsPaused = false; Requester = null; settingsOpenedAt = 0;
             }
             ApplyHold();
             if (nativeRoom && control.ActionId is RequestAction or ResumeAction)
@@ -236,7 +256,15 @@ namespace CounterAttack.Online
             if (disposed) throw new ObjectDisposedException(nameof(OnlineSharedPause));
             if (ConnectionHeld == held) return;
             ConnectionHeld = held;
-            if (held) OnlineRoomSession.Current?.ResetReturningGuestReady();
+            if (held)
+            {
+                if (SettingsOpen)
+                {
+                    settingsOpenedAt = 0;
+                    lastNonShootoutRevision = Revision = checked(Revision + 1);
+                }
+                OnlineRoomSession.Current?.ResetReturningGuestReady();
+            }
             ApplyHold();
         }
 
@@ -260,7 +288,7 @@ namespace CounterAttack.Online
             headerResultPanel?.SetOnlineAuthorityControl(false, false);
             if (!holdingTime) return;
             if (match != null) match.SetPauseMenuOpen(false);
-            Time.timeScale = previousScale; IsPaused = false; Requester = null;
+            Time.timeScale = previousScale; IsPaused = false; Requester = null; settingsOpenedAt = 0;
             holdingTime = false; ConnectionHeld = false;
         }
     }

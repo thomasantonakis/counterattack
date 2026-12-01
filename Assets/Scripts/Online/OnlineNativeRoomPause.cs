@@ -15,7 +15,6 @@ namespace CounterAttack.Online
         private (string value, string label)[][] options;
         private string[] values;
         private OnlineGroundPassState state;
-        private bool editing;
         private bool namingSave;
         private string saveMessage;
         private TMP_Text resumeLabel;
@@ -58,7 +57,7 @@ namespace CounterAttack.Online
             view.backToMainMenuButton.onClick.AddListener(BackToMainMenu);
             view.quitButton?.onClick.AddListener(() => view.QuitConfirmation.ShowQuit(
                 () => OnlineFrontendSession.Current?.Close()));
-            view.editSettings.onClick.AddListener(() => { editing = true; Refresh(); });
+            view.editSettings.onClick.AddListener(() => board.controls.SetSettingsOpen(true));
             view.editSettingsBackButton.onClick.AddListener(() => CloseSettings());
             view.saveMatchButton.interactable = false;
             view.saveMatchAsButton.interactable = false;
@@ -110,7 +109,9 @@ namespace CounterAttack.Online
                 fields[index].onValueChanged.AddListener(value =>
                 {
                     if (options[index] == null || value < 0 || value >= options[index].Length) return;
-                    board.controls.ChangeSetting((OnlineRoomSettings.Field)index, options[index][value].value);
+                    var field = (OnlineRoomSettings.Field)index;
+                    if (state?.settingsOpen == true && OnlineRoomSettings.CanEdit(board.localTeam, field))
+                        board.controls.ChangeSetting(field, options[index][value].value);
                     SelectPublishedValue(index);
                     Refresh();
                 });
@@ -260,9 +261,13 @@ namespace CounterAttack.Online
                 values = (string[])state.roomSettings.Clone();
                 for (int i = 0; i < fields.Length; i++)
                 {
-                    options[i] = OnlineRoomSettings.Options((OnlineRoomSettings.Field)i, board.match.gameData.gameSettings).ToArray();
-                    fields[i].ClearOptions();
-                    fields[i].AddOptions(options[i].Select(option => option.label).ToList());
+                    var choices = OnlineRoomSettings.Options((OnlineRoomSettings.Field)i, board.match.gameData.gameSettings).ToArray();
+                    if (options[i] == null || !options[i].SequenceEqual(choices))
+                    {
+                        options[i] = choices;
+                        fields[i].ClearOptions();
+                        fields[i].AddOptions(choices.Select(option => option.label).ToList());
+                    }
                     SelectPublishedValue(i);
                 }
             }
@@ -275,7 +280,6 @@ namespace CounterAttack.Online
         {
             terminalMessage = message;
             allowDepartedCheckpoint = allowCheckpoint && saveUnavailable != null;
-            editing = false;
             board.rollPanels.HideAfterDeparture();
             board.match.coinTossPanel?.HidePublishedToss();
             if (board.nativeShootout != null) board.nativeShootout.gameObject.SetActive(false);
@@ -293,15 +297,15 @@ namespace CounterAttack.Online
 
         private bool CloseSettings()
         {
-            if (!editing) return false;
-            editing = false;
-            Refresh();
+            if (!view.editSettingsPanel.activeSelf) return false;
+            board.controls.SetSettingsOpen(false);
             return true;
         }
 
         private bool CloseSubstitutionsOrSettings()
         {
             if (view.LeaveMatchConfirmation.TryClose() || view.QuitConfirmation?.TryClose() == true) return true;
+            if (CloseSettings()) return true;
             if (namingSave)
             {
                 CloseSaveAs();
@@ -312,7 +316,7 @@ namespace CounterAttack.Online
                 if (substitutions.backButton.interactable) board.controls.FinishSubstitutionReview(false);
                 return true;
             }
-            if (!selectingPlayers) return CloseSettings();
+            if (!selectingPlayers) return false;
             selectingPlayers = false;
             Refresh();
             return true;
@@ -414,7 +418,6 @@ namespace CounterAttack.Online
             bool reviewing = state?.substitutionReview != null && terminalMessage == null;
             if (!paused || reconnecting || terminalMessage != null || reviewing)
             {
-                editing = false;
                 selectingPlayers = false;
                 if (!allowDepartedCheckpoint)
                 {
@@ -424,7 +427,14 @@ namespace CounterAttack.Online
                     view.LeaveMatchConfirmation.TryClose();
                 }
             }
-            if (substitutions != null) substitutions.gameObject.SetActive(selectingPlayers || reviewing);
+            bool editing = paused && !reconnecting && terminalMessage == null && state.settingsOpen;
+            if (editing && !view.editSettingsPanel.activeSelf)
+            {
+                view.editSettingsPanel.transform.SetAsLastSibling();
+                view.LeaveMatchConfirmation.TryClose();
+                view.QuitConfirmation?.TryClose();
+            }
+            if (substitutions != null) substitutions.gameObject.SetActive(!editing && (selectingPlayers || reviewing));
             bool showPause = (paused || reconnecting || resuming || terminalMessage != null) && !editing && !selectingPlayers && !reviewing && !namingSave;
             if (showPause && (!view.pausePanel.activeSelf || terminalMessage != null))
                 view.pausePanel.transform.SetAsLastSibling();
@@ -438,7 +448,7 @@ namespace CounterAttack.Online
             }
             if (namingSave && terminalMessage != null)
                 view.saveAsOverlay.transform.SetAsLastSibling();
-            view.saveAsOverlay.SetActive(namingSave);
+            view.saveAsOverlay.SetActive(namingSave && !editing);
             view.editSettingsPanel.SetActive(editing);
             string checkpointReason = saveUnavailable?.Invoke();
             bool canSave = showPause && saveUnavailable != null && checkpointReason == null && (terminalMessage == null || allowDepartedCheckpoint);
@@ -466,7 +476,8 @@ namespace CounterAttack.Online
                 (state?.pauseRequester == board.localTeam.ToString() ? "You paused the match."
                 : "The other manager paused the match."));
             for (int i = 0; i < fields.Length; i++)
-                fields[i].interactable = board.controls.CanEditSettings && options[i]?.Length > 1
+                fields[i].interactable = editing && board.controls.CanEditSettings
+                    && OnlineRoomSettings.CanEdit(board.localTeam, (OnlineRoomSettings.Field)i) && options[i]?.Length > 1
                     && (i != (int)OnlineRoomSettings.Field.Tiebreaker || board.match.CanChangeTiebreaker());
         }
 

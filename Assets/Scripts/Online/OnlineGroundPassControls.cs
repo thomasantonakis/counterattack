@@ -28,6 +28,11 @@ namespace CounterAttack.Online
             return true;
         }
         internal bool CanEditSettings => connected && !pending && state?.isSharedPaused == true && !state.connectionHeld;
+        internal void SetSettingsOpen(bool open)
+        {
+            if (CanEditSettings && state.settingsOpen != open)
+                Control(open ? OnlineSharedPause.OpenSettingsAction : OnlineSharedPause.CloseSettingsAction);
+        }
         internal void ChangeSetting(OnlineRoomSettings.Field field, string value)
         { if (CanEditSettings) Control(OnlineRoomSettings.Action(field, value)); }
         public bool CanManageOwnPause=>connected && !pending && state?.isSharedPaused==true && !state.connectionHeld && state.pauseRequester==team.ToString();
