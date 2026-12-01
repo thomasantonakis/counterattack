@@ -421,7 +421,7 @@ namespace CounterAttack.Editor
                     value.fontSize = 24f;
                     value.fontStyle = FontStyles.Normal;
                     value.overflowMode = TextOverflowModes.Overflow;
-                    value.alignment = TextAlignmentOptions.Center;
+                    value.alignment = TextAlignmentOptions.MidlineGeoAligned;
                     Stretch(value.rectTransform);
                 }
                 return PrefabUtility.SaveAsPrefabAsset(root, AttributeStripPath);
