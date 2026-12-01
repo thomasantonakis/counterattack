@@ -15,6 +15,7 @@ namespace CounterAttack.Editor
         private const string ResourcesFolder = "Assets/Resources";
         private const string UiResourcesFolder = "Assets/Resources/UI";
         private const string PrefabPath = UiResourcesFolder + "/SubstitutionPanel.prefab";
+        private const string AttributeStripPath = UiResourcesFolder + "/SubstitutionAttributeStrip.prefab";
         private const string RoomScenePath = "Assets/Scenes/Room.unity";
         private const string SceneInstanceName = "SubstitutionPanel";
         private const int PlayingRowsPerTeam = 11;
@@ -72,6 +73,7 @@ namespace CounterAttack.Editor
                 BuildTeamColumn(body.transform, view, false);
                 BuildFooter(root.transform, view);
                 ApplyDesignerEditableLayout(root.transform, view);
+                AuthorRosterAttributes(view, false);
 
                 GameObject prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
                 EditorUtility.SetDirty(prefab);
@@ -246,6 +248,159 @@ namespace CounterAttack.Editor
             {
                 SetStretch(footerSpacer, 0f, 320f, 0f, 0f);
             }
+        }
+
+        public static void AuthorRosterAttributes(SubstitutionMenuView view, bool sceneLayout)
+        {
+            var attributeStrip = AssetDatabase.LoadAssetAtPath<GameObject>(AttributeStripPath)
+                ?? CreateAttributeStrip(view.homePlayingRows[0]);
+            foreach (bool home in new[] { true, false })
+            {
+                Transform playing = home ? view.homePlayingListContent : view.awayPlayingListContent;
+                Transform bench = home ? view.homeBenchListContent : view.awayBenchListContent;
+                var roster = (RectTransform)playing.parent.parent;
+                const float headerHeight = 38f;
+                const float rowHeight = 32f;
+                float playingHeight = headerHeight + view.GetPlayingRows(home).Length * rowHeight;
+                float benchHeight = headerHeight + view.GetBenchRows(home).Length * rowHeight;
+                SetStretchTop((RectTransform)playing.parent, 0f, 0f, playingHeight);
+                SetStretchTop((RectTransform)bench.parent, 0f, 0f, benchHeight, playingHeight);
+                ConfigureAttributeList(view, playing, view.GetPlayingRows(home), "Playing", headerHeight, rowHeight, attributeStrip);
+                ConfigureAttributeList(view, bench, view.GetBenchRows(home), "Bench", headerHeight, rowHeight, attributeStrip);
+
+                if (!sceneLayout)
+                {
+                    float rosterTop = -roster.offsetMax.y;
+                    SetStretchTop(roster, 12f, 12f, playingHeight + benchHeight, rosterTop);
+                    var remaining = home ? view.homeSubsRemainingText : view.awaySubsRemainingText;
+                    SetStretchTop(remaining.rectTransform, 12f, 12f, 24f,
+                        rosterTop + playingHeight + benchHeight + 6f);
+                }
+            }
+
+            var footer = (RectTransform)view.backButton.transform.parent;
+            var backRect = (RectTransform)view.backButton.transform;
+            if (!sceneLayout)
+            {
+                backRect.anchorMin = backRect.anchorMax = new Vector2(0f, 0.5f);
+                backRect.pivot = new Vector2(0f, 0.5f);
+                backRect.anchoredPosition = new Vector2(8f, 0f);
+            }
+
+            var actionFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/Resources/Fonts/Ozone/Ozone SDF.asset");
+            var back = view.backButton.GetComponentInChildren<TextMeshProUGUI>(true);
+            back.text = "BACK";
+            back.font = actionFont;
+            var confirm = view.confirmButton.GetComponentInChildren<TextMeshProUGUI>(true);
+            confirm.text = "CONFIRM SUBS";
+            confirm.font = actionFont;
+            view.titleText.alignment = TextAlignmentOptions.Center;
+
+            var legend = GetOrCreateLabel("GoalkeeperAttributeLegend", footer, view.homePlayingRows[0]);
+            legend.text = "GK: Heading = Aerial  ·  Shooting = Saving  ·  Tackling = Handling";
+            legend.alignment = TextAlignmentOptions.Center;
+            legend.color = confirm.color;
+            legend.fontSize = sceneLayout ? 22f : 15f;
+            SetStretch(legend.rectTransform, sceneLayout ? 540f : 180f, sceneLayout ? 540f : 180f, 0f, 0f);
+        }
+
+        private static void ConfigureAttributeList(SubstitutionMenuView view, Transform content,
+            TextMeshProUGUI[] rows, string section, float headerHeight, float rowHeight, GameObject attributeStrip)
+        {
+            DestroyLayoutDriver(content.gameObject);
+            SetStretch((RectTransform)content, 10f, 10f, 0f, headerHeight);
+
+            var header = content.parent.Find(section + "Header").GetComponent<TextMeshProUGUI>();
+            SetStretchTop(header.rectTransform, 10f, 10f, headerHeight);
+            var headings = AttributeArea(header.transform);
+            string[] headingsByColumn = { "Pace", "Drib.", "Head.", "H. Pass", "Resil.", "Shoot", "Tackle" };
+            for (int column = 0; column < headingsByColumn.Length; column++)
+            {
+                var heading = GetOrCreateLabel($"Column{column}", headings, header);
+                heading.text = headingsByColumn[column];
+                heading.color = header.color;
+                heading.fontSize = 19f;
+                heading.alignment = TextAlignmentOptions.Center;
+                float min = (float)column / headingsByColumn.Length;
+                float max = (float)(column + 1) / headingsByColumn.Length;
+                SetAnchors(heading.rectTransform, new Vector2(min, 0f), new Vector2(max, 1f),
+                    new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            }
+
+            for (int i = 0; i < rows.Length; i++)
+            {
+                var label = rows[i];
+                DestroyLayoutDriver(label.gameObject);
+                SetStretchTop(label.rectTransform, 0f, 0f, rowHeight, i * rowHeight);
+                label.fontSize = 25f;
+                label.enableAutoSizing = true;
+                label.fontSizeMin = 18f;
+                label.fontSizeMax = 25f;
+                label.textWrappingMode = TextWrappingModes.NoWrap;
+                label.overflowMode = TextOverflowModes.Ellipsis;
+                label.margin = new Vector4(4f, 0f, 500f, 0f);
+
+                if (label.transform.Find(SubstitutionMenuView.AttributeLabelName) == null)
+                    PrefabUtility.InstantiatePrefab(attributeStrip, label.transform);
+                var status = view.rosterRowBackgrounds?.FirstOrDefault(entry => entry.label == label)?.background;
+                if (status != null)
+                    SetStretchTop(status.rectTransform, 0f, 0f, rowHeight, i * rowHeight);
+            }
+        }
+
+        private static GameObject CreateAttributeStrip(TextMeshProUGUI reference)
+        {
+            var draftSlot = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/UI/List/PlayerSlot.prefab");
+            var sprite = draftSlot.GetComponentsInChildren<Image>(true).First(image => image.name == "PaceBadge").sprite;
+            var root = CreateRect(SubstitutionMenuView.AttributeLabelName, null);
+            try
+            {
+                SetAnchors((RectTransform)root.transform, new Vector2(0.5f, 0f), Vector2.one,
+                    new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+                for (int column = 0; column < SubstitutionMenuView.AttributeCount; column++)
+                {
+                    var badge = CreateRect($"Badge{column}", root.transform, typeof(Image)).GetComponent<Image>();
+                    badge.sprite = sprite;
+                    badge.raycastTarget = false;
+                    badge.preserveAspect = true;
+                    float center = (column + 0.5f) / SubstitutionMenuView.AttributeCount;
+                    var anchor = new Vector2(center, 0.5f);
+                    SetAnchors(badge.rectTransform, anchor, anchor, new Vector2(0.5f, 0.5f),
+                        new Vector2(-14f, -14f), new Vector2(14f, 14f));
+
+                    var value = GetOrCreateLabel("Value", badge.transform, reference);
+                    value.text = "–";
+                    value.color = new Color32(19, 30, 39, 255);
+                    value.fontSize = 21f;
+                    value.fontStyle = FontStyles.Bold;
+                    value.alignment = TextAlignmentOptions.Center;
+                    Stretch(value.rectTransform);
+                }
+                return PrefabUtility.SaveAsPrefabAsset(root, AttributeStripPath);
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
+
+        private static RectTransform AttributeArea(Transform parent)
+        {
+            const string name = "Attributes";
+            var area = (RectTransform)(parent.Find(name) ?? CreateRect(name, parent).transform);
+            SetAnchors(area, new Vector2(0.5f, 0f), Vector2.one, new Vector2(0.5f, 0.5f),
+                Vector2.zero, Vector2.zero);
+            return area;
+        }
+
+        private static TextMeshProUGUI GetOrCreateLabel(string name, Transform parent, TextMeshProUGUI reference)
+        {
+            var label = parent.Find(name)?.GetComponent<TextMeshProUGUI>()
+                ?? CreateText(name, parent, string.Empty, reference.fontSize, reference.color, TextAlignmentOptions.MidlineLeft);
+            label.font = reference.font;
+            label.raycastTarget = false;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            return label;
         }
 
         private static void ConfigureDesignerTeamColumn(RectTransform column, bool isHomeTeam)

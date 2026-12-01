@@ -350,24 +350,10 @@ namespace CounterAttack.Online
             {
                 var roster = board.tokens.Where(token => token.isHomeTeam == home)
                     .OrderBy(token => token.jerseyNumber).ToArray();
-                DisplayRoster(substitutions.GetPlayingRows(home), roster.Where(token => token.isPlaying || token.isSentOff).ToArray());
-                DisplayRoster(substitutions.GetBenchRows(home), roster.Where(token => !token.isPlaying && !token.isSentOff).ToArray());
+                substitutions.PopulateTokenRoster(substitutions.GetPlayingRows(home), roster.Where(token => token.isPlaying || token.isSentOff).ToArray());
+                substitutions.PopulateTokenRoster(substitutions.GetBenchRows(home), roster.Where(token => !token.isPlaying && !token.isSentOff).ToArray());
             }
             RefreshIncoming();
-        }
-
-        private void DisplayRoster(TMP_Text[] rows, PlayerToken[] roster)
-        {
-            for (int i = 0; i < rows.Length; i++)
-            {
-                if (rows[i] is not TextMeshProUGUI label) continue;
-                var token = i < roster.Length ? roster[i] : null;
-                label.gameObject.SetActive(token != null);
-                if (token == null) continue;
-                label.text = $"{token.jerseyNumber}. {token.playerName}" + (token.IsGoalKeeper ? " (GK)" : "");
-                if (token.isSentOff) label.text += " · Sent off";
-                substitutions.SetRosterStatus(label, SubstitutionMenuManager.RosterStatusColor(token));
-            }
         }
 
         private void RefreshIncoming()

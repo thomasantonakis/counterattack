@@ -49,6 +49,62 @@ public class SubstitutionMenuView : MonoBehaviour
             }
     }
 
+    public const string AttributeLabelName = "SubstitutionAttributeStrip";
+    public const int AttributeCount = 7;
+
+    public void SetRosterAttributes(TextMeshProUGUI label, PlayerToken token,
+        MatchManager.RosterPlayer rosterPlayer = null, bool goalkeeper = false)
+    {
+        Transform attributes = label.transform.Find(AttributeLabelName);
+        if (attributes == null) return;
+
+        attributes.gameObject.SetActive(token != null || rosterPlayer != null);
+        if (token != null)
+        {
+            bool keeper = token.IsGoalKeeper;
+            SetRatings(attributes, token.pace, token.dribbling, keeper ? token.aerial : token.heading,
+                token.highPass, token.resilience, keeper ? token.saving : token.shooting,
+                keeper ? token.handling : token.tackling);
+        }
+        else if (rosterPlayer != null)
+        {
+            SetRatings(attributes, rosterPlayer.pace, rosterPlayer.dribbling,
+                goalkeeper ? rosterPlayer.aerial : rosterPlayer.heading, rosterPlayer.highPass,
+                rosterPlayer.resilience, goalkeeper ? rosterPlayer.saving : rosterPlayer.shooting,
+                goalkeeper ? rosterPlayer.handling : rosterPlayer.tackling);
+        }
+    }
+
+    private static void SetRatings(Transform attributes, params int[] values)
+    {
+        for (int i = 0; i < values.Length; i++)
+        {
+            int value = values[i];
+            Transform badge = attributes.GetChild(i);
+            badge.GetComponentInChildren<TextMeshProUGUI>(true).text = value.ToString();
+            badge.GetComponent<Image>().color = value >= 5 ? new Color32(26, 180, 167, 255)
+                : value >= 3 ? new Color32(247, 144, 87, 255) : new Color32(225, 98, 85, 255);
+        }
+    }
+
+    public void PopulateTokenRoster(TextMeshProUGUI[] rows, PlayerToken[] roster)
+    {
+        for (int i = 0; i < rows.Length; i++)
+        {
+            var label = rows[i];
+            if (label == null) continue;
+            var token = i < roster.Length ? roster[i] : null;
+            label.gameObject.SetActive(token != null);
+            SetRosterAttributes(label, token);
+            SetRosterStatus(label, SubstitutionMenuManager.RosterStatusColor(token));
+            if (token == null) continue;
+
+            label.text = $"{token.jerseyNumber}. {token.playerName}" + (token.IsGoalKeeper ? " (GK)" : "");
+            if (token.isSentOff) label.text += " · Sent off";
+            label.text += SubstitutionMenuManager.BuildStatusTags(token);
+        }
+    }
+
     public SubstitutionDropdownRowView[] GetRows(bool isHomeTeam)
     {
         SubstitutionDropdownRowView[] configuredRows = isHomeTeam ? homeRows : awayRows;

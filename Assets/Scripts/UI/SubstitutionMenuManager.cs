@@ -35,6 +35,7 @@ public class SubstitutionMenuManager : MonoBehaviour
     {
         public int jersey;
         public string playerName;
+        public MatchManager.RosterPlayer player;
         public PlayerToken token;
     }
 
@@ -348,6 +349,7 @@ public class SubstitutionMenuManager : MonoBehaviour
                 {
                     jersey = entry.Jersey,
                     playerName = entry.Player.name,
+                    player = entry.Player,
                     token = token
                 };
             })
@@ -403,6 +405,7 @@ public class SubstitutionMenuManager : MonoBehaviour
             {
                 rowText.text = string.Empty;
                 substitutionView.SetRosterStatus(rowText, Color.clear);
+                substitutionView.SetRosterAttributes(rowText, null);
                 continue;
             }
 
@@ -411,6 +414,8 @@ public class SubstitutionMenuManager : MonoBehaviour
             rowText.richText = true;
             rowText.color = Color.black;
             substitutionView.SetRosterStatus(rowText, RosterStatusColor(entry.token));
+            substitutionView.SetRosterAttributes(rowText, entry.token, entry.player,
+                IsGoalkeeperRosterEntry(entry.jersey, entry.token));
         }
     }
 
@@ -440,7 +445,7 @@ public class SubstitutionMenuManager : MonoBehaviour
         return Color.clear;
     }
 
-    private string BuildStatusTags(PlayerToken token)
+    internal static string BuildStatusTags(PlayerToken token)
     {
         if (token == null)
         {
