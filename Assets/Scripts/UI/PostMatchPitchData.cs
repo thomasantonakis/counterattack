@@ -67,9 +67,7 @@ public static class PostMatchPitchData
         {
             if (entry.sequenceNumber > 0 && !seen.Add(entry.sequenceNumber)) continue;
             int period = entry.currentHalf > 0 ? entry.currentHalf : entry.snapshot?.currentHalf ?? 1;
-            if (half == Half.First && period != 1 || half == Half.Second && period != 2
-                || half == Half.ExtraTime && period < 3 || half == Half.FirstExtraTime && period != 3
-                || half == Half.SecondExtraTime && period != 4 || half == Half.Regulation && period > 2) continue;
+            if (!IncludesPeriod(half, period)) continue;
             string state = entry.snapshot?.currentState ?? entry.currentGameState ?? string.Empty;
             bool setup = state.IndexOf("Setup", StringComparison.OrdinalIgnoreCase) >= 0
                 || state.IndexOf("HalfTime", StringComparison.OrdinalIgnoreCase) >= 0
@@ -115,6 +113,53 @@ public static class PostMatchPitchData
         bool Included(string side, GameplayEvent entry) => possession == Possession.All || entry.attackHasPossession &&
             (possession == Possession.InPossession ? entry.teamInAttack == side : entry.teamInAttack != side);
     }
+
+    public readonly struct Recovery
+    {
+        public readonly Vector2 Position;
+        public readonly PostMatchLeaderboard.Team Team;
+
+        public Recovery(Vector2 position, PostMatchLeaderboard.Team team)
+        {
+            Position = position;
+            Team = team;
+        }
+    }
+
+    public static bool IsRecoveryEvent(GameplayEvent entry) =>
+        entry?.kind == "stats.action" && OnPitch(entry.sourceHex)
+        && (entry.actorTokenKey?.StartsWith("Home:", StringComparison.Ordinal) == true
+            || entry.actorTokenKey?.StartsWith("Away:", StringComparison.Ordinal) == true)
+        && (entry.result?.action is "BallRecovery" or "InterceptionSuccess")
+        && (entry.result.details == null || !entry.result.details.TryGetValue("value", out var value)
+            || int.TryParse(value, out int count) && count > 0);
+
+    public static IReadOnlyList<Recovery> BuildRecoveries(MatchManager.GameData data,
+        PostMatchLeaderboard.Team team = PostMatchLeaderboard.Team.Both, Half half = Half.All)
+    {
+        if (data?.events == null) return Array.Empty<Recovery>();
+        var recoveries = new List<Recovery>();
+        var seen = new HashSet<int>();
+        foreach (var entry in data.events)
+        {
+            if (!IsRecoveryEvent(entry) || entry.currentHalf is < 1 or > 4 || !IncludesPeriod(half, entry.currentHalf))
+                continue;
+            var side = entry.actorTokenKey.StartsWith("Home:", StringComparison.Ordinal)
+                ? PostMatchLeaderboard.Team.Home : PostMatchLeaderboard.Team.Away;
+            if (team != PostMatchLeaderboard.Team.Both && team != side) continue;
+            if (entry.sequenceNumber > 0 && !seen.Add(entry.sequenceNumber)) continue;
+            recoveries.Add(new Recovery(Project(entry.sourceHex, data, entry.currentHalf), side));
+        }
+        return recoveries;
+    }
+
+    private static bool IncludesPeriod(Half half, int period) => half switch
+    {
+        Half.First => period == 1, Half.Second => period == 2,
+        Half.FirstExtraTime => period == 3, Half.SecondExtraTime => period == 4,
+        Half.ExtraTime => period >= 3, Half.Regulation => period <= 2,
+        _ => true
+    };
 
     private static bool IsPlaying(string status)
     {

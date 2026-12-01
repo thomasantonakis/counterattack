@@ -27,6 +27,8 @@ namespace CounterAttack.Online
         {
             public int version;
             public List<GameplayEvent> events;
+            // Keep the original event stream readable by clients that predate the recovery map.
+            public List<GameplayEvent> recoveries;
             public bool? homeAttacksRight, extraTimeHomeAttacksRight;
         }
 
@@ -35,13 +37,16 @@ namespace CounterAttack.Online
         {
             if (!OnlineProtocolIds.IsValid(match) || terminalPublication <= 0)
                 throw new ArgumentException("A terminal publication is required.");
-            var events = history.Where(IsReportEvent).Take(MaxEvents + 1).Select(Project).ToList();
-            if (events.Count > MaxEvents || !ValidEvents(events))
+            var projected = history.Where(entry => IsReportEvent(entry) || PostMatchPitchData.IsRecoveryEvent(entry))
+                .Take(MaxEvents + 1).Select(Project).ToList();
+            var events = projected.Where(IsReportEvent).ToList();
+            var recoveries = projected.Where(PostMatchPitchData.IsRecoveryEvent).ToList();
+            if (projected.Count > MaxEvents || !ValidEvents(events) || !ValidRecoveries(recoveries))
                 throw new InvalidDataException("Full Time report history exceeded its limits.");
             byte[] bytes = Utf8.GetBytes(JsonConvert.SerializeObject(new Payload
             {
-                version = Version, events = events, homeAttacksRight = homeAttacksRight,
-                extraTimeHomeAttacksRight = extraTimeHomeAttacksRight
+                version = Version, events = events, recoveries = recoveries.Count > 0 ? recoveries : null,
+                homeAttacksRight = homeAttacksRight, extraTimeHomeAttacksRight = extraTimeHomeAttacksRight
             }, Settings));
             if (bytes.Length > MaxExpanded) throw new InvalidDataException("Full Time report exceeded its expansion budget.");
             using var output = new MemoryStream();
@@ -136,7 +141,11 @@ namespace CounterAttack.Online
                     if (payload?.version != Version || !ValidEvents(payload.events)) throw new InvalidDataException();
                     HomeAttacksRight = payload.homeAttacksRight;
                     ExtraTimeHomeAttacksRight = payload.extraTimeHomeAttacksRight;
-                    Events = payload.events;
+                    var recoveries = payload.recoveries;
+                    if (recoveries != null && (recoveries.Count > MaxEvents - payload.events.Count
+                        || !ValidRecoveries(recoveries))) throw new InvalidDataException();
+                    Events = recoveries == null ? payload.events
+                        : payload.events.Concat(recoveries).OrderBy(entry => entry.sequenceNumber).ToList();
                     return true;
                 }
                 catch (Exception error) when (error is IOException or InvalidDataException or FormatException or JsonException or DecoderFallbackException)
@@ -169,6 +178,8 @@ namespace CounterAttack.Online
                 sequenceNumber = entry.sequenceNumber, kind = entry.kind, currentHalf = entry.currentHalf,
                 currentGameState = entry.currentGameState, teamInAttack = entry.teamInAttack,
                 attackHasPossession = entry.attackHasPossession, actorTokenKey = entry.actorTokenKey,
+                sourceHex = entry.kind == "stats.action" ? entry.sourceHex : null,
+                result = entry.kind == "stats.action" ? new GameplayEventResult { action = entry.result.action } : null,
                 snapshot = entry.kind == "snapshot.action_boundary" ? new GameplaySnapshotSummary
                 {
                     currentState = entry.snapshot.currentState, currentHalf = entry.snapshot.currentHalf,
@@ -185,6 +196,18 @@ namespace CounterAttack.Online
                     overrideUsed = dice.overrideUsed, modifiers = null
                 } : null
             };
+        }
+
+        private static bool ValidRecoveries(List<GameplayEvent> recoveries)
+        {
+            int previous = 0;
+            foreach (var entry in recoveries)
+            {
+                if (!PostMatchPitchData.IsRecoveryEvent(entry) || entry.sequenceNumber <= previous
+                    || entry.currentHalf is < 0 or > 4) return false;
+                previous = entry.sequenceNumber;
+            }
+            return true;
         }
 
         private static bool ValidEvents(List<GameplayEvent> events)
