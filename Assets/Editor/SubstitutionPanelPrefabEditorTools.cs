@@ -346,12 +346,14 @@ namespace CounterAttack.Editor
                     new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
             }
 
+            var nameFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/Resources/Fonts/Poppins/Poppins-Medium SDF.asset");
             var iconSheet = AssetDatabase.LoadAssetAtPath<TMP_SpriteAsset>("Assets/Resources/Sprite Assets/LineupStatusIcons.asset");
             for (int i = 0; i < rows.Length; i++)
             {
                 var label = rows[i];
                 DestroyLayoutDriver(label.gameObject);
                 SetStretchTop(label.rectTransform, 0f, 0f, rowHeight, i * rowHeight);
+                label.font = nameFont;
                 label.fontSize = 29f;
                 label.enableAutoSizing = true;
                 label.fontSizeMin = 20f;
@@ -394,6 +396,7 @@ namespace CounterAttack.Editor
         {
             var draftSlot = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/UI/List/PlayerSlot.prefab");
             var sprite = draftSlot.GetComponentsInChildren<Image>(true).First(image => image.name == "PaceBadge").sprite;
+            var valueFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/Resources/Fonts/KomikaAxis/KomikaAxis SDF.asset");
             var root = CreateRect(SubstitutionMenuView.AttributeLabelName, null);
             try
             {
@@ -412,7 +415,8 @@ namespace CounterAttack.Editor
 
                     var value = GetOrCreateLabel("Value", badge.transform, reference);
                     value.text = "–";
-                    value.color = new Color32(19, 30, 39, 255);
+                    value.font = valueFont;
+                    value.color = Color.white;
                     value.fontSize = 24f;
                     value.fontStyle = FontStyles.Bold;
                     value.alignment = TextAlignmentOptions.Center;

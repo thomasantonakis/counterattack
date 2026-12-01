@@ -34,6 +34,8 @@ public class SubstitutionRosterAttributesEditorTests
     public void BadgesAndNumbersAreCenteredAndReadOnly()
     {
         Assert.That(strip.childCount, Is.EqualTo(7));
+        var playerCard = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/UI/PlayerCardPrefab.prefab");
+        var cardFont = playerCard.GetComponentsInChildren<TMP_Text>(true).Single(label => label.name == "PaceValue").font;
         for (int i = 0; i < strip.childCount; i++)
         {
             var image = strip.GetChild(i).GetComponent<Image>();
@@ -46,6 +48,8 @@ public class SubstitutionRosterAttributesEditorTests
             Assert.That(image.rectTransform.anchoredPosition, Is.EqualTo(Vector2.zero));
             Assert.That(image.rectTransform.sizeDelta.x, Is.EqualTo(image.rectTransform.sizeDelta.y));
             Assert.That(text.alignment, Is.EqualTo(TextAlignmentOptions.Center));
+            Assert.That(text.font, Is.SameAs(cardFont));
+            Assert.That(text.color, Is.EqualTo(Color.white));
             Assert.That(text.rectTransform.offsetMin, Is.EqualTo(Vector2.zero));
             Assert.That(text.rectTransform.offsetMax, Is.EqualTo(Vector2.zero));
         }
