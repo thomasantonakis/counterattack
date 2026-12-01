@@ -19,6 +19,7 @@ public sealed class SharedOnlineSettingsPlayModeTests
     public IEnumerator Cleanup() => (IEnumerator)Bridge.GetMethod("Cleanup").Invoke(fixture, null);
 
     [UnityTest]
-    public IEnumerator BothSeatsSeeSettingsWithoutSharingDropdowns([Values(false, true)] bool awayOpens)
-        => (IEnumerator)Bridge.GetMethod("RunSharedOnlineSettings").Invoke(fixture, new object[] { awayOpens });
+    public IEnumerator BothSeatsSeeSettingsWithoutSharingDropdowns(
+        [Values(false, true)] bool awayOpens, [Values("Rain", "Snow")] string weather)
+        => (IEnumerator)Bridge.GetMethod("RunSharedOnlineSettings").Invoke(fixture, new object[] { awayOpens, weather });
 }

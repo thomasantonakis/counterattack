@@ -59,7 +59,8 @@ namespace CounterAttack.Online
 
         internal static bool CanEdit(OnlineTeam team, Field field) => team switch
         {
-            OnlineTeam.Home => field is Field.Tiebreaker or Field.Lighting or Field.Ball or Field.HomeKit or Field.HomeKeeper,
+            OnlineTeam.Home => field is Field.Tiebreaker or Field.Assistance or Field.Weather
+                or Field.Lighting or Field.Ball or Field.HomeKit or Field.HomeKeeper,
             OnlineTeam.Away => field is Field.AwayKit or Field.AwayKeeper,
             _ => false
         };

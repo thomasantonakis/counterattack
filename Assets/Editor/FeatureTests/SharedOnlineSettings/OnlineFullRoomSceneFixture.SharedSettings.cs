@@ -7,8 +7,9 @@ using Object = UnityEngine.Object;
 
 public sealed partial class OnlineFullRoomSceneFixture
 {
-    public IEnumerator RunSharedOnlineSettings(bool awayOpens)
+    public IEnumerator RunSharedOnlineSettings(bool awayOpens, string weather)
     {
+        string expectedBall = weather == "Snow" ? "Orange" : "White";
         InitializeFixture();
         SuppressLegacyRoomRunner();
         const string matchId = "shared-online-settings";
@@ -54,8 +55,10 @@ public sealed partial class OnlineFullRoomSceneFixture
                 Is.EqualTo(OnlineCommandStatus.WrongTeam));
             Assert.That(Submit("h", "settings:8:unused"),
                 Is.EqualTo(OnlineCommandStatus.WrongTeam));
-            Assert.That(Submit("h", "settings:2:Snow"),
+            Assert.That(Submit("a", "settings:2:" + weather),
                 Is.EqualTo(OnlineCommandStatus.WrongTeam));
+
+            Assert.That(Submit("a", "settings:1:3"), Is.EqualTo(OnlineCommandStatus.WrongTeam));
 
             // The authored dropdown initializes its tween runner on the first visible frame.
             yield return null;
@@ -78,7 +81,12 @@ public sealed partial class OnlineFullRoomSceneFixture
             Assert.That(view.editAwayGKKitDropdown.captionText.text, Is.EqualTo(keeper.DisplayName));
             fixtureLighting.Hide();
             fixtureLighting.value = fixtureLighting.options.FindIndex(option => option.text == FixtureLightingOptions.Label("Sunset"));
+            view.editWeatherDropdown.value = view.editWeatherDropdown.options.FindIndex(option => option.text == weather);
+            view.editPlayerAssistanceDropdown.value = view.editPlayerAssistanceDropdown.options.FindIndex(option => option.text == "Experienced");
             edited = pause.Capture(authority);
+            Assert.That(settings.weatherConditions, Is.EqualTo(weather));
+            Assert.That(settings.ballColor, Is.EqualTo(expectedBall));
+            Assert.That(settings.playerAssistance, Is.EqualTo(3));
             Assert.That(host.match.gameData.gameSettings.fixtureLighting, Is.EqualTo("Sunset"));
 
             Assert.That(Submit(other, OnlineSharedPause.CloseSettingsAction), Is.EqualTo(OnlineCommandStatus.Accepted));
@@ -102,6 +110,9 @@ public sealed partial class OnlineFullRoomSceneFixture
         guest.Display(RoundTrip(edited), "guest");
         Assert.That(view.editFixtureLightingDropdown.captionText.text, Is.EqualTo(FixtureLightingOptions.Label("Sunset")));
         Assert.That(view.editFixtureLightingDropdown.IsExpanded, Is.False);
+        Assert.That(view.editWeatherDropdown.captionText.text, Is.EqualTo(weather));
+        Assert.That(view.editBallColorDropdown.captionText.text, Is.EqualTo(expectedBall));
+        Assert.That(view.editPlayerAssistanceDropdown.captionText.text, Is.EqualTo("Experienced"));
         guest.Display(RoundTrip(closed), "guest");
         Assert.That(view.pausePanel.activeInHierarchy, Is.True);
         Assert.That(view.editSettingsPanel.activeSelf, Is.False);
@@ -113,8 +124,8 @@ public sealed partial class OnlineFullRoomSceneFixture
         Assert.That(menu.editBallColorDropdown.interactable, Is.EqualTo(home));
         Assert.That(menu.editHomeGKKitDropdown.interactable, Is.EqualTo(home));
         Assert.That(menu.editAwayGKKitDropdown.interactable, Is.EqualTo(!home));
-        Assert.That(menu.editPlayerAssistanceDropdown.interactable, Is.False);
-        Assert.That(menu.editWeatherDropdown.interactable, Is.False);
+        Assert.That(menu.editPlayerAssistanceDropdown.interactable, Is.EqualTo(home));
+        Assert.That(menu.editWeatherDropdown.interactable, Is.EqualTo(home));
         Assert.That(menu.editSettingsPanel.GetComponentInChildren<GameplayAudioSettingsView>().rows
             .All(row => row.slider.IsInteractable()), Is.True);
     }
