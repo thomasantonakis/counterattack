@@ -186,13 +186,29 @@ namespace CounterAttack.Online
                 int titleIndex = Array.IndexOf(panel.labels, title);
                 if (titleIndex >= 0)
                     frame.labels[titleIndex] = index switch { 0 => "DUEL", 1 => "HEADER CHALLENGE", _ => "STOPPAGE ACTIONS" };
+                var labels = publication["labels"]?.ToObject<string[]>();
+                var labelColors = publication["labelColors"]?.ToObject<uint[]>();
+                var imageColors = publication["imageColors"]?.ToObject<uint[]>();
+                if (labels?.Length == frame.labels.Length && labelColors?.Length == frame.labelColors.Length
+                    && imageColors?.Length == frame.imageColors.Length)
+                {
+                    frame.labels = labels;
+                    frame.labelColors = labelColors.Select(UnpackColor).ToArray();
+                    frame.imageColors = imageColors.Select(UnpackColor).ToArray();
+                    frame.imageEnabled = publication["imageEnabled"]?.ToObject<bool[]>();
+                    frame.diceAllowJackpot = faces.Select(face => (bool?)face["jackpot"] == true).ToArray();
+                }
                 frame.attackColumnX = (float?)publication["attackColumnX"] ?? -1f;
+                if (!frame.Valid()) continue;
                 if (index == 0)
                     duel.ApplyOnlineLayout((bool?)publication["duelExpanded"] == true, (bool?)publication["recoveryAttached"] == true);
                 panel.Display(frame);
                 panel.overlay.interactable = panel.overlay.blocksRaycasts = false;
             }
         }
+
+        private static Color32 UnpackColor(uint color) =>
+            new((byte)(color >> 24), (byte)(color >> 16), (byte)(color >> 8), (byte)color);
 
         public OnlineRollPanelFrame Capture(long rollSequence)
         {

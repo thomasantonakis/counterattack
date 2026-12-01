@@ -35,17 +35,43 @@ namespace CounterAttack.Online
         private static readonly HashSet<string> Reasons=new(StringComparer.Ordinal){"passTarget","passTargetCommitted","ballPath","dangerousPass","impossiblePass",
             "ShotSaveHex","highPass","longPass","longPassDifficult","PaceAvailable","PaceRisk","DangerousTackle","MovementGoal","HeaderTargetFree","HeaderTargetRisk",
             "DefenderZOI","reposition","nutmeggableDef","CanShootFrom"};
+        private static bool SpectatorReason(string reason) => reason is "ReachOverlayAttacker" or "ReachOverlayDefender"
+            or "ReachOverlayDribblerSafe" or "FreeKickSelectedMoveHover" or "MovementDestinationHover";
         public static bool Shareable(string reason)=>reason!=null && Reasons.Contains(reason);
-        public static bool Valid(OnlineHexPreview[] values)
+        public static bool Valid(OnlineHexPreview[] values) => Valid(values, spectator: false);
+
+        internal static bool Valid(OnlineHexPreview[] values, bool spectator)
         {
             if(values==null)return true;if(values.Length>Limit)return false;var seen=new HashSet<Vector2Int>();
             foreach(var p in values)
-                if(p==null || p.x< -25 || p.x>24 || p.z< -19 || p.z>18 || !Shareable(p.reason)
+                if(p==null || p.x< -25 || p.x>24 || p.z< -19 || p.z>18 || !(Shareable(p.reason) || spectator && SpectatorReason(p.reason))
                     || p.RiskyShotPath && p.reason != "CanShootFrom"
                     || float.IsNaN(p.darkness) || float.IsInfinity(p.darkness) || p.darkness<0 || p.darkness>10
                     || float.IsNaN(p.height) || float.IsInfinity(p.height) || p.height< -1 || p.height>1 || !seen.Add(new Vector2Int(p.x,p.z)))return false;
             return true;
         }
+        internal static OnlineHexPreview[] CaptureSpectator(HexGrid grid, OnlineHexPreview[] published)
+        {
+            var cells = grid?.highlightedHexes;
+            if (cells == null) return published;
+            var baseline = published ?? Array.Empty<OnlineHexPreview>();
+            var additional = cells.Where(hex => hex != null && hex.hexRenderer != null)
+                .Distinct().Select(hex =>
+                {
+                    var (reason, darkness) = hex.BasePreviewHighlight;
+                    return !SpectatorReason(reason) ? null : new OnlineHexPreview
+                    {
+                        x = hex.coordinates.x, z = hex.coordinates.z, reason = reason,
+                        darkness = darkness, height = hex.transform.position.y
+                    };
+                }).Where(preview => preview != null).ToArray();
+            if (additional.Length == 0) return published;
+            var coordinates = additional.Select(hex => new Vector2Int(hex.x, hex.z)).ToHashSet();
+            var combined = baseline.Where(hex => !coordinates.Contains(new Vector2Int(hex.x, hex.z)))
+                .Concat(additional).ToArray();
+            return Valid(combined, spectator: true) ? combined : published;
+        }
+
         public static OnlineHexPreview[] Capture(HexGrid grid, HexCell selected, IEnumerable<HexCell> headerAtGoalTargets = null,
             Func<HexCell, bool> shotPathRisk = null)
         {

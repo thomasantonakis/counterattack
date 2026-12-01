@@ -105,8 +105,10 @@ namespace CounterAttack.Online
             var lastPlayers = smooth ? displayedTokens.Select(token => token.position).ToArray() : null;
             match.ApplyOnlineReplicaMatchState(state);
             boardInput?.Display(state);
-            boardInput?.DisplaySpectatorGoalHover(publication["goalHover"]);
+            boardInput?.DisplaySpectatorHover(publication);
             DisplayMovementAvailability(state);
+            DisplayReplicaMovementPanels(state);
+            match.OnlinePitchLines?.ApplyOnlineFinalThirdLabel(state.finalThirdLabelSide, state.finalThirdLabelHome);
             displayedBall.gameObject.SetActive(state.ballOnBoard);
             var motion = OnlineSpectatorRoomProjection.ReadMotion(publication, displayedBall.position);
             if (motion != null && smooth)
@@ -120,6 +122,7 @@ namespace CounterAttack.Online
                 QueuePresentation(motion, 0.25f);
             }
             else if (motion != null) DisplayPresentation(motion);
+            boardInput?.SynchronizePreviewMarkerPose();
             spectatorBoardPresented = true;
             liveScoreboard?.RefreshPublishedOnlineState();
             match.matchStatsUI?.UpdateStatsUI();
@@ -133,9 +136,12 @@ namespace CounterAttack.Online
                 coin?.PresentPublishedToss(settings.homeTeamName, settings.awayTeamName, settings.homeKit,
                     settings.awayKit, state.coin, ownsTurn: false, viewOnly: true);
             }
-            instructionMonitor?.DisplayOnlineInstruction(new OnlineInstructionObservation
+            var instruction = !held && !state.matchComplete ? state.instruction : null;
+            instructionMonitor?.DisplayOnlineInstruction(instruction ?? new OnlineInstructionObservation
             {
-                text = state.matchComplete ? "Full time" : "Spectating the match"
+                text = state.matchComplete ? "Full time" : state.connectionHeld ? "Connection interrupted"
+                    : state.isSharedPaused ? "Match paused" : "Spectating the match",
+                owner = "Neutral"
             }, blocked: false);
             if (state.matchComplete)
             {
@@ -177,10 +183,7 @@ namespace CounterAttack.Online
             {
                 match.ApplyOnlineReplicaMatchState(state);
                 PresentGuestGoalAudio(state);
-                if(movementPanel==null)movementPanel=FindAnyObjectByType<MovementPhaseMovedTokensPanel>(FindObjectsInactive.Include);
-                movementPanel?.ApplyOnline(state.movementPanel,tokens,state.connectionHeld || state.isSharedPaused);
-                if(movementTokenStatusPanel==null)movementTokenStatusPanel=FindAnyObjectByType<MovementPhaseTokenStatusPanel>(FindObjectsInactive.Include);
-                movementTokenStatusPanel?.ApplyOnline(state.movementTokenStatus,tokens);
+                DisplayReplicaMovementPanels(state);
                 liveScoreboard?.RefreshPublishedOnlineState();
                 match.OnlineEventBanner?.ApplyOnlinePublication(state.banners);
                 match.OnlinePitchLines?.ApplyOnlineFinalThirdLabel(state.finalThirdLabelSide, state.finalThirdLabelHome);
@@ -250,6 +253,14 @@ namespace CounterAttack.Online
                     +" | defense: "+string.Join(", ",state.header.defenders)
                     +"\n"+string.Join(" | ",state.header.scores.Select(score=>score.actorId+" rolled "+score.roll+" = "+score.total))
                     +(string.IsNullOrEmpty(state.header.winner)?"":" | winner "+state.header.winner);
+        }
+
+        private void DisplayReplicaMovementPanels(OnlineGroundPassState state)
+        {
+            if (movementPanel == null) movementPanel = FindAnyObjectByType<MovementPhaseMovedTokensPanel>(FindObjectsInactive.Include);
+            movementPanel?.ApplyOnline(state.movementPanel, tokens, state.connectionHeld || state.isSharedPaused);
+            if (movementTokenStatusPanel == null) movementTokenStatusPanel = FindAnyObjectByType<MovementPhaseTokenStatusPanel>(FindObjectsInactive.Include);
+            movementTokenStatusPanel?.ApplyOnline(state.movementTokenStatus, tokens);
         }
 
         private void DisplayMovementAvailability(OnlineGroundPassState state)

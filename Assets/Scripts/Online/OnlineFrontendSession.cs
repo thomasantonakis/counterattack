@@ -67,9 +67,10 @@ namespace CounterAttack.Online
             var setup = scene is "CreateNewGameScene" or "Draft" ? Client?.Capture() : null;
             if (setup == null && scene == "CreateNewGameScene" && initial != null)
                 setup = new OnlineSetupState { settings = SampleEarlySetup() };
+            var draft = scene == "Draft" ? Draft : null;
             return OnlineSpectatorPregameWire.TryEncode(spectatorMatchId, sequence, initial,
-                setup, scene == "Draft" ? Draft?.Capture() : null, out payload,
-                localPointerStage == PointerStage ? localPointer : null, PeerPointer);
+                setup, draft?.Capture(), out payload, localPointerStage == PointerStage ? localPointer : null,
+                PeerPointer, draft?.ReadDrag(OnlineTeam.Home), draft?.ReadDrag(OnlineTeam.Away));
         }
         private OnlineGroundPassBoard roomBoard;
         public MatchManager.GameData CaptureRoomLaunch()=>OnlineRoomLaunchData.Copy(roomLaunch);

@@ -37,6 +37,7 @@ namespace CounterAttack.Online
         {
             state = publication;
             RefreshPublishedHighlights(publication);
+            if (OnlineRoomSession.IsSpectator) return;
             PresentTargetHover(localHoveredHex);
             PresentPeerHover(publication is { connectionHeld: false, isSharedPaused: false } ? peerPointer : null);
         }
@@ -312,12 +313,21 @@ namespace CounterAttack.Online
             return GoalHoverAction(hex) != null && hex.IsRaisedGoalTarget ? hex.coordinates : null;
         }
 
-        internal void DisplaySpectatorGoalHover(JToken hover)
+        internal void DisplaySpectatorHover(JObject publication)
         {
-            var hex = hover is JObject point && int.TryParse(point["x"]?.ToString(), out int x)
-                && int.TryParse(point["z"]?.ToString(), out int z)
+            bool live = state is { connectionHeld: false, isSharedPaused: false };
+            var goal = live ? ReadPoint(publication["goalHover"]) : null;
+            if (goal != null && !goal.IsRaisedGoalTarget) goal = null;
+            var target = live ? ReadPoint(publication["targetHover"]) : null;
+            var dangerous = (bool?)publication["targetHover"]?["dangerous"];
+            PresentGroundPassHover(dangerous.HasValue ? target : null, dangerous);
+            SetRemoteGoalHover(goal ?? (dangerous.HasValue ? null : target));
+            var shotTarget = (bool?)publication["shotPath"] == true && board.match.difficulty_level == 1 ? goal : null;
+            PresentShotHoverPath(shotTarget != null ? board.match.ball.GetCurrentHex() : null, shotTarget);
+
+            HexCell ReadPoint(JToken value) => value is JObject point
+                && int.TryParse(point["x"]?.ToString(), out int x) && int.TryParse(point["z"]?.ToString(), out int z)
                 ? board.grid.GetHexCellAt(new Vector3Int(x, 0, z), logErrorIfOutOfBounds: false) : null;
-            SetRemoteGoalHover(hex != null && hex.IsRaisedGoalTarget ? hex : null);
         }
 
         private void SetRemoteGoalHover(HexCell hex)

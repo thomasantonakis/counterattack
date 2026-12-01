@@ -22,17 +22,23 @@ namespace CounterAttack.Online
         internal static bool TryEncode(OnlineGroundPassState state, MatchManager.GameSettings settings,
             string spectatorMatchId, long sequence, out byte[] payload, Vector3Int? hoveredGoal = null,
             OnlineRoomPointer homePointer = null, OnlineRoomPointer awayPointer = null,
-            OnlineGroundPassMessage report = null)
+            OnlineGroundPassMessage report = null, OnlineHexPreview[] spectatorPreviews = null)
         {
             payload = null;
             if (state?.catalogId != OnlineFullRoomBootstrap.Catalog || !OnlineProtocolIds.IsValid(spectatorMatchId)
                 || sequence < 1 || settings == null)
                 return false;
 
-            var goalTargets = !state.isSharedPaused && !state.connectionHeld && OnlineHexPreview.Valid(state.hexPreviews)
-                ? state.hexPreviews?.Where(hex => hex.IsRaisedGoalPreview).ToArray() : null;
+            bool live = !state.isSharedPaused && !state.connectionHeld && !state.matchComplete && state.stage != "blocked";
+            var previews = spectatorPreviews ?? state.hexPreviews;
+            var hexPreviews = live && OnlineHexPreview.Valid(previews, spectator: true) ? previews : null;
+            var goalTargets = hexPreviews?.Where(hex => hex.IsRaisedGoalPreview).ToArray();
             var goalHover = hoveredGoal is Vector3Int goal
                 ? goalTargets?.FirstOrDefault(hex => hex.x == goal.x && hex.z == goal.z) : null;
+            var activePointer = state.owner == "Home" ? homePointer : state.owner == "Away" ? awayPointer : null;
+            var targetHover = live && activePointer?.targetRevision == state.revision && activePointer.Valid()
+                && activePointer.icon != 2 && activePointer.targetX is int tx && activePointer.targetZ is int tz
+                ? new { x = tx, z = tz, dangerous = activePointer.targetPathDangerous } : null;
             var publication = new
             {
                 version = Version,
@@ -51,6 +57,15 @@ namespace CounterAttack.Online
                     settings.tiebreaker
                 },
                 state.homeDirection, state.awayDirection, state.possessionTeam, state.attackHasPossession,
+                state.gameState, state.lastTouch,
+                shotPath = live && !state.hasSelectedTarget && state.stage is ("shot.confirm" or "shot.target" or "set-piece.execution"),
+                state.kickoffGroundPass,
+                targetHover,
+                finalThirdLabelSide = live && state.finalThirdLabelSide is -1 or 1 ? state.finalThirdLabelSide : 0,
+                state.finalThirdLabelHome,
+                movementPanel = OnlineMovementPanelFrame.Valid(state.movementPanel) ? state.movementPanel : null,
+                movementTokenStatus = state.tokens != null && OnlineMovementTokenStatusFrame.Valid(state.movementTokenStatus, state.tokens)
+                    ? state.movementTokenStatus : null,
                 clock = new { state.half, state.regulationSeconds, running = state.clockRunning,
                     state.halfExpired, state.stoppageDetermined, state.stoppageTotal, state.stoppageRemaining },
                 paused = state.isSharedPaused,
@@ -64,8 +79,22 @@ namespace CounterAttack.Online
                 ball = state.ballOnBoard ? new { x = state.ballX, z = state.ballZ } : null,
                 pose = PublicMotion(state),
                 goalTargets = goalTargets?.Select(hex => new { hex.x, hex.z, r = hex.reason, y = hex.height }),
+                hexPreviews = hexPreviews?.GroupBy(hex => hex.reason).Select(group => new
+                {
+                    reason = group.Key,
+                    hexes = group.Select(hex => new
+                    {
+                        hex.x, hex.z,
+                        y = hex.height != 0 ? (float?)hex.height : null,
+                        d = hex.darkness != 0 ? (float?)hex.darkness : null,
+                        g = hex.committedGoal ? (bool?)true : null,
+                        risk = hex.RiskyShotPath ? (bool?)true : null
+                    })
+                }),
+                instruction = live && OnlineInstructionObservation.Valid(state.instruction)
+                    ? state.instruction : null,
                 goalHover = goalHover == null ? null : new { goalHover.x, goalHover.z },
-                movementAvailableHexes = !state.isSharedPaused && !state.connectionHeld
+                movementAvailableHexes = live
                     && OnlineMovementAvailableHex.Valid(state.MovementAvailableHexes)
                     ? state.MovementAvailableHexes?.Select(hex => new { hex.x, hex.z }) : null,
                 players = (state.tokens ?? Array.Empty<OnlineGroundPassTokenState>())
@@ -145,17 +174,26 @@ namespace CounterAttack.Online
             winnerHome = coin.hasWinner ? (bool?)coin.winnerHome : null
         };
 
+        private static uint PackColor(Color32 color) =>
+            (uint)color.r << 24 | (uint)color.g << 16 | (uint)color.b << 8 | color.a;
+
         private static object PublicDice(OnlineRollPanelFrame panel)
         {
             if (panel?.dice == null || panel.diceAnimating?.Length != panel.dice.Length) return null;
+            bool hasPresentation = panel.Valid();
             return new
             {
+                labels = hasPresentation ? panel.labels : null,
+                labelColors = hasPresentation ? panel.labelColors.Select(PackColor) : null,
+                imageColors = hasPresentation ? panel.imageColors.Select(PackColor) : null,
+                imageEnabled = hasPresentation ? panel.imageEnabled : null,
                 panel.panel,
                 panel.active, panel.duelExpanded, panel.recoveryAttached, panel.attackColumnX,
                 faces = panel.dice.Select((value, index) =>
                 {
                     bool rolling = panel.diceAnimating[index];
-                    return new { rolling, value = rolling ? 0 : value };
+                    return new { rolling, value = rolling ? 0 : value,
+                        jackpot = rolling && hasPresentation && panel.diceAllowJackpot[index] };
                 })
             };
         }

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Newtonsoft.Json.Linq;
@@ -96,6 +97,11 @@ namespace CounterAttack.Online
                 stoppageTotal = (int?)clock?["stoppageTotal"] ?? 0, stoppageRemaining = (int?)clock?["stoppageRemaining"] ?? 0,
                 homeDirection = (string)snapshot["homeDirection"] == "RightToLeft" ? "RightToLeft" : "LeftToRight",
                 awayDirection = (string)snapshot["homeDirection"] == "RightToLeft" ? "LeftToRight" : "RightToLeft",
+                gameState = (string)snapshot["gameState"],
+                lastTouch = (string)snapshot["lastTouch"],
+                kickoffGroundPass = (bool?)snapshot["kickoffGroundPass"] == true,
+                finalThirdLabelSide = (int?)snapshot["finalThirdLabelSide"] is -1 or 1 ? (int)snapshot["finalThirdLabelSide"] : 0,
+                finalThirdLabelHome = (bool?)snapshot["finalThirdLabelHome"] == true,
                 possessionTeam = (string)snapshot["possessionTeam"],
                 attackHasPossession = (bool?)snapshot["attackHasPossession"] == true,
                 homeStats = home?["stats"]?.ToObject<MatchManager.TeamStats>() ?? new(),
@@ -107,7 +113,8 @@ namespace CounterAttack.Online
                 tokens = ReadPlayers(snapshot),
                 roomSettings = settings == null ? null : OnlineRoomSettings.Capture(settings),
                 MovementAvailableHexes = ReadMovementAvailability(snapshot["movementAvailableHexes"]),
-                hexPreviews = ReadGoalTargets(snapshot["goalTargets"]),
+                hexPreviews = ReadHexPreviews(snapshot["hexPreviews"]) ?? ReadGoalTargets(snapshot["goalTargets"]),
+                instruction = ReadInstruction(snapshot["instruction"]),
                 banners = new OnlineRoomBannerPublication
                 {
                     events = snapshot["announcements"]?.ToObject<OnlineRoomBannerEvent[]>() ?? Array.Empty<OnlineRoomBannerEvent>()
@@ -115,6 +122,10 @@ namespace CounterAttack.Online
                 coin = snapshot["coin"]?.ToObject<OnlineCoinTossSnapshot>(),
                 shootout = ReadShootout(snapshot["shootout"], home, away)
             };
+            var movement = snapshot["movementPanel"]?.ToObject<OnlineMovementPanelFrame>();
+            if (OnlineMovementPanelFrame.Valid(movement)) state.movementPanel = movement;
+            var status = snapshot["movementTokenStatus"]?.ToObject<OnlineMovementTokenStatusFrame>();
+            if (OnlineMovementTokenStatusFrame.Valid(status, state.tokens)) state.movementTokenStatus = status;
             if (state.matchComplete)
                 state.gameState = MatchManager.GameState.MatchEnded.ToString();
             foreach (var player in state.tokens)
@@ -125,6 +136,42 @@ namespace CounterAttack.Online
                 player.inactiveX = bench.x; player.inactiveY = bench.y; player.inactiveZ = bench.z;
             }
             return state;
+        }
+
+        private static OnlineInstructionObservation ReadInstruction(JToken value)
+        {
+            if (value is not JObject) return null;
+            try
+            {
+                var instruction = value.ToObject<OnlineInstructionObservation>();
+                return OnlineInstructionObservation.Valid(instruction) ? instruction : null;
+            }
+            catch (Newtonsoft.Json.JsonException) { return null; }
+        }
+
+        private static OnlineHexPreview[] ReadHexPreviews(JToken value)
+        {
+            if (value is not JArray groups) return null;
+            var previews = new List<OnlineHexPreview>();
+            try
+            {
+                foreach (var group in groups)
+                {
+                    if (group is not JObject) return null;
+                    var reason = (string)group["reason"];
+                    if (group["hexes"] is not JArray hexes
+                        || hexes.Count > OnlineHexPreview.Limit - previews.Count) return null;
+                    foreach (var hex in hexes.ToObject<OnlineHexPreview[]>())
+                    {
+                        if (hex == null) return null;
+                        hex.reason = reason;
+                        previews.Add(hex);
+                    }
+                }
+            }
+            catch (Newtonsoft.Json.JsonException) { return null; }
+            var result = previews.ToArray();
+            return OnlineHexPreview.Valid(result, spectator: true) ? result : null;
         }
 
         private static OnlineHexPreview[] ReadGoalTargets(JToken value)
