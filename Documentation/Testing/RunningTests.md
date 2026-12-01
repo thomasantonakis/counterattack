@@ -851,3 +851,10 @@ gameplay regressions already recorded for luck, distinct completed scope is
 The prototype has no gameplay/statistics/save mutations; calibration and manual
 acceptance remain separate. See its TASKS.md for the formula, limitations,
 retained XML and three rendered previews.
+
+Halftime kickoff state: select `HalftimeKickoffStatePlayModeTests` in
+`Assets/Tests/PlayMode/Features/HalftimeKickoffState/`. The case queues a
+fast-clock Inspector edit during the halftime reset and applies it after kickoff
+setup opens, then drives both confirmations and taker selection through game
+input. See the [feature checklist](../../Assets/Editor/FeatureTests/HalftimeKickoffState/TASKS.md)
+for native results and related fixtures.
