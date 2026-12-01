@@ -72,7 +72,7 @@ Assert-EditorReady
 $exe = Join-Path $root 'Build/OnlineGame/Windows/Counterattack.exe'
 $scenes = @(
     'SplashScreen', 'MainMenu', 'CreateLoadRoom', 'OnlineModeMenu',
-    'CreateNewGameScene', 'Draft', 'FreeDraft', 'Room'
+    'CreateNewGameScene', 'Draft', 'FreeDraft', 'Room', 'Credits'
 ) | ForEach-Object { "Assets/Scenes/$_.unity" }
 $sceneJson = ConvertTo-Json -InputObject @($scenes) -Compress
 # Windows PowerShell uses legacy native argument passing and strips unescaped quotes.
