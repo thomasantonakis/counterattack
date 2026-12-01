@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Text;
 using CounterAttack.Online;
 using Newtonsoft.Json.Linq;
@@ -135,6 +136,25 @@ public sealed class OnlineSpectatorRoomWireEditorTests
         Assert.That(pose.ToString(), Does.Not.Contain("private-manager-id"));
         state.ballOnBoard = state.ballMoving = true;
         Assert.That((float)Encode(state)["pose"]["ball"]["y"], Is.EqualTo(2));
+    }
+
+    [Test]
+    public void DensePitchPreviewFitsViewerBudgetAndClearsDuringHold()
+    {
+        var state = State();
+        state.stage = "high.target";
+        state.instruction = new OnlineInstructionObservation { text = "Choose a high pass target", owner = "Away" };
+        state.hexPreviews = new OnlineHexPreview[OnlineHexPreview.Limit];
+        for (int i = 0; i < state.hexPreviews.Length; i++)
+            state.hexPreviews[i] = new OnlineHexPreview { x = i % 50 - 25, z = i / 50 - 19, reason = "PaceAvailable" };
+
+        var json = Encode(state);
+        Assert.That(json["hexPreviews"][0]["hexes"].Count(), Is.EqualTo(OnlineHexPreview.Limit));
+        Assert.That((string)json["instruction"]["owner"], Is.EqualTo("Away"));
+        state.connectionHeld = true;
+        json = Encode(state);
+        Assert.That(json["hexPreviews"], Is.Null);
+        Assert.That(json["instruction"], Is.Null);
     }
 
     [Test]

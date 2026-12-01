@@ -22,14 +22,21 @@ namespace CounterAttack.Online
     {
         private OnlineDraftState rendered;
         private OnlineDraftDragSelection activeDrag;
-        private RectTransform remoteDragRect;
+        private sealed class DragPresentation
+        {
+            internal RectTransform rect;
+            internal Vector2 origin;
+            internal Canvas canvas;
+            internal bool sorting;
+            internal int sortingOrder;
+            internal string previewedOffer;
+            internal long revision;
+        }
+
+        private readonly DragPresentation remoteDrag = new();
+        private readonly DragPresentation homeSpectatorDrag = new();
         public PlayerCard freeDraftDragPreview;
         public PlayerCard localPoolDragPreview;
-        private Vector2 remoteDragOrigin;
-        private Canvas remoteDragCanvas;
-        private bool remoteDragSorting;
-        private int remoteDragSortingOrder;
-        private long remoteDragRevision;
         private double nextDragFrame;
 
         internal void PublishDragPosition(OnlineDraftDragSelection selection,RectTransform card,Vector2 origin)
@@ -52,24 +59,41 @@ namespace CounterAttack.Online
             client.PublishDrag(selection.id,selection.card?0:selection.index,Mathf.Clamp(offset.x/size.x,-2,2),Mathf.Clamp(offset.y/size.y,-2,2),offerIndex);
         }
 
-        private void RenderRemoteDrag(OnlineDraftDragFrame frame)
+        private void RenderRemoteDrag(OnlineDraftDragFrame frame) =>
+            RenderDrag(frame, client.Team == OnlineTeam.Home ? OnlineTeam.Away : OnlineTeam.Home, remoteDrag, freeDraftDragPreview);
+
+        private void ClearRemoteDrag() => ClearDrag(remoteDrag, freeDraftDragPreview);
+
+        private void RenderSpectatorDrags(Newtonsoft.Json.Linq.JObject publication)
+        {
+            RenderSpectatorDrag("homeDrag", OnlineTeam.Home, homeSpectatorDrag, localPoolDragPreview);
+            RenderSpectatorDrag("awayDrag", OnlineTeam.Away, remoteDrag, freeDraftDragPreview);
+
+            void RenderSpectatorDrag(string key, OnlineTeam team, DragPresentation presentation, PlayerCard preview)
+            {
+                var frame = publication[key]?.ToObject<OnlineDraftDragFrame>();
+                RenderDrag(OnlineDraftClient.IsCurrentDrag(rendered, team, frame) ? frame : null, team, presentation, preview);
+            }
+        }
+
+        private void RenderDrag(OnlineDraftDragFrame frame, OnlineTeam team, DragPresentation presentation, PlayerCard poolPreview)
         {
             if(rendered==null)return;
-            if(frame.cardId==null){ClearRemoteDrag();return;}
-            if(frame.cardId!=null && frame.rosterSlot==0 && rendered.freeSelection && freeDraftDragPreview!=null)
+            if(frame?.cardId==null){ClearDrag(presentation, poolPreview);return;}
+            if(frame.cardId!=null && frame.rosterSlot==0 && rendered.freeSelection && poolPreview!=null)
             {
                 localCatalog??=System.Linq.Enumerable.ToDictionary(OnlineDraftCatalog.Load(),card=>card.id);
                 if(!localCatalog.TryGetValue(frame.cardId,out var offered) || frame.offerIndex>=cards.Length)return;
                 var source=(RectTransform)cards[frame.offerIndex].transform;
                 var sourcePanel=(RectTransform)source.parent;
-                var preview=(RectTransform)freeDraftDragPreview.transform;
-                if(!freeDraftDragPreview.gameObject.activeSelf || previewedOffer!=frame.cardId)
+                var preview=(RectTransform)poolPreview.transform;
+                if(!poolPreview.gameObject.activeSelf || presentation.previewedOffer!=frame.cardId)
                 {
-                    PresentPoolDragCard(freeDraftDragPreview, offered);
-                    previewedOffer=frame.cardId;
+                    PresentPoolDragCard(poolPreview, offered);
+                    presentation.previewedOffer=frame.cardId;
                 }
                 preview.position=source.position+sourcePanel.TransformVector(Vector2.Scale(sourcePanel.rect.size,new Vector2(frame.x,frame.y)));
-                remoteDragRevision=frame.revision;
+                presentation.revision=frame.revision;
                 return;
             }
             RectTransform target=null;
@@ -77,7 +101,7 @@ namespace CounterAttack.Online
             {
                 if(frame.rosterSlot>0)
                 {
-                    var slots=client.Team==OnlineTeam.Home?awaySlots:homeSlots;
+                    var slots=team == OnlineTeam.Home ? homeSlots : awaySlots;
                     if(frame.rosterSlot<=slots.Length)target=slots[frame.rosterSlot-1].transform as RectTransform;
                 }
                 else
@@ -86,23 +110,23 @@ namespace CounterAttack.Online
                     if(index>=0 && index<cards.Length)target=cards[index].transform as RectTransform;
                 }
             }
-            if(target!=remoteDragRect)ClearRemoteDrag();
+            if(target!=presentation.rect)ClearDrag(presentation, poolPreview);
             if(target==null || target.parent is not RectTransform parent)return;
-            if(remoteDragRect==null)
+            if(presentation.rect==null)
             {
-                remoteDragOrigin=target.anchoredPosition;
-                remoteDragCanvas=target.GetComponent<Canvas>();
-                if(remoteDragCanvas!=null)
+                presentation.origin=target.anchoredPosition;
+                presentation.canvas=target.GetComponent<Canvas>();
+                if(presentation.canvas!=null)
                 {
-                    remoteDragSorting=remoteDragCanvas.overrideSorting;
-                    remoteDragSortingOrder=remoteDragCanvas.sortingOrder;
-                    remoteDragCanvas.overrideSorting=true;
-                    remoteDragCanvas.sortingOrder=Mathf.Max(remoteDragSortingOrder,remoteDragCanvas.rootCanvas.sortingOrder+19);
+                    presentation.sorting=presentation.canvas.overrideSorting;
+                    presentation.sortingOrder=presentation.canvas.sortingOrder;
+                    presentation.canvas.overrideSorting=true;
+                    presentation.canvas.sortingOrder=Mathf.Max(presentation.sortingOrder,presentation.canvas.rootCanvas.sortingOrder+19);
                 }
             }
-            remoteDragRect=target;
-            remoteDragRevision=frame.revision;
-            target.anchoredPosition=remoteDragOrigin+Vector2.Scale(parent.rect.size,new Vector2(frame.x,frame.y));
+            presentation.rect=target;
+            presentation.revision=frame.revision;
+            target.anchoredPosition=presentation.origin+Vector2.Scale(parent.rect.size,new Vector2(frame.x,frame.y));
         }
 
         internal static void PresentPoolDragCard(PlayerCard preview, OnlineDraftCard candidate)
@@ -112,20 +136,19 @@ namespace CounterAttack.Online
             preview.gameObject.SetActive(true);
         }
 
-        private void ClearRemoteDrag()
+        private static void ClearDrag(DragPresentation presentation, PlayerCard poolPreview)
         {
-            if(remoteDragRect!=null)remoteDragRect.anchoredPosition=remoteDragOrigin;
-            if(remoteDragCanvas!=null)
+            if(presentation.rect!=null)presentation.rect.anchoredPosition=presentation.origin;
+            if(presentation.canvas!=null)
             {
-                remoteDragCanvas.sortingOrder=remoteDragSortingOrder;
-                remoteDragCanvas.overrideSorting=remoteDragSorting;
+                presentation.canvas.sortingOrder=presentation.sortingOrder;
+                presentation.canvas.overrideSorting=presentation.sorting;
             }
-            remoteDragCanvas=null;
-            remoteDragRect=null;
-            if(freeDraftDragPreview!=null)freeDraftDragPreview.gameObject.SetActive(false);
-            previewedOffer=null;
+            presentation.canvas=null;
+            presentation.rect=null;
+            if(poolPreview!=null)poolPreview.gameObject.SetActive(false);
+            presentation.previewedOffer=null;
         }
-        private string previewedOffer;
         internal bool TryBeginDrag(OnlineDraftClickTarget target,out OnlineDraftDragSelection selection)
         {
             selection=null;var s=rendered;

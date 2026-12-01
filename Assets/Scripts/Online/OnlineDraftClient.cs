@@ -29,33 +29,58 @@ namespace CounterAttack.Online
         private OnlineDraftState state;
         private long sequence,pendingSequence;
         private bool available=true;
+        private OnlineDraftDragFrame localDrag, peerDrag;
+
+        internal OnlineDraftDragFrame ReadDrag(OnlineTeam team)
+        {
+            var frame = team == Team ? localDrag : peerDrag;
+            return Connected && IsCurrentDrag(state, team, frame) ? frame : null;
+        }
         public OnlineDraftClient(string matchId,OnlineTeam team)
         {OnlineProtocolIds.Require(matchId,nameof(matchId));if(!Enum.IsDefined(typeof(OnlineTeam),team))throw new ArgumentOutOfRangeException(nameof(team));this.matchId=matchId;Team=team;}
         public OnlineDraftState Capture()=>OnlineDraftAuthority.Copy(state);
         public void PublishDrag(string cardId,int rosterSlot,float x,float y,int offerIndex=0)
         {
-            if(Connected)DragPublished?.Invoke(new OnlineDraftDragFrame{revision=state.revision,cardId=cardId,rosterSlot=rosterSlot,offerIndex=offerIndex,x=x,y=y});
+            if (!Connected) return;
+            var frame = new OnlineDraftDragFrame { revision = state.revision, cardId = cardId, rosterSlot = rosterSlot,
+                offerIndex = offerIndex, x = x, y = y };
+            localDrag = cardId == null ? null : frame;
+            DragPublished?.Invoke(frame);
         }
         internal bool ReceiveDrag(OnlineDraftDragFrame frame)
         {
-            if(!Connected || frame==null || frame.revision!=state.revision || state.phase is not ("pick" or "review"))return false;
-            if(frame.cardId!=null)
-            {
-                if(!OnlineProtocolIds.IsValid(frame.cardId) || frame.offerIndex is <0 or >3 || !FiniteOffset(frame.x) || !FiniteOffset(frame.y))return false;
-                var remote=Team==OnlineTeam.Home?OnlineTeam.Away:OnlineTeam.Home;
-                var roster=remote==OnlineTeam.Home?state.home:state.away;
-                if(frame.rosterSlot!=0)
-                {
-                    if(frame.rosterSlot<1 || frame.rosterSlot>roster.Length || roster[frame.rosterSlot-1]?.id!=frame.cardId)return false;
-                }
-                else if(state.phase!="pick" || !state.repeatable && state.turn!=remote
-                    || !(state.freeSelection?state.available.Contains(frame.cardId):state.cards.Any(card=>card?.id==frame.cardId)))return false;
-            }
+            var remote = Team == OnlineTeam.Home ? OnlineTeam.Away : OnlineTeam.Home;
+            if (!Connected || !IsCurrentDrag(state, remote, frame)) return false;
+            peerDrag = frame.cardId == null ? null : frame;
             DragReceived?.Invoke(frame);
             return true;
         }
+
+        internal static bool IsCurrentDrag(OnlineDraftState state, OnlineTeam team, OnlineDraftDragFrame frame)
+        {
+            if (state == null || frame == null || frame.revision != state.revision || state.phase is not ("pick" or "review")) return false;
+            if(frame.cardId!=null)
+            {
+                if(!OnlineProtocolIds.IsValid(frame.cardId) || frame.offerIndex is <0 or >3 || !FiniteOffset(frame.x) || !FiniteOffset(frame.y))return false;
+                if(frame.rosterSlot!=0)
+                {
+                    var roster = team == OnlineTeam.Home ? state.home : state.away;
+                    if(roster==null || frame.rosterSlot<1 || frame.rosterSlot>roster.Length || roster[frame.rosterSlot-1]?.id!=frame.cardId)return false;
+                }
+                else if(state.phase!="pick" || !state.repeatable && state.turn!=team
+                    || !(state.freeSelection ? state.available?.Contains(frame.cardId) == true
+                        : state.cards?.Any(card => card?.id == frame.cardId) == true))return false;
+            }
+            return true;
+        }
         private static bool FiniteOffset(float value)=>!float.IsNaN(value) && Math.Abs(value)<=2f;
-        public void SetTransportAvailable(bool value){if(available==value)return;available=value;Changed?.Invoke();}
+        public void SetTransportAvailable(bool value)
+        {
+            if (available == value) return;
+            available = value;
+            if (!available) localDrag = peerDrag = null;
+            Changed?.Invoke();
+        }
         private bool Valid(OnlineDraftState s)
         {
             if(s==null || s.matchId!=matchId || s.revision<0 || s.connectionRevision<0 || s.homeSequence<0 || s.awaySequence<0

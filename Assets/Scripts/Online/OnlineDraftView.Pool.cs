@@ -24,7 +24,7 @@ namespace CounterAttack.Online
 
         private void BindPool()
         {
-            if (poolBound || poolTable == null || watching) return;
+            if (poolBound || poolTable == null) return;
             poolBound = true;
             for (int index = 0; index < filters.Length; index++)
             {
@@ -35,7 +35,7 @@ namespace CounterAttack.Online
                     ascending = sortColumn != column ? IsTextColumn(column) : !ascending;
                     sortColumn = column;
                     ResetPoolPage();
-                    Render();
+                    RefreshPoolPage();
                 });
                 poolFilters[column].onValueChanged.AddListener(value =>
                 {
@@ -46,7 +46,7 @@ namespace CounterAttack.Online
                     }
                     filters[column] = value;
                     ResetPoolPage();
-                    Render();
+                    RefreshPoolPage();
                 });
             }
         }
@@ -55,7 +55,7 @@ namespace CounterAttack.Online
             && (state.phase == "pick" || state.repeatable && state.phase == "review" && !(state.homeReady && state.awayReady));
 
         private bool CanBrowsePool() => activeDrag == null && IsPoolOpen(rendered)
-            && !watching && client?.Connected == true && !client.Pending && (rendered.repeatable || CanPick(rendered));
+            && (watching || client?.Connected == true && !client.Pending && (rendered.repeatable || CanPick(rendered)));
 
         private bool CanPick(OnlineDraftState state)
         {
@@ -113,7 +113,7 @@ namespace CounterAttack.Online
         {
             if (poolTable == null) return;
             BindPool();
-            bool visible = IsPoolOpen(state) && !watching;
+            bool visible = IsPoolOpen(state) && (!watching || state.available.Length > 0);
             poolTable.SetActive(visible);
             if (!visible) return;
 

@@ -19,9 +19,12 @@ public sealed partial class OnlineFullRoomSceneFixture
 
     public IEnumerator RunSpectatorView(bool late) => RunSpectatorViewCore(late, checkVolume: false);
 
+    public IEnumerator RunSpectatorDraftPool(bool arcade) =>
+        RunSpectatorViewCore(late: false, checkVolume: false, poolMode: arcade ? "Arcade" : "Free");
+
     public IEnumerator RunSpectatorVolume() => RunSpectatorViewCore(late: true, checkVolume: true);
 
-    private IEnumerator RunSpectatorViewCore(bool late, bool checkVolume)
+    private IEnumerator RunSpectatorViewCore(bool late, bool checkVolume, string poolMode = null)
     {
         InitializeFixture();
         SuppressLegacyRoomRunner();
@@ -80,21 +83,48 @@ public sealed partial class OnlineFullRoomSceneFixture
             yield return null;
             Assert.That(setupView.setup.homeTeamInputField.text, Is.EqualTo("Public Home"));
 
+            if (poolMode != null) setup.draft = poolMode;
             var picks = OnlineDraftCatalog.Load();
             var draft = new OnlineDraftState
             {
                 settings = setup, phase = "pick", turn = OnlineTeam.Away, batch = 1, totalBatches = 7,
                 home = new OnlineDraftCard[16], away = new OnlineDraftCard[16],
-                cards = new[] { picks.First(card => !card.goalkeeper) }
+                cards = new[] { picks.First(card => !card.goalkeeper) }, connected = true,
+                freeSelection = poolMode != null, repeatable = poolMode == "Arcade", selection = "outfielders",
+                available = picks.Where(card => !card.goalkeeper).Select(card => card.id).ToArray()
             };
-            Assert.That(OnlineSpectatorPregameWire.TryEncode(matchId, 3, setup, null, draft, out payload), Is.True);
+            var drag = new OnlineDraftDragFrame { cardId = draft.cards[0].id, x = 0.1f, y = 0.12f };
+            var secondDrag = new OnlineDraftDragFrame { cardId = draft.available[1], x = -0.1f, y = 0.12f };
+            Assert.That(OnlineSpectatorPregameWire.TryEncode(matchId, 3, setup, null, draft, out payload,
+                homeDrag: draft.repeatable ? secondDrag : null, awayDrag: drag), Is.True);
             Publish(payload);
             yield return WaitForScene("Draft");
             var draftView = Object.FindAnyObjectByType<OnlineDraftView>();
             Assert.That(draftView.Client, Is.Null);
             Assert.That(draftView.source.enabled, Is.False);
             Assert.That(draftView.actionButton.gameObject.activeSelf, Is.False);
-            Assert.That(draftView.cards.All(card => !card.gameObject.activeSelf), Is.True);
+            if (poolMode == null)
+            {
+                Assert.That(draftView.cards[0].gameObject.activeInHierarchy, Is.True);
+                Assert.That(draftView.cards[0].assignedPlayer.Name, Is.EqualTo(draft.cards[0].name));
+                Assert.That(draftView.cards[0].GetComponent<CanvasGroup>().blocksRaycasts, Is.False);
+                var cardRect = (RectTransform)draftView.cards[0].transform;
+                var draggedPosition = cardRect.anchoredPosition;
+                Assert.That(OnlineSpectatorPregameWire.TryEncode(matchId, 4, setup, null, draft, out payload), Is.True);
+                Publish(payload);
+                yield return null;
+                yield return null;
+                Assert.That(cardRect.anchoredPosition, Is.Not.EqualTo(draggedPosition));
+            }
+            else
+            {
+                Assert.That(draftView.poolTable.activeInHierarchy, Is.True);
+                Assert.That(draftView.poolRows.First().enabled, Is.False);
+                Assert.That(draftView.freeDraftDragPreview.gameObject.activeInHierarchy, Is.True);
+                Assert.That(draftView.freeDraftDragPreview.assignedPlayer.Name, Is.EqualTo(draft.cards[0].name));
+                Assert.That(draftView.localPoolDragPreview.gameObject.activeInHierarchy, Is.EqualTo(draft.repeatable));
+                draft.available = draft.available.Skip(1).ToArray();
+            }
             Assert.That(draftView.source.homeTeamName.text, Is.EqualTo("Public Home"));
             var pick = new OnlineDraftCard
             {
@@ -104,10 +134,12 @@ public sealed partial class OnlineFullRoomSceneFixture
                 pace = 6
             };
             draft.home[1] = pick;
-            Assert.That(OnlineSpectatorPregameWire.TryEncode(matchId, 4, setup, null, draft, out payload), Is.True);
+            Assert.That(OnlineSpectatorPregameWire.TryEncode(matchId, 5, setup, null, draft, out payload), Is.True);
             Publish(payload);
             yield return null;
             yield return null;
+            Assert.That(draftView.freeDraftDragPreview.gameObject.activeSelf, Is.False);
+            Assert.That(draftView.localPoolDragPreview.gameObject.activeSelf, Is.False);
             Assert.That(draftView.homeSlots[1].GetComponentsInChildren<TMPro.TMP_Text>(true)
                 .Any(label => label.text.Contains(pick.name)), Is.True);
         }
@@ -117,7 +149,7 @@ public sealed partial class OnlineFullRoomSceneFixture
         room.regulationSeconds = 120;
         room.homeScorers = new[] { new MatchManager.GoalEvent { scorer = "Published scorer", minute = 48 } };
         if (late) data.gameSettings.homeKit = "kit-absent-from-viewer";
-        Assert.That(OnlineSpectatorRoomWire.TryEncode(room, data.gameSettings, 5, out var roomPayload), Is.True);
+        Assert.That(OnlineSpectatorRoomWire.TryEncode(room, data.gameSettings, 6, out var roomPayload), Is.True);
         Publish(roomPayload);
         yield return WaitForScene("Room");
         var startup = Object.FindAnyObjectByType<OnlineRoomStartup>();
@@ -155,17 +187,54 @@ public sealed partial class OnlineFullRoomSceneFixture
         RoomInspectionCard.Instance.Close();
         input.SetLineupHoverToken(null);
 
+        var destination = board.cells.First(hex => hex != null && !hex.isOutOfBounds && hex.occupyingToken == null);
+        var instructionText = board.instructionMonitor.instructionText;
+        var awayPalette = TokenKitCatalog.GetInstructionPalette(
+            TokenKitCatalog.ResolveStyle(board.match.gameData.gameSettings.awayKit));
+        long phaseSequence = 20;
+        foreach (var (phase, reason) in new[]
+        {
+            ("Movement phase", "PaceAvailable"), ("High pass", "ReachOverlayAttacker"),
+            ("Long ball", "longPass"), ("Final third", "PaceAvailable"), ("Goal kick", "PaceAvailable"),
+            ("Penalty kick", "FreeKickSelectedMoveHover"), ("Corner", "passTargetCommitted"), ("Throw-in", "passTarget")
+        })
+        {
+            room.instruction = new OnlineInstructionObservation { text = phase, owner = "Away" };
+            room.hexPreviews = new[] { new OnlineHexPreview { x = destination.coordinates.x, z = destination.coordinates.z,
+                reason = reason, height = destination.transform.position.y } };
+            room.finalThirdLabelSide = phase == "Final third" ? 1 : 0;
+            room.finalThirdLabelHome = false;
+            Assert.That(OnlineSpectatorRoomWire.TryEncode(room, data.gameSettings, phaseSequence++, out roomPayload), Is.True);
+            Publish(roomPayload);
+            yield return null;
+            yield return null;
+            Assert.That(instructionText.text, Is.EqualTo(phase));
+            Assert.That(instructionText.color, Is.EqualTo(awayPalette.Secondary));
+            Assert.That(destination.HighlightReason, Is.EqualTo(reason), phase);
+        }
+        room.isSharedPaused = true;
+        Assert.That(OnlineSpectatorRoomWire.TryEncode(room, data.gameSettings, phaseSequence, out roomPayload), Is.True);
+        Publish(roomPayload);
+        yield return null;
+        yield return null;
+        Assert.That(instructionText.text, Is.EqualTo("Match paused"));
+        Assert.That(destination.HighlightReason, Is.Null.Or.EqualTo("hover"));
+        room.isSharedPaused = false;
+        room.hexPreviews = null;
+
         room.rollPanel = roll;
-        Assert.That(OnlineSpectatorRoomWire.TryEncode(room, data.gameSettings, 6, out roomPayload), Is.True);
+        Assert.That(OnlineSpectatorRoomWire.TryEncode(room, data.gameSettings, 37, out roomPayload), Is.True);
         Publish(roomPayload);
         yield return null;
         yield return null;
         var stoppage = Object.FindAnyObjectByType<StoppageActionsPanelController>(FindObjectsInactive.Include);
         Assert.That(stoppage.visuals.activeInHierarchy && stoppage.die.IsAnimating, Is.True);
+        Assert.That(stoppage.footer.text, Is.EqualTo("Press [R] to roll"));
+        Assert.That(stoppage.title.text, Is.EqualTo("STOPPAGE ACTIONS"));
         AssertDecisionPanelHidden(board);
         roll.dice[0] = 4;
         roll.diceAnimating[0] = false;
-        Assert.That(OnlineSpectatorRoomWire.TryEncode(room, data.gameSettings, 7, out roomPayload), Is.True);
+        Assert.That(OnlineSpectatorRoomWire.TryEncode(room, data.gameSettings, 38, out roomPayload), Is.True);
         Publish(roomPayload);
         yield return null;
         yield return null;
@@ -173,7 +242,7 @@ public sealed partial class OnlineFullRoomSceneFixture
 
         room.rollPanel = null;
         room.coin = new OnlineCoinTossSnapshot { purpose = nameof(CoinTossPurpose.ExtraTime), stage = "away", homeRoll = 3 };
-        Assert.That(OnlineSpectatorRoomWire.TryEncode(room, data.gameSettings, 8, out roomPayload), Is.True);
+        Assert.That(OnlineSpectatorRoomWire.TryEncode(room, data.gameSettings, 39, out roomPayload), Is.True);
         Publish(roomPayload);
         yield return null;
         yield return null;
@@ -190,7 +259,7 @@ public sealed partial class OnlineFullRoomSceneFixture
         bool wasExpanded = (bool)expanded.GetValue(stats);
         stats.toggleButton.onClick.Invoke();
         Assert.That((bool)expanded.GetValue(stats), Is.EqualTo(!wasExpanded));
-        Assert.That(OnlineSpectatorRoomWire.TryEncode(room, data.gameSettings, 9, out roomPayload), Is.True);
+        Assert.That(OnlineSpectatorRoomWire.TryEncode(room, data.gameSettings, 40, out roomPayload), Is.True);
         Publish(roomPayload);
         yield return null;
         yield return null;

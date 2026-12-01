@@ -36,7 +36,8 @@ namespace CounterAttack.Online
             OnlineSpectatorRoomWire.TryEncode(latestHostRoomState, board.match.gameData?.gameSettings,
                 spectatorMatchId, sequence, out payload, board.boardInput?.CaptureSpectatorGoalHover(),
                 board.pointers?.CaptureLocal(), board.pointers?.RecentRemote,
-                spectatorReportParts?[(int)(sequence % spectatorReportParts.Length)]);
+                spectatorReportParts?[(int)(sequence % spectatorReportParts.Length)],
+                OnlineHexPreview.CaptureSpectator(board.grid, latestHostRoomState?.hexPreviews));
         private bool ContinuousManualSession=>board.continuousManualSession || Environment.GetCommandLineArgs().Contains("-ca-online-continuous");
         private string SessionCatalog=>board.liveFullRoom?OnlineFullRoomBootstrap.Catalog:OnlineManualSessionPolicy.Catalog(ContinuousManualSession);
         private string HostConnection => board.usesNativeRoom ? "host-home" : "host-away";

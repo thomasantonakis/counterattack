@@ -7,7 +7,8 @@ namespace CounterAttack.Online
     public static class OnlineSpectatorPregameWire
     {
         public static bool TryEncode(string matchId, long sequence, GameSettings initial, OnlineSetupState setup,
-            OnlineDraftState draft, out byte[] payload, OnlineRoomPointer homePointer = null, OnlineRoomPointer awayPointer = null)
+            OnlineDraftState draft, out byte[] payload, OnlineRoomPointer homePointer = null, OnlineRoomPointer awayPointer = null,
+            OnlineDraftDragFrame homeDrag = null, OnlineDraftDragFrame awayDrag = null)
         {
             payload = null;
             if (!OnlineProtocolIds.IsValid(matchId) || sequence < 1)
@@ -24,6 +25,8 @@ namespace CounterAttack.Online
                 stage = draft != null ? "draft" : setup != null ? "setup" : "lobby",
                 homePointer = homePointer?.PublicGeometry(),
                 awayPointer = awayPointer?.PublicGeometry(),
+                homeDrag = PublicDrag(draft, OnlineTeam.Home, homeDrag),
+                awayDrag = PublicDrag(draft, OnlineTeam.Away, awayDrag),
                 teams = new
                 {
                     home = new { name = settings.homeTeamName, kit = settings.homeKit, keeperKit = settings.homeGKKit },
@@ -39,7 +42,11 @@ namespace CounterAttack.Online
                 } : null,
                 draft = draft == null ? null : new
                 {
-                    draft.phase, draft.selection, draft.repeatable,
+                    draft.phase, draft.repeatable, draft.freeSelection, draft.revision,
+                    selection = draft.selection is "goalkeepers" or "outfielders" ? draft.selection : null,
+                    draft.homeReady, draft.awayReady,
+                    available = draft.freeSelection && draft.phase is ("pick" or "review") ? draft.available : null,
+                    cards = draft.phase == "pick" && !draft.freeSelection ? Roster(draft.cards?.Select(card => OnlineProtocolIds.IsValid(card?.id) ? card : null).ToArray()) : null,
                     draft.turn, draft.homeRoll, draft.awayRoll, draft.rollRound, draft.batch, draft.totalBatches,
                     draft.openingWinnerIsHome,
                     home = Roster(draft.home),
@@ -47,6 +54,10 @@ namespace CounterAttack.Online
                 }
             }, out payload);
         }
+
+        private static object PublicDrag(OnlineDraftState draft, OnlineTeam team, OnlineDraftDragFrame drag) =>
+            draft?.connected == true && drag?.cardId != null && OnlineDraftClient.IsCurrentDrag(draft, team, drag)
+                ? new { drag.revision, drag.cardId, drag.rosterSlot, drag.offerIndex, drag.x, drag.y } : null;
 
         internal static GameSettings ReadSettings(JObject publication)
         {

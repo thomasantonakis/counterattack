@@ -116,8 +116,17 @@ namespace CounterAttack.Online
             page=Mathf.Clamp(page+delta,0,PoolPageCount-1);
             selected=null;
             if(poolScroll!=null)poolScroll.verticalNormalizedPosition=1;
-            Render();
+            RefreshPoolPage();
         }
+
+        private void RefreshPoolPage()
+        {
+            if (!watching) { Render(); return; }
+            RenderPool(rendered);
+            RenderPageButtons();
+            UpdateSpectatorBatchLabel(rendered);
+        }
+
         public void SelectSlot(OnlineTeam team,int slot)
         {
             if(activeDrag!=null || client==null || team!=client.Team || !client.Connected || client.Pending)return;
@@ -190,7 +199,7 @@ namespace CounterAttack.Online
                 rollPromptDeadline=Time.realtimeSinceStartupAsDouble+DecisionTimingConfig.AutomaticRollSeconds;
             PresentRollAudio(s,client?.Connected==true);
             rendered=s;
-            if(s==null || !client.Connected || s.revision!=remoteDragRevision)ClearRemoteDrag();
+            if(s==null || !client.Connected || s.revision!=remoteDrag.revision)ClearRemoteDrag();
             if(activeDrag!=null && !DragIsCurrent(activeDrag))InvalidateLocalDrag();
             actionButton.interactable=false;
             if(s==null){sourceUi.draftTurnText.text="Connecting to Draft...";sourceUi.draftMetaText.text="Waiting for the shared draft state.";return;}
@@ -198,25 +207,8 @@ namespace CounterAttack.Online
             if(!CanPick(s) || s.freeSelection && !s.available.Contains(selected))selected=null;
             RenderRosters(s);
             RenderPool(s);
-            var displayedCards=s.cards;
-            for(int i=0;i<cards.Length;i++)
-            {
-                var offer=i<displayedCards.Length?displayedCards[i]:null;
-                var card=cards[i];
-                var visibility=card.GetComponent<CanvasGroup>();
-                card.gameObject.SetActive(!s.freeSelection && s.phase=="pick" && (offer!=null || visibility!=null));
-                if(visibility!=null && (activeDrag==null || !activeDrag.card || activeDrag.fromPool || activeDrag.index!=i))
-                {
-                    visibility.alpha=offer==null?0:1;
-                    visibility.blocksRaycasts=offer!=null;
-                }
-                if(offer==null)continue;
-                card.UpdatePlayerCard(Player(offer));
-                if(offer.goalkeeper)card.playerNameText.text="GK · "+offer.name;
-            }
-            bool showPages=poolTable!=null && poolTable.activeSelf && (PoolPageCount>1 || page>0);
-            if(previousPageButton!=null){previousPageButton.gameObject.SetActive(showPages);previousPageButton.interactable=CanBrowsePool() && page>0;}
-            if(nextPageButton!=null){nextPageButton.gameObject.SetActive(showPages);nextPageButton.interactable=CanBrowsePool() && page+1<PoolPageCount;}
+            RenderOffers(s);
+            RenderPageButtons();
             foreach(var button in new[]{kickoffChoiceButton,leftChoiceButton,rightChoiceButton})
             {
                 if(button!=null)button.gameObject.SetActive(false);
@@ -243,6 +235,33 @@ namespace CounterAttack.Online
                 :s.phase=="pick" && s.freeSelection?CanPick(s)?"Drag to an empty roster slot or double-click to fill the next slot.":s.repeatable?"Waiting for the other manager to finish.":$"Waiting for {team} to pick."
                 :s.phase=="pick"?"Select a card, then your preferred slot. Select two own slots to swap.":s.phase=="review"?"Review your roster and confirm. Changes clear both confirmations.":"Each manager rolls for their own team.";
         }
+        private void RenderOffers(OnlineDraftState s)
+        {
+            var displayedCards = s.cards ?? Array.Empty<OnlineDraftCard>();
+            for(int i=0;i<cards.Length;i++)
+            {
+                var offer=i<displayedCards.Length?displayedCards[i]:null;
+                var card=cards[i];
+                var visibility=card.GetComponent<CanvasGroup>();
+                card.gameObject.SetActive(!s.freeSelection && s.phase=="pick" && (offer!=null || visibility!=null));
+                if(visibility!=null && (activeDrag==null || !activeDrag.card || activeDrag.fromPool || activeDrag.index!=i))
+                {
+                    visibility.alpha=offer==null?0:1;
+                    visibility.blocksRaycasts=!watching && offer!=null;
+                }
+                if(offer==null)continue;
+                card.UpdatePlayerCard(Player(offer));
+                if(offer.goalkeeper)card.playerNameText.text="GK · "+offer.name;
+            }
+        }
+
+        private void RenderPageButtons()
+        {
+            bool showPages=poolTable!=null && poolTable.activeSelf && (PoolPageCount>1 || page>0);
+            if(previousPageButton!=null){previousPageButton.gameObject.SetActive(showPages);previousPageButton.interactable=CanBrowsePool() && page>0;}
+            if(nextPageButton!=null){nextPageButton.gameObject.SetActive(showPages);nextPageButton.interactable=CanBrowsePool() && page+1<PoolPageCount;}
+        }
+
         private void StartSpectating()
         {
             if (poolTable != null) poolTable.SetActive(false);
@@ -253,7 +272,7 @@ namespace CounterAttack.Online
                 foreach (var drag in root.GetComponentsInChildren<PlayerSlotDragHandler>(true)) drag.enabled = false;
                 foreach (var drag in root.GetComponentsInChildren<PlayerCardDragHandler>(true)) drag.enabled = false;
                 foreach (var target in root.GetComponentsInChildren<OnlineDraftClickTarget>(true)) target.enabled = false;
-                foreach (var scroll in root.GetComponentsInChildren<ScrollRect>(true)) scroll.enabled = false;
+                foreach (var scroll in root.GetComponentsInChildren<ScrollRect>(true)) scroll.enabled = scroll == poolScroll;
             }
             foreach (var button in new[] { actionButton, rollPanelButton, previousPageButton, nextPageButton,
                 kickoffChoiceButton, leftChoiceButton, rightChoiceButton })
@@ -261,6 +280,8 @@ namespace CounterAttack.Online
             foreach (var card in cards) card.gameObject.SetActive(false);
             OnlineModeMenu.LabelSpectatorBackButton(leaveButton);
             leaveButton.onClick.AddListener(Leave);
+            if (previousPageButton != null) previousPageButton.onClick.AddListener(() => ChangePage(-1));
+            if (nextPageButton != null) nextPageButton.onClick.AddListener(() => ChangePage(1));
             RenderSpectating();
         }
 
@@ -273,13 +294,31 @@ namespace CounterAttack.Online
             displayedPublication = publication;
             if (JToken.DeepEquals(previous?["draft"], publication["draft"])
                 && JToken.DeepEquals(previous?["settings"], publication["settings"])
-                && JToken.DeepEquals(previous?["teams"], publication["teams"])) return;
+                && JToken.DeepEquals(previous?["teams"], publication["teams"]))
+            {
+                RenderSpectatorDrags(publication);
+                return;
+            }
 
             var state = publication["draft"]?.ToObject<OnlineDraftState>();
             if (state?.home == null || state.away == null) return;
             state.settings = OnlineSpectatorPregameWire.ReadSettings(publication);
             if (state.settings == null) return;
+            state.available ??= Array.Empty<string>();
+            state.cards ??= Array.Empty<OnlineDraftCard>();
+            ClearDrag(homeSpectatorDrag, localPoolDragPreview);
+            ClearDrag(remoteDrag, freeDraftDragPreview);
+            rendered = state;
+            if (poolSelection != state.selection)
+            {
+                poolSelection = state.selection;
+                ResetPool();
+            }
             RenderRosters(state);
+            RenderPool(state);
+            RenderOffers(state);
+            RenderPageButtons();
+            RenderSpectatorDrags(publication);
             PresentRollAudio(state, connected: true);
             RenderRolls(state, ownsRoll: false);
 
@@ -293,7 +332,14 @@ namespace CounterAttack.Online
                 "pick" => team + " picks",
                 _ => "Draft complete"
             };
-            sourceUi.draftBatchText.text = state.phase is "pick" or "roll" or "roll-result"
+            UpdateSpectatorBatchLabel(state);
+        }
+
+        private void UpdateSpectatorBatchLabel(OnlineDraftState state)
+        {
+            sourceUi.draftBatchText.text = poolTable != null && poolTable.activeSelf
+                ? $"{state.selection} · {poolCount} available · Page {page+1} / {PoolPageCount}"
+                : state.phase is "pick" or "roll" or "roll-result"
                 ? state.batch > 0 ? $"Batch {state.batch} / {state.totalBatches}" : state.selection ?? string.Empty
                 : string.Empty;
         }

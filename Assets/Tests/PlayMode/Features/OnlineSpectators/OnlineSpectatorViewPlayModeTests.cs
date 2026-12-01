@@ -26,4 +26,8 @@ public sealed class OnlineSpectatorViewPlayModeTests
     [UnityTest]
     public IEnumerator FollowsHostAndProjectsRoomWithoutManagerControls([Values(false, true)] bool late)
         => (IEnumerator)Bridge.GetMethod("RunSpectatorView").Invoke(fixture, new object[] { late });
+
+    [UnityTest]
+    public IEnumerator ShowsReadOnlyDraftPoolAndLiveDrags([Values(false, true)] bool arcade)
+        => (IEnumerator)Bridge.GetMethod("RunSpectatorDraftPool").Invoke(fixture, new object[] { arcade });
 }

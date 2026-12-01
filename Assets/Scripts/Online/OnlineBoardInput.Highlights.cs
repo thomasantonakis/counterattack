@@ -112,6 +112,7 @@ namespace CounterAttack.Online
         private void PresentTargetHover(HexCell hex)
         {
             localHoveredHex = hex;
+            if (OnlineRoomSession.IsSpectator) return;
             var targetAction = AssistedHoverAction(hex, out bool passPath);
             bool legalTarget = targetAction != null && board.controls?.CanSubmitAction(targetAction) == true;
             if (state?.owner == board?.localTeam.ToString()) PresentGroundPassHover(legalTarget && passPath ? hex : null);
@@ -140,6 +141,11 @@ namespace CounterAttack.Online
                 }
             }
 
+            PresentShotHoverPath(origin, target);
+        }
+
+        private void PresentShotHoverPath(HexCell origin, HexCell target)
+        {
             string reason = null;
             if (target != null)
             {
