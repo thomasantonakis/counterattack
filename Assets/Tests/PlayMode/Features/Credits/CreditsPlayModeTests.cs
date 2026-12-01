@@ -5,6 +5,12 @@ using UnityEngine.TestTools;
 
 public sealed class CreditsPlayModeTests
 {
+    [UnitySetUp]
+    public IEnumerator SetUp() => Run(nameof(SetUp));
+
+    [UnityTearDown]
+    public IEnumerator TearDown() => Run(nameof(TearDown));
+
     [UnityTest]
     public IEnumerator MenuCreditsReturnToMainMenu() => Run(nameof(MenuCreditsReturnToMainMenu));
 
