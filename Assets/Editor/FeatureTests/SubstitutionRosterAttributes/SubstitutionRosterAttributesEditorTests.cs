@@ -47,13 +47,16 @@ public class SubstitutionRosterAttributesEditorTests
             Assert.That(image.rectTransform.anchorMax, Is.EqualTo(expectedAnchor));
             Assert.That(image.rectTransform.anchoredPosition, Is.EqualTo(Vector2.zero));
             Assert.That(image.rectTransform.sizeDelta.x, Is.EqualTo(image.rectTransform.sizeDelta.y));
-            Assert.That(text.alignment, Is.EqualTo(TextAlignmentOptions.Center));
+            Assert.That(text.alignment, Is.EqualTo(TextAlignmentOptions.MidlineGeoAligned));
             Assert.That(text.font, Is.SameAs(cardFont));
             Assert.That(text.color, Is.EqualTo(Color.white));
             text.text = (i + 1).ToString();
             text.ForceMeshUpdate();
             Assert.That(text.textInfo.characterCount, Is.EqualTo(1));
-            Assert.That(text.textInfo.characterInfo[0].isVisible, Is.True);
+            var glyph = text.textInfo.characterInfo[0];
+            Assert.That(glyph.isVisible, Is.True);
+            Vector2 glyphCenter = (glyph.bottomLeft + glyph.topRight) * 0.5f;
+            Assert.That(Vector2.Distance(glyphCenter, text.rectTransform.rect.center), Is.LessThan(0.1f));
             Assert.That(text.rectTransform.offsetMin, Is.EqualTo(Vector2.zero));
             Assert.That(text.rectTransform.offsetMax, Is.EqualTo(Vector2.zero));
         }

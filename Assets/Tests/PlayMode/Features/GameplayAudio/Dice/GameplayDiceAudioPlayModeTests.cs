@@ -22,4 +22,7 @@ public sealed class GameplayDiceAudioPlayModeTests
 
     [UnityTest] public IEnumerator ResolvingRollStopsWiggleBeforeNextAudioUpdate() =>
         (IEnumerator)Bridge.GetMethod("RunDiceWiggleWait").Invoke(fixture, new object[] { true });
+    [UnityTest] public IEnumerator HighPassDistanceWiggleStaysStoppedDuringResult([Values(false, true)] bool automatic) =>
+        (IEnumerator)Bridge.GetMethod("RunHighPassDistanceWiggle").Invoke(fixture, new object[] { automatic });
+
 }

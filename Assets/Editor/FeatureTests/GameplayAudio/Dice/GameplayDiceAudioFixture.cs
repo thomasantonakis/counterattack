@@ -59,6 +59,61 @@ public sealed partial class GoalkeeperBoxEntryFixture
         finally { UnityEngine.Object.DestroyImmediate(library); }
     }
 
+    public IEnumerator RunHighPassDistanceWiggle(bool automatic)
+    {
+        Board(1);
+        AttachAuthoredPanels();
+        EnableForAuthoredPresentation(high);
+        match.gameData.gameSettings.gameMode = ApplicationManager.HotSeatGameMode;
+        using var level = new LocalAudioLevelScope(GameplayAudioCategory.Game);
+        GameplayAudioPreferences.Local.SetEnabled(GameplayAudioCategory.Game, true);
+        var randomState = UnityEngine.Random.state;
+        var library = ScriptableObject.CreateInstance<GameplayAudioLibrary>();
+        try
+        {
+            using var audio = new GoalAudioRig(root.transform);
+            var wiggle = new GameObject("Owned muted high pass wiggle").AddComponent<AudioSource>();
+            wiggle.transform.SetParent(root.transform, false);
+            wiggle.playOnAwake = false;
+            wiggle.mute = true;
+            audio.Director.diceWiggleEffects = wiggle;
+            library.pools = new[] { new GameplayAudioLibrary.Pool { kind = GameplayAudioPool.DiceWiggle,
+                clips = new[] { AssetDatabase.LoadAssetAtPath<AudioClip>(DiceAudioAuthoring.WiggleClipPath) } } };
+            audio.Director.library = library;
+
+            attacker.highPass = 4;
+            high.isActivated = true;
+            high.isWaitingForAccuracyRoll = true;
+            high.currentTargetHex = high.intendedTargetHex = Hex(10);
+            high.PerformAccuracyRoll(1);
+            yield return Until(() => high.isWaitingForDirectionRoll && duelPanel.IsAwaitingRoll, "inaccurate High Pass direction");
+            high.PerformDirectionRoll(5);
+            yield return Until(() => high.isWaitingForDistanceRoll && duelPanel.IsAwaitingRoll, "inaccurate High Pass distance");
+
+            match.RefreshDecisionTiming();
+            audio.Director.SyncDiceWiggleWaitAudio();
+            Assert.That(wiggle.isPlaying, Is.True, "The distance wait must be audible before its roll.");
+            int sequence = match.TimingRollSequence;
+            if (automatic)
+                match.AdvanceDecisionTiming(DecisionTimingConfig.AutomaticRollSeconds);
+            else
+                Invoke(high, "OnKeyReceived", new KeyPressData(KeyCode.R, false, false, false));
+
+            Assert.That(match.TimingRollSequence, Is.EqualTo(sequence + 1));
+            Assert.That(wiggle.isPlaying, Is.False, "The roll must cut off the active wiggle immediately.");
+            Assert.That(high.isWaitingForDistanceRoll && DuelResolutionPanelController.IsHoldingContinuation, Is.True,
+                "The High Pass still owns the distance phase while its result is being shown.");
+            match.RefreshDecisionTiming();
+            audio.Director.SyncDiceWiggleWaitAudio();
+            Assert.That(wiggle.isPlaying, Is.False, "Refreshing the held distance result must not start another wiggle.");
+        }
+        finally
+        {
+            UnityEngine.Random.state = randomState;
+            UnityEngine.Object.DestroyImmediate(library);
+        }
+    }
+
     public IEnumerator RunDiceAudio(bool rigged, string boundary)
     {
         Board(1);

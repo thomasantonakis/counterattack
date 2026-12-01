@@ -92,17 +92,17 @@ public sealed partial class GameplayAudioDirector : MonoBehaviour
     public void SyncDiceWiggleWaitAudio()
     {
         MatchManager match = stadiumActive ? MatchManager.Instance : null;
-        bool waiting = match != null && match.DecisionTiming.HasRollWait;
-        string rollId = waiting ? match.DecisionTiming.RollId : null;
-        if (!waiting) diceWiggleRollId = null;
+        var timing = match?.DecisionTiming;
+        if (timing?.HasRollWait != true) diceWiggleRollId = null;
 
-        bool shouldPlay = waiting && !paused && !match.IsPauseMenuOpen;
-        if (!shouldPlay)
+        // A manager can retain its wait flag while the resolved die is still on screen.
+        if (paused || timing?.IsRollReady != true || match.IsPauseMenuOpen)
         {
             StopDiceWiggle();
             return;
         }
 
+        string rollId = timing.RollId;
         if (string.IsNullOrEmpty(rollId) || rollId == diceWiggleRollId) return;
         diceWiggleRollId = rollId;
         PlayDiceWiggle();
