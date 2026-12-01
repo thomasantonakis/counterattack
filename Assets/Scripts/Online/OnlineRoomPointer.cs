@@ -10,7 +10,8 @@ namespace CounterAttack.Online
     {
         public bool visible;
         public float x, z;
-        public float? screenX, screenY;
+        public float? screenX { get; set; }
+        public float? screenY { get; set; }
         public int icon;
         public string hoveredToken;
         public int? goalX { get; set; }

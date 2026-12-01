@@ -31,7 +31,7 @@ namespace CounterAttack.Online
         private void Start()
         {
             if (frontend && OnlineFrontendSession.PointerStage == "setup")
-                setup = FindFirstObjectByType<CreateNewGameManager>();
+                setup = FindAnyObjectByType<CreateNewGameManager>();
         }
 
         internal void Bind(OnlineGroundPassBoard source)
