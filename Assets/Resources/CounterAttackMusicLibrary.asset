@@ -43,6 +43,7 @@ MonoBehaviour:
   - label: Team selection
     scenes:
     - CreateNewGameScene
+    - CampaignSetup
     - Draft
     - FreeDraft
     tracks:

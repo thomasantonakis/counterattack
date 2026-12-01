@@ -35,4 +35,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Credits.unity
     guid: 6796e5a01b0454755b892c1f5cc6e3ac
+  - enabled: 1
+    path: Assets/Scenes/CampaignSetup.unity
+    guid: 6d450a050c94245c494c8b7ef5bd45ad
   m_configObjects: {}

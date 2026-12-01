@@ -14,6 +14,27 @@ public class MainMenuManager : MonoBehaviour
     [SerializeField] private Button campaignButton;
     [SerializeField] private Button campaignBackButton;
 
+    private static bool returnToCampaign;
+
+    private void Start()
+    {
+        if (!returnToCampaign) return;
+        returnToCampaign = false;
+        ShowCampaignMenu(true);
+    }
+
+    public void OpenCampaignSetup(int format)
+    {
+        CampaignSetupMenu.Open((CampaignFormat)format);
+    }
+
+    public static void ReturnToCampaignMenu()
+    {
+        returnToCampaign = true;
+        MenuAudioPlayer.Play(GameplayAudioPool.MenuBack);
+        SceneManager.LoadScene("MainMenu");
+    }
+
     public void PlaySinglePlayerGame()
     {
         OpenCreateLoadRoom(ApplicationManager.SinglePlayerGameMode);

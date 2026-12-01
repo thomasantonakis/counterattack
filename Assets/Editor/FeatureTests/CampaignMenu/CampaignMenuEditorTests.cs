@@ -1,6 +1,7 @@
 using System.Linq;
 using NUnit.Framework;
 using TMPro;
+using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -48,7 +49,16 @@ public sealed class CampaignMenuEditorTests
             Assert.That(rows.Select(row => row.transform.Find("MaskContainer/Text (TMP)").GetComponent<TMP_Text>().text),
                 Is.EqualTo(new[] { "League", "Season (League with Cup)", "Knockout Cup",
                     "Group and Knockout Cup", "World Cup", "Load Campaign", "Back to Main Menu" }));
-            Assert.That(rows.Where(row => row.IsInteractable()), Is.EqualTo(new[] { back }));
+            Assert.That(rows.Where(row => row.IsInteractable()), Is.EqualTo(rows.Take(5).Append(back)));
+            for (int format = 0; format < 5; format++)
+            {
+                var button = rows[format];
+                Assert.That(button.onClick.GetPersistentTarget(0), Is.SameAs(menu));
+                Assert.That(button.onClick.GetPersistentMethodName(0), Is.EqualTo(nameof(menu.OpenCampaignSetup)));
+                var arguments = new SerializedObject(button)
+                    .FindProperty("m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_Arguments");
+                Assert.That(arguments.FindPropertyRelative("m_IntArgument").intValue, Is.EqualTo(format));
+            }
 
             Canvas.ForceUpdateCanvases();
             LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)card);
