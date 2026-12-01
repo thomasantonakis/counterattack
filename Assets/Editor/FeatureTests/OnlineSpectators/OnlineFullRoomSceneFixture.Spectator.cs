@@ -17,7 +17,11 @@ public sealed partial class OnlineFullRoomSceneFixture
         yield return Cleanup();
     }
 
-    public IEnumerator RunSpectatorView(bool late)
+    public IEnumerator RunSpectatorView(bool late) => RunSpectatorViewCore(late, checkVolume: false);
+
+    public IEnumerator RunSpectatorVolume() => RunSpectatorViewCore(late: true, checkVolume: true);
+
+    private IEnumerator RunSpectatorViewCore(bool late, bool checkVolume)
     {
         InitializeFixture();
         SuppressLegacyRoomRunner();
@@ -194,6 +198,7 @@ public sealed partial class OnlineFullRoomSceneFixture
         Assert.That(pauseMenu.pausePanel.activeInHierarchy, Is.True);
         Assert.That(pauseMenu.resumeButton.IsInteractable(), Is.False);
         Assert.That(board.match.gameData.stats.homeTeamStats.totalGoals, Is.EqualTo(3));
+        if (checkVolume) yield return AssertLocalVolumeSliders(pauseMenu, board);
         var pauseRules = pauseMenu.pausePanel.GetComponentInChildren<RulesViewerOpener>();
         Assert.That(pauseRules, Is.Not.Null);
         pauseRules.OpenRules();

@@ -4,6 +4,7 @@ using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.UI;
 
 /// <summary>Explicit edit-mode authoring. Never runs automatically on reload or Play.</summary>
 public static class GameplayAudioEditorTools
@@ -58,7 +59,7 @@ public static class GameplayAudioEditorTools
         var background = panel.gameObject.AddComponent<UnityEngine.UI.Image>();
         background.color = new Color(0.04f, 0.09f, 0.13f, 0.98f);
         var view = panel.gameObject.AddComponent<GameplayAudioSettingsView>();
-        ConfigureCheckboxes(view, room, director, pause);
+        ConfigureSliders(view, room, director, pause);
         foreach (var selectable in parent.GetComponentsInChildren<UnityEngine.UI.Selectable>(true))
         {
             if (selectable.GetComponent<GameplayAudioHoverFeedback>() != null) continue;
@@ -81,136 +82,110 @@ public static class GameplayAudioEditorTools
         var director = UnityEngine.Object.FindAnyObjectByType<GameplayAudioDirector>();
         var pause = room ? UnityEngine.Object.FindAnyObjectByType<PauseMenuManager>(FindObjectsInactive.Include) : null;
         if (view == null || director == null) throw new InvalidOperationException("Inspect the existing audio rig first.");
-        ConfigureCheckboxes(view, room, director, pause);
+        ConfigureSliders(view, room, director, pause);
         EditorSceneManager.MarkSceneDirty(scene);
-        return scene.path + ": checkbox-only audio settings configured; save through Editor.";
+        return scene.path + ": audio sliders configured; save through Editor.";
     }
 
-    private static void ConfigureCheckboxes(GameplayAudioSettingsView view, bool room, GameplayAudioDirector director, PauseMenuManager pause)
+    private static void ConfigureSliders(GameplayAudioSettingsView view, bool room, GameplayAudioDirector director, PauseMenuManager pause)
     {
-        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/UI/Buttons/ToggleButton.prefab");
-        if (prefab == null) throw new InvalidOperationException("Deck inclusion checkbox prefab is missing.");
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/UI/Buttons/SliderButton.prefab");
+        if (prefab == null) throw new InvalidOperationException("The Game Setup slider prefab is missing.");
+
         var panel = (RectTransform)view.transform;
+        Undo.RecordObject(panel, "Fit audio sliders");
+        Undo.RecordObject(view, "Bind audio sliders");
+        foreach (Transform child in panel.Cast<Transform>().ToArray()) Undo.DestroyObjectImmediate(child.gameObject);
+
         if (room)
         {
-            Transform content = pause?.editSettingsPanel?.transform.Find("MenuCard_PauseSettings/WhiteBkg/ButtonsPanel");
-            if (content == null) throw new InvalidOperationException("Game Settings content is missing.");
-            Undo.SetTransformParent(panel, content, "Move audio into Game Settings");
+            Transform content = pause.editSettingsPanel.transform.Find("MenuCard_PauseSettings/WhiteBkg/ButtonsPanel");
+            if (panel.parent != content) Undo.SetTransformParent(panel, content, "Move audio into Match Settings");
+            LayoutRoomSettings(content, panel);
         }
-        // Only replace our own obsolete controls; keep the root and all designer placement.
-        Undo.RecordObject(view, "Bind audio checkboxes");
-        view.rows = Array.Empty<GameplayAudioSettingsView.Row>();
-        foreach (Transform child in panel.Cast<Transform>().ToArray()) Undo.DestroyObjectImmediate(child.gameObject);
-        panel.gameObject.layer = LayerMask.NameToLayer("UI");
-        var background = panel.GetComponent<UnityEngine.UI.Image>();
+        else
+        {
+            panel.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, 510);
+            var title = Label("Title", panel, "AUDIO MIXER", Vector2.zero, new Vector2(478, 34));
+            Place(title.rectTransform, new Vector2(0, -12), new Vector2(478, 34));
+            title.fontSize = 23;
+            title.alignment = TextAlignmentOptions.MidlineLeft;
+        }
+
+        var categories = new[] { GameplayAudioCategory.Game, GameplayAudioCategory.Music, GameplayAudioCategory.Stadium };
+        string[] labels = { "Game Volume", "Menu Volume", "Stadium Volume" };
+        view.rows = new GameplayAudioSettingsView.Row[categories.Length];
+        Color ink = room ? new Color32(30, 69, 89, 255) : Color.white;
+        for (int i = 0; i < categories.Length; i++)
+        {
+            GameplayAudioCategory category = categories[i];
+            var row = (GameObject)PrefabUtility.InstantiatePrefab(prefab, panel);
+            Undo.RegisterCreatedObjectUndo(row, "Author volume slider");
+            PrefabUtility.UnpackPrefabInstance(row, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            row.name = category + "AudioRow";
+            Place((RectTransform)row.transform, new Vector2(0, room ? -i * 63 : -61 - i * 76),
+                new Vector2(room ? 936 : 478, 62));
+            row.GetComponent<HorizontalLayoutGroup>().enabled = false;
+
+            var label = row.transform.Find("Label").GetComponent<TMP_Text>();
+            label.text = labels[i];
+            label.color = ink;
+            label.fontSize = room ? 30 : 24;
+            label.alignment = TextAlignmentOptions.MidlineLeft;
+            Place(label.rectTransform, new Vector2(room ? -310 : -145, 0), new Vector2(room ? 310 : 188, 62));
+
+            var box = (RectTransform)row.transform.Find("SliderBox");
+            float width = room ? 600 : 274;
+            Place(box, new Vector2(room ? 168 : 102, 0), new Vector2(width, 62));
+            var slider = box.GetComponentInChildren<Slider>();
+            var sliderRect = (RectTransform)slider.transform;
+            sliderRect.sizeDelta = new Vector2(width - 62, sliderRect.sizeDelta.y);
+            slider.minValue = 0;
+            slider.maxValue = GameplayAudioPreferences.MaximumLevel;
+            slider.wholeNumbers = true;
+            slider.SetValueWithoutNotify(GameplayAudioPreferences.DefaultLevel);
+
+            var value = box.Find("SliderText").GetComponent<TMP_Text>();
+            value.GetComponent<ContentSizeFitter>().enabled = false;
+            value.rectTransform.sizeDelta = new Vector2(50, 0);
+            value.color = ink;
+            value.fontSize = room ? 30 : 24;
+            value.alignment = TextAlignmentOptions.MidlineRight;
+            value.raycastTarget = false;
+            value.text = GameplayAudioPreferences.DefaultLevel.ToString();
+            Undo.AddComponent<GameplayAudioHoverFeedback>(slider.gameObject).director = director;
+            view.rows[i] = new GameplayAudioSettingsView.Row { category = category, slider = slider, valueText = value };
+        }
+
+        EditorUtility.SetDirty(view);
+    }
+
+    private static void LayoutRoomSettings(Transform content, RectTransform audio)
+    {
+        float y = 0;
+        foreach (string field in new[] { "Tiebreaker", "PlayerAssistance", "Weather", "FixtureLighting",
+                     "BallColor", "HomeKit", "AwayKit", "HomeGKKit", "AwayGKKit" })
+        {
+            var row = (RectTransform)content.Find("Edit" + field + "DropdownRow");
+            MoveRow(row, y);
+            y -= 63;
+        }
+
+        Place(audio, new Vector2(0, y - 7), new Vector2(936, 188));
+        var background = audio.GetComponent<Image>();
         if (background != null)
         {
-            Undo.RecordObject(background, "Style audio group background");
-            background.enabled = !room;
+            Undo.RecordObject(background, "Hide Room audio group background");
+            background.enabled = false;
         }
-        Color ink = room ? new Color32(30, 69, 89, 255) : Color.white;
-        var title = Label("Title", panel, "AUDIO", Vector2.zero, new Vector2(panel.rect.width - 32, 34));
-        title.color = ink;
-        Place(title.rectTransform, new Vector2(0, room ? 0 : -12), new Vector2(panel.rect.width - 32, 34));
-        title.fontSize = room ? 30 : 23;
-        title.alignment = TextAlignmentOptions.MidlineLeft;
-        view.rows = new GameplayAudioSettingsView.Row[3];
-        string[] labels = { "Stadium sounds", "Game sounds", "Music" };
-        for (int i = 0; i < view.rows.Length; i++)
-        {
-            var row = (GameObject)PrefabUtility.InstantiatePrefab(prefab, panel);
-            Undo.RegisterCreatedObjectUndo(row, "Create deck-style audio checkbox");
-            PrefabUtility.UnpackPrefabInstance(row, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
-            row.name = ((GameplayAudioCategory)i) + "AudioRow";
-            Place((RectTransform)row.transform, new Vector2(0, -(room ? 44 : 61) - i * (room ? 58 : 76)),
-                new Vector2(panel.rect.width - 32, room ? 54 : 62));
-            row.GetComponent<UnityEngine.UI.HorizontalLayoutGroup>().enabled = false;
-            Undo.DestroyObjectImmediate(row.transform.Find("Toggle2").gameObject);
-            var toggle = row.transform.Find("Toggle1").GetComponent<UnityEngine.UI.Toggle>();
-            toggle.name = ((GameplayAudioCategory)i) + "Enabled";
-            toggle.GetComponent<UnityEngine.UI.HorizontalLayoutGroup>().enabled = false;
-            Undo.DestroyObjectImmediate(toggle.transform.Find("Label").gameObject);
-            float box = room ? 48 : 36;
-            var toggleRect = (RectTransform)toggle.transform;
-            toggleRect.anchorMin = toggleRect.anchorMax = toggleRect.pivot = new Vector2(1, 0.5f);
-            toggleRect.anchoredPosition = Vector2.zero;
-            toggleRect.sizeDelta = new Vector2(box, box);
-            var boxRect = (RectTransform)toggle.transform.Find("Background");
-            boxRect.anchorMin = Vector2.zero; boxRect.anchorMax = Vector2.one;
-            boxRect.offsetMin = boxRect.offsetMax = Vector2.zero;
-            var check = (RectTransform)boxRect.Find("Checkmark");
-            check.anchorMin = Vector2.zero; check.anchorMax = Vector2.one;
-            check.offsetMin = Vector2.one * 4; check.offsetMax = Vector2.one * -4;
-            var text = row.transform.Find("Label").GetComponent<TMP_Text>();
-            text.text = labels[i]; text.fontSize = room ? 30 : 24; text.color = ink;
-            text.alignment = TextAlignmentOptions.MidlineLeft;
-            text.raycastTarget = false;
-            text.rectTransform.anchorMin = Vector2.zero; text.rectTransform.anchorMax = Vector2.one;
-            text.rectTransform.offsetMin = Vector2.zero;
-            text.rectTransform.offsetMax = new Vector2(-box - 16, 0);
-            var hover = row.GetComponent<GameplayAudioHoverFeedback>() ?? Undo.AddComponent<GameplayAudioHoverFeedback>(toggle.gameObject);
-            hover.director = director;
-            toggle.SetIsOnWithoutNotify(GameplayAudioPreferences.Local.Enabled((GameplayAudioCategory)i));
-            view.rows[i] = new GameplayAudioSettingsView.Row { category = (GameplayAudioCategory)i, enabled = toggle };
-        }
-        if (room) LayoutRoomSingleRow(view, pause);
-        EditorUtility.SetDirty(view);
-        UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(panel);
+        MoveRow((RectTransform)content.Find("DisplaySettings"), y - 203);
     }
 
-    public static string ArrangeLoadedRoomInOneRow()
+    private static void MoveRow(RectTransform row, float y)
     {
-        if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Requires edit mode.");
-        var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
-        if (scene.path != "Assets/Scenes/Room.unity") throw new InvalidOperationException("Open Room first.");
-        var view = UnityEngine.Object.FindAnyObjectByType<GameplayAudioSettingsView>(FindObjectsInactive.Include);
-        var pause = UnityEngine.Object.FindAnyObjectByType<PauseMenuManager>(FindObjectsInactive.Include);
-        LayoutRoomSingleRow(view, pause);
-        EditorSceneManager.MarkSceneDirty(scene);
-        return "Room Audio / Stadium / Game / Music arranged in one row.";
-    }
-
-    private static void LayoutRoomSingleRow(GameplayAudioSettingsView view, PauseMenuManager pause)
-    {
-        var panel = (RectTransform)view.transform;
-        Transform content = pause.editSettingsPanel.transform.Find("MenuCard_PauseSettings/WhiteBkg/ButtonsPanel");
-        if (panel.parent != content) throw new InvalidOperationException("Audio must be under Game Settings first.");
-        Undo.RecordObject(panel, "Arrange audio in one row");
-        Place(panel, new Vector2(0, -684), new Vector2(936, 62));
-        var title = panel.Find("Title").GetComponent<TMP_Text>();
-        Undo.RecordObject(title, "Label audio row");
-        Undo.RecordObject(title.rectTransform, "Place audio heading");
-        title.text = "Audio";
-        Place(title.rectTransform, new Vector2(-388, 0), new Vector2(160, 62));
-        float columnWidth = (panel.rect.width - 160 - 3 * 24) / 3;
-        string[] labels = { "Stadium", "Game", "Music" };
-        for (int i = 0; i < view.rows.Length; i++)
-        {
-            var row = (RectTransform)view.rows[i].enabled.transform.parent;
-            Undo.RecordObject(row, "Place audio checkbox column");
-            float x = -panel.rect.width / 2 + 160 + 24 + columnWidth / 2 + i * (columnWidth + 24);
-            Place(row, new Vector2(x, 0), new Vector2(columnWidth, 62));
-            var label = row.Find("Label").GetComponent<TMP_Text>();
-            Undo.RecordObject(label, "Shorten audio category label");
-            label.text = labels[i];
-        }
-        // Reclaim the space used by the old vertical group; preserve other settings.
-        var capture = (RectTransform)pause.captureLogFileButton.transform;
-        float adjustment = capture.anchoredPosition.y + 776f;
-        if (Mathf.Abs(adjustment) > 0.01f)
-        {
-            var card = (RectTransform)content.parent.parent;
-            Undo.RecordObject(card, "Fit settings card to single audio row");
-            card.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, card.rect.height + adjustment);
-            Undo.RecordObject(content, "Fit settings content to single audio row");
-            ((RectTransform)content).SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, ((RectTransform)content).rect.height + adjustment);
-            foreach (RectTransform footer in new[] { capture, pause.logFileStatusText.rectTransform })
-            {
-                Undo.RecordObject(footer, "Place footer below audio row");
-                footer.anchoredPosition += Vector2.down * adjustment;
-            }
-        }
-        UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(panel);
+        Undo.RecordObject(row, "Tighten Match Settings spacing");
+        row.anchoredPosition = new Vector2(row.anchoredPosition.x, y);
+        PrefabUtility.RecordPrefabInstancePropertyModifications(row);
     }
 
     private static void Place(RectTransform rect, Vector2 position, Vector2 size)

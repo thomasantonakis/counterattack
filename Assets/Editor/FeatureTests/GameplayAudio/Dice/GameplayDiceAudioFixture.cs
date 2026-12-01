@@ -62,8 +62,7 @@ public sealed partial class GoalkeeperBoxEntryFixture
     public IEnumerator RunDiceAudio(bool rigged, string boundary)
     {
         Board(1);
-        bool had = PlayerPrefs.HasKey("CounterAttack.Audio.Game.Enabled");
-        bool previous = GameplayAudioPreferences.Local.Enabled(GameplayAudioCategory.Game);
+        using var gameLevel = new LocalAudioLevelScope(GameplayAudioCategory.Game);
         var rng = UnityEngine.Random.state;
         var library = ScriptableObject.CreateInstance<GameplayAudioLibrary>();
         try
@@ -121,8 +120,6 @@ public sealed partial class GoalkeeperBoxEntryFixture
         finally
         {
             UnityEngine.Object.DestroyImmediate(library); UnityEngine.Random.state = rng;
-            GameplayAudioPreferences.Local.SetEnabled(GameplayAudioCategory.Game, previous);
-            if (!had) PlayerPrefs.DeleteKey("CounterAttack.Audio.Game.Enabled"); PlayerPrefs.Save();
         }
     }
 }

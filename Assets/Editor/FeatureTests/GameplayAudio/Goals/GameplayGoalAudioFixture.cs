@@ -159,14 +159,10 @@ public sealed partial class GoalkeeperBoxEntryFixture
         private readonly GameplayAudioLibrary library;
         private readonly GameObject audioRoot;
         private readonly System.Collections.Generic.List<AudioClip> incidentClips = new System.Collections.Generic.List<AudioClip>();
-        private readonly bool hadEnabled;
-        private readonly bool originalEnabled;
-        private const string Key = "CounterAttack.Audio.Stadium.Enabled";
+        private readonly LocalAudioLevelScope stadiumLevel = new(GameplayAudioCategory.Stadium);
 
         public GoalAudioRig(Transform parent)
         {
-            hadEnabled = PlayerPrefs.HasKey(Key);
-            originalEnabled = GameplayAudioPreferences.Local.Enabled(GameplayAudioCategory.Stadium);
             GameplayAudioPreferences.Local.SetEnabled(GameplayAudioCategory.Stadium, true);
             audioRoot = new GameObject("Owned silent goal audio");
             audioRoot.SetActive(false);
@@ -228,9 +224,7 @@ public sealed partial class GoalkeeperBoxEntryFixture
             UnityEngine.Object.DestroyImmediate(Cheer);
             UnityEngine.Object.DestroyImmediate(Groan);
             foreach (var clip in incidentClips) UnityEngine.Object.DestroyImmediate(clip);
-            GameplayAudioPreferences.Local.SetEnabled(GameplayAudioCategory.Stadium, originalEnabled);
-            if (!hadEnabled) PlayerPrefs.DeleteKey(Key);
-            PlayerPrefs.Save();
+            stadiumLevel.Dispose();
         }
     }
 }

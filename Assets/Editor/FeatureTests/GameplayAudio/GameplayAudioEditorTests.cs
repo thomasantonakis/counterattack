@@ -28,6 +28,7 @@ public sealed class GameplayAudioEditorTests
         {
             PlayerPrefs.DeleteKey(prefix + category + ".Volume");
             PlayerPrefs.DeleteKey(prefix + category + ".Enabled");
+            PlayerPrefs.DeleteKey(prefix + category + ".Level");
         }
         PlayerPrefs.Save();
         UnityEngine.Random.state = randomState;
@@ -56,13 +57,13 @@ public sealed class GameplayAudioEditorTests
     [TestCase(GameplayAudioCategory.Music)]
     public void MutingPersistsWithoutAffectingOtherCategoriesOrCodeVolume(GameplayAudioCategory category)
     {
-        // Old slider values must not silently mute a checkbox-only interface.
+        // Ignore obsolete float preferences from the retired sliders.
         PlayerPrefs.SetFloat(prefix + category + ".Volume", 0f);
         preferences.SetEnabled(category, false);
         var reloaded = new GameplayAudioPreferences(prefix);
         Assert.That(reloaded.Gain(category), Is.Zero);
         foreach (GameplayAudioCategory other in Enum.GetValues(typeof(GameplayAudioCategory)))
-            if (other != category) Assert.That(reloaded.Gain(other), Is.EqualTo(GameplayAudioConfig.CategoryVolume(other)));
+            if (other != category) Assert.That(reloaded.Gain(other), Is.EqualTo(GameplayAudioConfig.CategoryVolume(other) * 0.8f));
         reloaded.SetEnabled(category, true);
         Assert.That(reloaded.Gain(category), Is.EqualTo(GameplayAudioConfig.CategoryVolume(category)));
     }
@@ -72,49 +73,6 @@ public sealed class GameplayAudioEditorTests
     public void StandIntensityIsClamped(float supplied, float expected)
     {
         Assert.That(GameplayAudioConfig.StandGain(true, supplied, 1f), Is.EqualTo(0.7f * expected).Within(0.0001f));
-    }
-
-    [TestCase(GameplayAudioCategory.Stadium)]
-    [TestCase(GameplayAudioCategory.Game)]
-    [TestCase(GameplayAudioCategory.Music)]
-    public void CheckboxBindingPersistsAndRefreshDoesNotEmitChanges(GameplayAudioCategory category)
-    {
-        var root = new GameObject("Isolated audio checkbox", typeof(RectTransform));
-        root.SetActive(false);
-        var toggle = root.AddComponent<UnityEngine.UI.Toggle>();
-        var view = root.AddComponent<GameplayAudioSettingsView>();
-        view.rows = new[] { new GameplayAudioSettingsView.Row { category = category, enabled = toggle } };
-        string key = "CounterAttack.Audio." + category + ".Enabled";
-        bool hadKey = PlayerPrefs.HasKey(key);
-        bool original = GameplayAudioPreferences.Local.Enabled(category);
-        int changeCount = 0;
-        Action changed = () => changeCount++;
-        var enable = typeof(GameplayAudioSettingsView).GetMethod("OnEnable", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-        var disable = typeof(GameplayAudioSettingsView).GetMethod("OnDisable", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-        GameplayAudioPreferences.Local.Changed += changed;
-        try
-        {
-            enable.Invoke(view, null);
-            Assert.That(toggle.isOn, Is.EqualTo(original));
-            Assert.That(changeCount, Is.Zero);
-            toggle.isOn = !original;
-            Assert.That(new GameplayAudioPreferences().Enabled(category), Is.EqualTo(!original));
-            Assert.That(changeCount, Is.EqualTo(1));
-            view.Refresh();
-            Assert.That(changeCount, Is.EqualTo(1));
-            disable.Invoke(view, null);
-            toggle.isOn = original;
-            Assert.That(changeCount, Is.EqualTo(1), "Disabled views must unsubscribe.");
-        }
-        finally
-        {
-            disable.Invoke(view, null);
-            GameplayAudioPreferences.Local.Changed -= changed;
-            GameplayAudioPreferences.Local.SetEnabled(category, original);
-            if (!hadKey) PlayerPrefs.DeleteKey(key);
-            PlayerPrefs.Save();
-            UnityEngine.Object.DestroyImmediate(root);
-        }
     }
 
     [Test]
