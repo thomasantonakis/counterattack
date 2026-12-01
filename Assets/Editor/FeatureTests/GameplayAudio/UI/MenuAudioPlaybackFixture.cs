@@ -15,8 +15,7 @@ public sealed class MenuAudioPlaybackFixture
     private readonly List<GameObject> objects = new List<GameObject>();
     private readonly MenuAudioPlayer previous = MenuAudioPlayer.Instance;
     private readonly bool previousActive;
-    private readonly bool hadPreference = PlayerPrefs.HasKey("CounterAttack.Audio.Game.Enabled");
-    private readonly bool previousPreference = GameplayAudioPreferences.Local.Enabled(GameplayAudioCategory.Game);
+    private readonly LocalAudioLevelScope gameLevel = new(GameplayAudioCategory.Game);
     private readonly float previousScale = Time.timeScale;
     private readonly bool previousListenerPause = AudioListener.pause;
     private readonly Scene previousScene = SceneManager.GetActiveScene();
@@ -277,8 +276,7 @@ public sealed class MenuAudioPlaybackFixture
         if (ownedLibrary != null) UnityEngine.Object.DestroyImmediate(ownedLibrary);
         if (ownedClip != null) UnityEngine.Object.DestroyImmediate(ownedClip);
         Time.timeScale = previousScale; AudioListener.pause = previousListenerPause;
-        GameplayAudioPreferences.Local.SetEnabled(GameplayAudioCategory.Game, previousPreference);
-        if (!hadPreference) PlayerPrefs.DeleteKey("CounterAttack.Audio.Game.Enabled"); PlayerPrefs.Save();
+        gameLevel.Dispose();
         Singleton.SetValue(null, previous);
         if (previous != null) previous.gameObject.SetActive(previousActive);
         if (previousScene.IsValid() && previousScene.isLoaded) SceneManager.SetActiveScene(previousScene);

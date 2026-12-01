@@ -41,12 +41,21 @@ namespace CounterAttack.Online
         {
             var session = OnlineFrontendSession.Current;
             foreach (var button in menu.pausePanel.GetComponentsInChildren<Button>(true))
-                if (button != menu.resumeButton && button != menu.backToMainMenuButton
+                if (button != menu.resumeButton && button != menu.backToMainMenuButton && button != menu.editSettings
                     && button.GetComponent<RulesViewerOpener>() == null)
                     button.gameObject.SetActive(false);
             menu.backToMainMenuButton.onClick.AddListener(session.LeaveSpectating);
             menu.backToMainMenuButton.GetComponentInChildren<TMP_Text>(true).text = "Leave";
             bool localMenu = false;
+            bool settingsOpen = false;
+            menu.editSettings.onClick.AddListener(() =>
+            {
+                localMenu = true;
+                settingsOpen = true;
+                menu.RefreshSpectatorSettings();
+                menu.editSettingsPanel.transform.SetAsLastSibling();
+            });
+            menu.editSettingsBackButton.onClick.AddListener(() => settingsOpen = false);
             menu.resumeButton.onClick.AddListener(() => localMenu = false);
             menu.resumeButton.GetComponentInChildren<TMP_Text>(true).text = "Back to match";
             OnlineGroundPassState state = null;
@@ -63,17 +72,20 @@ namespace CounterAttack.Online
                 if (Input.GetKeyUp(KeyCode.Escape) && !RoomInputOwnership.ReservePauseEscape)
                 {
                     if (RoomInputOwnership.CardOpen) RoomInspectionCard.Instance.Close();
+                    else if (settingsOpen) settingsOpen = false;
                     else localMenu = !localMenu;
                 }
                 bool paused = state?.isSharedPaused == true;
                 bool held = state?.connectionHeld == true;
                 bool shared = paused || held;
                 bool show = !EndGamePanelManager.IsVisible && (shared || localMenu || session.Error != null);
-                if (show && !menu.pausePanel.activeSelf)
+                bool showPause = show && !settingsOpen;
+                if (showPause && !menu.pausePanel.activeSelf)
                     menu.pausePanel.transform.SetAsLastSibling();
-                menu.pausePanel.SetActive(show);
+                menu.pausePanel.SetActive(showPause);
+                menu.editSettingsPanel.SetActive(show && settingsOpen);
                 menu.resumeButton.interactable = !shared && session.Error == null;
-                menu.pauseSaveStatusText.gameObject.SetActive(show);
+                menu.pauseSaveStatusText.gameObject.SetActive(showPause);
                 menu.pauseSaveStatusText.text = session.Error ?? (held ? "Waiting for the managers to reconnect"
                     : paused ? "The managers paused the match" : "Spectating the match");
                 yield return null;

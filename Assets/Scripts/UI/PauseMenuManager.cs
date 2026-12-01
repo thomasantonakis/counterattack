@@ -1010,7 +1010,22 @@ public class PauseMenuManager : MonoBehaviour
         return ready;
     }
 
-    private void RefreshEditSettingsControls()
+    internal void RefreshSpectatorSettings()
+    {
+        BindEditSettingsUiReferences();
+        ClearLogFileStatus();
+        RefreshEditSettingsControls(readOnly: true);
+        foreach (var dropdown in new[] { editTiebreakerDropdown, editPlayerAssistanceDropdown,
+                     editWeatherDropdown, editFixtureLightingDropdown, editBallColorDropdown,
+                     editHomeKitDropdown, editAwayKitDropdown, editHomeGKKitDropdown, editAwayGKKitDropdown })
+        {
+            if (dropdown != null) dropdown.interactable = false;
+        }
+
+        if (captureLogFileButton != null) captureLogFileButton.interactable = false;
+    }
+
+    private void RefreshEditSettingsControls(bool readOnly = false)
     {
         MatchManager matchManager = MatchManager.Instance;
         MatchManager.GameSettings settings = matchManager?.gameData?.gameSettings;
@@ -1034,6 +1049,8 @@ public class PauseMenuManager : MonoBehaviour
             PopulateEditKitDropdown(editAwayKitDropdown, editAwayKitPresets, settings.awayKit);
             PopulateEditKitDropdown(editHomeGKKitDropdown, editGkKitPresets, settings.homeGKKit);
             PopulateEditKitDropdown(editAwayGKKitDropdown, editGkKitPresets, settings.awayGKKit);
+
+            if (readOnly) return;
 
             if (!string.Equals(settings.ballColor, normalizedBallColor, StringComparison.OrdinalIgnoreCase))
             {

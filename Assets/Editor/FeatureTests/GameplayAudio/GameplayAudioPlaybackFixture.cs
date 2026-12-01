@@ -14,9 +14,7 @@ public static class GameplayAudioPlaybackFixture
         var library = ScriptableObject.CreateInstance<GameplayAudioLibrary>();
         var clip = AudioClip.Create("Silent audio test", 48000 * 5, 1, 48000, false);
         var preferences = GameplayAudioPreferences.Local;
-        const string stadiumEnabledKey = "CounterAttack.Audio.Stadium.Enabled";
-        bool hadEnabled = PlayerPrefs.HasKey(stadiumEnabledKey);
-        bool previousEnabled = preferences.Enabled(GameplayAudioCategory.Stadium);
+        using var stadiumLevel = new LocalAudioLevelScope(GameplayAudioCategory.Stadium);
         try
         {
             MatchManager.Instance = null;
@@ -105,9 +103,6 @@ public static class GameplayAudioPlaybackFixture
             UnityEngine.Object.DestroyImmediate(clip);
             UnityEngine.Object.DestroyImmediate(library);
             MatchManager.Instance = previousMatch;
-            preferences.SetEnabled(GameplayAudioCategory.Stadium, previousEnabled);
-            if (!hadEnabled) PlayerPrefs.DeleteKey(stadiumEnabledKey);
-            PlayerPrefs.Save();
         }
     }
 
@@ -115,9 +110,7 @@ public static class GameplayAudioPlaybackFixture
     {
         var previousMatch = MatchManager.Instance;
         var preferences = GameplayAudioPreferences.Local;
-        const string stadiumEnabledKey = "CounterAttack.Audio.Stadium.Enabled";
-        bool hadEnabled = PlayerPrefs.HasKey(stadiumEnabledKey);
-        bool previousEnabled = preferences.Enabled(GameplayAudioCategory.Stadium);
+        using var stadiumLevel = new LocalAudioLevelScope(GameplayAudioCategory.Stadium);
         var root = new GameObject("Isolated silent chant retry"); root.SetActive(false);
         var clip = AudioClip.Create("Silent chant retry", 48000 * 8, 1, 48000, false);
         var library = ScriptableObject.CreateInstance<GameplayAudioLibrary>();
@@ -163,9 +156,6 @@ public static class GameplayAudioPlaybackFixture
             UnityEngine.Object.DestroyImmediate(clip);
             UnityEngine.Object.DestroyImmediate(library);
             MatchManager.Instance = previousMatch;
-            preferences.SetEnabled(GameplayAudioCategory.Stadium, previousEnabled);
-            if (!hadEnabled) PlayerPrefs.DeleteKey(stadiumEnabledKey);
-            PlayerPrefs.Save();
         }
     }
 
