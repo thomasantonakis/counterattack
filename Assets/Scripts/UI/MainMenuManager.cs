@@ -39,7 +39,7 @@ public class MainMenuManager : MonoBehaviour
 
     public void OpenCredits()
     {
-        Debug.Log("Credits Opened!");
+        SceneManager.LoadScene(CreditsScreen.SceneName);
     }
 
     public void ExitGameFromMainMenu()

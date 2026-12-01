@@ -55,7 +55,7 @@ public sealed class MenuConfirmation : MonoBehaviour
         {
             Close();
             beforeQuit?.Invoke();
-            Application.Quit();
+            CreditsScreen.Quit();
         });
     }
 
