@@ -32,8 +32,20 @@ namespace CounterAttack.Online
                 poolHeaders[column].onClick.AddListener(() =>
                 {
                     if (!CanBrowsePool()) return;
-                    ascending = sortColumn != column ? IsTextColumn(column) : !ascending;
-                    sortColumn = column;
+                    if (sortColumn != column)
+                    {
+                        sortColumn = column;
+                        ascending = false;
+                    }
+                    else if (!ascending)
+                    {
+                        ascending = true;
+                    }
+                    else
+                    {
+                        sortColumn = -1;
+                        ascending = false;
+                    }
                     ResetPoolPage();
                     RefreshPoolPage();
                 });
@@ -104,6 +116,7 @@ namespace CounterAttack.Online
         {
             ResetPoolPage();
             sortColumn = -1;
+            ascending = false;
             Array.Clear(filters, 0, filters.Length);
             if (poolFilters != null)
                 foreach (var input in poolFilters) input.SetTextWithoutNotify(string.Empty);

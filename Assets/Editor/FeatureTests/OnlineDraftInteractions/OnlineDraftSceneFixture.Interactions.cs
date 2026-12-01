@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using CounterAttack.Online;
@@ -243,6 +244,7 @@ public sealed partial class OnlineDraftSceneFixture
         Assert.That(view.poolTable.activeInHierarchy && replica.poolTable.activeInHierarchy, Is.True);
         Assert.That(view.cards.All(c => !c.gameObject.activeInHierarchy), Is.True);
         bool keeper = client.Capture().selection == "goalkeepers";
+        if (!arcade) VerifyPoolSortCycle(view, replica);
         if (!arcade)
         {
             int first = keeper ? 12 : 18;
@@ -306,6 +308,7 @@ public sealed partial class OnlineDraftSceneFixture
         {
             Assert.That(client.Capture().selection, Is.EqualTo(keepers ? "goalkeepers" : "outfielders"));
             Assert.That(view.poolFilters[0].interactable && replica.poolFilters[0].interactable, Is.True);
+            VerifyPoolSortCycle(view, replica);
             var candidates = RowIds(replica);
             view.poolHeaders[0].onClick.Invoke();
             Assert.That(RowIds(replica), Is.EqualTo(candidates));
@@ -316,7 +319,7 @@ public sealed partial class OnlineDraftSceneFixture
             Assert.That(RowIds(replica), Does.Not.Contain(shared.id));
             Assert.That(view.poolFilters[0].text, Is.EqualTo(shared.name));
             Assert.That(replica.poolFilters[0].text, Is.EqualTo(other));
-            Assert.That(view.poolHeaders[0].GetComponentInChildren<TMP_Text>().text, Does.EndWith("^"));
+            Assert.That(view.poolHeaders[0].GetComponentInChildren<TMP_Text>().text, Does.EndWith("v"));
             Assert.That(replica.poolHeaders[0].GetComponentInChildren<TMP_Text>().text, Is.EqualTo("Name"));
 
             var left = view.poolRows.First(row => row.PoolCard?.id == shared.id);
@@ -396,6 +399,44 @@ public sealed partial class OnlineDraftSceneFixture
                 Assert.That(Roster(client)[first - 1].id, Is.EqualTo(shared.id));
             }
         }
+    }
+
+    private static void VerifyPoolSortCycle(OnlineDraftView view, OnlineDraftView replica)
+    {
+        const int pace = 2;
+        const int shootingOrSaving = 7;
+        var state = view.Client.Capture();
+        var catalog = OnlineDraftCatalog.Load().ToDictionary(card => card.id);
+        var candidates = state.available.Select(id => catalog[id]).ToArray();
+        var defaultRows = RowIds(view);
+        var replicaRows = RowIds(replica);
+
+        void ClickAndCheck(int column, string suffix, IEnumerable<OnlineDraftCard> expected)
+        {
+            view.poolHeaders[column].onClick.Invoke();
+            Assert.That(view.poolHeaders[column].GetComponentInChildren<TMP_Text>().text.Split(' ').Last(),
+                Is.EqualTo(suffix));
+            Assert.That(RowIds(view).Where(id => id != null),
+                Is.EqualTo(expected.Take(view.poolRows.Length).Select(card => card.id)));
+            Assert.That(RowIds(replica), Is.EqualTo(replicaRows));
+        }
+
+        string scoringLabel = state.selection == "goalkeepers" ? "Sv" : "Sh";
+        var paceDescending = candidates.OrderByDescending(card => card.pace);
+        var paceAscending = candidates.OrderBy(card => card.pace);
+        Func<OnlineDraftCard, int> scoring = card => card.goalkeeper ? card.saving : card.shooting;
+        ClickAndCheck(pace, "v", paceDescending);
+        ClickAndCheck(pace, "^", paceAscending);
+        ClickAndCheck(pace, "Pace", candidates);
+        ClickAndCheck(pace, "v", paceDescending);
+        ClickAndCheck(shootingOrSaving, "v", candidates.OrderByDescending(scoring));
+        ClickAndCheck(shootingOrSaving, "^", candidates.OrderBy(scoring));
+        ClickAndCheck(pace, "v", paceDescending);
+        ClickAndCheck(shootingOrSaving, "v", candidates.OrderByDescending(scoring));
+        ClickAndCheck(shootingOrSaving, "^", candidates.OrderBy(scoring));
+        ClickAndCheck(shootingOrSaving, scoringLabel, candidates);
+        Assert.That(RowIds(view), Is.EqualTo(defaultRows));
+        Assert.That(view.Client.Capture().revision, Is.EqualTo(state.revision));
     }
 
     private static string[] RowIds(OnlineDraftView view) => view.poolRows.Select(row => row.PoolCard?.id).ToArray();
