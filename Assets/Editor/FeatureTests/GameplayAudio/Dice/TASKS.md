@@ -49,3 +49,11 @@ scene-authored `GameplayAudio/DiceWiggleAudio` source. Draft coin flips use the
 dedicated `MenuAudioPlayer.wiggleVoice` on `MenuAudio.prefab`. Roll sources keep
 playing while a wiggle starts/stops. Focused PlayMode tests passed 1/1 for the
 duel source separation and 1/1 for the Draft source separation on 2026-11-12.
+
+High Pass distance follow-up: the roll stops the current wiggle immediately.
+The wait source only plays for a pending, ready roll, so the distance result
+cannot restart it while the High Pass retains its phase. Manual Hotseat R and
+the automatic timer are exercised through the authored result panel.
+Compilation was clean. The focused PlayMode fixture passed 12, failed 0,
+skipped 0 in `TestResults/GameplayRegression/Runs/20261201T150032019Z/results.xml`.
+The original automatic-distance restart reproduced in `20261201T145854097Z`.

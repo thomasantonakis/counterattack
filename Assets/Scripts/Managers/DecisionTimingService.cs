@@ -52,6 +52,7 @@ public sealed class DecisionTimingService
     public DecisionTimingState ExpiredDecision => decisions.Values.FirstOrDefault(d => d.expired);
     public bool HasRollWait => rollKey != null;
     public bool HasPendingRoll => rollKey != null && !rollSubmitted;
+    internal bool IsRollReady => HasPendingRoll && !Paused && !BlockingResult && rollReady?.Invoke() == true;
     public bool HoldsMatchClock => BlockingResult || (!HasPendingRoll && !AutomaticResult
         && !ContinuationInProgress && decisions.Values.Any(d => d.expired));
     public event Action<string, string, string> Recorded;
