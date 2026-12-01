@@ -40,8 +40,11 @@ namespace CounterAttack.Online
         private IEnumerator WatchRoom(OnlineGroundPassBoard board, PauseMenuManager menu)
         {
             var session = OnlineFrontendSession.Current;
+            var rosters = GetComponentInRoom<SubstitutionMenuView>();
+            bool rostersOpen = false;
             foreach (var button in menu.pausePanel.GetComponentsInChildren<Button>(true))
                 if (button != menu.resumeButton && button != menu.backToMainMenuButton && button != menu.editSettings
+                    && (rosters == null || button != menu.substitutionsButton)
                     && button.GetComponent<RulesViewerOpener>() == null)
                     button.gameObject.SetActive(false);
             menu.backToMainMenuButton.onClick.AddListener(session.LeaveSpectating);
@@ -58,8 +61,23 @@ namespace CounterAttack.Online
             menu.editSettingsBackButton.onClick.AddListener(() => settingsOpen = false);
             menu.resumeButton.onClick.AddListener(() => localMenu = false);
             menu.resumeButton.GetComponentInChildren<TMP_Text>(true).text = "Back to match";
+            if (rosters != null)
+            {
+                menu.substitutionsButton.GetComponentInChildren<TMP_Text>(true).text = "Squads";
+                menu.substitutionsButton.onClick.AddListener(() =>
+                {
+                    rostersOpen = true;
+                    rosters.transform.SetAsLastSibling();
+                });
+                rosters.backButton.onClick.AddListener(() => rostersOpen = false);
+                rosters.confirmButton.gameObject.SetActive(false);
+                rosters.homeSubstitutionRowsContainer.gameObject.SetActive(false);
+                rosters.awaySubstitutionRowsContainer.gameObject.SetActive(false);
+                rosters.titleText.text = "Squads";
+            }
             OnlineGroundPassState state = null;
             JObject displayed = null;
+            JObject displayedRosters = null;
             while (session != null)
             {
                 var publication = session.SpectatorPublication;
@@ -72,6 +90,7 @@ namespace CounterAttack.Online
                 if (Input.GetKeyUp(KeyCode.Escape) && !RoomInputOwnership.ReservePauseEscape)
                 {
                     if (RoomInputOwnership.CardOpen) RoomInspectionCard.Instance.Close();
+                    else if (rostersOpen) rostersOpen = false;
                     else if (settingsOpen) settingsOpen = false;
                     else localMenu = !localMenu;
                 }
@@ -79,7 +98,18 @@ namespace CounterAttack.Online
                 bool held = state?.connectionHeld == true;
                 bool shared = paused || held;
                 bool show = !EndGamePanelManager.IsVisible && (shared || localMenu || session.Error != null);
-                bool showPause = show && !settingsOpen;
+                bool showPause = show && !settingsOpen && !rostersOpen;
+                if (rosters != null)
+                {
+                    menu.substitutionsButton.interactable = state != null;
+                    bool showRosters = show && rostersOpen;
+                    if (showRosters && displayed != displayedRosters)
+                    {
+                        RefreshSpectatorRosters(board, rosters);
+                        displayedRosters = displayed;
+                    }
+                    rosters.gameObject.SetActive(showRosters);
+                }
                 if (showPause && !menu.pausePanel.activeSelf)
                     menu.pausePanel.transform.SetAsLastSibling();
                 menu.pausePanel.SetActive(showPause);
@@ -89,6 +119,21 @@ namespace CounterAttack.Online
                 menu.pauseSaveStatusText.text = session.Error ?? (held ? "Waiting for the managers to reconnect"
                     : paused ? "The managers paused the match" : "Spectating the match");
                 yield return null;
+            }
+        }
+
+        private static void RefreshSpectatorRosters(OnlineGroundPassBoard board, SubstitutionMenuView view)
+        {
+            var settings = board.match.gameData.gameSettings;
+            view.homeTeamTitleText.text = settings.homeTeamName;
+            view.awayTeamTitleText.text = settings.awayTeamName;
+            view.homeSubsRemainingText.text = $"{board.match.GetSubstitutionsRemaining(true)} substitutions left";
+            view.awaySubsRemainingText.text = $"{board.match.GetSubstitutionsRemaining(false)} substitutions left";
+            foreach (bool home in new[] { true, false })
+            {
+                var squad = board.tokens.Where(token => token.isHomeTeam == home).OrderBy(token => token.jerseyNumber).ToArray();
+                view.PopulatePlayingTokenRoster(home, squad.Where(token => token.isPlaying || token.isSentOff));
+                view.PopulateTokenRoster(view.GetBenchRows(home), squad.Where(token => !token.isPlaying && !token.isSentOff).ToArray());
             }
         }
 

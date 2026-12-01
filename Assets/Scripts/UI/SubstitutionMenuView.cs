@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -37,6 +39,9 @@ public class SubstitutionMenuView : MonoBehaviour
     }
 
     public RosterRowBackground[] rosterRowBackgrounds;
+    [SerializeField] private Sprite yellowCard;
+    [SerializeField] private Sprite redCard;
+    public const string DisciplineCardName = "DisciplineCard";
 
     public void SetRosterStatus(TextMeshProUGUI label, Color color)
     {
@@ -44,9 +49,89 @@ public class SubstitutionMenuView : MonoBehaviour
         foreach (var row in rosterRowBackgrounds)
             if (row.label == label && row.background != null)
             {
-                row.background.color = color;
+                if (row.background.TryGetComponent<Outline>(out _))
+                    row.background.gameObject.SetActive(label.gameObject.activeSelf);
+                else
+                    row.background.color = color;
                 return;
             }
+    }
+
+    public void SetRosterPlayer(TextMeshProUGUI label, string displayName, PlayerToken token)
+    {
+        label.text = displayName;
+        if (token != null)
+        {
+            string markers = MatchStatsUI.LineupMarkerText(token.wasSubbedOn, token.wasSubbedOff,
+                token.isInjured || token.requiresSubstitution);
+            if (markers.Length > 0) label.text = displayName + " " + markers;
+        }
+
+        if (label.transform.Find(DisciplineCardName)?.GetComponent<Image>() is { } icon)
+        {
+            icon.sprite = token == null ? null : token.isSentOff ? redCard : token.isBooked ? yellowCard : null;
+            icon.enabled = icon.sprite != null;
+        }
+        SetRosterStatus(label, SubstitutionMenuManager.RosterStatusColor(token));
+    }
+
+    public const string AttributeLabelName = "SubstitutionAttributeStrip";
+    public const int AttributeCount = 7;
+
+    public void SetRosterAttributes(TextMeshProUGUI label, PlayerToken token,
+        MatchManager.RosterPlayer rosterPlayer = null, bool goalkeeper = false)
+    {
+        Transform attributes = label.transform.Find(AttributeLabelName);
+        if (attributes == null) return;
+
+        attributes.gameObject.SetActive(token != null || rosterPlayer != null);
+        if (token != null)
+        {
+            bool keeper = token.IsGoalKeeper;
+            SetRatings(attributes, token.pace, token.dribbling, keeper ? token.aerial : token.heading,
+                token.highPass, token.resilience, keeper ? token.saving : token.shooting,
+                keeper ? token.handling : token.tackling);
+        }
+        else if (rosterPlayer != null)
+        {
+            SetRatings(attributes, rosterPlayer.pace, rosterPlayer.dribbling,
+                goalkeeper ? rosterPlayer.aerial : rosterPlayer.heading, rosterPlayer.highPass,
+                rosterPlayer.resilience, goalkeeper ? rosterPlayer.saving : rosterPlayer.shooting,
+                goalkeeper ? rosterPlayer.handling : rosterPlayer.tackling);
+        }
+    }
+
+    private static void SetRatings(Transform attributes, params int[] values)
+    {
+        for (int i = 0; i < values.Length; i++)
+        {
+            int value = values[i];
+            Transform badge = attributes.GetChild(i);
+            badge.GetComponentInChildren<TextMeshProUGUI>(true).text = value.ToString();
+            badge.GetComponent<Image>().color = value >= 5 ? new Color32(26, 180, 167, 255)
+                : value >= 3 ? new Color32(247, 144, 87, 255) : new Color32(225, 98, 85, 255);
+        }
+    }
+
+    public void PopulatePlayingTokenRoster(bool home, IEnumerable<PlayerToken> roster)
+    {
+        PopulateTokenRoster(GetPlayingRows(home), roster
+            .OrderByDescending(token => token.isPlaying && token.IsGoalKeeper).ToArray());
+    }
+
+    public void PopulateTokenRoster(TextMeshProUGUI[] rows, PlayerToken[] roster)
+    {
+        for (int i = 0; i < rows.Length; i++)
+        {
+            var label = rows[i];
+            if (label == null) continue;
+            var token = i < roster.Length ? roster[i] : null;
+            label.gameObject.SetActive(token != null);
+            SetRosterAttributes(label, token);
+            string displayName = token == null ? string.Empty
+                : $"{token.jerseyNumber}. {token.playerName}" + (token.IsGoalKeeper ? " (GK)" : "");
+            SetRosterPlayer(label, displayName, token);
+        }
     }
 
     public SubstitutionDropdownRowView[] GetRows(bool isHomeTeam)

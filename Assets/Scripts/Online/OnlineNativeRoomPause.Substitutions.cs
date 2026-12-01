@@ -27,7 +27,6 @@ namespace CounterAttack.Online
                 {
                     var row = new ReviewRow { home = home, index = i, view = rows[i] };
                     reviewRows.Add(row);
-                    if (home != IsHome) continue;
                     row.view.outgoingDropdown.onValueChanged.AddListener(index => ChangeReviewOrder(row, index, true));
                     row.view.incomingDropdown.onValueChanged.AddListener(index => ChangeReviewOrder(row, index, false));
                 }
@@ -37,7 +36,7 @@ namespace CounterAttack.Online
         private void ChangeReviewOrder(ReviewRow row, int index, bool outgoing)
         {
             var review = state?.substitutionReview;
-            if (review == null || !board.controls.CanEditSubstitutionReview) return;
+            if (review == null || row.home != IsHome || !board.controls.CanEditSubstitutionReview) return;
             var current = review.Orders(row.home)[row.index];
             var options = outgoing ? row.outgoing : row.incoming;
             if (index < 0 || index >= options.Length) return;
@@ -59,8 +58,9 @@ namespace CounterAttack.Online
                     .OrderBy(token => token.jerseyNumber).ToArray();
                 var playing = roster.Where(token => token.isPlaying && token.currentHex != null && !token.isSentOff).ToArray();
                 var bench = roster.Where(token => !token.isPlaying && !token.wasSubbedOff && !token.isSentOff).ToArray();
-                DisplayRoster(substitutions.GetPlayingRows(home), playing.Concat(roster.Where(token => token.isSentOff)).ToArray());
-                DisplayRoster(substitutions.GetBenchRows(home), bench);
+                substitutions.PopulatePlayingTokenRoster(home, playing.Concat(roster.Where(token => token.isSentOff)));
+                substitutions.PopulateTokenRoster(substitutions.GetBenchRows(home),
+                    roster.Where(token => !token.isPlaying && !token.isSentOff).ToArray());
                 var orders = review.Orders(home);
                 int remaining = board.match.GetSubstitutionsRemaining(home);
                 var summary = home ? substitutions.homeSubsRemainingText : substitutions.awaySubsRemainingText;

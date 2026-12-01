@@ -53,7 +53,7 @@ namespace CounterAttack.Online
                 foreach (bool home in new[] { true, false })
                 {
                     var tokens = board.tokens.Where(token => token.isHomeTeam == home).OrderBy(token => token.jerseyNumber);
-                    PopulateRoomRoster(roomSubstitutions.GetPlayingRows(home), tokens.Where(token => token.isPlaying).ToArray());
+                    PopulateRoomRoster(roomSubstitutions.GetPlayingRows(home), tokens.Where(token => token.isPlaying).OrderByDescending(token => token.IsGoalKeeper).ToArray());
                     PopulateRoomRoster(roomSubstitutions.GetBenchRows(home), tokens.Where(token => !token.isPlaying).ToArray());
                 }
             }
