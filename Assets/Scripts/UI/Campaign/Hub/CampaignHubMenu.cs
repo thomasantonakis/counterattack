@@ -32,8 +32,11 @@ public sealed class CampaignHubMenu : MonoBehaviour
     [SerializeField] private TMP_Text menuStatus;
     [SerializeField] private CampaignStatsTable statsTable;
     [SerializeField] private Button saveCampaign;
+    [SerializeField] private Button nextMatchDay;
+    [SerializeField] private TMP_Text matchDayStatus;
 
     private CampaignHubData data;
+    private CampaignMatchDayProgress progress;
     private CampaignSave save;
     private Guid slot;
     private Page page;
@@ -52,12 +55,15 @@ public sealed class CampaignHubMenu : MonoBehaviour
         {
             foreach (var button in menuButtons) button.interactable = false;
             saveCampaign.interactable = false;
+            nextMatchDay.interactable = false;
             menuStatus.text = "Load or create a campaign first.";
             return;
         }
 
         (slot, save) = current.Value;
         data = new CampaignHubData(save);
+        var random = new System.Random();
+        progress = new CampaignMatchDayProgress(save, random.Next);
         title.text = $"{CampaignSetupRules.FormatName(save.Setup.Format)} Menu";
         campaignName.text = save.Setup.TeamName;
         statsTable.Initialize(data);
@@ -72,6 +78,66 @@ public sealed class CampaignHubMenu : MonoBehaviour
         competition.RefreshShownValue();
         nextWorkingCopy = Time.unscaledTime + WorkingCopyInterval;
         ShowMenu();
+        RefreshMatchDay();
+        if (CampaignRoomMatch.ConsumeShowResults()) ShowPage((int)Page.Standings);
+    }
+
+    public void AdvanceMatchDay()
+    {
+        if (progress == null) return;
+        try
+        {
+            if (!progress.Advance()) return;
+            WriteWorkingCopy();
+            ShowPage((int)(progress.PendingPlayerMatch != null ? Page.Play : Page.Standings));
+        }
+        catch (Exception error) when (CampaignSaveStore.IsSaveError(error))
+        {
+            matchDayStatus.text = error.Message;
+        }
+    }
+
+    public void PlayNextMatch()
+    {
+        if (progress?.PendingPlayerMatch == null)
+        {
+            ShowPage((int)Page.Play);
+            return;
+        }
+
+        try { CampaignRoomMatch.Open(save, progress, store ??= new CampaignSaveStore()); }
+        catch (Exception error) when (CampaignSaveStore.IsSaveError(error))
+        {
+            matchDayStatus.text = "Could not open the campaign match.";
+            Debug.LogWarning(error.Message);
+        }
+    }
+
+    public void SimulateNextMatch()
+    {
+        if (progress?.SimulatePlayer() != true)
+        {
+            ShowPage((int)Page.Simulate);
+            return;
+        }
+
+        WriteWorkingCopy();
+        ShowPage((int)Page.Standings);
+    }
+
+    private void RefreshMatchDay()
+    {
+        nextMatchDay.interactable = progress.CanAdvance;
+        var day = progress.CurrentDay;
+        if (day == null)
+        {
+            matchDayStatus.text = "Campaign ready to start";
+            return;
+        }
+        string name = CampaignHubData.DayName(day);
+        var fixture = progress.PendingPlayerMatch;
+        matchDayStatus.text = fixture != null ? $"{name} · {data.FixtureName(fixture)}"
+            : progress.CanAdvance ? $"{name} complete" : "Campaign complete";
     }
 
     private void Update()
@@ -129,7 +195,7 @@ public sealed class CampaignHubMenu : MonoBehaviour
         }
         Render();
         scroll.verticalNormalizedPosition = 1f;
-
+        RefreshMatchDay();
     }
 
     public void ChangeRosterTeam(int index)
@@ -248,12 +314,12 @@ public sealed class CampaignHubMenu : MonoBehaviour
 
     private string NextMatch()
     {
-        var next = data.NextPlayerFixture();
-        var action = page == Page.Play ? "Playing matches" : "Match simulation";
-        string fixture = next.HasValue
-            ? $"{CampaignHubData.DayName(next.Value.Day)}\n{data.FixtureName(next.Value.Fixture)}"
-            : "No scheduled opponent is available.";
-        return $"{fixture}\n\n{action} will be available when campaign match progression is connected.";
+        var fixture = progress.PendingPlayerMatch;
+        if (fixture == null)
+            return progress.CanAdvance ? "Select Go to Next Match Day to prepare the next fixtures."
+                : "There is no human fixture waiting to be played.";
+        return $"{CampaignHubData.DayName(progress.CurrentDay)}\n{data.FixtureName(fixture)}\n\n" +
+            "Select Play Next Match or Simulate Next Match on the card.";
     }
 
     private void RenderTable()
@@ -291,13 +357,16 @@ public sealed class CampaignHubMenu : MonoBehaviour
                 : CampaignHubData.DayName(day);
             yield return (label, null);
             foreach (var fixture in day.Fixtures)
-                yield return (null, new[] { data.EntrantName(fixture.Home), fixture.HomeGoals?.ToString() ?? "",
-                    "-", fixture.AwayGoals?.ToString() ?? "", data.EntrantName(fixture.Away) });
+                yield return (null, new[] { data.FixtureTeamName(fixture, true), FormatScore(fixture.HomeGoals, fixture.HomePenalties),
+                    "-", FormatScore(fixture.AwayGoals, fixture.AwayPenalties), data.FixtureTeamName(fixture, false) });
             if (!cup)
                 foreach (int bye in day.ByeTeams)
                     yield return (null, new[] { data.Teams[bye], "", "", "", "BYE" });
         }
     }
+
+    private static string FormatScore(int? goals, int? penalties) =>
+        penalties.HasValue ? $"{goals} ({penalties})" : goals?.ToString() ?? "";
 
     private IEnumerable<(string, string[])> StandingsRows()
     {

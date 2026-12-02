@@ -108,6 +108,7 @@ public class EndGamePanelManager : MonoBehaviour
     public static void ShowMatchEndedPanel()
     {
         if(CounterAttack.Online.OnlineRoomSession.Current?.HasInitialData==true)return;
+        CampaignRoomMatch.RecordFullTime(MatchManager.Instance);
         EndGamePanelManager manager = ResolveExisting(logIfMissing: true);
         if (manager == null)
         {
@@ -137,6 +138,7 @@ public class EndGamePanelManager : MonoBehaviour
     public static void ShowPenaltyShootoutCompletePanel(string finalScoreLine)
     {
         if(CounterAttack.Online.OnlineRoomSession.Current?.HasInitialData==true)return;
+        CampaignRoomMatch.RecordFullTime(MatchManager.Instance, FindAnyObjectByType<PenaltyShootoutManager>());
         EndGamePanelManager manager = ResolveExisting(logIfMissing: true);
         if (manager == null)
         {
@@ -640,6 +642,7 @@ public class EndGamePanelManager : MonoBehaviour
 
     private void ReturnToMainMenu()
     {
+        if (CampaignRoomMatch.TryReturn()) return;
         CounterAttack.Online.OnlineFrontendSession.Current?.Close();
         MatchManager.Instance?.SetPauseMenuOpen(false);
         MenuAudioPlayer.Play(GameplayAudioPool.MenuBack);

@@ -429,33 +429,8 @@ public partial class PenaltyShootoutManager : MonoBehaviour
         yield return null;
     }
 
-    private bool TryResolveWinner()
-    {
-        int homeRemaining = Mathf.Max(0, 5 - homeAttempts);
-        int awayRemaining = Mathf.Max(0, 5 - awayAttempts);
-        if (homeAttempts < 5 || awayAttempts < 5)
-        {
-            if (homeShootoutScore > awayShootoutScore + awayRemaining)
-            {
-                winnerIsHome = true;
-                return true;
-            }
-
-            if (awayShootoutScore > homeShootoutScore + homeRemaining)
-            {
-                winnerIsHome = false;
-                return true;
-            }
-        }
-
-        if (homeAttempts >= 5 && awayAttempts >= 5 && homeAttempts == awayAttempts && homeShootoutScore != awayShootoutScore)
-        {
-            winnerIsHome = homeShootoutScore > awayShootoutScore;
-            return true;
-        }
-
-        return false;
-    }
+    private bool TryResolveWinner() =>
+        TryResolveScore(homeShootoutScore, awayShootoutScore, homeAttempts, awayAttempts, out winnerIsHome);
 
     private IEnumerator CompleteShootout()
     {
@@ -624,7 +599,7 @@ public partial class PenaltyShootoutManager : MonoBehaviour
         int projectedAwayScore = awayShootoutScore + (!shooterIsHome && scored ? 1 : 0);
         int projectedHomeAttempts = homeAttempts + (shooterIsHome ? 1 : 0);
         int projectedAwayAttempts = awayAttempts + (!shooterIsHome ? 1 : 0);
-        return TryResolveWinnerFor(
+        return TryResolveScore(
             projectedHomeScore,
             projectedAwayScore,
             projectedHomeAttempts,
@@ -632,7 +607,7 @@ public partial class PenaltyShootoutManager : MonoBehaviour
             out resolvedWinnerIsHome);
     }
 
-    private bool TryResolveWinnerFor(int projectedHomeScore, int projectedAwayScore, int projectedHomeAttempts, int projectedAwayAttempts, out bool resolvedWinnerIsHome)
+    internal static bool TryResolveScore(int projectedHomeScore, int projectedAwayScore, int projectedHomeAttempts, int projectedAwayAttempts, out bool resolvedWinnerIsHome)
     {
         int homeRemaining = Mathf.Max(0, 5 - projectedHomeAttempts);
         int awayRemaining = Mathf.Max(0, 5 - projectedAwayAttempts);

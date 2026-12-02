@@ -112,12 +112,12 @@ public sealed class CampaignBracketView : MonoBehaviour
     private void Tie(CampaignHubData data, CampaignFixture fixture, CampaignFixture second, Vector2 position)
     {
         var card = Add(tieTemplate, position.x - CardWidth / 2, position.y - 28, CardWidth, 56);
-        Write("Home", "Home score", fixture.Home, fixture.HomeGoals, second?.AwayGoals);
-        Write("Away", "Away score", fixture.Away, fixture.AwayGoals, second?.HomeGoals);
+        Write("Home", "Home score", fixture.Home, fixture.HomeTeam, fixture.HomeGoals, second?.AwayGoals);
+        Write("Away", "Away score", fixture.Away, fixture.AwayTeam, fixture.AwayGoals, second?.HomeGoals);
 
-        void Write(string name, string score, CampaignEntrant entrant, int? firstGoals, int? secondGoals)
+        void Write(string name, string score, CampaignEntrant entrant, int? team, int? firstGoals, int? secondGoals)
         {
-            string label = entrant.Kind == CampaignEntrantKind.GroupPlace
+            string label = team.HasValue ? data.Teams[team.Value] : entrant.Kind == CampaignEntrantKind.GroupPlace
                 ? $"{(char)('A' + entrant.Index)}{entrant.Place} · {(entrant.Place == 1 ? "Winner" : "Runner-up")}"
                 : data.EntrantName(entrant);
             card.Find(name).GetComponent<TMP_Text>().text = label;

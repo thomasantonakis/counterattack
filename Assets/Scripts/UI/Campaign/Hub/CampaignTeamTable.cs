@@ -68,10 +68,12 @@ public sealed class CampaignTeamTable
         var totals = teams.ToDictionary(team => team, team => new Totals(team));
         foreach (var fixture in days.SelectMany(day => day.Fixtures))
         {
-            if (fixture.Home.Kind != CampaignEntrantKind.Team || fixture.Away.Kind != CampaignEntrantKind.Team
+            int? homeTeam = fixture.HomeTeam ?? (fixture.Home.Kind == CampaignEntrantKind.Team ? fixture.Home.Index : null);
+            int? awayTeam = fixture.AwayTeam ?? (fixture.Away.Kind == CampaignEntrantKind.Team ? fixture.Away.Index : null);
+            if (!homeTeam.HasValue || !awayTeam.HasValue
                 || fixture.HomeGoals is not int homeGoals || fixture.AwayGoals is not int awayGoals
-                || !totals.TryGetValue(fixture.Home.Index, out var home)
-                || !totals.TryGetValue(fixture.Away.Index, out var away)) continue;
+                || !totals.TryGetValue(homeTeam.Value, out var home)
+                || !totals.TryGetValue(awayTeam.Value, out var away)) continue;
             home.Add(homeGoals, awayGoals);
             away.Add(awayGoals, homeGoals);
         }

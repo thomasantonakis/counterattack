@@ -77,7 +77,13 @@ public sealed class CampaignHubData
     private static bool IsPlayer(CampaignEntrant entrant) =>
         entrant.Kind == CampaignEntrantKind.Team && entrant.Index == CampaignDraft.HumanTeamIndex;
 
-    public string FixtureName(CampaignFixture fixture) => $"{EntrantName(fixture.Home)} vs {EntrantName(fixture.Away)}";
+    public string FixtureName(CampaignFixture fixture) => $"{FixtureTeamName(fixture, true)} vs {FixtureTeamName(fixture, false)}";
+
+    internal string FixtureTeamName(CampaignFixture fixture, bool home)
+    {
+        int? team = home ? fixture.HomeTeam : fixture.AwayTeam;
+        return team.HasValue ? Teams[team.Value] : EntrantName(home ? fixture.Home : fixture.Away);
+    }
 
     internal string EntrantName(CampaignEntrant entrant) => entrant.Kind switch
     {

@@ -953,8 +953,11 @@ public class PauseMenuManager : MonoBehaviour
     private void RefreshSaveButtonAvailability()
     {
         MatchManager matchManager = MatchManager.Instance;
-        isSaveAvailable = matchManager != null && matchManager.CanCreateRuntimeSnapshot(out saveUnavailableReason);
-        if (matchManager == null)
+        isSaveAvailable = !CampaignRoomMatch.IsActive && matchManager != null
+            && matchManager.CanCreateRuntimeSnapshot(out saveUnavailableReason);
+        if (CampaignRoomMatch.IsActive)
+            saveUnavailableReason = "Campaign results are recorded at full time.";
+        else if (matchManager == null)
         {
             saveUnavailableReason = "MatchManager is not available.";
         }
@@ -1498,6 +1501,13 @@ public class PauseMenuManager : MonoBehaviour
 
     public void BackToMainMenuInGame()
     {
+        if (CampaignRoomMatch.IsActive)
+        {
+            leaveMatchConfirmation.Show(
+                () => leaveMatchConfirmation.ShowError("Finish the campaign match to record its result."), LeaveMatch);
+            return;
+        }
+
         RefreshSaveButtonAvailability();
         if (!isSaveAvailable)
         {
@@ -1523,6 +1533,7 @@ public class PauseMenuManager : MonoBehaviour
 
     private void LeaveMatch()
     {
+        if (CampaignRoomMatch.TryReturn()) return;
         MatchManager.Instance?.SetPauseMenuOpen(false);
         MenuAudioPlayer.Play(GameplayAudioPool.MenuBack);
         SceneManager.LoadScene("MainMenu");

@@ -16,6 +16,7 @@ public sealed class CampaignSave
     public CampaignRoster[] Rosters { get; set; }
     public CampaignCalendar Calendar { get; set; }
     public int[] DefaultLineup { get; set; }
+    public int CurrentMatchDay { get; set; } = -1;
     // Team index, then the player's original shirt number.
     public Dictionary<int, Dictionary<int, CampaignPlayerStatistics>> PlayerStats { get; set; } = new();
 }

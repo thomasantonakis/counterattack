@@ -35,6 +35,13 @@ public sealed class CampaignFixture
     public CampaignEntrant Away { get; set; }
     public int? HomeGoals { get; set; }
     public int? AwayGoals { get; set; }
+    public int? HomeTeam { get; set; }
+    public int? AwayTeam { get; set; }
+    public int? WinnerTeam { get; set; }
+    public int? HomePenalties { get; set; }
+    public int? AwayPenalties { get; set; }
+    public bool ExtraTime { get; set; }
+    [JsonIgnore] public bool Played => HomeGoals.HasValue && AwayGoals.HasValue;
 }
 
 public sealed class CampaignMatchDay
