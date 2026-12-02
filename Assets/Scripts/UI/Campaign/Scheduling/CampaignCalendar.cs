@@ -33,6 +33,8 @@ public sealed class CampaignFixture
     public int? TieId { get; set; }
     public CampaignEntrant Home { get; set; }
     public CampaignEntrant Away { get; set; }
+    public int? HomeGoals { get; set; }
+    public int? AwayGoals { get; set; }
 }
 
 public sealed class CampaignMatchDay

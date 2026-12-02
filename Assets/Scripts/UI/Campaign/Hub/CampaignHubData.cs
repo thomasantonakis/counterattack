@@ -22,18 +22,27 @@ public sealed class CampaignHubData
         ? (int[])save.DefaultLineup.Clone()
         : Enumerable.Range(1, CampaignDraft.SquadSize).ToArray();
 
-    public Dictionary<int, string> Roster(int team)
+    public Dictionary<int, string> Roster(int team) =>
+        RosterCards(team).ToDictionary(entry => entry.Key, entry => entry.Value.name);
+
+    internal Dictionary<int, CampaignRosterPlayer> RosterCards(int team)
     {
-        if (team < 0 || team >= Teams.Count) return new Dictionary<int, string>();
+        if (team < 0 || team >= Teams.Count) return new Dictionary<int, CampaignRosterPlayer>();
         if (save.Setup.Format == CampaignFormat.WorldCup)
         {
             nationalCards ??= OnlineDraftCatalog.Load();
             var roster = OnlineDraftAuthority.BuildInternationalRoster(nationalCards, Teams[team], CampaignDraft.SquadSize);
-            return roster.Select((card, index) => (card.name, Jersey: index + 1))
-                .ToDictionary(entry => entry.Jersey, entry => entry.name);
+            return roster.Select((card, index) => (card, Jersey: index + 1)).ToDictionary(entry => entry.Jersey,
+                entry => new CampaignRosterPlayer
+                {
+                    name = entry.card.name, pace = entry.card.pace, dribbling = entry.card.dribbling,
+                    heading = entry.card.heading, highPass = entry.card.highPass, resilience = entry.card.resilience,
+                    shooting = entry.card.shooting, tackling = entry.card.tackling, aerial = entry.card.aerial,
+                    saving = entry.card.saving, handling = entry.card.handling
+                });
         }
 
-        return save.Rosters[team].Players.ToDictionary(entry => entry.Key, entry => entry.Value.name);
+        return save.Rosters[team].Players;
     }
 
     public IEnumerable<CampaignPlayerStatRow> PlayerStats(int? selectedTeam)
@@ -70,7 +79,7 @@ public sealed class CampaignHubData
 
     public string FixtureName(CampaignFixture fixture) => $"{EntrantName(fixture.Home)} vs {EntrantName(fixture.Away)}";
 
-    private string EntrantName(CampaignEntrant entrant) => entrant.Kind switch
+    internal string EntrantName(CampaignEntrant entrant) => entrant.Kind switch
     {
         CampaignEntrantKind.Team => Teams[entrant.Index],
         CampaignEntrantKind.GroupPlace => $"Group {(char)('A' + entrant.Index)} · {entrant.Place}",

@@ -20,3 +20,10 @@ Unity compiled successfully. The follow-up passed two EditMode cases and the foc
 
 - `TestResults/GameplayRegression/Runs/20261202T162432830Z/results.xml` covers stats ordering and file isolation.
 - `TestResults/GameplayRegression/Runs/20261202T162600268Z/results.xml` covers the authored menu, stats filter and sort, and campaign save and reload.
+
+## Right-hand panels and Draft formation
+
+Unity compiled successfully. One EditMode and one PlayMode case passed with zero failures or skips.
+
+- `TestResults/GameplayRegression/Runs/20261202T174303524Z/results.xml` verifies standings from saved scores, head-to-head precedence, and scope of team totals.
+- `TestResults/GameplayRegression/Runs/20261202T174334942Z/results.xml` verifies the authored tables, Player Stats filter and headers, Draft-slot drag highlights, shirt swaps, and the save and reload flow.

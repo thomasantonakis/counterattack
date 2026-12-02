@@ -9,6 +9,7 @@ public class PlayerSlotDragHandler : MonoBehaviour, IBeginDragHandler, IDragHand
     private Transform originalParent;
     private int originalSiblingIndex;
     private Vector3 originalPosition;
+    private Vector3 originalScale;
     private GameObject placeholder;
     private Vector3 mouseOffset;  // To store the offset between the mouse and the slot's position
     private DraftManager draftManager;
@@ -32,6 +33,7 @@ public class PlayerSlotDragHandler : MonoBehaviour, IBeginDragHandler, IDragHand
         // Save original parent, position, and sibling index
         originalParent = transform.parent;
         originalPosition = transform.position;
+        originalScale = transform.localScale;
         originalSiblingIndex = transform.GetSiblingIndex();
         // Calculate the offset between the mouse position and the slot's position
         RectTransformUtility.ScreenPointToWorldPointInRectangle(
@@ -73,6 +75,8 @@ public class PlayerSlotDragHandler : MonoBehaviour, IBeginDragHandler, IDragHand
             canvasGroup.blocksRaycasts = false;
         }
 
+        if (TryGetComponent<CampaignFormationSlot>(out var formation)) formation.SetDragging(true);
+
         // Move the slot to the root canvas level for easier dragging
         transform.SetParent(transform.root, true);
     }
@@ -102,6 +106,18 @@ public class PlayerSlotDragHandler : MonoBehaviour, IBeginDragHandler, IDragHand
         {
             canvasGroup.alpha = 1f;
             canvasGroup.blocksRaycasts = true;
+        }
+
+        if (TryGetComponent<CampaignFormationSlot>(out var formation))
+        {
+            formation.SetDragging(false);
+            transform.SetParent(originalParent, false);
+            transform.SetSiblingIndex(originalSiblingIndex);
+            transform.position = originalPosition;
+            transform.localScale = originalScale;
+            Destroy(placeholder);
+            placeholder = null;
+            return;
         }
 
         if (returnedToPool)

@@ -16,7 +16,9 @@ public class PlayerSlotDropHandler : MonoBehaviour, IDropHandler, IPointerEnterH
         if(source==null || !eventData.dragging)return;
         bool keeper=IsGoalkeeperRosterSlot();
         bool eligible;
-        if (TryGetComponent<CampaignDraftTarget>(out var campaign))
+        if (TryGetComponent<CampaignFormationSlot>(out var formation))
+            eligible = formation.CanReceive(source.GetComponent<CampaignFormationSlot>());
+        else if (TryGetComponent<CampaignDraftTarget>(out var campaign))
             eligible = campaign.CanReceiveDrop(source.GetComponent<CampaignDraftTarget>());
         else if (source.TryGetComponent<CounterAttack.Online.OnlineDraftClickTarget>(out var online))
             eligible = online.CanPreviewDrop(GetComponent<CounterAttack.Online.OnlineDraftClickTarget>());
@@ -82,6 +84,12 @@ public class PlayerSlotDropHandler : MonoBehaviour, IDropHandler, IPointerEnterH
         Debug.Log($"OnDrop called for {gameObject.name}");
         if (eventData == null || eventData.pointerDrag == null)
         {
+            return;
+        }
+
+        if (TryGetComponent<CampaignFormationSlot>(out var formation))
+        {
+            formation.Receive(eventData.pointerDrag.GetComponent<CampaignFormationSlot>());
             return;
         }
 
@@ -301,7 +309,7 @@ public class PlayerSlotDropHandler : MonoBehaviour, IDropHandler, IPointerEnterH
         }
     }
 
-    private void RefreshSlotBadges(Transform wrapper)
+    internal void RefreshSlotBadges(Transform wrapper)
     {
         foreach (string attribute in new[] { "Pace", "Dribbling", "Heading", "HighPass", "Resilience", "Shooting", "Tackling" })
         {
@@ -542,7 +550,7 @@ public class PlayerSlotDropHandler : MonoBehaviour, IDropHandler, IPointerEnterH
     }
     private Color GetAttributeColor(int value)
     {
-        if (TryGetComponent<CampaignDraftTarget>(out _))
+        if (TryGetComponent<CampaignDraftTarget>(out _) || TryGetComponent<CampaignFormationSlot>(out _))
             return MatchStatsUI.GetInspectionAttributeColor(value);
 
         if (value >= 5)

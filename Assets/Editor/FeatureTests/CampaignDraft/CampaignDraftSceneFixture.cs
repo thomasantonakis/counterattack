@@ -254,7 +254,14 @@ public static class CampaignDraftSceneFixture
             ((RectTransform)card.transform).GetWorldCorners(cardCorners);
             ((RectTransform)details.transform).GetWorldCorners(detailsCorners);
             Assert.That(detailsCorners.Min(corner => corner.x), Is.GreaterThan(cardCorners.Max(corner => corner.x)));
-            Assert.That(Field<TMP_Text>(hubView, "body").text, Does.Contain("League · MD1"));
+            var campaignTable = Field<CampaignTableView>(hubView, "tableView");
+            string[] TableLabels() => campaignTable.GetComponentsInChildren<TMP_Text>().Select(text => text.text).ToArray();
+            Assert.That(TableLabels(), Does.Contain("Match Day 1"));
+            Assert.That(details.transform.Find("Back to Hub"), Is.Null);
+            OpenHubPage(CampaignHubMenu.Page.Standings);
+            Assert.That(TableLabels(), Does.Contain("Goal Diff"));
+            OpenHubPage(CampaignHubMenu.Page.TeamStats);
+            Assert.That(TableLabels(), Does.Contain("Yellow Cards"));
 
             var activeSave = CampaignSession.Current.Value.Save;
             activeSave.PlayerStats[1] = new System.Collections.Generic.Dictionary<int, CampaignPlayerStatistics>
@@ -286,11 +293,35 @@ public static class CampaignDraftSceneFixture
 
             OpenHubPage(CampaignHubMenu.Page.Lineup);
             var lineupSlots = hubView.FindProperty("lineupSlots");
-            void SelectLineupSlot(int index) =>
-                ((TMP_Text)lineupSlots.GetArrayElementAtIndex(index).objectReferenceValue)
-                .GetComponentInParent<Button>().onClick.Invoke();
-            SelectLineupSlot(1);
-            SelectLineupSlot(17);
+            PlayerSlotDropHandler Slot(int index) =>
+                ((CampaignFormationSlot)lineupSlots.GetArrayElementAtIndex(index).objectReferenceValue)
+                .GetComponent<PlayerSlotDropHandler>();
+            var starter = Slot(1);
+            var bench = Slot(17);
+            string Jersey(PlayerSlotDropHandler drop) => drop.transform.Find("ContentWrapper/Jersey#").GetComponent<TMP_Text>().text;
+            Assert.That(Jersey(starter), Is.EqualTo("2"));
+            var drag = starter.GetComponent<PlayerSlotDragHandler>();
+            var parent = starter.transform.parent;
+            var scale = starter.transform.localScale;
+            var pointer = new PointerEventData(EventSystem.current)
+            {
+                pointerDrag = starter.gameObject, dragging = true, button = PointerEventData.InputButton.Left,
+                pointerCurrentRaycast = new RaycastResult { gameObject = bench.gameObject }
+            };
+            var border = bench.transform.Find("Online Drop Border").gameObject;
+            drag.OnBeginDrag(pointer);
+            var sourceBorder = starter.transform.Find("Online Drop Border").gameObject;
+            Assert.That(sourceBorder.activeSelf, Is.True);
+            drag.OnDrag(pointer);
+            Assert.That(border.activeSelf, Is.True);
+            bench.OnDrop(pointer);
+            drag.OnEndDrag(pointer);
+            Assert.That(border.activeSelf, Is.False);
+            Assert.That(sourceBorder.activeSelf, Is.False);
+            Assert.That(starter.transform.parent, Is.SameAs(parent));
+            Assert.That(starter.transform.localScale, Is.EqualTo(scale));
+            Assert.That(Jersey(starter), Is.EqualTo("18"));
+            Assert.That(Jersey(bench), Is.EqualTo("2"));
             var saveLineup = Field<Button>(hubView, "saveLineup");
             Assert.That(saveLineup.interactable, Is.True);
             saveLineup.onClick.Invoke();

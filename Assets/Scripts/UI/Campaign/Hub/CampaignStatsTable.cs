@@ -17,7 +17,7 @@ public sealed class CampaignStatsTable : MonoBehaviour
     private int page;
     private const int Columns = 7;
 
-    public static readonly string[] Labels = { "Jersey #", "Player (Team)", "App", "Goals", "Assists", "Yellow", "Red" };
+    public static readonly string[] Labels = { "Jersey #", "Player (Team)", "Apps", "Goals", "Assists", "Yellow", "Red" };
 
     public void Initialize(CampaignHubData campaign)
     {
