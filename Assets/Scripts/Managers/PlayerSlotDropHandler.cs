@@ -542,6 +542,9 @@ public class PlayerSlotDropHandler : MonoBehaviour, IDropHandler, IPointerEnterH
     }
     private Color GetAttributeColor(int value)
     {
+        if (TryGetComponent<CampaignDraftTarget>(out _))
+            return MatchStatsUI.GetInspectionAttributeColor(value);
+
         if (value >= 5)
         {
             return new Color(0.1019608f, 0.7058824f, 0.654902f, 1f);  // Green

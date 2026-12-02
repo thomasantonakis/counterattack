@@ -244,7 +244,7 @@ public sealed class CampaignDraftMenu : MonoBehaviour
         cell.GetComponentInChildren<TMP_Text>(true).text = text;
         var badge = cell.Find("Badge");
         if (badge != null)
-            badge.GetComponent<Image>().color = rating > 0 ? MatchStatsUI.GetInspectionAttributeColor(Mathf.RoundToInt(rating)) : Color.clear;
+            badge.GetComponent<Image>().color = rating > 0 ? MatchStatsUI.GetInspectionAttributeColor(rating) : Color.clear;
     }
 
     internal void BeginDrag(Player player, PointerEventData pointer)

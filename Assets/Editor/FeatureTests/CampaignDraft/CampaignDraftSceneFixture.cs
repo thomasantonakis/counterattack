@@ -92,11 +92,26 @@ public static class CampaignDraftSceneFixture
         Assert.That(rivals.Cast<Transform>().Where(row => row.gameObject.activeSelf)
             .Select(row => row.Find("NameCell").GetComponentInChildren<TMP_Text>().text), Is.EqualTo(rivalNames));
 
+        paceFilter.text = "3";
         var visible = VisibleRows().First();
-        string name = names[0];
+        string name = visible.Find("NameCell").GetComponentInChildren<TMP_Text>().text;
         string pace = visible.Find("PaceCell").GetComponentInChildren<TMP_Text>().text;
         var destination = (PlayerSlotDropHandler)roster.GetArrayElementAtIndex(1).objectReferenceValue;
         var target = visible.GetComponent<CampaignDraftTarget>();
+        var preview = Object.Instantiate(Resources.Load<GameObject>("UI/Cards/PlayerCard")).GetComponent<PlayerCard>();
+        Color previewPace;
+        try
+        {
+            preview.UpdatePlayerCard(draft.Available.First(player => player.Name == name && player.Pace == 3));
+            var value = preview.paceValueText;
+            previewPace = value.transform.parent.Find(value.name + "Badge").GetComponent<Image>().color;
+            Assert.That(pace, Is.EqualTo("3"));
+            Assert.That(visible.Find("PaceCell/Badge").GetComponent<Image>().color, Is.EqualTo(previewPace));
+        }
+        finally
+        {
+            Object.Destroy(preview.gameObject);
+        }
         target.OnPointerClick(new PointerEventData(EventSystem.current) { clickCount = 1, button = PointerEventData.InputButton.Left });
         target.OnPointerClick(new PointerEventData(EventSystem.current) { clickCount = 2, button = PointerEventData.InputButton.Left });
         Assert.That(destination.transform.Find("ContentWrapper/PlayerNameInSlot").GetComponent<TMP_Text>().text, Is.EqualTo(name));
@@ -110,6 +125,8 @@ public static class CampaignDraftSceneFixture
         string AveragesPace(Transform row) => row.Find("PaceInSlot").GetComponent<TMP_Text>().text;
         Assert.That(AveragesPace(startingXI), Is.EqualTo(int.Parse(pace).ToString("F1")));
         Assert.That(AveragesPace(teamAverage), Is.EqualTo(AveragesPace(startingXI)));
+        foreach (var row in new[] { destination.transform.Find("ContentWrapper"), startingXI, teamAverage })
+            Assert.That(row.Find("PaceBadge").GetComponent<Image>().color, Is.EqualTo(previewPace));
 
         var bench = (PlayerSlotDropHandler)roster.GetArrayElementAtIndex(17).objectReferenceValue;
         DragRosterSlot(destination, bench);
@@ -145,6 +162,10 @@ public static class CampaignDraftSceneFixture
             reference.text = originalText;
 
             var badge = (RectTransform)cell.Find("Badge");
+            string rivalName = row.Find("NameCell").GetComponentInChildren<TMP_Text>().text;
+            var rivalTeam = draft.Teams.Single(team => team.Name == rivalName);
+            int tier = (int)rivalTeam.Outfielders.Average(player => player.Pace);
+            Assert.That(badge.GetComponent<Image>().color, Is.EqualTo(MatchStatsUI.GetInspectionAttributeColor(tier)));
             Assert.That(value.isTextOverflowing, Is.False);
             for (int i = 0; i < value.textInfo.characterCount; i++)
             {

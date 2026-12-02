@@ -2758,14 +2758,16 @@ public class DraftManager : MonoBehaviour
         => UpdateTeamAverages(index => rosterPanel.GetChild(index), rosterSize, averagePanel, showEmptyBadges);
 
     internal static void UpdateTeamAverages(PlayerSlotDropHandler[] slots, Transform averagePanel)
-        => UpdateTeamAverages(index => slots[index].transform, slots.Length, averagePanel, false);
+        => UpdateTeamAverages(index => slots[index].transform, slots.Length, averagePanel, false,
+            MatchStatsUI.GetInspectionAttributeColor);
 
     private static void UpdateTeamAverages(System.Func<int, Transform> slotAt, int rosterSize,
-        Transform averagePanel, bool showEmptyBadges)
+        Transform averagePanel, bool showEmptyBadges, System.Func<float, Color> attributeColor = null)
     {
-        Color BadgeColor(float value) => showEmptyBadges && value <= 0
-            ? new Color32(67, 86, 100, 255)
-            : GetRosterAttributeColor(value);
+        attributeColor ??= GetRosterAttributeColor;
+        Color BadgeColor(float value) => value > 0
+            ? attributeColor(value)
+            : showEmptyBadges ? new Color32(67, 86, 100, 255) : Color.clear;
         // Debug.Log("Updating Slot with Card");
         // The sums and counts for calculating averages
         int startXICount = 0, teamAverageCount = 0;
