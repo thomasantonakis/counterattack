@@ -50,6 +50,8 @@ public sealed class CampaignSaveEditorTests
         Guid slot = store.Create(setup, draft, out var saved);
         var loaded = store.Load(slot);
         Assert.That(loaded.CreatedUtc, Is.EqualTo(saved.CreatedUtc));
+        Assert.That(JToken.DeepEquals(JObject.FromObject(loaded.Calendar), JObject.FromObject(saved.Calendar)), Is.True);
+        Assert.That(loaded.Calendar.MatchDays[loaded.Calendar.MatchDays.Length - 2].Stage, Is.EqualTo(CampaignStage.Final));
         Assert.That(JToken.DeepEquals(JObject.FromObject(loaded.Setup), JObject.FromObject(setup)), Is.True);
         Assert.That(loaded.Setup.CupDraw.QualifyingMatches, Is.EqualTo(setup.CupDraw.QualifyingMatches));
         Assert.That(loaded.Setup.CupDraw.DirectEntries, Is.EqualTo(setup.CupDraw.DirectEntries));

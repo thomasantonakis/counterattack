@@ -102,10 +102,30 @@ public sealed class CampaignScheduleEditorTests
         {
             if (days[day].Stage == CampaignStage.League) continue;
             if (lastCup >= 0)
-                Assert.That(day - lastCup - 1, Is.EqualTo(days[day].Stage == days[lastCup].Stage ? 1 : 2));
+            {
+                int gap = day - lastCup - 1;
+                if (days[day].Stage == days[lastCup].Stage) Assert.That(gap, Is.EqualTo(1));
+                else Assert.That(gap, Is.GreaterThanOrEqualTo(2));
+            }
             lastCup = day;
         }
         AssertLegs(days, twoLegs);
+    }
+
+    [TestCase(26, true, true, new[] { 10, 20, 30, 40, 49 })]
+    [TestCase(26, false, false, new[] { 5, 10, 15, 20, 24 })]
+    [TestCase(7, false, false, new[] { 2, 4, 6 })]
+    public void SeasonSpreadsCupRoundStartsAcrossTheLeague(int count, bool doubles, bool twoLegs, int[] expected)
+    {
+        var days = Build(Setup(CampaignFormat.Season, count, doubles, twoLegs)).MatchDays;
+        int playedLeagueDays = 0;
+        var roundStarts = new List<int>();
+        foreach (var day in days)
+        {
+            if (day.Stage == CampaignStage.League) playedLeagueDays++;
+            else if (day.Leg == 1) roundStarts.Add(playedLeagueDays);
+        }
+        Assert.That(roundStarts, Is.EqualTo(expected));
     }
 
     [TestCase(8, false, true)]

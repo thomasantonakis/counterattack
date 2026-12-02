@@ -192,18 +192,32 @@ public static class CampaignScheduleBuilder
     private static CampaignMatchDay[] MergeSeason(CampaignMatchDay[] league, CampaignMatchDay[] cup)
     {
         var rounds = cup.Take(cup.Length - 1).GroupBy(day => day.Stage).ToArray();
-        int reserved = 1 + rounds.Sum(round => 2 + round.Count() - 1);
-        int nextLeague = league.Length - reserved;
-        var calendar = league.Take(nextLeague).ToList();
-        foreach (var round in rounds)
+        var leagueGaps = new[] { 1 }.Concat(rounds.Select(round => round.Count() + 1)).ToArray();
+        int remaining = league.Length - 1 - leagueGaps.Sum();
+        // Allocate spare matchdays to the shortest interval between cup round starts.
+        while (remaining-- > 0)
         {
-            foreach (var leg in round)
+            int shortest = Array.IndexOf(leagueGaps, leagueGaps.Min());
+            leagueGaps[shortest]++;
+        }
+
+        int nextLeague = leagueGaps[0];
+        var calendar = league.Take(nextLeague).ToList();
+        for (int index = 0; index < rounds.Length; index++)
+        {
+            int remainingGap = leagueGaps[index + 1];
+            foreach (var leg in rounds[index])
             {
-                if (leg.Leg == 2) calendar.Add(league[nextLeague++]);
+                if (leg.Leg == 2)
+                {
+                    calendar.Add(league[nextLeague++]);
+                    remainingGap--;
+                }
                 calendar.Add(leg);
             }
-            calendar.Add(league[nextLeague++]);
-            calendar.Add(league[nextLeague++]);
+
+            calendar.AddRange(league.Skip(nextLeague).Take(remainingGap));
+            nextLeague += remainingGap;
         }
         calendar.Add(cup[cup.Length - 1]);
         calendar.Add(league[nextLeague]);

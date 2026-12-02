@@ -10,3 +10,8 @@ Unity compiled successfully. All 42 distinct focused EditMode cases passed after
 - `TestResults/GameplayRegression/Runs/20261202T140254823Z/results.xml` covers the initial Setup run with 15 passes and one fixture failure.
 - `TestResults/GameplayRegression/Runs/20261202T140405007Z/results.xml` covers the passing rerun of the Setup scene case.
 - `TestResults/GameplayRegression/Runs/20261202T140425204Z/results.xml` covers both save cases.
+
+The cup spacing follow-up puts the opening round and later round starts at balanced intervals, while keeping the final before the last league matchday. Unity compiled successfully. The follow-up passed 28 focused EditMode cases with zero failures or skips.
+
+- `TestResults/GameplayRegression/Runs/20261202T140857148Z/results.xml` covers the 27 scheduling cases.
+- `TestResults/GameplayRegression/Runs/20261202T140914516Z/results.xml` verifies the Season calendar survives a save and reload.
