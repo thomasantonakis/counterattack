@@ -711,7 +711,7 @@ public class DraftManager : MonoBehaviour
         return true;
     }
 
-    private List<Goalkeeper> GetGoalkeeperDealOrder(IEnumerable<Goalkeeper> goalkeepers)
+    internal static List<Goalkeeper> GetGoalkeeperDealOrder(IEnumerable<Goalkeeper> goalkeepers)
     {
         return goalkeepers
             .OrderByDescending(gk => gk.Saving)

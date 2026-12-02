@@ -157,6 +157,7 @@ public sealed class CampaignSetupEditorTests
             Assert.That(status.text, Does.Contain("needs at least 16"));
             Assert.That(menu.ValidatedSetup, Is.Null);
             Initialize(CampaignFormat.WorldCup, 26);
+            Assert.That(draft.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("Confirm Setup"));
             Assert.That(Dropdown("teamCount").options.Select(option => option.text), Is.EqualTo(new[] { "16" }));
             Assert.That(Dropdown("leagueSchedule").interactable, Is.False);
             Assert.That(Dropdown("knockoutSchedule").interactable, Is.False);
@@ -193,6 +194,7 @@ public sealed class CampaignSetupEditorTests
                 Assert.That(((RawImage)fields.FindProperty(field).FindPropertyRelative("face").objectReferenceValue).texture, Is.Not.Null);
 
             Initialize(CampaignFormat.Season, 26);
+            Assert.That(draft.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("Go to Draft"));
             teamName.text = "Counterattack FC";
             Assert.That(Dropdown("internationalTeam").gameObject.activeInHierarchy, Is.False);
             Assert.That(Dropdown("thirdKit").gameObject.activeInHierarchy, Is.True);

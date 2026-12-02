@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-public static class DraftDecisions
+public static partial class DraftDecisions
 {
     private const string HomeRosterPanelName = "HomeRoster";
     private const string AwayRosterPanelName = "AwayRoster";
@@ -316,9 +316,11 @@ public static class DraftDecisions
         return new DraftAction(DraftProfile.Greedy, selectedPlayer, team, GetRosterPanelName(team));
     }
 
-    private static DraftAction ChooseSophisticatedOutfielder(DraftContext context)
+    internal static DraftAction ChooseOutfielderFromFullPool(DraftContext context) => ChooseSophisticatedOutfielder(context, true);
+
+    private static DraftAction ChooseSophisticatedOutfielder(DraftContext context, bool fullPool = false)
     {
-        SophisticatedCandidateScore selectedScore = GetSophisticatedCandidateScores(context)
+        SophisticatedCandidateScore selectedScore = GetSophisticatedCandidateScores(context, fullPool)
             .OrderByDescending(score => score.FinalScore)
             .ThenByDescending(score => score.StarterImpact)
             .ThenByDescending(score => score.RoleScore)
@@ -401,7 +403,10 @@ public static class DraftDecisions
         return builder.ToString();
     }
 
-    public static List<SophisticatedCandidateScore> GetSophisticatedCandidateScores(DraftContext context)
+    public static List<SophisticatedCandidateScore> GetSophisticatedCandidateScores(DraftContext context) =>
+        GetSophisticatedCandidateScores(context, false);
+
+    private static List<SophisticatedCandidateScore> GetSophisticatedCandidateScores(DraftContext context, bool fullPool)
     {
         List<SophisticatedCandidateScore> scores = new List<SophisticatedCandidateScore>();
         if (context == null)
@@ -411,11 +416,13 @@ public static class DraftDecisions
 
         List<Player> currentRoster = context.RosterPlayers.ToList();
         float currentStarterTotal = GetFormationTotal(currentRoster);
+        var projector = fullPool ? new FullPoolFormationProjection(currentRoster) : null;
 
         foreach (Player candidate in context.VisiblePlayers)
         {
-            List<Player> projectedRoster = currentRoster.Concat(new[] { candidate }).ToList();
-            List<StarterAssignment> projectedAssignments = BuildSophisticatedStarterAssignments(projectedRoster);
+            List<StarterAssignment> projectedAssignments = projector != null
+                ? projector.Project(candidate)
+                : BuildSophisticatedStarterAssignments(currentRoster.Append(candidate));
             StarterAssignment candidateAssignment = projectedAssignments.FirstOrDefault(assignment => assignment.Player == candidate);
             bool projectedStarter = candidateAssignment != null;
             StarterRole bestRole = projectedStarter ? candidateAssignment.Role : GetBestRole(candidate);

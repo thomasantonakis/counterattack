@@ -44,6 +44,7 @@ MonoBehaviour:
     scenes:
     - CreateNewGameScene
     - CampaignSetup
+    - CampaignDraft
     - Draft
     - FreeDraft
     tracks:

@@ -10,8 +10,10 @@ public sealed class CampaignSetupMenu : MonoBehaviour
 {
     public const string SceneName = "CampaignSetup";
     private static CampaignFormat requestedFormat;
+    private static CampaignSetup returnedSetup;
 
     [SerializeField] private TMP_Text title;
+    [SerializeField] private TMP_Text draftActionLabel;
     [SerializeField] private TMP_Text status;
     [SerializeField] private TMP_Text seasonCupSummary;
     [SerializeField] private TMP_Dropdown teamCount;
@@ -58,13 +60,47 @@ public sealed class CampaignSetupMenu : MonoBehaviour
     public static void Open(CampaignFormat format)
     {
         requestedFormat = format;
+        returnedSetup = null;
         MenuAudioPlayer.Play(GameplayAudioPool.MenuAdvance);
+        SceneManager.LoadScene(SceneName);
+    }
+
+    internal static void ReturnFromDraft(CampaignSetup config)
+    {
+        requestedFormat = config.Format;
+        returnedSetup = config;
+        MenuAudioPlayer.Play(GameplayAudioPool.MenuBack);
         SceneManager.LoadScene(SceneName);
     }
 
     private void Start()
     {
+        var config = returnedSetup;
+        returnedSetup = null;
         Initialize(requestedFormat, CampaignSetupRules.AvailableTeamCapacity());
+        if (config != null) RestoreSetup(config);
+    }
+
+    private void RestoreSetup(CampaignSetup config)
+    {
+        teamName.SetTextWithoutNotify(config.TeamName);
+        teamCount.SetValueWithoutNotify(Math.Max(0, Array.IndexOf(teamCounts, config.TeamCount)));
+        leagueSchedule.SetValueWithoutNotify((int)config.LeagueSchedule.GetValueOrDefault());
+        knockoutSchedule.SetValueWithoutNotify((int)config.KnockoutSchedule.GetValueOrDefault());
+        awayGoals.SetValueWithoutNotify(config.AwayGoals ? 1 : 0);
+        standingsTieBreaker.SetValueWithoutNotify((int)config.StandingsTieBreaker.GetValueOrDefault());
+        matchTieBreaker.SetValueWithoutNotify((int)config.MatchTieBreaker.GetValueOrDefault());
+        playerAssistance.SetValueWithoutNotify(config.PlayerAssistance - 1);
+
+        var ids = new[] { config.HomeKitId, config.AwayKitId, config.ThirdKitId, config.GoalkeeperKitId };
+        for (int index = 0; index < kitDropdowns.Length; index++)
+        {
+            acceptedKitValues[index] = Array.FindIndex(kitOptions[index], preset => preset.Id == ids[index]) + 1;
+            kitDropdowns[index].SetValueWithoutNotify(acceptedKitValues[index]);
+        }
+        ValidatedSetup = config;
+        UpdateCompetitionRows();
+        RefreshPreviews();
     }
 
     internal void Initialize(CampaignFormat selectedFormat, int teamCapacity)
@@ -81,6 +117,7 @@ public sealed class CampaignSetupMenu : MonoBehaviour
         teamCount.interactable = teamCounts.Length > 1;
 
         bool worldCup = IsWorldCup;
+        draftActionLabel.text = worldCup ? "Confirm Setup" : "Go to Draft";
         SetOptions(leagueSchedule, worldCup
             ? new[] { "Single Round Robin" } : new[] { "Single Round Robin", "Double Round Robin" });
         SetOptions(knockoutSchedule, worldCup
@@ -207,7 +244,9 @@ public sealed class CampaignSetupMenu : MonoBehaviour
             setup.CupDraw = ValidatedSetup?.CupDraw
                 ?? SeasonCupQualification.ForTeams(setup.TeamCount).Draw(new System.Random());
         ValidatedSetup = setup;
-        status.text = "Setup validated. Campaign draft is unavailable.";
+        status.text = "Setup validated.";
+        if (CampaignDraft.NeedsDraft(setup.Format) && Application.isPlaying)
+            CampaignDraftMenu.Open(setup);
     }
 
     public void Back()
