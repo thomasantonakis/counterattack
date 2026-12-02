@@ -31,14 +31,13 @@ public sealed class CampaignSetupEditorTests
             Assert.That(CampaignSetupRules.TeamCounts(format, 3), Is.Empty);
         }
 
-        foreach (var format in new[] { CampaignFormat.KnockoutCup, CampaignFormat.GroupAndKnockoutCup })
-        {
-            Assert.That(CampaignSetupRules.TeamCounts(format, 7), Is.Empty);
-            Assert.That(CampaignSetupRules.TeamCounts(format, 14), Is.EqualTo(new[] { 8 }));
-            Assert.That(CampaignSetupRules.TeamCounts(format, 26), Is.EqualTo(new[] { 8, 16 }));
-            Assert.That(CampaignSetupRules.TeamCounts(format, 32), Is.EqualTo(new[] { 8, 16, 32 }));
-        }
+        var groupFormat = CampaignFormat.GroupAndKnockoutCup;
+        Assert.That(CampaignSetupRules.TeamCounts(groupFormat, 7), Is.Empty);
+        Assert.That(CampaignSetupRules.TeamCounts(groupFormat, 14), Is.EqualTo(new[] { 8 }));
+        Assert.That(CampaignSetupRules.TeamCounts(groupFormat, 26), Is.EqualTo(new[] { 8, 16 }));
+        Assert.That(CampaignSetupRules.TeamCounts(groupFormat, 32), Is.EqualTo(new[] { 8, 16, 32 }));
 
+        Assert.That(CampaignSetupRules.TeamCounts(CampaignFormat.KnockoutCup, 14), Is.EqualTo(Enumerable.Range(8, 7)));
         Assert.That(CampaignSetupRules.TeamCounts(CampaignFormat.WorldCup, 15), Is.Empty);
         Assert.That(CampaignSetupRules.TeamCounts(CampaignFormat.WorldCup, 32), Is.EqualTo(new[] { 16 }));
     }
@@ -140,7 +139,7 @@ public sealed class CampaignSetupEditorTests
             Assert.That(draft.onClick.GetPersistentMethodName(0), Is.EqualTo(nameof(menu.GoToDraft)));
             draft.onClick.SetPersistentListenerState(0, UnityEventCallState.EditorAndRuntime);
 
-            var dropdowns = new[] { "teamCount", "knockoutSchedule", "awayGoals", "homeKit", "awayKit", "thirdKit", "goalkeeperKit", "internationalTeam" };
+            var dropdowns = new[] { "teamCount", "leagueSchedule", "knockoutSchedule", "awayGoals", "homeKit", "awayKit", "thirdKit", "goalkeeperKit", "internationalTeam" };
             foreach (string field in dropdowns)
                 Dropdown(field).onValueChanged.SetPersistentListenerState(0, UnityEventCallState.EditorAndRuntime);
 
@@ -205,10 +204,14 @@ public sealed class CampaignSetupEditorTests
             Assert.That(cupSummary.text, Does.Contain("8 random byes, 8 qualifying matches"));
             var knockout = Dropdown("knockoutSchedule");
             var awayGoals = Dropdown("awayGoals");
+            Assert.That(knockout.options.Count, Is.EqualTo(1));
+            Dropdown("leagueSchedule").value = 1;
             knockout.value = 1;
             Assert.That(awayGoals.gameObject.activeInHierarchy, Is.True);
             awayGoals.value = 1;
-            knockout.value = 0;
+            Dropdown("leagueSchedule").value = 0;
+            Assert.That(knockout.options.Count, Is.EqualTo(1));
+            Assert.That(knockout.value, Is.Zero);
             Assert.That(awayGoals.gameObject.activeInHierarchy, Is.False);
             Assert.That(awayGoals.value, Is.Zero);
 

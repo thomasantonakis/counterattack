@@ -8,12 +8,13 @@ using UnityEngine;
 
 public sealed class CampaignSave
 {
-    internal const int CurrentVersion = 1;
+    internal const int CurrentVersion = 2;
 
     public int Version { get; set; }
     public DateTime CreatedUtc { get; set; }
     public CampaignSetup Setup { get; set; }
     public CampaignRoster[] Rosters { get; set; }
+    public CampaignCalendar Calendar { get; set; }
 }
 
 public sealed class CampaignRoster
@@ -54,6 +55,7 @@ public sealed class CampaignSaveStore
             Setup = setup,
             Rosters = draft?.Teams.Select(CaptureRoster).ToArray() ?? Array.Empty<CampaignRoster>()
         };
+        save.Calendar = BuildCalendar(save, new System.Random());
         Validate(save);
         Directory.CreateDirectory(FolderPath);
         var slot = Guid.NewGuid();
@@ -78,10 +80,27 @@ public sealed class CampaignSaveStore
 
     public CampaignSave Load(Guid slot)
     {
+        var save = Read(slot);
+        // Keep legacy saves readable, and reconstruct compatible schedules from a stable slot seed.
+        if (save.Version == 1 && CampaignScheduleBuilder.SeasonCalendarError(save.Setup).Length == 0)
+        {
+            try { save.Calendar = BuildCalendar(save, new System.Random(BitConverter.ToInt32(slot.ToByteArray(), 0))); }
+            catch (InvalidDataException) { }
+        }
+        return save;
+    }
+
+    private CampaignSave Read(Guid slot)
+    {
         var save = JsonConvert.DeserializeObject<CampaignSave>(File.ReadAllText(SlotPath(slot)), Settings);
         Validate(save);
         return save;
     }
+
+    private static CampaignCalendar BuildCalendar(CampaignSave save, System.Random random) =>
+        CampaignScheduleBuilder.Build(save.Setup,
+            save.Setup.Format == CampaignFormat.WorldCup ? CreateNewGameManager.LoadInternationalTeamNames()
+                : save.Rosters.Select(roster => roster.TeamName).ToArray(), random);
 
     public IReadOnlyList<(Guid Slot, CampaignSave Save)> Browse(out int unreadable)
     {
@@ -91,7 +110,7 @@ public sealed class CampaignSaveStore
         foreach (string file in Directory.EnumerateFiles(FolderPath, "*.json"))
         {
             if (!Guid.TryParseExact(Path.GetFileNameWithoutExtension(file), "N", out Guid slot)) continue;
-            try { saves.Add((slot, Load(slot))); }
+            try { saves.Add((slot, Read(slot))); }
             catch (Exception error) when (IsSaveError(error)) { unreadable++; }
         }
         return saves;
@@ -107,7 +126,8 @@ public sealed class CampaignSaveStore
     private static void Validate(CampaignSave save)
     {
         var setup = save?.Setup;
-        if (save == null || save.Version != CampaignSave.CurrentVersion || save.CreatedUtc == default
+        if (save == null || (save.Version != 1 && save.Version != CampaignSave.CurrentVersion) || save.CreatedUtc == default
+            || (save.Version == CampaignSave.CurrentVersion && save.Calendar?.MatchDays?.Length is not > 0)
             || setup == null || !Enum.IsDefined(typeof(CampaignFormat), setup.Format)
             || string.IsNullOrWhiteSpace(setup.TeamName) || setup.TeamCount < 4 || save.Rosters == null
             || (setup.Format == CampaignFormat.Season && setup.CupDraw == null)

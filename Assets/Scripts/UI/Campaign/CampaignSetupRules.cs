@@ -59,8 +59,9 @@ public static class CampaignSetupRules
     {
         CampaignFormat.League or CampaignFormat.Season when capacity >= LeagueMinimum =>
             Enumerable.Range(LeagueMinimum, capacity - LeagueMinimum + 1).ToArray(),
-        CampaignFormat.KnockoutCup or CampaignFormat.GroupAndKnockoutCup =>
-            CupTeamCounts.Where(count => count <= capacity).ToArray(),
+        CampaignFormat.KnockoutCup when capacity >= CupTeamCounts[0] =>
+            Enumerable.Range(CupTeamCounts[0], Math.Min(capacity, CupTeamCounts[2]) - CupTeamCounts[0] + 1).ToArray(),
+        CampaignFormat.GroupAndKnockoutCup => CupTeamCounts.Where(count => count <= capacity).ToArray(),
         CampaignFormat.WorldCup when capacity >= FixedTeamCount =>
             new[] { FixedTeamCount },
         _ => Array.Empty<int>()
@@ -152,6 +153,9 @@ public static class CampaignSetupRules
             && (setup.LeagueSchedule != CampaignLeagueSchedule.SingleRoundRobin
                 || setup.KnockoutSchedule != CampaignKnockoutSchedule.Knockout))
             return "World Cup uses single round robin and single-match knockout.";
+
+        string calendarError = CampaignScheduleBuilder.SeasonCalendarError(setup);
+        if (calendarError.Length > 0) return calendarError;
 
         if (setup.AwayGoals && setup.KnockoutSchedule != CampaignKnockoutSchedule.HomeAndAway)
             return "Away goals are available only for Home & Away ties.";

@@ -86,6 +86,7 @@ public sealed class CampaignSetupMenu : MonoBehaviour
         teamName.SetTextWithoutNotify(config.TeamName);
         teamCount.SetValueWithoutNotify(Math.Max(0, Array.IndexOf(teamCounts, config.TeamCount)));
         leagueSchedule.SetValueWithoutNotify((int)config.LeagueSchedule.GetValueOrDefault());
+        UpdateCompetitionRows();
         knockoutSchedule.SetValueWithoutNotify((int)config.KnockoutSchedule.GetValueOrDefault());
         awayGoals.SetValueWithoutNotify(config.AwayGoals ? 1 : 0);
         standingsTieBreaker.SetValueWithoutNotify((int)config.StandingsTieBreaker.GetValueOrDefault());
@@ -272,6 +273,18 @@ public sealed class CampaignSetupMenu : MonoBehaviour
 
     private void UpdateCompetitionRows()
     {
+        if (format == CampaignFormat.Season)
+        {
+            bool allowHomeAndAway = leagueSchedule.value == (int)CampaignLeagueSchedule.DoubleRoundRobin;
+            if (knockoutSchedule.options.Count != (allowHomeAndAway ? 2 : 1))
+            {
+                int selected = allowHomeAndAway ? knockoutSchedule.value : 0;
+                SetOptions(knockoutSchedule, allowHomeAndAway ? new[] { "Knockout", "Home & Away" }
+                    : new[] { "Knockout" }, selected);
+            }
+            knockoutSchedule.interactable = allowHomeAndAway;
+        }
+
         bool homeAndAway = CampaignSetupRules.HasKnockoutStage(format)
             && knockoutSchedule.value == (int)CampaignKnockoutSchedule.HomeAndAway;
         if (!homeAndAway) awayGoals.SetValueWithoutNotify(0);
@@ -288,7 +301,14 @@ public sealed class CampaignSetupMenu : MonoBehaviour
     }
 
     private string CapacityStatus() => teamCounts.Length == 0
-        ? CampaignSetupRules.CapacityError(format, capacity) : string.Empty;
+        ? CampaignSetupRules.CapacityError(format, capacity)
+        : CampaignScheduleBuilder.SeasonCalendarError(new CampaignSetup
+        {
+            Format = format,
+            TeamCount = SelectedTeamCount,
+            LeagueSchedule = (CampaignLeagueSchedule)leagueSchedule.value,
+            KnockoutSchedule = (CampaignKnockoutSchedule)knockoutSchedule.value
+        });
 
     private TokenKitPreset SelectedKit(int index)
     {
