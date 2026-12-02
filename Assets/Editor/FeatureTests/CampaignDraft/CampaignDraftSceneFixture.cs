@@ -100,9 +100,22 @@ public static class CampaignDraftSceneFixture
         target.OnPointerClick(new PointerEventData(EventSystem.current) { clickCount = 2, button = PointerEventData.InputButton.Left });
         Assert.That(destination.transform.Find("ContentWrapper/PlayerNameInSlot").GetComponent<TMP_Text>().text, Is.EqualTo(name));
         Assert.That(Names(), Has.No.Member(name));
-        var averages = Field<Transform>(view, "humanAverage");
-        Assert.That(averages.Find("PaceCell").GetComponentInChildren<TMP_Text>().text, Is.EqualTo(pace + ".0"));
-        Assert.That(averages.Find("PicksCell"), Is.Null);
+        var averages = Field<Transform>(view, "humanAveragePanel");
+        var startingXI = averages.Find("Home-XI/ContentWrapper");
+        var teamAverage = averages.Find("Home-TeamAverage/ContentWrapper");
+        Assert.That(startingXI.Find("PlayerNameInSlot").GetComponent<TMP_Text>().text, Is.EqualTo("Starting XI"));
+        Assert.That(teamAverage.Find("PlayerNameInSlot").GetComponent<TMP_Text>().text, Is.EqualTo("Team Average"));
+        Assert.That(averages.childCount, Is.EqualTo(2));
+        string AveragesPace(Transform row) => row.Find("PaceInSlot").GetComponent<TMP_Text>().text;
+        Assert.That(AveragesPace(startingXI), Is.EqualTo(int.Parse(pace).ToString("F1")));
+        Assert.That(AveragesPace(teamAverage), Is.EqualTo(AveragesPace(startingXI)));
+
+        var bench = (PlayerSlotDropHandler)roster.GetArrayElementAtIndex(17).objectReferenceValue;
+        DragRosterSlot(destination, bench);
+        Assert.That(bench.transform.Find("ContentWrapper/PlayerNameInSlot").GetComponent<TMP_Text>().text, Is.EqualTo(name));
+        Assert.That(draft.Teams[0].OutfielderAt(18).Name, Is.EqualTo(name));
+        Assert.That(AveragesPace(startingXI), Is.EqualTo(0f.ToString("F1")));
+        Assert.That(AveragesPace(teamAverage), Is.EqualTo(int.Parse(pace).ToString("F1")));
 
         var back = GameObject.Find("BackSettingsButton").GetComponent<Button>();
         back.onClick.Invoke();
@@ -119,7 +132,14 @@ public static class CampaignDraftSceneFixture
         {
             Assert.That(row.Find("NameCell").GetComponentInChildren<TMP_Text>().text, Does.StartWith("Team "));
             Assert.That(row.Find("PicksCell").GetComponentInChildren<TMP_Text>().text, Is.Not.EqualTo("0/16"));
-            Assert.That(row.Find("PaceCell").GetComponentInChildren<TMP_Text>().text, Is.Not.EqualTo("—"));
+            var cell = row.Find("PaceCell");
+            var value = cell.GetComponentInChildren<TMP_Text>();
+            Assert.That(value.text, Is.Not.EqualTo("—"));
+            value.ForceMeshUpdate();
+            var size = value.GetRenderedValues(true);
+            float diameter = ((RectTransform)cell.Find("Badge")).rect.width;
+            Assert.That(value.isTextOverflowing, Is.False);
+            Assert.That(size.magnitude, Is.LessThan(diameter));
         }
 
         back.onClick.Invoke();
@@ -158,7 +178,10 @@ public static class CampaignDraftSceneFixture
         menu.ClickJersey(3);
         Assert.That(draft.Teams[0].OutfielderAt(3), Is.SameAs(first));
         yield return null;
-        menu.Swap(3, 4);
+        var roster = view.FindProperty("roster");
+        var source = (PlayerSlotDropHandler)roster.GetArrayElementAtIndex(2).objectReferenceValue;
+        var destination = (PlayerSlotDropHandler)roster.GetArrayElementAtIndex(3).objectReferenceValue;
+        DragRosterSlot(source, destination);
         Assert.That(draft.Teams[0].OutfielderAt(4), Is.SameAs(first));
         var confirmedCampaign = typeof(CampaignDraftMenu).GetProperty(nameof(CampaignDraftMenu.ConfirmedCampaign));
         var previousCampaign = CampaignDraftMenu.ConfirmedCampaign;
@@ -178,6 +201,30 @@ public static class CampaignDraftSceneFixture
         {
             confirmedCampaign.SetValue(null, previousCampaign);
         }
+    }
+
+    private static void DragRosterSlot(PlayerSlotDropHandler source, PlayerSlotDropHandler destination)
+    {
+        var roster = source.transform.parent;
+        int originalIndex = source.transform.GetSiblingIndex();
+        var input = new PointerEventData(EventSystem.current)
+        {
+            pointerDrag = source.gameObject,
+            button = PointerEventData.InputButton.Left,
+            dragging = true,
+            pointerCurrentRaycast = new RaycastResult { gameObject = destination.gameObject }
+        };
+        var drag = source.GetComponent<PlayerSlotDragHandler>();
+        Assert.That(drag.isActiveAndEnabled && destination.isActiveAndEnabled, Is.True);
+        drag.OnBeginDrag(input);
+        Assert.That(source.transform.parent, Is.Not.SameAs(roster));
+        Assert.That(source.GetComponent<CanvasGroup>().blocksRaycasts, Is.False);
+        drag.OnDrag(input);
+        destination.OnDrop(input);
+        drag.OnEndDrag(input);
+        Assert.That(source.transform.parent, Is.SameAs(roster));
+        Assert.That(source.transform.GetSiblingIndex(), Is.EqualTo(originalIndex));
+        Assert.That(source.GetComponent<CanvasGroup>().blocksRaycasts, Is.True);
     }
 
     private static void ChooseKit(SerializedObject fields, string field, string id)

@@ -37,7 +37,7 @@ public sealed class CampaignDraftMenu : MonoBehaviour
     [SerializeField] private Transform rivalTemplate;
     [SerializeField] private PlayerSlotDropHandler[] roster;
     [SerializeField] private MenuConfirmation discardPrompt;
-    [SerializeField] private Transform humanAverage;
+    [SerializeField] private Transform humanAveragePanel;
     [SerializeField] private ScrollRect poolScroll;
 
     private CampaignSetup setup;
@@ -250,16 +250,10 @@ public sealed class CampaignDraftMenu : MonoBehaviour
             badge.GetComponent<Image>().color = rating > 0 ? MatchStatsUI.GetInspectionAttributeColor(Mathf.RoundToInt(rating)) : Color.clear;
     }
 
-    internal void BeginDrag(Player player, int jersey, PointerEventData pointer)
+    internal void BeginDrag(Player player, PointerEventData pointer)
     {
-        if (!CanInteract()) return;
-        if (jersey == 0 && !draft.IsComplete && draft.CurrentTeamIndex == 0 && player != null)
-            dragLabel.text = player.Name;
-        else if (jersey != 0 && CanRearrange)
-            dragLabel.text = $"No. {jersey}";
-        else
-            return;
-
+        if (!CanInteract() || draft.IsComplete || draft.CurrentTeamIndex != 0 || player == null) return;
+        dragLabel.text = player.Name;
         dragLabel.transform.SetAsLastSibling();
         dragLabel.gameObject.SetActive(true);
         MoveDrag(pointer);
@@ -322,17 +316,19 @@ public sealed class CampaignDraftMenu : MonoBehaviour
         }
     }
 
+    internal bool CanDragRosterSlot(int jersey) => CanInteract() && !draft.IsConfirmed && draft.HasHumanPlayerAt(jersey);
+
+    internal bool CanSwap(int first, int second) => CanInteract() && draft.CanSwapHumanJerseys(first, second);
+
+    internal bool CanPick(Player player, int jersey) => CanInteract() && player != null
+        && draft.CurrentTeamIndex == CampaignDraft.HumanTeamIndex && !CampaignDraft.IsGoalkeeperJersey(jersey)
+        && !draft.HasHumanPlayerAt(jersey) && draft.Available.Contains(player);
+
     public void Swap(int first, int second)
     {
-        if (!CanInteract() || !CanRearrange || !draft.SwapHumanJerseys(first, second)) return;
-        foreach (int jersey in new[] { first, second })
-        {
-            var team = draft.Teams[0];
-            if (CampaignDraft.IsGoalkeeperJersey(jersey)) roster[jersey - 1].UpdateGoalkeeperSlot(team.GoalkeeperAt(jersey));
-            else roster[jersey - 1].UpdatePlayerSlot(team.OutfielderAt(jersey));
-        }
+        if (!CanInteract() || !draft.SwapHumanJerseys(first, second)) return;
+        roster[second - 1].SwapSlotData(roster[first - 1].gameObject);
         selectedJersey = 0;
-        EndDrag();
         Refresh();
     }
 
@@ -375,7 +371,7 @@ public sealed class CampaignDraftMenu : MonoBehaviour
         for (int index = 1; index < draft.Teams.Count; index++)
             if (!rivalRows[index].gameObject.activeSelf) RefreshRival(index);
         playerTable.SetActive(!complete);
-        WriteAverage(humanAverage, "Outfield Averages", draft.Teams[0]);
+        DraftManager.UpdateTeamAverages(roster, humanAveragePanel);
         confirm.gameObject.SetActive(complete);
         confirm.interactable = !draft.IsConfirmed;
         if (complete)

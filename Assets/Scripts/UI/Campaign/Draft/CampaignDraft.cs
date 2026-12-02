@@ -149,11 +149,17 @@ public sealed class CampaignDraft
         return true;
     }
 
+    public bool HasHumanPlayerAt(int jersey) => ValidJersey(jersey)
+        && (IsGoalkeeperJersey(jersey) ? teams[HumanTeamIndex].GoalkeeperAt(jersey) != null
+            : teams[HumanTeamIndex].OutfielderAt(jersey) != null);
+
+    public bool CanSwapHumanJerseys(int first, int second) =>
+        !IsConfirmed && HasHumanPlayerAt(first) && ValidJersey(second) && first != second
+        && IsGoalkeeperJersey(first) == IsGoalkeeperJersey(second);
+
     public bool SwapHumanJerseys(int first, int second)
     {
-        if (!IsComplete || IsConfirmed || !ValidJersey(first) || !ValidJersey(second) || first == second
-            || IsGoalkeeperJersey(first) != IsGoalkeeperJersey(second))
-            return false;
+        if (!CanSwapHumanJerseys(first, second)) return false;
         teams[HumanTeamIndex].Swap(first, second);
         return true;
     }

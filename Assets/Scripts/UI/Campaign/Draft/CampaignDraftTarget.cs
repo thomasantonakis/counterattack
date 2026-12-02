@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
 
-public sealed class CampaignDraftTarget : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, IDragHandler, IEndDragHandler, IDropHandler
+public sealed class CampaignDraftTarget : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
 {
     internal CampaignDraftMenu Menu { get; set; }
     internal Player Player { get; set; }
@@ -24,21 +24,33 @@ public sealed class CampaignDraftTarget : MonoBehaviour, IPointerClickHandler, I
 
     public void OnBeginDrag(PointerEventData eventData)
     {
+        if (Jersey != 0) return;
         draggedPlayer = Player;
-        Menu?.BeginDrag(draggedPlayer, Jersey, eventData);
+        Menu?.BeginDrag(draggedPlayer, eventData);
     }
-    public void OnDrag(PointerEventData eventData) => Menu?.MoveDrag(eventData);
+    public void OnDrag(PointerEventData eventData)
+    {
+        if (Jersey == 0) Menu?.MoveDrag(eventData);
+    }
     public void OnEndDrag(PointerEventData eventData)
     {
+        if (Jersey != 0) return;
         draggedPlayer = null;
         Menu?.EndDrag();
     }
 
-    public void OnDrop(PointerEventData eventData)
+    internal bool CanDragRosterSlot() => Menu != null && Menu.CanDragRosterSlot(Jersey);
+
+    internal bool CanReceiveDrop(CampaignDraftTarget source)
     {
-        if (Menu == null || Jersey == 0) return;
-        var source = eventData.pointerDrag?.GetComponent<CampaignDraftTarget>();
-        if (source == null || source.Menu != Menu) return;
+        if (Menu == null || Jersey == 0 || source == null || source.Menu != Menu) return false;
+        return source.Jersey == 0 ? Menu.CanPick(source.draggedPlayer, Jersey)
+            : Menu.CanSwap(source.Jersey, Jersey);
+    }
+
+    internal void ReceiveDrop(CampaignDraftTarget source)
+    {
+        if (!CanReceiveDrop(source)) return;
         if (source.Jersey == 0) Menu.Pick(source.draggedPlayer, Jersey);
         else Menu.Swap(source.Jersey, Jersey);
     }

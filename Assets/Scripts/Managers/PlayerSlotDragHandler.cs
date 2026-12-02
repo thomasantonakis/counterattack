@@ -26,6 +26,9 @@ public class PlayerSlotDragHandler : MonoBehaviour, IBeginDragHandler, IDragHand
 
     public void OnBeginDrag(PointerEventData eventData)
     {
+        if (TryGetComponent<CampaignDraftTarget>(out var campaign) && !campaign.CanDragRosterSlot())
+            return;
+
         // Save original parent, position, and sibling index
         originalParent = transform.parent;
         originalPosition = transform.position;
@@ -76,6 +79,7 @@ public class PlayerSlotDragHandler : MonoBehaviour, IBeginDragHandler, IDragHand
 
     public void OnDrag(PointerEventData eventData)
     {
+        if (placeholder == null) return;
         PlayerSlotDropHandler.TrackDropTarget(ref highlightedSlot, eventData);
         // Update the slot's position to follow the pointer, maintaining the offset
         RectTransformUtility.ScreenPointToWorldPointInRectangle(
@@ -91,6 +95,7 @@ public class PlayerSlotDragHandler : MonoBehaviour, IBeginDragHandler, IDragHand
 
     public void OnEndDrag(PointerEventData eventData)
     {
+        if (placeholder == null) return;
         PlayerSlotDropHandler.ClearDropTarget(ref highlightedSlot);
         // Reset transparency and raycast settings
         if (canvasGroup != null)
@@ -106,6 +111,7 @@ public class PlayerSlotDragHandler : MonoBehaviour, IBeginDragHandler, IDragHand
             transform.SetSiblingIndex(originalSiblingIndex);
             transform.position = originalPosition;
             Destroy(placeholder);
+            placeholder = null;
             returnedToPool = false;
             RefreshDraftAverages();
             return;
@@ -133,6 +139,7 @@ public class PlayerSlotDragHandler : MonoBehaviour, IBeginDragHandler, IDragHand
 
         // Destroy the placeholder
         Destroy(placeholder);
+        placeholder = null;
         // Trigger slot data updates after dropping to reflect the latest state
         RefreshDraftAverages();
     }

@@ -81,9 +81,9 @@ public class DraftManager : MonoBehaviour
     private string freeDraftSortKey;
     private bool freeDraftSortAscending;
     private bool freeDraftHasUserSort;
-    private Color GreenColor = new(0.1019608f, 0.7058824f, 0.654902f, 1f);
-    private Color OrangeColor = new(0.9686275f, 0.5647059f, 0.3411765f, 1f); 
-    private Color RedColor = new(0.8823529f, 0.3843137f, 0.3333333f, 1f);
+    private static readonly Color GreenColor = new(0.1019608f, 0.7058824f, 0.654902f, 1f);
+    private static readonly Color OrangeColor = new(0.9686275f, 0.5647059f, 0.3411765f, 1f);
+    private static readonly Color RedColor = new(0.8823529f, 0.3843137f, 0.3333333f, 1f);
     public TMP_Text refereeText; // Reference to the TMP_Text for the referee
     public TMP_Text homeTeamName; // Reference to the TMP_Text for the Home Team
     public TMP_Text awayTeamName; // Reference to the TMP_Text for the Away Team
@@ -2731,47 +2731,41 @@ public class DraftManager : MonoBehaviour
 
     void CreateAverageSlot(GameObject averagePanel, string teamType)
     {
-        // Create the "Starting XI" slot
-        GameObject startingXISlot = Instantiate(playerSlotPrefab, averagePanel.transform);
-        startingXISlot.name = $"{teamType}-XI";
+        ConfigureAverageSlot(Instantiate(playerSlotPrefab, averagePanel.transform), teamType, true);
+        ConfigureAverageSlot(Instantiate(playerSlotPrefab, averagePanel.transform), teamType, false);
+    }
 
-        // Navigate to the ContentWrapper and set the appropriate text
-        Transform contentWrapperXI = startingXISlot.transform.Find("ContentWrapper");
-        if (contentWrapperXI != null)
+    internal static void ConfigureAverageSlot(GameObject slot, string teamType, bool startingXI)
+    {
+        slot.name = startingXI ? $"{teamType}-XI" : $"{teamType}-TeamAverage";
+        Transform wrapper = slot.transform.Find("ContentWrapper");
+        if (wrapper == null)
         {
-            contentWrapperXI.Find("Jersey#").GetComponent<TMP_Text>().text = "XI";
-            contentWrapperXI.Find("PlayerNameInSlot").GetComponent<TMP_Text>().text = "Starting XI";
-            contentWrapperXI.Find("TopBorder").GetComponent<Image>().color = new Color(0.9137255f, 0.9647059f, 0.9568627f, 1f);
-        }
-        else
-        {
-            Debug.LogError("ContentWrapper not found in Starting XI slot prefab");
+            Debug.LogError($"ContentWrapper not found in {slot.name} prefab");
+            return;
         }
 
-        // Create the "Team Average" slot
-        GameObject teamAverageSlot = Instantiate(playerSlotPrefab, averagePanel.transform);
-        teamAverageSlot.name = $"{teamType}-TeamAverage";
-
-        Transform contentWrapperAvg = teamAverageSlot.transform.Find("ContentWrapper");
-        if (contentWrapperAvg != null)
-        {
-            contentWrapperAvg.Find("Jersey#").GetComponent<TMP_Text>().text = "";
-            contentWrapperAvg.Find("PlayerNameInSlot").GetComponent<TMP_Text>().text = "Team Average";
-        }
-        else
-        {
-            Debug.LogError("ContentWrapper not found in Team Average slot prefab");
-        }
+        wrapper.Find("Jersey#").GetComponent<TMP_Text>().text = startingXI ? "XI" : string.Empty;
+        wrapper.Find("PlayerNameInSlot").GetComponent<TMP_Text>().text = startingXI ? "Starting XI" : "Team Average";
+        if (startingXI)
+            wrapper.Find("TopBorder").GetComponent<Image>().color = new Color(0.9137255f, 0.9647059f, 0.9568627f, 1f);
     }
 
     public void UpdateTeamAverages(Transform rosterPanel, Transform averagePanel)
         => UpdateTeamAverages(rosterPanel, averagePanel, squadSize);
 
     public void UpdateTeamAverages(Transform rosterPanel, Transform averagePanel, int rosterSize, bool showEmptyBadges = false)
+        => UpdateTeamAverages(index => rosterPanel.GetChild(index), rosterSize, averagePanel, showEmptyBadges);
+
+    internal static void UpdateTeamAverages(PlayerSlotDropHandler[] slots, Transform averagePanel)
+        => UpdateTeamAverages(index => slots[index].transform, slots.Length, averagePanel, false);
+
+    private static void UpdateTeamAverages(System.Func<int, Transform> slotAt, int rosterSize,
+        Transform averagePanel, bool showEmptyBadges)
     {
         Color BadgeColor(float value) => showEmptyBadges && value <= 0
             ? new Color32(67, 86, 100, 255)
-            : GetAttributeColor(value);
+            : GetRosterAttributeColor(value);
         // Debug.Log("Updating Slot with Card");
         // The sums and counts for calculating averages
         int startXICount = 0, teamAverageCount = 0;
@@ -2787,7 +2781,7 @@ public class DraftManager : MonoBehaviour
         for (int i = 1; i <= rosterSize; i++)
         {
             // Debug.Log($"Get from {rosterPanel}, slot number {i}");
-            Transform slot = rosterPanel.GetChild(i-1);
+            Transform slot = slotAt(i - 1);
             PlayerSlotDropHandler slotHandler = slot.GetComponent<PlayerSlotDropHandler>();
             // Find the ContentWrapper first
 
@@ -2903,7 +2897,7 @@ public class DraftManager : MonoBehaviour
         }
         else
         {
-            Debug.LogError($"{rosterPanel.name}-XI not found");
+            Debug.LogError($"Starting XI row not found in {averagePanel.name}");
         }
 
         if (teamAverageSlot != null)
@@ -2939,10 +2933,12 @@ public class DraftManager : MonoBehaviour
         }
         else
         {
-            Debug.LogError($"{rosterPanel.name}-TeamAverage not found");
+            Debug.LogError($"Team Average row not found in {averagePanel.name}");
         }
     }
-    internal Color GetAttributeColor(float value)
+    internal Color GetAttributeColor(float value) => GetRosterAttributeColor(value);
+
+    private static Color GetRosterAttributeColor(float value)
     {
         if (value >= 5f)
         {

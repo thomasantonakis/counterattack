@@ -77,6 +77,22 @@ public sealed class CampaignDraftEditorTests
     }
 
     [Test]
+    public void HumanCanMoveAnOutfielderToAnEmptyJerseyWhileDrafting()
+    {
+        var draft = CreateDraft();
+        while (draft.CurrentTeamIndex != CampaignDraft.HumanTeamIndex)
+            Assert.That(draft.TryCpuPick(draft.CurrentTeamIndex, draft.Available[0]), Is.True);
+
+        var card = draft.Available[0];
+        Assert.That(draft.TryHumanPick(card, 2), Is.True);
+        Assert.That(draft.SwapHumanJerseys(2, 1), Is.False);
+        Assert.That(draft.SwapHumanJerseys(2, 18), Is.True);
+        Assert.That(draft.Teams[0].OutfielderAt(2), Is.Null);
+        Assert.That(draft.Teams[0].OutfielderAt(18), Is.SameAs(card));
+        Assert.That(draft.Teams[0].Picks, Is.EqualTo(1));
+    }
+
+    [Test]
     public void FullPoolEvaluatorMatchesSinglePlayerSelectionAndTieBreaking()
     {
         var setup = new CampaignSetup { TeamName = "My Club", TeamCount = 4 };

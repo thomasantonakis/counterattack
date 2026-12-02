@@ -16,7 +16,9 @@ public class PlayerSlotDropHandler : MonoBehaviour, IDropHandler, IPointerEnterH
         if(source==null || !eventData.dragging)return;
         bool keeper=IsGoalkeeperRosterSlot();
         bool eligible;
-        if (source.TryGetComponent<CounterAttack.Online.OnlineDraftClickTarget>(out var online))
+        if (TryGetComponent<CampaignDraftTarget>(out var campaign))
+            eligible = campaign.CanReceiveDrop(source.GetComponent<CampaignDraftTarget>());
+        else if (source.TryGetComponent<CounterAttack.Online.OnlineDraftClickTarget>(out var online))
             eligible = online.CanPreviewDrop(GetComponent<CounterAttack.Online.OnlineDraftClickTarget>());
         else if (source.TryGetComponent<PlayerSlotDragHandler>(out var roster))
             eligible = source != gameObject && roster.validRosterName == transform.parent.name
@@ -80,6 +82,12 @@ public class PlayerSlotDropHandler : MonoBehaviour, IDropHandler, IPointerEnterH
         Debug.Log($"OnDrop called for {gameObject.name}");
         if (eventData == null || eventData.pointerDrag == null)
         {
+            return;
+        }
+
+        if (TryGetComponent<CampaignDraftTarget>(out var campaign))
+        {
+            campaign.ReceiveDrop(eventData.pointerDrag.GetComponent<CampaignDraftTarget>());
             return;
         }
 
@@ -254,7 +262,7 @@ public class PlayerSlotDropHandler : MonoBehaviour, IDropHandler, IPointerEnterH
         return null;  // No available slot found
     }
 
-    private void SwapSlotData(GameObject draggedSlot)
+    internal void SwapSlotData(GameObject draggedSlot)
     {
         Debug.Log($"Swapping slot data between {gameObject.name} and {draggedSlot.name}");
         
