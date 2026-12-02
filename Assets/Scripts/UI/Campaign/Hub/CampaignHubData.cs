@@ -36,6 +36,23 @@ public sealed class CampaignHubData
         return save.Rosters[team].Players.ToDictionary(entry => entry.Key, entry => entry.Value.name);
     }
 
+    public IEnumerable<CampaignPlayerStatRow> PlayerStats(int? selectedTeam)
+    {
+        for (int team = 0; team < Teams.Count; team++)
+        {
+            if (selectedTeam.HasValue && selectedTeam.Value != team) continue;
+            Dictionary<int, CampaignPlayerStatistics> stats = null;
+            save.PlayerStats?.TryGetValue(team, out stats);
+            foreach (var (jersey, player) in Roster(team))
+            {
+                CampaignPlayerStatistics playerStats = null;
+                stats?.TryGetValue(jersey, out playerStats);
+                yield return new CampaignPlayerStatRow(jersey, player, Teams[team],
+                    playerStats ?? new CampaignPlayerStatistics());
+            }
+        }
+    }
+
     public CampaignMatchDay[] MatchDays => save.Calendar?.MatchDays ?? Array.Empty<CampaignMatchDay>();
     public int[][] Groups => save.Calendar?.Groups ?? Array.Empty<int[]>();
 

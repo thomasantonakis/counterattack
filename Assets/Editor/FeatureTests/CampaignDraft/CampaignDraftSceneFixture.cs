@@ -236,17 +236,42 @@ public static class CampaignDraftSceneFixture
             typeof(CampaignHubMenu).GetField("store", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(hub, store);
             var hubView = new SerializedObject(hub);
             Assert.That(Field<TMP_Text>(hubView, "title").text, Is.EqualTo("League Menu"));
-            Assert.That(Field<TMP_Text>(hubView, "body").text, Does.Contain("League · MD1"));
+            Assert.That(Field<GameObject>(hubView, "menuCard").activeSelf, Is.True);
             var hubButtons = hubView.FindProperty("menuButtons");
             Assert.That(hubButtons.arraySize, Is.EqualTo(Enum.GetValues(typeof(CampaignHubMenu.Page)).Length));
             void OpenHubPage(CampaignHubMenu.Page page) =>
                 ((Button)hubButtons.GetArrayElementAtIndex((int)page).objectReferenceValue).onClick.Invoke();
 
+            OpenHubPage(CampaignHubMenu.Page.Schedule);
+            Assert.That(Field<TMP_Text>(hubView, "body").text, Does.Contain("League · MD1"));
+
+            var activeSave = CampaignSession.Current.Value.Save;
+            activeSave.PlayerStats[1] = new System.Collections.Generic.Dictionary<int, CampaignPlayerStatistics>
+            {
+                [2] = new CampaignPlayerStatistics { Goals = 5, Assists = 1, Appearances = 3, YellowCards = 2 }
+            };
             OpenHubPage(CampaignHubMenu.Page.PlayerStats);
-            Assert.That(Field<TMP_Text>(hubView, "teamLabel").text, Is.EqualTo(setup.TeamName));
-            hub.ChangeTeam(1);
-            Assert.That(Field<TMP_Text>(hubView, "teamLabel").text, Is.EqualTo(draft.Teams[1].Name));
-            Assert.That(Field<TMP_Text>(hubView, "body").text, Does.Contain(draft.Teams[1].OutfielderAt(2).Name));
+            var table = new SerializedObject(Field<CampaignStatsTable>(hubView, "statsTable"));
+            var dropdown = Field<TMP_Dropdown>(table, "teamDropdown");
+            Assert.That(dropdown.options.Select(option => option.text),
+                Is.EqualTo(new[] { "All Teams" }.Concat(draft.Teams.Select(team => team.Name))));
+            var cells = table.FindProperty("cells");
+            string Cell(int index) => ((TMP_Text)cells.GetArrayElementAtIndex(index).objectReferenceValue).text;
+            Assert.That(Cell(1), Is.EqualTo($"{draft.Teams[1].OutfielderAt(2).Name} ({draft.Teams[1].Name})"));
+            Assert.That(Cell(3), Is.EqualTo("5"));
+
+            dropdown.value = 1;
+            Assert.That(Cell(1), Does.Contain($"({setup.TeamName})"));
+            Assert.That(Cell(3), Is.EqualTo("0"));
+            dropdown.value = 0;
+            var goalHeader = ((TMP_Text)table.FindProperty("headings").GetArrayElementAtIndex(3).objectReferenceValue)
+                .GetComponentInParent<Button>();
+            goalHeader.onClick.Invoke();
+            Assert.That(Cell(3), Is.EqualTo("5"));
+            goalHeader.onClick.Invoke();
+            Assert.That(Cell(3), Is.EqualTo("0"));
+            goalHeader.onClick.Invoke();
+            Assert.That(Cell(3), Is.EqualTo("5"));
 
             OpenHubPage(CampaignHubMenu.Page.Lineup);
             var lineupSlots = hubView.FindProperty("lineupSlots");
@@ -258,13 +283,24 @@ public static class CampaignDraftSceneFixture
             var saveLineup = Field<Button>(hubView, "saveLineup");
             Assert.That(saveLineup.interactable, Is.True);
             saveLineup.onClick.Invoke();
-            Assert.That(Field<TMP_Text>(hubView, "message").text, Is.EqualTo("Default lineup saved."));
+            Assert.That(Field<TMP_Text>(hubView, "message").text, Does.Contain("Formation applied"));
             Assert.That(CampaignSession.Current.HasValue, Is.True);
             var (slot, _) = CampaignSession.Current.Value;
+            typeof(CampaignHubMenu).GetField("nextWorkingCopy", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(hub, 0f);
+            string workingPath = Path.Combine(folder, "Working", slot.ToString("N") + ".json");
+            yield return WaitFor(() => File.Exists(workingPath));
+            var working = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(workingPath));
+            Assert.That((int)working["defaultLineup"][1], Is.EqualTo(18));
+            Assert.That(store.Load(slot).DefaultLineup, Is.Null);
+            hub.ShowMenu();
+            Field<Button>(hubView, "saveCampaign").onClick.Invoke();
+            Assert.That(Field<TMP_Text>(hubView, "menuStatus").text, Is.EqualTo("Campaign saved."));
             var saved = store.Load(slot);
             Assert.That(saved.Setup.TeamName, Is.EqualTo(setup.TeamName));
             Assert.That(saved.DefaultLineup[1], Is.EqualTo(18));
             Assert.That(saved.DefaultLineup[17], Is.EqualTo(2));
+            Assert.That(saved.PlayerStats[1][2].Goals, Is.EqualTo(5));
             Assert.That(draft.Teams[0].OutfielderAt(4), Is.SameAs(first));
             Assert.That(draft.SwapHumanJerseys(4, 3), Is.False);
             for (int teamIndex = 0; teamIndex < draft.Teams.Count; teamIndex++)

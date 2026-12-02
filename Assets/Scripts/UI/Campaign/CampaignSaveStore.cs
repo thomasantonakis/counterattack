@@ -16,6 +16,8 @@ public sealed class CampaignSave
     public CampaignRoster[] Rosters { get; set; }
     public CampaignCalendar Calendar { get; set; }
     public int[] DefaultLineup { get; set; }
+    // Team index, then the player's original shirt number.
+    public Dictionary<int, Dictionary<int, CampaignPlayerStatistics>> PlayerStats { get; set; } = new();
 }
 
 public sealed class CampaignRoster
@@ -61,7 +63,7 @@ public sealed class CampaignSaveStore
         Validate(save);
         Directory.CreateDirectory(FolderPath);
         var slot = Guid.NewGuid();
-        Write(slot, save, replace: false);
+        Write(SlotPath(slot), save, replace: false);
         return slot;
     }
 
@@ -74,13 +76,35 @@ public sealed class CampaignSaveStore
         {
             var save = Read(slot);
             save.DefaultLineup = jerseys.ToArray();
-            Write(slot, save, replace: true);
+            Write(SlotPath(slot), save, replace: true);
         }
     }
 
-    private void Write(Guid slot, CampaignSave save, bool replace)
+    public void Save(Guid slot, CampaignSave save)
     {
-        string destination = SlotPath(slot);
+        lock (WriteGate)
+        {
+            string path = SlotPath(slot);
+            if (!File.Exists(path)) throw new FileNotFoundException("Campaign save was removed.", path);
+            Validate(save);
+            Write(path, save, replace: true);
+        }
+    }
+
+    public void SaveWorkingCopy(Guid slot, CampaignSave save)
+    {
+        lock (WriteGate)
+        {
+            if (!File.Exists(SlotPath(slot))) throw new FileNotFoundException("Campaign save was removed.");
+            Validate(save);
+            string path = WorkingPath(slot);
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            Write(path, save, File.Exists(path));
+        }
+    }
+
+    private static void Write(string destination, CampaignSave save, bool replace)
+    {
         string temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
@@ -103,7 +127,7 @@ public sealed class CampaignSaveStore
     {
         var save = Read(slot);
         // Keep legacy saves readable, and reconstruct compatible schedules from a stable slot seed.
-        if (save.Version == 1 && CampaignScheduleBuilder.SeasonCalendarError(save.Setup).Length == 0)
+        if (save.Version == 1 && save.Calendar == null && CampaignScheduleBuilder.SeasonCalendarError(save.Setup).Length == 0)
         {
             try { save.Calendar = BuildCalendar(save, new System.Random(BitConverter.ToInt32(slot.ToByteArray(), 0))); }
             catch (InvalidDataException) { }
@@ -139,13 +163,20 @@ public sealed class CampaignSaveStore
 
     public void Delete(Guid slot)
     {
-        lock (WriteGate) File.Delete(SlotPath(slot));
+        lock (WriteGate)
+        {
+            File.Delete(SlotPath(slot));
+            string working = WorkingPath(slot);
+            if (File.Exists(working)) File.Delete(working);
+        }
     }
 
     internal static bool IsSaveError(Exception error) =>
         error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException;
 
     private string SlotPath(Guid slot) => Path.Combine(FolderPath, slot.ToString("N") + ".json");
+
+    private string WorkingPath(Guid slot) => Path.Combine(FolderPath, "Working", slot.ToString("N") + ".json");
 
     private static void Validate(CampaignSave save)
     {

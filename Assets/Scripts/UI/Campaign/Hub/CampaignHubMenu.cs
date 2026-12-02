@@ -10,8 +10,7 @@ public sealed class CampaignHubMenu : MonoBehaviour
 {
     public enum Page
     {
-        Lineup, Play, Simulate, Standings, Schedule, TeamStats, PlayerStats, Goals,
-        Assists, Appearances, YellowCards, RedCards, Rosters
+        Play, Simulate, Lineup, Standings, Schedule, TeamStats, PlayerStats, Rosters
     }
 
     [SerializeField] private TMP_Text title;
@@ -26,6 +25,11 @@ public sealed class CampaignHubMenu : MonoBehaviour
     [SerializeField] private TMP_Text[] lineupSlots;
     [SerializeField] private Button saveLineup;
     [SerializeField] private Button[] menuButtons;
+    [SerializeField] private GameObject menuCard;
+    [SerializeField] private GameObject details;
+    [SerializeField] private TMP_Text menuStatus;
+    [SerializeField] private CampaignStatsTable statsTable;
+    [SerializeField] private Button saveCampaign;
 
     private CampaignHubData data;
     private CampaignSave save;
@@ -36,6 +40,8 @@ public sealed class CampaignHubMenu : MonoBehaviour
     private int[] lineup;
     private Dictionary<int, string> playerRoster;
     private CampaignSaveStore store;
+    private float nextWorkingCopy;
+    private const float WorkingCopyInterval = 30f;
 
     private void Start()
     {
@@ -43,7 +49,8 @@ public sealed class CampaignHubMenu : MonoBehaviour
         if (!current.HasValue)
         {
             foreach (var button in menuButtons) button.interactable = false;
-            pageTitle.text = "Load or create a campaign to open its hub.";
+            saveCampaign.interactable = false;
+            menuStatus.text = "Load or create a campaign first.";
             return;
         }
 
@@ -51,12 +58,54 @@ public sealed class CampaignHubMenu : MonoBehaviour
         data = new CampaignHubData(save);
         title.text = $"{CampaignSetupRules.FormatName(save.Setup.Format)} Menu";
         campaignName.text = save.Setup.TeamName;
-        ShowPage((int)Page.Schedule);
+        statsTable.Initialize(data);
+        nextWorkingCopy = Time.unscaledTime + WorkingCopyInterval;
+        ShowMenu();
+    }
+
+    private void Update()
+    {
+        if (save == null || Time.unscaledTime < nextWorkingCopy) return;
+        nextWorkingCopy = Time.unscaledTime + WorkingCopyInterval;
+        WriteWorkingCopy();
+    }
+
+    private void WriteWorkingCopy()
+    {
+        try { (store ??= new CampaignSaveStore()).SaveWorkingCopy(slot, save); }
+        catch (Exception error) when (CampaignSaveStore.IsSaveError(error))
+        {
+            Debug.LogWarning($"Could not write campaign working copy: {error.Message}");
+        }
+    }
+
+    public void SaveCampaign()
+    {
+        if (save == null) return;
+        try
+        {
+            (store ??= new CampaignSaveStore()).Save(slot, save);
+            menuStatus.text = "Campaign saved.";
+        }
+        catch (Exception error) when (CampaignSaveStore.IsSaveError(error))
+        {
+            menuStatus.text = "Could not save campaign. Try again.";
+            Debug.LogWarning(error.Message);
+        }
+    }
+
+    public void ShowMenu()
+    {
+        details.SetActive(false);
+        menuCard.SetActive(true);
+        if (data != null) menuButtons[0].Select();
     }
 
     public void ShowPage(int index)
     {
         if (data == null || index < 0 || index >= menuButtons.Length) return;
+        menuCard.SetActive(false);
+        details.SetActive(true);
         page = (Page)index;
         pageTitle.text = PageName(page);
         message.text = string.Empty;
@@ -68,6 +117,7 @@ public sealed class CampaignHubMenu : MonoBehaviour
         }
         Render();
         scroll.verticalNormalizedPosition = 1f;
+        details.transform.Find("Back to Hub").GetComponent<Button>().Select();
     }
 
     public void ChangeTeam(int direction)
@@ -78,7 +128,12 @@ public sealed class CampaignHubMenu : MonoBehaviour
         scroll.verticalNormalizedPosition = 1f;
     }
 
-    public void Back() => MainMenuManager.ReturnToCampaignMenu();
+    public void Back()
+    {
+        if (save != null) WriteWorkingCopy();
+        MenuAudioPlayer.Play(GameplayAudioPool.MenuBack);
+        UnityEngine.SceneManagement.SceneManager.LoadScene("MainMenu");
+    }
 
     public void SelectLineupSlot(int index)
     {
@@ -99,31 +154,25 @@ public sealed class CampaignHubMenu : MonoBehaviour
     public void SaveLineup()
     {
         if (page != Page.Lineup || lineup == null || !saveLineup.interactable) return;
-        try
-        {
-            (store ??= new CampaignSaveStore()).SaveDefaultLineup(slot, lineup);
-            save.DefaultLineup = (int[])lineup.Clone();
-            selectedSlot = -1;
-            message.text = "Default lineup saved.";
-            RenderLineup();
-        }
-        catch (Exception error) when (CampaignSaveStore.IsSaveError(error))
-        {
-            message.text = "Could not save the default lineup. Try again.";
-            Debug.LogWarning(error.Message);
-        }
+        save.DefaultLineup = (int[])lineup.Clone();
+        selectedSlot = -1;
+        message.text = "Formation applied. Use Save Campaign to commit it to disk.";
+        RenderLineup();
     }
 
     private void Render()
     {
         bool lineupMode = page == Page.Lineup;
         lineupPanel.SetActive(lineupMode);
-        scroll.gameObject.SetActive(!lineupMode);
-        bool filter = (page >= Page.PlayerStats && page <= Page.Rosters) && data.Teams.Count > 0;
+        bool showStats = page == Page.PlayerStats;
+        scroll.gameObject.SetActive(!lineupMode && !showStats);
+        if (showStats) statsTable.Show();
+        else statsTable.Hide();
+        bool filter = page == Page.Rosters && data.Teams.Count > 0;
         teamFilter.SetActive(filter);
         if (filter) teamLabel.text = data.Teams[team];
         if (lineupMode) RenderLineup();
-        else body.text = Content();
+        else if (!showStats) body.text = Content();
     }
 
     private void RenderLineup()
@@ -204,22 +253,17 @@ public sealed class CampaignHubMenu : MonoBehaviour
     {
         var roster = data.Roster(team);
         if (roster.Count == 0) return "No players available.";
-        string header = page == Page.PlayerStats ? "Goals / Assists / Appearances / Yellow cards / Red cards\n\n" : string.Empty;
-        string stats = page == Page.PlayerStats ? "   ·   0 / 0 / 0 / 0 / 0"
-            : page == Page.Rosters ? string.Empty : "   ·   0";
-        return header + string.Join("\n", roster.OrderBy(entry => entry.Key)
-            .Select(entry => $"{entry.Key:00}  {entry.Value}{stats}"));
+        return string.Join("\n", roster.OrderBy(entry => entry.Key)
+            .Select(entry => $"{entry.Key:00}  {entry.Value}"));
     }
 
     public static string PageName(Page section) => section switch
     {
-        Page.Lineup => "Set Default Lineup",
-        Page.Play => "Go to Next Match",
+        Page.Lineup => "Formation",
+        Page.Play => "Play Next Match",
         Page.Simulate => "Simulate Next Match",
         Page.TeamStats => "Team Stats",
         Page.PlayerStats => "Player Stats",
-        Page.YellowCards => "Yellow Cards",
-        Page.RedCards => "Red Cards",
         _ => section.ToString()
     };
 }
