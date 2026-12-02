@@ -290,7 +290,7 @@ public sealed class CampaignHubMenu : MonoBehaviour
             var roster = data.RosterCards(team);
             int[] order = team == CampaignDraft.HumanTeamIndex ? data.EditDefaultLineup()
                 : Enumerable.Range(1, CampaignDraft.SquadSize).ToArray();
-            RenderSlots(order, roster);
+            RenderSlots(order, roster, team);
         }
         else if (showTable) RenderTable();
         else if (!showStats && !showBracket) body.text = NextMatch();
@@ -298,19 +298,24 @@ public sealed class CampaignHubMenu : MonoBehaviour
 
     private void RenderLineup()
     {
-        RenderSlots(lineup, playerRoster);
+        RenderSlots(lineup, playerRoster, CampaignDraft.HumanTeamIndex);
         saveLineup.interactable = playerRoster.Count == CampaignDraft.SquadSize && !lineup.SequenceEqual(data.EditDefaultLineup());
         if (playerRoster.Count == 0) message.text = "The squad is unavailable for this campaign.";
     }
 
-    private void RenderSlots(int[] order, Dictionary<int, CampaignRosterPlayer> roster)
+    private void RenderSlots(int[] order, Dictionary<int, CampaignRosterPlayer> roster, int teamIndex)
     {
+        Dictionary<int, CampaignPlayerStatistics> stats = null;
+        save.PlayerStats?.TryGetValue(teamIndex, out stats);
         for (int index = 0; index < lineupSlots.Length; index++)
         {
             int jersey = order[index];
             bool found = roster.TryGetValue(jersey, out var card);
             lineupSlots[index].gameObject.SetActive(found);
-            if (found) lineupSlots[index].Render(jersey, card, selectedSlot == index);
+            if (!found) continue;
+            int matchesOut = stats != null && stats.TryGetValue(jersey, out var player)
+                ? Math.Max(player.InjuryMatchesRemaining, player.SuspensionMatchesRemaining) : 0;
+            lineupSlots[index].Render(jersey, card, selectedSlot == index, matchesOut);
         }
     }
 
@@ -348,6 +353,7 @@ public sealed class CampaignHubMenu : MonoBehaviour
     private List<(string, string[])> ScheduleRows(out int firstRow)
     {
         var rows = new List<(string, string[])>();
+        var rosters = new Dictionary<int, Dictionary<int, string>>();
         firstRow = 0;
         if (data.MatchDays.Length == 0) rows.Add(("There is no calendar for this campaign.", null));
         bool season = save.Setup.Format == CampaignFormat.Season;
@@ -384,8 +390,31 @@ public sealed class CampaignHubMenu : MonoBehaviour
         void AddFixtures(IEnumerable<CampaignFixture> fixtures)
         {
             foreach (var fixture in fixtures)
+            {
                 rows.Add((null, new[] { data.FixtureTeamName(fixture, true), FormatScore(fixture.HomeGoals, fixture.HomePenalties),
                     "-", FormatScore(fixture.AwayGoals, fixture.AwayPenalties), data.FixtureTeamName(fixture, false) }));
+                if (fixture.Events is not { Count: > 0 }) continue;
+
+                foreach (var entry in fixture.Events)
+                {
+                    bool home = entry.Team == fixture.HomeTeam;
+                    if (!rosters.TryGetValue(entry.Team, out var roster))
+                        rosters[entry.Team] = roster = data.Roster(entry.Team);
+                    string player = Name(entry.Jersey);
+                    string description = entry.Kind switch
+                    {
+                        CampaignMatchEventKind.Goal => entry.AssistJersey is int assist
+                            ? $"Goal · {player} (assist {Name(assist)})" : $"Goal · {player}",
+                        CampaignMatchEventKind.YellowCard => $"Yellow card · {player}",
+                        CampaignMatchEventKind.RedCard => $"Red card · {player}",
+                        _ => $"Injury · {player} (out {entry.MatchesOut})" +
+                            (entry.SubstituteJersey is int substitute ? $" · {Name(substitute)} on" : "")
+                    };
+                    rows.Add(($"{entry.Minute}′  {data.FixtureTeamName(fixture, home)}  ·  {description}", null));
+
+                    string Name(int jersey) => roster.TryGetValue(jersey, out string name) ? name : $"#{jersey}";
+                }
+            }
         }
     }
 

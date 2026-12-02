@@ -58,7 +58,7 @@ public static class CampaignMatchDaySceneFixture
             advance.onClick.Invoke();
             Assert.That(advance.interactable, Is.False);
             Assert.That(saved.CurrentMatchDay, Is.Zero);
-            AssertSchedule(hub, 1, 0);
+            AssertSchedule(hub, saved, 1);
             var day = saved.Calendar.MatchDays[0];
             var fixture = day.Fixtures.Single(match => match.HomeTeam == 0 || match.AwayTeam == 0);
 
@@ -97,19 +97,19 @@ public static class CampaignMatchDaySceneFixture
             Assert.That(store.Load(slot).CurrentMatchDay, Is.EqualTo(-1));
             hub = UnityEngine.Object.FindAnyObjectByType<CampaignHubMenu>();
             typeof(CampaignHubMenu).GetField("store", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(hub, store);
-            AssertSchedule(hub, 1, 0);
+            AssertSchedule(hub, saved, 1);
             hub.AdvanceMatchDay();
-            AssertSchedule(hub, 1, 0);
+            AssertSchedule(hub, saved, 1);
             hub.SimulateNextMatch();
-            AssertSchedule(hub, 2, 126);
+            AssertSchedule(hub, saved, 2);
             hub.ShowPage((int)CampaignHubMenu.Page.TeamStats);
             hub.ShowPage((int)CampaignHubMenu.Page.Schedule);
-            AssertSchedule(hub, 2, 126);
+            AssertSchedule(hub, saved, 2);
             hub.AdvanceMatchDay();
-            AssertSchedule(hub, 2, 126);
+            AssertSchedule(hub, saved, 2);
             hub.SimulateNextMatch();
             yield return null;
-            AssertSchedule(hub, 3, 252);
+            AssertSchedule(hub, saved, 3);
 
         }
         finally
@@ -181,8 +181,10 @@ public static class CampaignMatchDaySceneFixture
         }
     }
 
-    private static void AssertSchedule(CampaignHubMenu hub, int day, float offset)
+    private static void AssertSchedule(CampaignHubMenu hub, CampaignSave save, int day)
     {
+        float offset = 42f * save.Calendar.MatchDays.Take(day - 1).Sum(previous =>
+            1 + previous.Fixtures.Sum(fixture => 1 + (fixture.Events?.Count ?? 0)));
         var view = new SerializedObject(hub);
         Assert.That(((TMP_Text)view.FindProperty("pageTitle").objectReferenceValue).text, Is.EqualTo("Schedule"));
         var table = (CampaignTableView)view.FindProperty("tableView").objectReferenceValue;

@@ -17,31 +17,31 @@ public sealed class CampaignMatchDayEditorTests
         var save = Save(Day(CampaignStage.League, 0, before, human, after), Day(CampaignStage.League, 0, next));
         save.DefaultLineup = Enumerable.Range(1, 18).ToArray();
         (save.DefaultLineup[1], save.DefaultLineup[17]) = (save.DefaultLineup[17], save.DefaultLineup[1]);
-        var scores = new Queue<int>(new[] { 5, 0, 3, 1, 2, 4 });
-        var progress = new CampaignMatchDayProgress(save, limit => limit == 6 ? scores.Dequeue() : 1);
+        var progress = new CampaignMatchDayProgress(save, _ => 0);
 
         Assert.That(save.CurrentMatchDay, Is.EqualTo(-1));
         Assert.That(progress.Advance(), Is.True);
         Assert.That(save.CurrentMatchDay, Is.Zero);
         Assert.That(progress.PendingPlayerMatch, Is.SameAs(human));
-        Assert.That(before.HomeGoals, Is.EqualTo(5));
+        Assert.That(before.HomeGoals, Is.EqualTo(1));
         Assert.That(after.Played, Is.False);
         Assert.That(progress.Advance(), Is.False);
 
         Assert.That(progress.SimulatePlayer(), Is.True);
-        Assert.That((human.HomeGoals.Value, human.AwayGoals.Value), Is.EqualTo((3, 1)));
-        Assert.That((after.HomeGoals.Value, after.AwayGoals.Value), Is.EqualTo((2, 4)));
-        Assert.That(save.PlayerStats[0][18].Goals, Is.EqualTo(3));
+        Assert.That((human.HomeGoals.Value, human.AwayGoals.Value), Is.EqualTo((1, 1)));
+        Assert.That((after.HomeGoals.Value, after.AwayGoals.Value), Is.EqualTo((1, 1)));
+        Assert.That(save.PlayerStats[0][18].Goals, Is.EqualTo(1));
         Assert.That(save.PlayerStats[0][18].Appearances, Is.EqualTo(1));
         Assert.That(save.PlayerStats[0].ContainsKey(2), Is.False);
         Assert.That(save.PlayerStats.Values.SelectMany(players => players.Values)
-            .All(player => player.Assists == 0 && player.YellowCards == 0 && player.RedCards == 0), Is.True);
+            .All(player => player.YellowCards == 0 && player.RedCards == 0), Is.True);
+        Assert.That(save.PlayerStats[0].Values.Sum(player => player.Assists), Is.EqualTo(1));
         Assert.That(progress.SimulatePlayer(), Is.False);
         Assert.That(progress.CanAdvance, Is.True);
         Assert.That(next.Played, Is.False);
         var restored = JsonConvert.DeserializeObject<CampaignSave>(JsonConvert.SerializeObject(save));
         Assert.That(restored.CurrentMatchDay, Is.Zero);
-        Assert.That(restored.Calendar.MatchDays[0].Fixtures.Last().AwayGoals, Is.EqualTo(4));
+        Assert.That(restored.Calendar.MatchDays[0].Fixtures.Last().AwayGoals, Is.EqualTo(1));
     }
 
     [Test]
@@ -52,8 +52,8 @@ public sealed class CampaignMatchDayEditorTests
         var human = Fixture(0, 5);
         var save = Save(Day(CampaignStage.League, 0, league), Day(CampaignStage.QuarterFinal, 1, cup),
             Day(CampaignStage.League, 0, human));
-        var scores = new Queue<int>(new[] { 1, 0, 1, 0 });
-        var progress = new CampaignMatchDayProgress(save, limit => limit == 6 ? scores.Dequeue() : 0);
+        GiveHomeSideClearAdvantage(save, 0, 1, 2, 3);
+        var progress = new CampaignMatchDayProgress(save, _ => 0);
 
         Assert.That(progress.Advance(), Is.True);
         Assert.That(save.CurrentMatchDay, Is.Zero);
@@ -106,10 +106,17 @@ public sealed class CampaignMatchDayEditorTests
         };
         var save = Save(Day(CampaignStage.Semifinal, 1, semi, otherSemi), Day(CampaignStage.Final, 1, final));
         save.Setup.MatchTieBreaker = CampaignMatchTieBreaker.ExtraTimeAndPenalties;
-        // First fixture: 2-2, then 1-1 in extra time, then home wins the shootout 3-0.
-        var rolls = new Queue<int>(new[] { 2, 2, 1, 1, 0, 5, 0, 0, 5, 0, 0, 5, 0, 0 });
+        // Both teams score a direct shot in regulation and extra time.
+        // After the second extra-time chance minute, finish its four rolls and enter the shootout.
+        var shootout = new Queue<int>(new[] { 0, 5, 0, 0, 5, 0, 0, 5, 0, 0 });
+        int extraTimeMinutes = 0;
+        int remainingChanceRolls = 4;
         var progress = new CampaignMatchDayProgress(save, limit =>
-            limit == 11 ? 1 : rolls.Count > 0 ? rolls.Dequeue() : limit - 1);
+        {
+            if (limit == 15) extraTimeMinutes++;
+            else if (extraTimeMinutes == 2 && remainingChanceRolls-- <= 0) return shootout.Dequeue();
+            return 0;
+        });
         // Give the other semifinal a known pre-existing result so this test isolates the player's tie.
         otherSemi.HomeTeam = 2;
         otherSemi.AwayTeam = 3;
@@ -118,10 +125,10 @@ public sealed class CampaignMatchDayEditorTests
         otherSemi.WinnerTeam = 2;
         Assert.That(progress.Advance(), Is.True);
         Assert.That(progress.SimulatePlayer(), Is.True);
-        Assert.That((semi.HomeGoals.Value, semi.AwayGoals.Value), Is.EqualTo((3, 3)));
+        Assert.That((semi.HomeGoals.Value, semi.AwayGoals.Value), Is.EqualTo((2, 2)));
         Assert.That(semi.ExtraTime, Is.True);
         Assert.That((semi.HomePenalties.Value, semi.AwayPenalties.Value), Is.EqualTo((3, 0)));
-        Assert.That(save.PlayerStats[0].Values.Sum(player => player.Goals), Is.EqualTo(3));
+        Assert.That(save.PlayerStats[0].Values.Sum(player => player.Goals), Is.EqualTo(2));
         Assert.That(progress.Advance(), Is.True);
         Assert.That(final.HomeTeam, Is.Zero);
         Assert.That(final.AwayTeam, Is.EqualTo(2));
@@ -148,8 +155,8 @@ public sealed class CampaignMatchDayEditorTests
         };
         var save = Save(Day(CampaignStage.Semifinal, 1, cpuFirst ? new[] { cpu, human } : new[] { human, cpu }),
             Day(CampaignStage.ThirdPlace, 1, thirdPlace), Day(CampaignStage.Final, 1, final));
-        var scores = new Queue<int>(new[] { 1, 0, 1, 0 });
-        var progress = new CampaignMatchDayProgress(save, limit => limit == 6 ? scores.Dequeue() : 0);
+        GiveHomeSideClearAdvantage(save, 0, 1, 2, 3);
+        var progress = new CampaignMatchDayProgress(save, _ => 0);
 
         Assert.That(progress.Advance(), Is.True);
         Assert.That(final.HomeTeam, Is.Null);
@@ -194,6 +201,12 @@ public sealed class CampaignMatchDayEditorTests
             null, null, Enumerable.Empty<CampaignMatchPlayerResult>()));
     }
 
+    private static void GiveHomeSideClearAdvantage(CampaignSave save, int home, int away, int otherHome, int otherAway)
+    {
+        foreach (int team in new[] { home, otherHome }) save.Rosters[team].Players[1].saving = 6;
+        foreach (int team in new[] { away, otherAway }) save.Rosters[team].Players[1].saving = 2;
+    }
+
     private static CampaignFixture Fixture(int home, int away, int? tie = null) => new()
     {
         Home = new CampaignEntrant { Kind = CampaignEntrantKind.Team, Index = home },
@@ -215,7 +228,7 @@ public sealed class CampaignMatchDayEditorTests
             {
                 TeamName = name,
                 Players = Enumerable.Range(1, 18).ToDictionary(jersey => jersey,
-                    jersey => new CampaignRosterPlayer { name = $"{name} #{jersey}", shooting = 4, saving = 1 })
+                    jersey => new CampaignRosterPlayer { name = $"{name} #{jersey}", shooting = 4, saving = 1, resilience = 6 })
             }).ToArray()
         };
     }

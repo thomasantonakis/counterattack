@@ -858,3 +858,11 @@ fast-clock Inspector edit during the halftime reset and applies it after kickoff
 setup opens, then drives both confirmations and taker selection through game
 input. See the [feature checklist](../../Assets/Editor/FeatureTests/HalftimeKickoffState/TASKS.md)
 for native results and related fixtures.
+
+## Campaign chance simulation
+
+Run the EditMode fixture `CampaignChanceSimulationTests` in
+`Assets/Editor/FeatureTests/CampaignChanceSimulation/` for the ten regulation
+chances, attribution, fouls, substitutions, and persisted player availability.
+The [feature checklist](../../Assets/Editor/FeatureTests/CampaignChanceSimulation/Verification.md)
+covers the Campaign Hub match report and roster indicators.

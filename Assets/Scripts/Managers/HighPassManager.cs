@@ -61,6 +61,9 @@ public partial class HighPassManager : MonoBehaviour
     public const int DefenderMoveRange = 3;
     private const int ACCURACY_THRESHOLD = 8;
 
+    internal static bool IsAccurate(int skill, int die, bool jackpot = false) =>
+        GameplayScore.Total(skill, die, jackpot: jackpot) >= ACCURACY_THRESHOLD;
+
     // Goal-kick offers are evaluated before [K] activates the manager as well as
     // during aiming. Both maps must use the goalkeeper's extended range.
     private bool UsesGoalkeeperTargetRules => isGoalkeeperKick
@@ -1642,7 +1645,7 @@ public partial class HighPassManager : MonoBehaviour
 
         int highPassAttribute = attackerToken.highPass;
         Debug.Log($"Passer: {attackerToken.name}, HighPass: {highPassAttribute}");
-        bool accuratePass = GameplayScore.Total(highPassAttribute, diceRoll, jackpot: accuracyRoll.isJackpot) >= ACCURACY_THRESHOLD;
+        bool accuratePass = IsAccurate(highPassAttribute, diceRoll, accuracyRoll.isJackpot);
         committedTargetMissed = !accuratePass;
         if (committedTargetMissed) ClearCommittedTargetHighlight();
         yield return SingleRollResolutionPresentation.Resolve(this, accuracyRoll,

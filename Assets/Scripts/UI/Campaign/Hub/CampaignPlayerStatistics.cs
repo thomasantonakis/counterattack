@@ -9,6 +9,11 @@ public sealed class CampaignPlayerStatistics
     public int Assists { get; set; }
     public int YellowCards { get; set; }
     public int RedCards { get; set; }
+    public int Injuries { get; set; }
+    public int InjuryMatchesRemaining { get; set; }
+    public int SuspensionMatchesRemaining { get; set; }
+    [Newtonsoft.Json.JsonIgnore]
+    public bool IsAvailable => InjuryMatchesRemaining <= 0 && SuspensionMatchesRemaining <= 0;
 }
 
 public enum CampaignStatsColumn { Jersey, Player, Appearances, Goals, Assists, Yellow, Red }

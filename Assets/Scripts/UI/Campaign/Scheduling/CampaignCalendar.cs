@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.Serialization;
+using System.Collections.Generic;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 
@@ -41,6 +42,7 @@ public sealed class CampaignFixture
     public int? HomePenalties { get; set; }
     public int? AwayPenalties { get; set; }
     public bool ExtraTime { get; set; }
+    public List<CampaignMatchEvent> Events { get; set; } = new();
     [JsonIgnore] public bool Played => HomeGoals.HasValue && AwayGoals.HasValue;
 }
 

@@ -123,7 +123,7 @@ public sealed class CampaignRoomMatch
 
     private static Dictionary<string, MatchManager.RosterPlayer> RoomRoster(
         Dictionary<int, CampaignRosterPlayer> roster, IReadOnlyList<int> lineup) =>
-        lineup.Select((jersey, position) => (jersey, position))
+        lineup.Select((jersey, position) => (jersey, position)).Where(item => item.jersey > 0)
             .ToDictionary(item => (item.position + 1).ToString(), item => (MatchManager.RosterPlayer)roster[item.jersey]);
 
     internal static bool? IsTieLevel(int home, int away) => active == null ? null
@@ -164,6 +164,7 @@ public sealed class CampaignRoomMatch
             var tokens = UnityEngine.Object.FindAnyObjectByType<PlayerTokenManager>()?.allTokens;
             for (int position = 1; position <= lineup.Length; position++)
             {
+                if (lineup[position - 1] == 0) continue;
                 var token = tokens?.FirstOrDefault(player => player != null && player.jerseyNumber == position && player.isHomeTeam == home);
                 if (position > 11 && match.GetPlayerSubOnCount(token) == 0) continue;
                 var entry = stats.playerStats.FirstOrDefault(player => player.jerseyNumber == position && player.teamSide == side);
