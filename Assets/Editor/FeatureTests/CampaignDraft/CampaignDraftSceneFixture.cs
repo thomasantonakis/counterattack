@@ -256,6 +256,12 @@ public static class CampaignDraftSceneFixture
             var details = Field<GameObject>(hubView, "details");
             Assert.That(details.activeInHierarchy && card.activeInHierarchy, Is.True);
             Canvas.ForceUpdateCanvases();
+            var menuRects = Enumerable.Range(0, hubButtons.arraySize)
+                .Select(index => (RectTransform)((Button)hubButtons.GetArrayElementAtIndex(index).objectReferenceValue).transform)
+                .ToArray();
+            Assert.That(menuRects.All(rect => rect.rect.width > 0 && rect.rect.height > 0), Is.True);
+            Assert.That(menuRects.Zip(menuRects.Skip(1), (upper, lower) => upper.position.y > lower.position.y)
+                .All(inOrder => inOrder), Is.True);
             var cardCorners = new Vector3[4];
             var detailsCorners = new Vector3[4];
             ((RectTransform)card.transform).GetWorldCorners(cardCorners);

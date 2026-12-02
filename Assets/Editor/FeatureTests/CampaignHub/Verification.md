@@ -41,3 +41,7 @@ Native XML is under `TestResults/GameplayRegression/Runs/20261202T175849305Z/`.
 ## Draft roster styling and dropdown fit
 
 Unity compiled cleanly. The focused `FinishedRosterCanBeRearrangedThenConfirmed` PlayMode case passed. It checks the larger squad rows, goalkeeper and outfield prefab colors, the divider above slot 12, formation drag and save, and the actual rendered height and option count of all three dropdowns. Native XML is under `TestResults/GameplayRegression/Runs/20261202T232143322Z/`.
+
+## 0.13.0 menu layout check
+
+Unity compiled cleanly. The focused `FinishedRosterCanBeRearrangedThenConfirmed` PlayMode case passed with the saved Campaign Hub scene. It verifies that the authored menu buttons receive a positive width and height in Play Mode and appear in order. Native XML is under `TestResults/GameplayRegression/Runs/20261202T233124530Z/`.
