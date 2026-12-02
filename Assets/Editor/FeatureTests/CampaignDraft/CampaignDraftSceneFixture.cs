@@ -135,11 +135,27 @@ public static class CampaignDraftSceneFixture
             var cell = row.Find("PaceCell");
             var value = cell.GetComponentInChildren<TMP_Text>();
             Assert.That(value.text, Is.Not.EqualTo("—"));
+            var reference = startingXI.Find("PaceInSlot").GetComponent<TMP_Text>();
+            string originalText = reference.text;
+            reference.text = value.text;
+            reference.ForceMeshUpdate();
             value.ForceMeshUpdate();
-            var size = value.GetRenderedValues(true);
-            float diameter = ((RectTransform)cell.Find("Badge")).rect.width;
+            Assert.That(value.fontSize, Is.EqualTo(reference.fontSize).Within(0.1f));
+            reference.text = originalText;
+
+            var badge = (RectTransform)cell.Find("Badge");
             Assert.That(value.isTextOverflowing, Is.False);
-            Assert.That(size.magnitude, Is.LessThan(diameter));
+            for (int i = 0; i < value.textInfo.characterCount; i++)
+            {
+                var character = value.textInfo.characterInfo[i];
+                var glyph = character.textElement.glyph.metrics;
+                // The text mesh includes transparent SDF padding around each glyph.
+                Vector2 center = (character.bottomLeft + character.topRight) * 0.5f;
+                Vector2 halfSize = new Vector2(glyph.width, glyph.height) * (character.scale * 0.5f);
+                Vector2 badgeCenter = badge.InverseTransformPoint(value.rectTransform.TransformPoint(center));
+                Vector2 farthestCorner = new Vector2(Mathf.Abs(badgeCenter.x), Mathf.Abs(badgeCenter.y)) + halfSize;
+                Assert.That(farthestCorner.magnitude, Is.LessThan(badge.rect.width * 0.5f));
+            }
         }
 
         back.onClick.Invoke();
