@@ -295,6 +295,7 @@ public static class CampaignDraftSceneFixture
             Assert.That(dropdown.options.Select(option => option.text),
                 Is.EqualTo(new[] { "All Teams" }.Concat(draft.Teams.Select(team => team.Name))));
             var cells = table.FindProperty("cells");
+            Assert.That(cells.arraySize, Is.EqualTo(15 * CampaignStatsTable.Labels.Length));
             string Cell(int index) => ((TMP_Text)cells.GetArrayElementAtIndex(index).objectReferenceValue).text;
             Assert.That(Cell(1), Is.EqualTo($"{draft.Teams[1].OutfielderAt(2).Name} ({draft.Teams[1].Name})"));
             Assert.That(Cell(3), Is.EqualTo("5"));
@@ -321,6 +322,13 @@ public static class CampaignDraftSceneFixture
                 .GetComponent<PlayerSlotDropHandler>();
             var starter = Slot(1);
             var bench = Slot(17);
+            var starterPosition = ((RectTransform)starter.transform).anchoredPosition;
+            var benchPosition = ((RectTransform)bench.transform).anchoredPosition;
+            Assert.That(benchPosition.x, Is.EqualTo(starterPosition.x));
+            Assert.That(benchPosition.y, Is.LessThan(starterPosition.y));
+            var averages = Field<Transform>(hubView, "lineupAverages");
+            Assert.That(averages.Find("Home-TeamAverage/ContentWrapper/PaceInSlot").GetComponent<TMP_Text>().text,
+                Is.EqualTo(draft.Teams[1].Outfielders.Average(player => player.Pace).ToString("F1")));
             Assert.That(starter.transform.Find("ContentWrapper/PlayerNameInSlot").GetComponent<TMP_Text>().text,
                 Is.EqualTo(draft.Teams[1].OutfielderAt(2).Name));
             Assert.That(Field<GameObject>(hubView, "formationInstructions").activeSelf, Is.False);

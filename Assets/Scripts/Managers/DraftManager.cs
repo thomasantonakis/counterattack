@@ -2761,10 +2761,16 @@ public class DraftManager : MonoBehaviour
         => UpdateTeamAverages(index => slots[index].transform, slots.Length, averagePanel, false,
             MatchStatsUI.GetInspectionAttributeColor);
 
+    internal static void UpdateTeamAverages(CampaignFormationSlot[] slots, Transform averagePanel)
+        => UpdateTeamAverages(index => slots[index].transform, slots.Length, averagePanel, false,
+            isPopulated: slot => slot.gameObject.activeSelf);
+
     private static void UpdateTeamAverages(System.Func<int, Transform> slotAt, int rosterSize,
-        Transform averagePanel, bool showEmptyBadges, System.Func<float, Color> attributeColor = null)
+        Transform averagePanel, bool showEmptyBadges, System.Func<float, Color> attributeColor = null,
+        System.Func<Transform, bool> isPopulated = null)
     {
         attributeColor ??= GetRosterAttributeColor;
+        isPopulated ??= slot => slot.GetComponent<PlayerSlotDropHandler>()?.IsSlotPopulated() == true;
         Color BadgeColor(float value) => value > 0
             ? attributeColor(value)
             : showEmptyBadges ? new Color32(67, 86, 100, 255) : Color.clear;
@@ -2784,10 +2790,7 @@ public class DraftManager : MonoBehaviour
         {
             // Debug.Log($"Get from {rosterPanel}, slot number {i}");
             Transform slot = slotAt(i - 1);
-            PlayerSlotDropHandler slotHandler = slot.GetComponent<PlayerSlotDropHandler>();
-            // Find the ContentWrapper first
-
-            if (slotHandler != null && slotHandler.IsSlotPopulated())
+            if (isPopulated(slot))
             {
                 Transform contentWrapper = slot.Find("ContentWrapper");
                 if (contentWrapper == null)

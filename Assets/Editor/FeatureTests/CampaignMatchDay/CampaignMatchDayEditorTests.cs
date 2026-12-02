@@ -45,6 +45,35 @@ public sealed class CampaignMatchDayEditorTests
     }
 
     [Test]
+    public void EachAdvanceStopsOnOneCalendarDayEvenWithoutAHumanFixture()
+    {
+        var league = Fixture(1, 2);
+        var cup = Fixture(3, 4, 1);
+        var human = Fixture(0, 5);
+        var save = Save(Day(CampaignStage.League, 0, league), Day(CampaignStage.QuarterFinal, 1, cup),
+            Day(CampaignStage.League, 0, human));
+        var scores = new Queue<int>(new[] { 1, 0, 1, 0 });
+        var progress = new CampaignMatchDayProgress(save, limit => limit == 6 ? scores.Dequeue() : 0);
+
+        Assert.That(progress.Advance(), Is.True);
+        Assert.That(save.CurrentMatchDay, Is.Zero);
+        Assert.That(league.Played, Is.True);
+        Assert.That(cup.Played, Is.False);
+        Assert.That(progress.PendingPlayerMatch, Is.Null);
+
+        Assert.That(progress.Advance(), Is.True);
+        Assert.That(progress.CurrentDay.Stage, Is.EqualTo(CampaignStage.QuarterFinal));
+        Assert.That(cup.Played, Is.True);
+        Assert.That(human.HomeTeam, Is.Null);
+        Assert.That(progress.PendingPlayerMatch, Is.Null);
+
+        Assert.That(progress.Advance(), Is.True);
+        Assert.That(save.CurrentMatchDay, Is.EqualTo(2));
+        Assert.That(progress.PendingPlayerMatch, Is.SameAs(human));
+        Assert.That(human.Played, Is.False);
+    }
+
+    [Test]
     public void PlayedHumanResultRecordsRealStatsExactlyOnce()
     {
         var human = Fixture(2, 0);

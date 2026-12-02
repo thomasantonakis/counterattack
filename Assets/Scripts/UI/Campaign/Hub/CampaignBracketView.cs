@@ -26,7 +26,8 @@ public sealed class CampaignBracketView : MonoBehaviour
         }
         generated.Clear();
 
-        var rounds = data.MatchDays.Where(day => day.Leg == 1 && day.Stage != CampaignStage.ThirdPlace).ToArray();
+        var rounds = data.MatchDays.Where(day => day.Leg == 1 && day.Stage != CampaignStage.ThirdPlace
+            && day.Fixtures.Any(fixture => fixture.TieId.HasValue)).ToArray();
         var final = rounds.LastOrDefault(day => day.Stage == CampaignStage.Final)?.Fixtures.FirstOrDefault();
         if (final?.TieId == null)
         {
@@ -43,24 +44,23 @@ public sealed class CampaignBracketView : MonoBehaviour
         float spacing = (Width - CardWidth) / (outer * 2);
         var placements = new Dictionary<int, Vector2>();
 
-        float Place(CampaignEntrant entrant, int side, int parentRound, ref float next)
+        float sideHeight = Mathf.Pow(2, outer - 1) * RowPitch;
+        const float top = 43;
+        float finalY = top + sideHeight / 2;
+
+        void Place(CampaignEntrant entrant, int side, int parentRound, float center, float span)
         {
             if (entrant.Kind != CampaignEntrantKind.Winner || !fixtures.TryGetValue(entrant.Index, out var item)
-                || item.round >= parentRound)
-            {
-                float y = next;
-                next += RowPitch / 2;
-                return y;
-            }
-            float home = Place(item.fixture.Home, side, item.round, ref next);
-            float away = Place(item.fixture.Away, side, item.round, ref next);
-            var position = new Vector2(Width / 2 + side * (rounds.Length - 1 - item.round) * spacing, (home + away) / 2);
-            placements[entrant.Index] = position;
-            return position.y;
+                || item.round >= parentRound) return;
+
+            float x = Width / 2 + side * (rounds.Length - 1 - item.round) * spacing;
+            placements[entrant.Index] = new Vector2(x, center);
+            Place(item.fixture.Home, side, item.round, center - span / 4, span / 2);
+            Place(item.fixture.Away, side, item.round, center + span / 4, span / 2);
         }
 
-        float left = 78, right = 78;
-        float finalY = (Place(final.Home, -1, rounds.Length - 1, ref left) + Place(final.Away, 1, rounds.Length - 1, ref right)) / 2;
+        Place(final.Home, -1, rounds.Length - 1, finalY, sideHeight);
+        Place(final.Away, 1, rounds.Length - 1, finalY, sideHeight);
         var finalPosition = new Vector2(Width / 2, finalY);
         placements[final.TieId.Value] = finalPosition;
         for (int round = 0; round < rounds.Length - 1; round++)
@@ -89,7 +89,7 @@ public sealed class CampaignBracketView : MonoBehaviour
             Round("Third Place", Width / 2, finalY + 67, CardWidth);
             Tie(data, thirdPlace, null, finalPosition + new Vector2(0, 112));
         }
-        float height = Mathf.Max(Mathf.Max(left, right) + 32, finalY + (thirdPlace == null ? 42 : 150));
+        float height = Mathf.Max(top + sideHeight, finalY + (thirdPlace == null ? 42 : 150));
         scroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
         scroll.StopMovement();
         scroll.content.anchoredPosition = Vector2.zero;

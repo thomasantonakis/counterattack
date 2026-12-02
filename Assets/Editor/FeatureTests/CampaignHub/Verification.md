@@ -33,3 +33,7 @@ Unity compiled successfully. One EditMode and one PlayMode case passed with zero
 Unity compiled successfully. The focused Season PlayMode case passed with zero failures or skips. It verifies the unified schedule score separator, League/Cup selector and bracket, read-only Draft roster slots, and the existing formation save flow.
 
 Native XML is under `TestResults/GameplayRegression/Runs/20261202T175849305Z/`.
+
+## Single-column squads and 15-player pages
+
+`FinishedRosterCanBeRearrangedThenConfirmed` passed. It checks the authored 15-row Player Stats table, bench placement below the starters, the Draft-calculated team average, and formation drag and save. Native XML is under `TestResults/GameplayRegression/Runs/20261202T230142686Z/`. Standalone visual review is pending.

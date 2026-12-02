@@ -24,6 +24,7 @@ public sealed class CampaignHubMenu : MonoBehaviour
     [SerializeField] private CampaignBracketView bracket;
     [SerializeField] private GameObject lineupPanel;
     [SerializeField] private CampaignFormationSlot[] lineupSlots;
+    [SerializeField] private Transform lineupAverages;
     [SerializeField] private CampaignTableView tableView;
     [SerializeField] private Button saveLineup;
     [SerializeField] private Button[] menuButtons;
@@ -79,7 +80,7 @@ public sealed class CampaignHubMenu : MonoBehaviour
         nextWorkingCopy = Time.unscaledTime + WorkingCopyInterval;
         ShowMenu();
         RefreshMatchDay();
-        if (CampaignRoomMatch.ConsumeShowResults()) ShowPage((int)Page.Standings);
+        if (CampaignRoomMatch.ConsumeShowResults()) ShowPage((int)Page.Schedule);
     }
 
     public void AdvanceMatchDay()
@@ -89,7 +90,7 @@ public sealed class CampaignHubMenu : MonoBehaviour
         {
             if (!progress.Advance()) return;
             WriteWorkingCopy();
-            ShowPage((int)(progress.PendingPlayerMatch != null ? Page.Play : Page.Standings));
+            ShowPage((int)Page.Schedule);
         }
         catch (Exception error) when (CampaignSaveStore.IsSaveError(error))
         {
@@ -122,7 +123,7 @@ public sealed class CampaignHubMenu : MonoBehaviour
         }
 
         WriteWorkingCopy();
-        ShowPage((int)Page.Standings);
+        ShowPage((int)Page.Schedule);
     }
 
     private void RefreshMatchDay()
@@ -310,6 +311,7 @@ public sealed class CampaignHubMenu : MonoBehaviour
             lineupSlots[index].gameObject.SetActive(found);
             if (found) lineupSlots[index].Render(jersey, card, selectedSlot == index);
         }
+        DraftManager.UpdateTeamAverages(lineupSlots, lineupAverages);
     }
 
     private string NextMatch()
@@ -327,7 +329,8 @@ public sealed class CampaignHubMenu : MonoBehaviour
         switch (page)
         {
             case Page.Schedule:
-                tableView.Show(null, new[] { .37f, .105f, .05f, .105f, .37f }, ScheduleRows());
+                var rows = ScheduleRows(out int firstRow);
+                tableView.Show(null, new[] { .37f, .105f, .05f, .105f, .37f }, rows, firstRow);
                 break;
             case Page.Standings:
                 var standingsColumns = new[] { "Pos.", "Team", "Played", "Wins", "Draws", "Losses",
@@ -342,26 +345,47 @@ public sealed class CampaignHubMenu : MonoBehaviour
         }
     }
 
-    private IEnumerable<(string, string[])> ScheduleRows()
+    private List<(string, string[])> ScheduleRows(out int firstRow)
     {
-        if (data.MatchDays.Length == 0) yield return ("There is no calendar for this campaign.", null);
+        var rows = new List<(string, string[])>();
+        firstRow = 0;
+        if (data.MatchDays.Length == 0) rows.Add(("There is no calendar for this campaign.", null));
         bool season = save.Setup.Format == CampaignFormat.Season;
         var secondLegs = new HashSet<CampaignStage>(data.MatchDays.Where(day => day.Leg == 2).Select(day => day.Stage));
-        foreach (var day in data.MatchDays)
+        for (int index = 0; index < data.MatchDays.Length; index++)
         {
+            var day = data.MatchDays[index];
+            if (index <= save.CurrentMatchDay && day.Fixtures.All(fixture => fixture.Played))
+                firstRow = rows.Count;
             bool league = day.Stage == CampaignStage.League;
-            bool cup = day.Stage != CampaignStage.GroupStage && !league;
+            bool groups = day.Stage == CampaignStage.GroupStage;
+            bool cup = !groups && !league;
             string label = league ? $"{(season ? "League: " : "")}Match Day {day.Number}"
                 : cup ? $"{(season ? "Cup - " : "")}{CampaignHubData.RoundName(day.Stage)}" +
                     (secondLegs.Contains(day.Stage) ? $" - Leg {day.Leg}" : "")
                 : CampaignHubData.DayName(day);
-            yield return (label, null);
-            foreach (var fixture in day.Fixtures)
-                yield return (null, new[] { data.FixtureTeamName(fixture, true), FormatScore(fixture.HomeGoals, fixture.HomePenalties),
-                    "-", FormatScore(fixture.AwayGoals, fixture.AwayPenalties), data.FixtureTeamName(fixture, false) });
+            rows.Add((label, null));
+            if (groups && data.Groups.Length > 0)
+            {
+                for (int group = 0; group < data.Groups.Length; group++)
+                {
+                    var members = data.Groups[group];
+                    rows.Add(($"Group {(char)('A' + group)}", null));
+                    AddFixtures(day.Fixtures.Where(fixture => members.Contains(fixture.Home.Index)));
+                }
+            }
+            else AddFixtures(day.Fixtures);
             if (!cup)
                 foreach (int bye in day.ByeTeams)
-                    yield return (null, new[] { data.Teams[bye], "", "", "", "BYE" });
+                    rows.Add((null, new[] { data.Teams[bye], "", "", "", "BYE" }));
+        }
+        return rows;
+
+        void AddFixtures(IEnumerable<CampaignFixture> fixtures)
+        {
+            foreach (var fixture in fixtures)
+                rows.Add((null, new[] { data.FixtureTeamName(fixture, true), FormatScore(fixture.HomeGoals, fixture.HomePenalties),
+                    "-", FormatScore(fixture.AwayGoals, fixture.AwayPenalties), data.FixtureTeamName(fixture, false) }));
         }
     }
 

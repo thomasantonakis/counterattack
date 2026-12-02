@@ -22,7 +22,7 @@ public sealed class CampaignTableView : MonoBehaviour
     private void OnEnable() => scroll.onValueChanged.AddListener(OnScroll);
     private void OnDisable() => scroll.onValueChanged.RemoveListener(OnScroll);
 
-    public void Show(string[] headings, float[] columnWidths, IEnumerable<(string Band, string[] Cells)> rows)
+    public void Show(string[] headings, float[] columnWidths, IEnumerable<(string Band, string[] Cells)> rows, int firstRow = 0)
     {
         widths = columnWidths;
         entries.Clear();
@@ -36,9 +36,11 @@ public sealed class CampaignTableView : MonoBehaviour
 
         gameObject.SetActive(true);
         scroll.StopMovement();
-        scroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, entries.Count * RowPitch);
-        scroll.content.anchoredPosition = Vector2.zero;
         Canvas.ForceUpdateCanvases();
+        float offset = firstRow * RowPitch;
+        float height = Mathf.Max(entries.Count * RowPitch, offset + scroll.viewport.rect.height);
+        scroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
+        scroll.content.anchoredPosition = new Vector2(0, offset);
         firstVisible = -1;
         RenderVisible();
     }
