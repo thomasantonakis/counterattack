@@ -4317,7 +4317,9 @@ public partial class MatchManager : MonoBehaviour
 
     private bool IsScoreTied()
     {
-        return (gameData?.stats?.homeTeamStats?.totalGoals ?? 0) == (gameData?.stats?.awayTeamStats?.totalGoals ?? 0);
+        int home = gameData?.stats?.homeTeamStats?.totalGoals ?? 0;
+        int away = gameData?.stats?.awayTeamStats?.totalGoals ?? 0;
+        return CampaignRoomMatch.IsTieLevel(home, away) ?? (home == away);
     }
 
     private bool IsExtraTimeHalf(int half)

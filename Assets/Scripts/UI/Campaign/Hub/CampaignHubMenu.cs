@@ -1,0 +1,438 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+public sealed class CampaignHubMenu : MonoBehaviour
+{
+    public enum Page
+    {
+        Play, Simulate, Lineup, Standings, Schedule, TeamStats, PlayerStats, Rosters
+    }
+
+    [SerializeField] private TMP_Text title;
+    [SerializeField] private TMP_Text campaignName;
+    [SerializeField] private TMP_Text pageTitle;
+    [SerializeField] private TMP_Text message;
+    [SerializeField] private TMP_Text body;
+    [SerializeField] private ScrollRect scroll;
+    [SerializeField] private TMP_Dropdown rosterTeam;
+    [SerializeField] private TMP_Dropdown competition;
+    [SerializeField] private CampaignBracketView bracket;
+    [SerializeField] private GameObject lineupPanel;
+    [SerializeField] private CampaignFormationSlot[] lineupSlots;
+    [SerializeField] private CampaignTableView tableView;
+    [SerializeField] private Button saveLineup;
+    [SerializeField] private Button[] menuButtons;
+    [SerializeField] private GameObject menuCard;
+    [SerializeField] private GameObject details;
+    [SerializeField] private TMP_Text menuStatus;
+    [SerializeField] private CampaignStatsTable statsTable;
+    [SerializeField] private Button saveCampaign;
+    [SerializeField] private Button nextMatchDay;
+    [SerializeField] private TMP_Text matchDayStatus;
+
+    private CampaignHubData data;
+    private CampaignMatchDayProgress progress;
+    private CampaignSave save;
+    private Guid slot;
+    private Page page;
+    private int team;
+    private int selectedSlot = -1;
+    private int[] lineup;
+    private Dictionary<int, CampaignRosterPlayer> playerRoster;
+    private CampaignSaveStore store;
+    private float nextWorkingCopy;
+    private const float WorkingCopyInterval = 30f;
+    private const string FormationInstructions = "Drag a player onto another slot to swap.";
+
+    private void Start()
+    {
+        var current = CampaignSession.Current;
+        if (!current.HasValue)
+        {
+            foreach (var button in menuButtons) button.interactable = false;
+            saveCampaign.interactable = false;
+            nextMatchDay.interactable = false;
+            menuStatus.text = "Load or create a campaign first.";
+            return;
+        }
+
+        (slot, save) = current.Value;
+        data = new CampaignHubData(save);
+        var random = new System.Random();
+        progress = new CampaignMatchDayProgress(save, random.Next);
+        title.text = $"{CampaignSetupRules.FormatName(save.Setup.Format)} Menu";
+        campaignName.text = save.Setup.TeamName;
+        statsTable.Initialize(data);
+        rosterTeam.ClearOptions();
+        rosterTeam.AddOptions(data.Teams.ToList());
+        rosterTeam.SetValueWithoutNotify(0);
+        rosterTeam.RefreshShownValue();
+        CreateNewGameManager.FitDropdownTemplateToOptions(rosterTeam);
+        competition.ClearOptions();
+        if (CampaignSetupRules.HasLeagueStage(save.Setup.Format)) competition.AddOptions(new List<string> { "League" });
+        if (CampaignSetupRules.HasKnockoutStage(save.Setup.Format)) competition.AddOptions(new List<string> { "Cup" });
+        competition.SetValueWithoutNotify(0);
+        competition.RefreshShownValue();
+        CreateNewGameManager.FitDropdownTemplateToOptions(competition);
+        nextWorkingCopy = Time.unscaledTime + WorkingCopyInterval;
+        ShowMenu();
+        RefreshMatchDay();
+        if (CampaignRoomMatch.ConsumeShowResults()) ShowPage((int)Page.Schedule);
+    }
+
+    public void AdvanceMatchDay()
+    {
+        if (progress == null) return;
+        try
+        {
+            if (!progress.Advance()) return;
+            WriteWorkingCopy();
+            ShowPage((int)Page.Schedule);
+        }
+        catch (Exception error) when (CampaignSaveStore.IsSaveError(error))
+        {
+            matchDayStatus.text = error.Message;
+        }
+    }
+
+    public void PlayNextMatch()
+    {
+        if (progress?.PendingPlayerMatch == null)
+        {
+            ShowPage((int)Page.Play);
+            return;
+        }
+
+        try { CampaignRoomMatch.Open(save, progress, store ??= new CampaignSaveStore()); }
+        catch (Exception error) when (CampaignSaveStore.IsSaveError(error))
+        {
+            matchDayStatus.text = "Could not open the campaign match.";
+            Debug.LogWarning(error.Message);
+        }
+    }
+
+    public void SimulateNextMatch()
+    {
+        if (progress?.SimulatePlayer() != true)
+        {
+            ShowPage((int)Page.Simulate);
+            return;
+        }
+
+        WriteWorkingCopy();
+        ShowPage((int)Page.Schedule);
+    }
+
+    private void RefreshMatchDay()
+    {
+        nextMatchDay.interactable = progress.CanAdvance;
+        var day = progress.CurrentDay;
+        if (day == null)
+        {
+            matchDayStatus.text = "Campaign ready to start";
+            return;
+        }
+        string name = CampaignHubData.DayName(day);
+        var fixture = progress.PendingPlayerMatch;
+        matchDayStatus.text = fixture != null ? $"{name} · {data.FixtureName(fixture)}"
+            : progress.CanAdvance ? $"{name} complete" : "Campaign complete";
+    }
+
+    private void Update()
+    {
+        if (save == null || Time.unscaledTime < nextWorkingCopy) return;
+        nextWorkingCopy = Time.unscaledTime + WorkingCopyInterval;
+        WriteWorkingCopy();
+    }
+
+    private void WriteWorkingCopy()
+    {
+        try { (store ??= new CampaignSaveStore()).SaveWorkingCopy(slot, save); }
+        catch (Exception error) when (CampaignSaveStore.IsSaveError(error))
+        {
+            Debug.LogWarning($"Could not write campaign working copy: {error.Message}");
+        }
+    }
+
+    public void SaveCampaign()
+    {
+        if (save == null) return;
+        try
+        {
+            (store ??= new CampaignSaveStore()).Save(slot, save);
+            menuStatus.text = "Campaign saved.";
+        }
+        catch (Exception error) when (CampaignSaveStore.IsSaveError(error))
+        {
+            menuStatus.text = "Could not save campaign. Try again.";
+            Debug.LogWarning(error.Message);
+        }
+    }
+
+    public void ShowMenu()
+    {
+        CancelFormationDrag();
+        details.SetActive(false);
+        menuCard.SetActive(true);
+        if (data != null) menuButtons[0].Select();
+    }
+
+    public void ShowPage(int index)
+    {
+        if (data == null || index < 0 || index >= menuButtons.Length) return;
+        CancelFormationDrag();
+        details.SetActive(true);
+        page = (Page)index;
+        pageTitle.text = PageName(page);
+        message.text = FormationInstructions;
+        selectedSlot = -1;
+        if (page == Page.Lineup)
+        {
+            playerRoster = data.RosterCards(CampaignDraft.HumanTeamIndex);
+            lineup = data.EditDefaultLineup();
+        }
+        Render();
+        scroll.verticalNormalizedPosition = 1f;
+        RefreshMatchDay();
+    }
+
+    public void ChangeRosterTeam(int index)
+    {
+        if (data == null || page != Page.Rosters || index < 0 || index >= data.Teams.Count) return;
+        team = index;
+        Render();
+    }
+
+    public void ChangeCompetition(int _)
+    {
+        if (data != null && page == Page.Standings) Render();
+    }
+
+    private void CancelFormationDrag()
+    {
+        foreach (var formation in lineupSlots)
+            formation.GetComponent<PlayerSlotDragHandler>().OnEndDrag(null);
+    }
+
+    public void Back()
+    {
+        if (save != null) WriteWorkingCopy();
+        MenuAudioPlayer.Play(GameplayAudioPool.MenuBack);
+        UnityEngine.SceneManagement.SceneManager.LoadScene("MainMenu");
+    }
+
+    public void SelectLineupSlot(int index)
+    {
+        if (page != Page.Lineup || lineup == null || index < 0 || index >= lineup.Length) return;
+        message.text = FormationInstructions;
+        if (selectedSlot == index) selectedSlot = -1;
+        else if (selectedSlot < 0) selectedSlot = index;
+        else if (CampaignDraft.IsGoalkeeperJersey(selectedSlot + 1) != CampaignDraft.IsGoalkeeperJersey(index + 1))
+            message.text = "Swap goalkeepers with goalkeepers and outfielders with outfielders.";
+        else
+        {
+            SwapFormation(selectedSlot, index);
+            return;
+        }
+        RenderLineup();
+    }
+
+    internal bool CanDragFormation => page == Page.Lineup && lineupPanel.activeInHierarchy && lineup != null;
+
+    internal bool CanSwapFormation(int source, int target) =>
+        CanDragFormation && source != target && source >= 0 && source < lineup.Length && target >= 0 && target < lineup.Length
+        && CampaignDraft.IsGoalkeeperJersey(source + 1) == CampaignDraft.IsGoalkeeperJersey(target + 1);
+
+    internal void SwapFormation(int source, int target)
+    {
+        if (!CanSwapFormation(source, target)) return;
+        (lineup[source], lineup[target]) = (lineup[target], lineup[source]);
+        selectedSlot = -1;
+        message.text = FormationInstructions;
+        RenderLineup();
+    }
+
+    public void SaveLineup()
+    {
+        if (page != Page.Lineup || lineup == null || !saveLineup.interactable) return;
+        save.DefaultLineup = (int[])lineup.Clone();
+        selectedSlot = -1;
+        message.text = "Formation applied. Use Save Campaign to commit it to disk.";
+        RenderLineup();
+    }
+
+    private void Render()
+    {
+        bool lineupMode = page == Page.Lineup;
+        bool rosterMode = page == Page.Rosters;
+        lineupPanel.SetActive(lineupMode || rosterMode);
+        saveLineup.gameObject.SetActive(lineupMode);
+        message.gameObject.SetActive(lineupMode);
+        rosterTeam.transform.parent.gameObject.SetActive(rosterMode);
+        competition.transform.parent.gameObject.SetActive(page == Page.Standings && competition.options.Count > 1);
+        bool showStats = page == Page.PlayerStats;
+        bool showBracket = page == Page.Standings && competition.options.Count > 0
+            && competition.options[competition.value].text == "Cup";
+        bool showTable = !showBracket && (page is Page.Schedule or Page.Standings or Page.TeamStats);
+        scroll.gameObject.SetActive(!lineupMode && !rosterMode && !showStats && !showTable && !showBracket);
+        if (!showTable) tableView.Hide();
+        if (showBracket) bracket.Show(data);
+        else bracket.Hide();
+        if (showStats) statsTable.Show();
+        else statsTable.Hide();
+        if (lineupMode) RenderLineup();
+        else if (rosterMode)
+        {
+            var roster = data.RosterCards(team);
+            int[] order = team == CampaignDraft.HumanTeamIndex ? data.EditDefaultLineup()
+                : Enumerable.Range(1, CampaignDraft.SquadSize).ToArray();
+            RenderSlots(order, roster);
+        }
+        else if (showTable) RenderTable();
+        else if (!showStats && !showBracket) body.text = NextMatch();
+    }
+
+    private void RenderLineup()
+    {
+        RenderSlots(lineup, playerRoster);
+        saveLineup.interactable = playerRoster.Count == CampaignDraft.SquadSize && !lineup.SequenceEqual(data.EditDefaultLineup());
+        if (playerRoster.Count == 0) message.text = "The squad is unavailable for this campaign.";
+    }
+
+    private void RenderSlots(int[] order, Dictionary<int, CampaignRosterPlayer> roster)
+    {
+        for (int index = 0; index < lineupSlots.Length; index++)
+        {
+            int jersey = order[index];
+            bool found = roster.TryGetValue(jersey, out var card);
+            lineupSlots[index].gameObject.SetActive(found);
+            if (found) lineupSlots[index].Render(jersey, card, selectedSlot == index);
+        }
+    }
+
+    private string NextMatch()
+    {
+        var fixture = progress.PendingPlayerMatch;
+        if (fixture == null)
+            return progress.CanAdvance ? "Select Go to Next Match Day to prepare the next fixtures."
+                : "There is no human fixture waiting to be played.";
+        return $"{CampaignHubData.DayName(progress.CurrentDay)}\n{data.FixtureName(fixture)}\n\n" +
+            "Select Play Next Match or Simulate Next Match on the card.";
+    }
+
+    private void RenderTable()
+    {
+        switch (page)
+        {
+            case Page.Schedule:
+                var rows = ScheduleRows(out int firstRow);
+                tableView.Show(null, new[] { .37f, .105f, .05f, .105f, .37f }, rows, firstRow);
+                break;
+            case Page.Standings:
+                var standingsColumns = new[] { "Pos.", "Team", "Played", "Wins", "Draws", "Losses",
+                    "Goals For", "Goals Against", "Goal Diff", "Pts" };
+                tableView.Show(standingsColumns, new[] { .06f, .24f, .082f, .073f, .076f, .079f,
+                    .09f, .12f, .105f, .075f }, StandingsRows());
+                break;
+            case Page.TeamStats:
+                tableView.Show(new[] { "Team", "Played", "Goals For", "Goals Against", "Yellow Cards", "Red Cards" },
+                    new[] { .32f, .10f, .13f, .15f, .15f, .15f }, TeamStatsRows());
+                break;
+        }
+    }
+
+    private List<(string, string[])> ScheduleRows(out int firstRow)
+    {
+        var rows = new List<(string, string[])>();
+        firstRow = 0;
+        if (data.MatchDays.Length == 0) rows.Add(("There is no calendar for this campaign.", null));
+        bool season = save.Setup.Format == CampaignFormat.Season;
+        var secondLegs = new HashSet<CampaignStage>(data.MatchDays.Where(day => day.Leg == 2).Select(day => day.Stage));
+        for (int index = 0; index < data.MatchDays.Length; index++)
+        {
+            var day = data.MatchDays[index];
+            if (index <= save.CurrentMatchDay && day.Fixtures.All(fixture => fixture.Played))
+                firstRow = rows.Count;
+            bool league = day.Stage == CampaignStage.League;
+            bool groups = day.Stage == CampaignStage.GroupStage;
+            bool cup = !groups && !league;
+            string label = league ? $"{(season ? "League: " : "")}Match Day {day.Number}"
+                : cup ? $"{(season ? "Cup - " : "")}{CampaignHubData.RoundName(day.Stage)}" +
+                    (secondLegs.Contains(day.Stage) ? $" - Leg {day.Leg}" : "")
+                : CampaignHubData.DayName(day);
+            rows.Add((label, null));
+            if (groups && data.Groups.Length > 0)
+            {
+                for (int group = 0; group < data.Groups.Length; group++)
+                {
+                    var members = data.Groups[group];
+                    rows.Add(($"Group {(char)('A' + group)}", null));
+                    AddFixtures(day.Fixtures.Where(fixture => members.Contains(fixture.Home.Index)));
+                }
+            }
+            else AddFixtures(day.Fixtures);
+            if (!cup)
+                foreach (int bye in day.ByeTeams)
+                    rows.Add((null, new[] { data.Teams[bye], "", "", "", "BYE" }));
+        }
+        return rows;
+
+        void AddFixtures(IEnumerable<CampaignFixture> fixtures)
+        {
+            foreach (var fixture in fixtures)
+                rows.Add((null, new[] { data.FixtureTeamName(fixture, true), FormatScore(fixture.HomeGoals, fixture.HomePenalties),
+                    "-", FormatScore(fixture.AwayGoals, fixture.AwayPenalties), data.FixtureTeamName(fixture, false) }));
+        }
+    }
+
+    private static string FormatScore(int? goals, int? penalties) =>
+        penalties.HasValue ? $"{goals} ({penalties})" : goals?.ToString() ?? "";
+
+    private IEnumerable<(string, string[])> StandingsRows()
+    {
+        if (!CampaignSetupRules.HasLeagueStage(save.Setup.Format))
+        {
+            yield return ("Standings are available for leagues and group stages.", null);
+            yield break;
+        }
+
+        var table = new CampaignTeamTable(data);
+        bool headToHead = save.Setup.StandingsTieBreaker == CampaignStandingsTieBreaker.AmongTyingTeamsFirst;
+        var groups = data.Groups.Length == 0 ? new[] { Enumerable.Range(0, data.Teams.Count).ToArray() } : data.Groups;
+        for (int group = 0; group < groups.Length; group++)
+        {
+            if (data.Groups.Length > 0) yield return ($"Group {(char)('A' + group)}", null);
+            int position = 1;
+            foreach (var row in table.Standings(groups[group], headToHead))
+                yield return (null, new[] { (position++).ToString(), data.Teams[row.Team], row.Played.ToString(),
+                    row.Wins.ToString(), row.Draws.ToString(), row.Losses.ToString(), row.GoalsFor.ToString(),
+                    row.GoalsAgainst.ToString(), row.GoalDifference.ToString(), row.Points.ToString() });
+        }
+    }
+
+    private IEnumerable<(string, string[])> TeamStatsRows()
+    {
+        foreach (var row in new CampaignTeamTable(data).AllTeams())
+        {
+            Dictionary<int, CampaignPlayerStatistics> players = null;
+            save.PlayerStats?.TryGetValue(row.Team, out players);
+            yield return (null, new[] { data.Teams[row.Team], row.Played.ToString(), row.GoalsFor.ToString(),
+                row.GoalsAgainst.ToString(), (players?.Values.Sum(stat => stat.YellowCards) ?? 0).ToString(),
+                (players?.Values.Sum(stat => stat.RedCards) ?? 0).ToString() });
+        }
+    }
+
+    public static string PageName(Page section) => section switch
+    {
+        Page.Lineup => "Formation",
+        Page.Play => "Play Next Match",
+        Page.Simulate => "Simulate Next Match",
+        Page.TeamStats => "Team Stats",
+        Page.PlayerStats => "Player Stats",
+        _ => section.ToString()
+    };
+}

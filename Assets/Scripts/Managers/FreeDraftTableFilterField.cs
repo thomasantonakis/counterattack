@@ -1,3 +1,4 @@
+using System;
 using TMPro;
 using System.Collections;
 using UnityEngine;
@@ -12,7 +13,8 @@ public class FreeDraftTableFilterField : MonoBehaviour, IPointerEnterHandler, IP
     private static readonly Color TextColor = new Color(0.9137255f, 0.9647059f, 0.9568627f, 1f);
     private static readonly Color SelectionColor = new Color(0.9137255f, 0.9647059f, 0.9568627f, 1f);
 
-    private DraftManager draftManager;
+    private Action<string, string> updateFilter;
+    private Action<string, int> focusAdjacentFilter;
     private TMP_InputField inputField;
     private TMP_Text inputText;
     private Image backgroundImage;
@@ -28,7 +30,15 @@ public class FreeDraftTableFilterField : MonoBehaviour, IPointerEnterHandler, IP
 
     public void Configure(DraftManager manager, string filterColumnKey, bool isNumeric, string defaultValue, string placeholderText)
     {
-        draftManager = manager;
+        Configure(manager.UpdateFreeDraftFilter, manager.FocusAdjacentFreeDraftFilter,
+            filterColumnKey, isNumeric, defaultValue, placeholderText);
+    }
+
+    internal void Configure(Action<string, string> update, Action<string, int> focus,
+        string filterColumnKey, bool isNumeric, string defaultValue, string placeholderText)
+    {
+        updateFilter = update;
+        focusAdjacentFilter = focus;
         columnKey = filterColumnKey;
         numeric = isNumeric;
         this.defaultValue = defaultValue ?? string.Empty;
@@ -109,7 +119,7 @@ public class FreeDraftTableFilterField : MonoBehaviour, IPointerEnterHandler, IP
 
         lastHandledTabFrame = Time.frameCount;
         int direction = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) ? -1 : 1;
-        draftManager?.FocusAdjacentFreeDraftFilter(columnKey, direction);
+        focusAdjacentFilter?.Invoke(columnKey, direction);
     }
 
     public void FocusInput()
@@ -194,7 +204,7 @@ public class FreeDraftTableFilterField : MonoBehaviour, IPointerEnterHandler, IP
             suppressChange = false;
         }
 
-        draftManager?.UpdateFreeDraftFilter(columnKey, filteredValue);
+        updateFilter?.Invoke(columnKey, filteredValue);
     }
 
     private void RestoreDefaultIfEmpty()
@@ -205,7 +215,7 @@ public class FreeDraftTableFilterField : MonoBehaviour, IPointerEnterHandler, IP
         }
 
         SetValueWithoutNotify(defaultValue);
-        draftManager?.UpdateFreeDraftFilter(columnKey, defaultValue);
+        updateFilter?.Invoke(columnKey, defaultValue);
     }
 
     private void ClearPlaceholderForEditing()

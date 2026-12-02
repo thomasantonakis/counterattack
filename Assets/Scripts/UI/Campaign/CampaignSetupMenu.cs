@@ -1,0 +1,345 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using TMPro;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+public sealed class CampaignSetupMenu : MonoBehaviour
+{
+    public const string SceneName = "CampaignSetup";
+    private static CampaignFormat requestedFormat;
+    private static CampaignSetup returnedSetup;
+
+    [SerializeField] private TMP_Text title;
+    [SerializeField] private TMP_Text draftActionLabel;
+    [SerializeField] private TMP_Text status;
+    [SerializeField] private TMP_Text seasonCupSummary;
+    [SerializeField] private TMP_Dropdown teamCount;
+    [SerializeField] private TMP_Dropdown leagueSchedule;
+    [SerializeField] private TMP_Dropdown knockoutSchedule;
+    [SerializeField] private TMP_Dropdown awayGoals;
+    [SerializeField] private TMP_Dropdown standingsTieBreaker;
+    [SerializeField] private TMP_Dropdown matchTieBreaker;
+    [SerializeField] private TMP_InputField teamName;
+    [SerializeField] private TMP_Dropdown playerAssistance;
+    [SerializeField] private TMP_Dropdown aiDifficulty;
+    [SerializeField] private TMP_Dropdown internationalTeam;
+    [SerializeField] private TMP_Dropdown homeKit;
+    [SerializeField] private TMP_Dropdown awayKit;
+    [SerializeField] private TMP_Dropdown thirdKit;
+    [SerializeField] private TMP_Dropdown goalkeeperKit;
+
+    [SerializeField] private JerseyPreview[] kitPreviews;
+    [SerializeField] private JerseyPreview nationalHomePreview;
+    [SerializeField] private JerseyPreview nationalAwayPreview;
+
+    [Serializable]
+    private sealed class JerseyPreview
+    {
+        [SerializeField] private RawImage face;
+        [SerializeField] private TMP_Text number;
+
+        public void Render(TokenKitPreset kit, int jerseyNumber) =>
+            TokenFaceUiRenderer.Render(face, number, kit?.Style, jerseyNumber,
+                CreateNewGameManager.PreviewPlainNumberFontSize, CreateNewGameManager.PreviewVerticalNumberFontSize);
+    }
+
+    private CampaignFormat format;
+    private int capacity;
+    private int[] teamCounts;
+    private string[] internationalTeams;
+    private (TokenKitPreset Home, TokenKitPreset Away) internationalKits;
+    private bool IsWorldCup => format == CampaignFormat.WorldCup;
+    private TMP_Dropdown[] kitDropdowns;
+    private TokenKitPreset[][] kitOptions;
+    private readonly int[] acceptedKitValues = new int[4];
+    public CampaignSetup ValidatedSetup { get; private set; }
+
+    public static void Open(CampaignFormat format)
+    {
+        requestedFormat = format;
+        returnedSetup = null;
+        MenuAudioPlayer.Play(GameplayAudioPool.MenuAdvance);
+        SceneManager.LoadScene(SceneName);
+    }
+
+    internal static void ReturnFromDraft(CampaignSetup config)
+    {
+        requestedFormat = config.Format;
+        returnedSetup = config;
+        MenuAudioPlayer.Play(GameplayAudioPool.MenuBack);
+        SceneManager.LoadScene(SceneName);
+    }
+
+    private void Start()
+    {
+        var config = returnedSetup;
+        returnedSetup = null;
+        Initialize(requestedFormat, CampaignSetupRules.AvailableTeamCapacity());
+        if (config != null) RestoreSetup(config);
+    }
+
+    private void RestoreSetup(CampaignSetup config)
+    {
+        teamName.SetTextWithoutNotify(config.TeamName);
+        teamCount.SetValueWithoutNotify(Math.Max(0, Array.IndexOf(teamCounts, config.TeamCount)));
+        leagueSchedule.SetValueWithoutNotify((int)config.LeagueSchedule.GetValueOrDefault());
+        UpdateCompetitionRows();
+        knockoutSchedule.SetValueWithoutNotify((int)config.KnockoutSchedule.GetValueOrDefault());
+        awayGoals.SetValueWithoutNotify(config.AwayGoals ? 1 : 0);
+        standingsTieBreaker.SetValueWithoutNotify((int)config.StandingsTieBreaker.GetValueOrDefault());
+        matchTieBreaker.SetValueWithoutNotify((int)config.MatchTieBreaker.GetValueOrDefault());
+        playerAssistance.SetValueWithoutNotify(config.PlayerAssistance - 1);
+
+        var ids = new[] { config.HomeKitId, config.AwayKitId, config.ThirdKitId, config.GoalkeeperKitId };
+        for (int index = 0; index < kitDropdowns.Length; index++)
+        {
+            acceptedKitValues[index] = Array.FindIndex(kitOptions[index], preset => preset.Id == ids[index]) + 1;
+            kitDropdowns[index].SetValueWithoutNotify(acceptedKitValues[index]);
+        }
+        ValidatedSetup = config;
+        UpdateCompetitionRows();
+        RefreshPreviews();
+    }
+
+    internal void Initialize(CampaignFormat selectedFormat, int teamCapacity)
+    {
+        format = selectedFormat;
+        capacity = teamCapacity;
+        ValidatedSetup = null;
+        teamName.SetTextWithoutNotify(string.Empty);
+        title.text = $"{CampaignSetupRules.FormatName(format)} Setup";
+
+        teamCounts = CampaignSetupRules.TeamCounts(format, capacity);
+        SetOptions(teamCount, teamCounts.Length == 0
+            ? new[] { "Unavailable" } : teamCounts.Select(count => count.ToString()).ToArray());
+        teamCount.interactable = teamCounts.Length > 1;
+
+        bool worldCup = IsWorldCup;
+        draftActionLabel.text = worldCup ? "Confirm Setup" : "Go to Draft";
+        SetOptions(leagueSchedule, worldCup
+            ? new[] { "Single Round Robin" } : new[] { "Single Round Robin", "Double Round Robin" });
+        SetOptions(knockoutSchedule, worldCup
+            ? new[] { "Knockout" } : new[] { "Knockout", "Home & Away" });
+        leagueSchedule.interactable = knockoutSchedule.interactable = !worldCup;
+        SetOptions(awayGoals, new[] { "Off", "On" });
+        SetOptions(standingsTieBreaker, new[] { "Among tying teams first", "Overall season first" });
+        SetOptions(matchTieBreaker, new[] { "Extra Time and Penalties", "Penalties" });
+        SetOptions(playerAssistance, new[] { "Novice", "Intermediate", "Experienced" }, 1);
+        SetOptions(aiDifficulty, new[] { CreateNewGameManager.AIDifficultyUltraHardLabel });
+
+        SetRowVisible(leagueSchedule, CampaignSetupRules.HasLeagueStage(format));
+        SetRowVisible(knockoutSchedule, CampaignSetupRules.HasKnockoutStage(format));
+        SetRowVisible(standingsTieBreaker, CampaignSetupRules.HasStandingsTieBreaker(format));
+        SetRowVisible(matchTieBreaker, CampaignSetupRules.HasKnockoutStage(format));
+        UpdateCompetitionRows();
+
+        var presets = TokenKitCatalog.GetAllPresets();
+        var outfield = presets.Where(kit => !CampaignSetupRules.IsGoalkeeperKit(kit)).ToArray();
+        var keepers = presets.Where(CampaignSetupRules.IsGoalkeeperKit).ToArray();
+        kitOptions = new[] { outfield, outfield, outfield, keepers };
+        kitDropdowns = new[] { homeKit, awayKit, thirdKit, goalkeeperKit };
+        Array.Clear(acceptedKitValues, 0, acceptedKitValues.Length);
+        for (int index = 0; index < kitDropdowns.Length; index++)
+            SetOptions(kitDropdowns[index], new[] { "Select a kit" }
+                .Concat(kitOptions[index].Select(kit => kit.DisplayName)).ToArray());
+
+        SetRowVisible(homeKit, !worldCup);
+        SetRowVisible(awayKit, !worldCup);
+        SetRowVisible(thirdKit, !worldCup);
+        SetRowVisible(internationalTeam, worldCup);
+        if (worldCup)
+        {
+            internationalTeams = CreateNewGameManager.LoadInternationalTeamNames();
+            int defaultNation = Math.Max(0, Array.IndexOf(internationalTeams, "France"));
+            SetOptions(internationalTeam, internationalTeams, defaultNation);
+            OnInternationalTeamChanged(defaultNation);
+        }
+        else
+            RefreshPreviews();
+
+        status.text = CapacityStatus();
+    }
+
+    public void OnTeamNameChanged(string _)
+    {
+        ValidatedSetup = null;
+        status.text = CapacityStatus();
+    }
+
+    public void OnCompetitionSettingChanged(int _)
+    {
+        ValidatedSetup = null;
+        UpdateCompetitionRows();
+        status.text = CapacityStatus();
+    }
+
+    public void OnKitChanged(int index)
+    {
+        var kits = SelectedKits();
+        string conflict = IsWorldCup
+            ? CampaignSetupRules.FindWorldCupGoalkeeperClash(kits[0], kits[1], kits[3])
+            : CampaignSetupRules.FindKitClash(kits);
+        if (conflict.Length != 0)
+        {
+            kitDropdowns[index].SetValueWithoutNotify(acceptedKitValues[index]);
+            status.text = conflict;
+            return;
+        }
+
+        acceptedKitValues[index] = kitDropdowns[index].value;
+        RefreshPreviews();
+        ValidatedSetup = null;
+        status.text = CapacityStatus();
+    }
+
+    public void OnInternationalTeamChanged(int index)
+    {
+        internationalKits = CampaignSetupRules.InternationalKits(internationalTeams[index]);
+        var keeper = SelectedKit(3);
+        string conflict = CampaignSetupRules.FindWorldCupGoalkeeperClash(internationalKits.Home, internationalKits.Away, keeper);
+        if (conflict.Length > 0)
+        {
+            goalkeeperKit.SetValueWithoutNotify(0);
+            acceptedKitValues[3] = 0;
+        }
+
+        RefreshPreviews();
+        ValidatedSetup = null;
+        status.text = conflict.Length > 0 ? conflict : CapacityStatus();
+    }
+
+    public void GoToDraft()
+    {
+        var kits = SelectedKits();
+        var setup = new CampaignSetup
+        {
+            Format = format,
+            TeamCount = SelectedTeamCount,
+            TeamName = teamName.text.Trim(),
+            LeagueSchedule = CampaignSetupRules.HasLeagueStage(format) ? (CampaignLeagueSchedule)leagueSchedule.value : null,
+            KnockoutSchedule = CampaignSetupRules.HasKnockoutStage(format) ? (CampaignKnockoutSchedule)knockoutSchedule.value : null,
+            AwayGoals = awayGoals.value == 1,
+            StandingsTieBreaker = CampaignSetupRules.HasStandingsTieBreaker(format)
+                ? (CampaignStandingsTieBreaker)standingsTieBreaker.value : null,
+            MatchTieBreaker = CampaignSetupRules.HasKnockoutStage(format) ? (CampaignMatchTieBreaker)matchTieBreaker.value : null,
+            PlayerAssistance = playerAssistance.value + 1,
+            AIDifficulty = aiDifficulty.options[aiDifficulty.value].text,
+            InternationalTeam = IsWorldCup ? internationalTeams[internationalTeam.value] : null,
+            HomeKitId = kits[0]?.Id,
+            AwayKitId = kits[1]?.Id,
+            ThirdKitId = kits[2]?.Id,
+            GoalkeeperKitId = kits[3]?.Id
+        };
+        string error = CampaignSetupRules.Validate(setup, capacity);
+        if (error.Length != 0)
+        {
+            ValidatedSetup = null;
+            status.text = error;
+            return;
+        }
+
+        if (format == CampaignFormat.Season)
+            setup.CupDraw = ValidatedSetup?.CupDraw
+                ?? SeasonCupQualification.ForTeams(setup.TeamCount).Draw(new System.Random());
+        ValidatedSetup = setup;
+        status.text = "Setup validated.";
+        if (!Application.isPlaying) return;
+        if (CampaignDraft.NeedsDraft(setup.Format))
+        {
+            CampaignDraftMenu.Open(setup);
+            return;
+        }
+        try
+        {
+            var slot = new CampaignSaveStore().Create(setup, null, out var save);
+            CampaignSession.Open(slot, save);
+        }
+        catch (System.Exception exception) when (CampaignSaveStore.IsSaveError(exception))
+        {
+            status.text = "Could not save campaign. Try again.";
+            Debug.LogWarning(exception.Message);
+        }
+    }
+
+    public void Back()
+    {
+        MainMenuManager.ReturnToCampaignMenu();
+    }
+
+    private int SelectedTeamCount => teamCounts.Length == 0 ? 0 : teamCounts[teamCount.value];
+
+    private void UpdateCompetitionRows()
+    {
+        if (format == CampaignFormat.Season)
+        {
+            bool allowHomeAndAway = leagueSchedule.value == (int)CampaignLeagueSchedule.DoubleRoundRobin;
+            if (knockoutSchedule.options.Count != (allowHomeAndAway ? 2 : 1))
+            {
+                int selected = allowHomeAndAway ? knockoutSchedule.value : 0;
+                SetOptions(knockoutSchedule, allowHomeAndAway ? new[] { "Knockout", "Home & Away" }
+                    : new[] { "Knockout" }, selected);
+            }
+            knockoutSchedule.interactable = allowHomeAndAway;
+        }
+
+        bool homeAndAway = CampaignSetupRules.HasKnockoutStage(format)
+            && knockoutSchedule.value == (int)CampaignKnockoutSchedule.HomeAndAway;
+        if (!homeAndAway) awayGoals.SetValueWithoutNotify(0);
+        SetRowVisible(awayGoals, homeAndAway);
+
+        bool showCupSummary = format == CampaignFormat.Season && SelectedTeamCount > 0;
+        seasonCupSummary.gameObject.SetActive(showCupSummary);
+        if (!showCupSummary) return;
+
+        var entry = SeasonCupQualification.ForTeams(SelectedTeamCount);
+        seasonCupSummary.text = entry.QualifyingMatchCount == 0
+            ? $"Cup starts with {entry.MainRoundSize} teams."
+            : $"Cup round of {entry.MainRoundSize}\n{entry.DirectEntryCount} random byes, {entry.QualifyingMatchCount} qualifying matches.";
+    }
+
+    private string CapacityStatus() => teamCounts.Length == 0
+        ? CampaignSetupRules.CapacityError(format, capacity)
+        : CampaignScheduleBuilder.SeasonCalendarError(new CampaignSetup
+        {
+            Format = format,
+            TeamCount = SelectedTeamCount,
+            LeagueSchedule = (CampaignLeagueSchedule)leagueSchedule.value,
+            KnockoutSchedule = (CampaignKnockoutSchedule)knockoutSchedule.value
+        });
+
+    private TokenKitPreset SelectedKit(int index)
+    {
+        int value = kitDropdowns[index].value;
+        return value == 0 ? null : kitOptions[index][value - 1];
+    }
+
+    private TokenKitPreset[] SelectedKits() => IsWorldCup
+        ? new[] { internationalKits.Home, internationalKits.Away, null, SelectedKit(3) }
+        : new[] { SelectedKit(0), SelectedKit(1), SelectedKit(2), SelectedKit(3) };
+
+    private void RefreshPreviews()
+    {
+        if (IsWorldCup)
+        {
+            nationalHomePreview.Render(internationalKits.Home, 10);
+            nationalAwayPreview.Render(internationalKits.Away, 10);
+        }
+
+        for (int index = 0; index < kitPreviews.Length; index++)
+            kitPreviews[index].Render(SelectedKit(index), index == 3 ? 1 : 10);
+    }
+
+    private static void SetRowVisible(TMP_Dropdown dropdown, bool visible) =>
+        dropdown.transform.parent.gameObject.SetActive(visible);
+
+    private static void SetOptions(TMP_Dropdown dropdown, IEnumerable<string> options, int selected = 0)
+    {
+        dropdown.ClearOptions();
+        dropdown.AddOptions(options.ToList());
+        dropdown.SetValueWithoutNotify(selected);
+        dropdown.RefreshShownValue();
+    }
+}

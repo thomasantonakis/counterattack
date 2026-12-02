@@ -52,6 +52,17 @@ public class CreateLoadRoomManager : MonoBehaviour
     private string sortColumn = LastActivityAtColumn;
     private bool sortDescending = true;
 
+    private static readonly SaveColumnDefinition[] CampaignColumns =
+    {
+        new("Teams", "Team", 520f),
+        new("Score", "Format", 420f),
+        new(CreatedAtColumn, "Created at", 256f),
+        new("Delete", "Delete", 160f)
+    };
+
+    private static bool openCampaignBrowser;
+    private bool campaignBrowser;
+    private CampaignSaveStore campaignStore;
     private static bool openOnlineBrowser;
     private bool onlineBrowser;
     private OnlineCheckpointStore onlineStore;
@@ -70,8 +81,21 @@ public class CreateLoadRoomManager : MonoBehaviour
         SceneManager.LoadScene("CreateLoadRoom");
     }
 
+    public static void OpenCampaignBrowser()
+    {
+        openCampaignBrowser = true;
+        SceneManager.LoadScene("CreateLoadRoom");
+    }
+
     private void Awake()
     {
+        campaignBrowser = openCampaignBrowser;
+        openCampaignBrowser = false;
+        if (campaignBrowser)
+        {
+            sortColumn = CreatedAtColumn;
+            FindSceneObject("MenuCard_SinglePlayer")?.SetActive(false);
+        }
         onlineBrowser = openOnlineBrowser;
         openOnlineBrowser = false;
         ResolveSelectedGameMode();
@@ -84,7 +108,7 @@ public class CreateLoadRoomManager : MonoBehaviour
 
     private void Start()
     {
-        if (onlineBrowser) LoadRoom();
+        if (onlineBrowser || campaignBrowser) LoadRoom();
     }
 
     public void CreateNewRoom()
@@ -105,18 +129,25 @@ public class CreateLoadRoomManager : MonoBehaviour
         loadBrowserOverlay.SetActive(true);
         if (saveFolderPathText != null)
         {
-            var folder = onlineBrowser ? (onlineStore ??= new OnlineCheckpointStore()).FolderPath
+            var folder = campaignBrowser ? CampaignStore.FolderPath
+                : onlineBrowser ? (onlineStore ??= new OnlineCheckpointStore()).FolderPath
                 : ApplicationManager.Instance.GetSaveFolderPath();
-            saveFolderPathText.text = $"Saved games folder\n{folder}";
+            saveFolderPathText.text = $"{(campaignBrowser ? "Saved campaigns" : "Saved games")} folder\n{folder}";
         }
         if (loadBrowserStatusText != null) loadBrowserStatusText.text = string.Empty;
         RebuildSaveRows();
+        if (campaignBrowser) loadBrowserCancelButton.Select();
         MenuAudioPlayer.Play(GameplayAudioPool.MenuAdvance);
-        Debug.Log($"Opening {selectedGameMode} save browser");
+        Debug.Log($"Opening {(campaignBrowser ? "campaign" : selectedGameMode)} save browser");
     }
 
     public void BackToMainMenu()
     {
+        if (campaignBrowser)
+        {
+            MainMenuManager.ReturnToCampaignMenu();
+            return;
+        }
         MenuAudioPlayer.Play(GameplayAudioPool.MenuBack);
         SceneManager.LoadScene(onlineBrowser ? OnlineModeMenu.SceneName : MainMenuSceneName);
     }
@@ -128,6 +159,7 @@ public class CreateLoadRoomManager : MonoBehaviour
 
     private void ResolveSelectedGameMode()
     {
+        if (campaignBrowser) return;
         if (onlineBrowser)
         {
             selectedGameMode = ApplicationManager.OnlineGameMode;
@@ -149,6 +181,11 @@ public class CreateLoadRoomManager : MonoBehaviour
 
     private void ApplyModeLabels()
     {
+        if (campaignBrowser)
+        {
+            if (loadBrowserTitleText != null) loadBrowserTitleText.text = "Load Campaign";
+            return;
+        }
         string modeLabel = GetModeDisplayName();
         if (headerText != null)
         {
@@ -235,6 +272,11 @@ public class CreateLoadRoomManager : MonoBehaviour
 
     private void CancelLoadBrowser()
     {
+        if (campaignBrowser)
+        {
+            MainMenuManager.ReturnToCampaignMenu();
+            return;
+        }
         if (loadBrowserOverlay != null && loadBrowserOverlay.activeSelf) MenuAudioPlayer.Play(GameplayAudioPool.MenuBack);
         if (onlineBrowser) SceneManager.LoadScene(OnlineModeMenu.SceneName);
         else CloseLoadBrowser();
@@ -262,6 +304,13 @@ public class CreateLoadRoomManager : MonoBehaviour
         if (previewRow != null)
         {
             previewRow.SetActive(false);
+        }
+
+        if (campaignBrowser)
+        {
+            RebuildCampaignRows(columnLayouts);
+            RebuildRowsLayout();
+            return;
         }
 
         if (onlineBrowser)
@@ -302,6 +351,69 @@ public class CreateLoadRoomManager : MonoBehaviour
             ? summary => summary.CreatedSortUtc
             : summary => summary.LastActivitySortUtc;
         return sortDescending ? summaries.OrderByDescending(date) : summaries.OrderBy(date);
+    }
+
+    private CampaignSaveStore CampaignStore => campaignStore ??= new CampaignSaveStore();
+
+    private void RebuildCampaignRows(IReadOnlyList<SaveColumnLayout> columns)
+    {
+        try
+        {
+            var saves = CampaignStore.Browse(out int unreadable);
+            emptyStateText.text = saves.Count == 0 ? "No saved campaigns found." : string.Empty;
+            if (unreadable > 0) ShowCampaignStatus($"Skipped {unreadable} damaged or unsupported campaign save(s).", false);
+            var ordered = sortDescending ? saves.OrderByDescending(row => row.Save.CreatedUtc)
+                : saves.OrderBy(row => row.Save.CreatedUtc);
+            foreach (var (slot, save) in ordered)
+            {
+                string Value(string key) => key switch
+                {
+                    "Teams" => save.Setup.TeamName,
+                    "Score" => CampaignSetupRules.FormatName(save.Setup.Format),
+                    CreatedAtColumn => save.CreatedUtc.ToLocalTime().ToString("g"),
+                    _ => string.Empty
+                };
+                CreateSaveRow(slot.ToString("N"), columns, Value,
+                    () => SelectCampaign(slot), () => DeleteCampaign(slot));
+            }
+        }
+        catch (Exception error) when (CampaignSaveStore.IsSaveError(error))
+        {
+            emptyStateText.text = "Could not read campaign saves.";
+            Debug.LogWarning(error.Message);
+        }
+    }
+
+    private void SelectCampaign(Guid slot)
+    {
+        try { CampaignSession.Open(slot, CampaignStore.Load(slot)); }
+        catch (Exception error) when (CampaignSaveStore.IsSaveError(error))
+        {
+            ShowCampaignStatus("Could not load campaign.", false);
+            Debug.LogWarning(error.Message);
+        }
+    }
+
+    private void DeleteCampaign(Guid slot)
+    {
+        try
+        {
+            CampaignStore.Delete(slot);
+            RebuildSaveRows();
+            ShowCampaignStatus("Campaign deleted.", true);
+        }
+        catch (Exception error) when (CampaignSaveStore.IsSaveError(error))
+        {
+            ShowCampaignStatus("Could not delete campaign.", false);
+            Debug.LogWarning(error.Message);
+        }
+    }
+
+    private void ShowCampaignStatus(string message, bool success)
+    {
+        if (loadBrowserStatusText == null) return;
+        loadBrowserStatusText.text = message;
+        loadBrowserStatusText.color = success ? RowTextColor : new Color(1f, .55f, .5f);
     }
 
     private void RebuildOnlineRows(IReadOnlyList<SaveColumnLayout> columns)
@@ -347,7 +459,7 @@ public class CreateLoadRoomManager : MonoBehaviour
         rowButton.onClick.RemoveAllListeners();
         rowButton.onClick.AddListener(() => select());
 
-        if (onlineBrowser) ApplyOnlineColumns(row.transform, columnLayouts);
+        if (onlineBrowser || campaignBrowser) ApplyVisibleColumns(row.transform, columnLayouts);
         foreach (SaveColumnLayout columnLayout in columnLayouts)
         {
             Transform column = FindColumnChild(row.transform, columnLayout.Definition.Key);
@@ -461,6 +573,7 @@ public class CreateLoadRoomManager : MonoBehaviour
 
     private List<SaveColumnLayout> GetColumnLayouts()
     {
+        if (campaignBrowser) return CampaignColumns.Select(c => new SaveColumnLayout(c, c.DefaultWidth)).ToList();
         if (onlineBrowser) return OnlineColumns.Select(c => new SaveColumnLayout(c, c.DefaultWidth)).ToList();
         List<SaveColumnLayout> columnLayouts = new();
         HashSet<string> includedColumnKeys = new(StringComparer.Ordinal);
@@ -497,7 +610,7 @@ public class CreateLoadRoomManager : MonoBehaviour
         {
             return;
         }
-        if (onlineBrowser) ApplyOnlineColumns(headerRow, columnLayouts);
+        if (onlineBrowser || campaignBrowser) ApplyVisibleColumns(headerRow, columnLayouts);
 
         for (int index = 0; index < columnLayouts.Count; index++)
         {
@@ -527,7 +640,7 @@ public class CreateLoadRoomManager : MonoBehaviour
         }
     }
 
-    private static void ApplyOnlineColumns(Transform parent, IReadOnlyList<SaveColumnLayout> columns)
+    private static void ApplyVisibleColumns(Transform parent, IReadOnlyList<SaveColumnLayout> columns)
     {
         foreach (Transform child in parent)
             child.gameObject.SetActive(TryGetColumnDefinition(child.name, out var definition)

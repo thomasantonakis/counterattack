@@ -1577,7 +1577,9 @@ public class MatchStatsUI : MonoBehaviour
 
     public static Color GetInspectionAttributeColor(int value) => GetPreviewValueBadgeColor(value);
 
-    private static Color GetPreviewValueBadgeColor(int value)
+    internal static Color GetInspectionAttributeColor(float value) => GetPreviewValueBadgeColor(value);
+
+    private static Color GetPreviewValueBadgeColor(float value)
     {
         if (value >= 5)
         {

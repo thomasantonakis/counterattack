@@ -9,6 +9,7 @@ public class PlayerSlotDragHandler : MonoBehaviour, IBeginDragHandler, IDragHand
     private Transform originalParent;
     private int originalSiblingIndex;
     private Vector3 originalPosition;
+    private Vector3 originalScale;
     private GameObject placeholder;
     private Vector3 mouseOffset;  // To store the offset between the mouse and the slot's position
     private DraftManager draftManager;
@@ -26,9 +27,16 @@ public class PlayerSlotDragHandler : MonoBehaviour, IBeginDragHandler, IDragHand
 
     public void OnBeginDrag(PointerEventData eventData)
     {
+        if (TryGetComponent<CampaignDraftTarget>(out var campaign) && !campaign.CanDragRosterSlot())
+            return;
+
+        if (TryGetComponent<CampaignFormationSlot>(out var formationSlot) && !formationSlot.CanDrag)
+            return;
+
         // Save original parent, position, and sibling index
         originalParent = transform.parent;
         originalPosition = transform.position;
+        originalScale = transform.localScale;
         originalSiblingIndex = transform.GetSiblingIndex();
         // Calculate the offset between the mouse position and the slot's position
         RectTransformUtility.ScreenPointToWorldPointInRectangle(
@@ -70,12 +78,15 @@ public class PlayerSlotDragHandler : MonoBehaviour, IBeginDragHandler, IDragHand
             canvasGroup.blocksRaycasts = false;
         }
 
+        if (TryGetComponent<CampaignFormationSlot>(out var formation)) formation.SetDragging(true);
+
         // Move the slot to the root canvas level for easier dragging
         transform.SetParent(transform.root, true);
     }
 
     public void OnDrag(PointerEventData eventData)
     {
+        if (placeholder == null) return;
         PlayerSlotDropHandler.TrackDropTarget(ref highlightedSlot, eventData);
         // Update the slot's position to follow the pointer, maintaining the offset
         RectTransformUtility.ScreenPointToWorldPointInRectangle(
@@ -91,12 +102,25 @@ public class PlayerSlotDragHandler : MonoBehaviour, IBeginDragHandler, IDragHand
 
     public void OnEndDrag(PointerEventData eventData)
     {
+        if (placeholder == null) return;
         PlayerSlotDropHandler.ClearDropTarget(ref highlightedSlot);
         // Reset transparency and raycast settings
         if (canvasGroup != null)
         {
             canvasGroup.alpha = 1f;
             canvasGroup.blocksRaycasts = true;
+        }
+
+        if (TryGetComponent<CampaignFormationSlot>(out var formation))
+        {
+            formation.SetDragging(false);
+            transform.SetParent(originalParent, false);
+            transform.SetSiblingIndex(originalSiblingIndex);
+            transform.position = originalPosition;
+            transform.localScale = originalScale;
+            Destroy(placeholder);
+            placeholder = null;
+            return;
         }
 
         if (returnedToPool)
@@ -106,6 +130,7 @@ public class PlayerSlotDragHandler : MonoBehaviour, IBeginDragHandler, IDragHand
             transform.SetSiblingIndex(originalSiblingIndex);
             transform.position = originalPosition;
             Destroy(placeholder);
+            placeholder = null;
             returnedToPool = false;
             RefreshDraftAverages();
             return;
@@ -133,6 +158,7 @@ public class PlayerSlotDragHandler : MonoBehaviour, IBeginDragHandler, IDragHand
 
         // Destroy the placeholder
         Destroy(placeholder);
+        placeholder = null;
         // Trigger slot data updates after dropping to reflect the latest state
         RefreshDraftAverages();
     }

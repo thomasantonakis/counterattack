@@ -24,7 +24,7 @@ public class DraftManager : MonoBehaviour
     private const float RegularDraftCardAspectRatio = 0.625f;
     private const float RegularDraftCardSpacing = 64.0f;
     private const float RegularDraftPanelVerticalPadding = 96f;
-    private static readonly string[] FreeDraftFilterOrder =
+    internal static readonly string[] FreeDraftFilterOrder =
     {
         "name",
         "nationality",
@@ -34,8 +34,7 @@ public class DraftManager : MonoBehaviour
         "highPass",
         "resilience",
         "shootingSaving",
-        "tacklingHandling",
-        "type"
+        "tacklingHandling"
     };
 
     [Header("Dependencies")]
@@ -82,9 +81,9 @@ public class DraftManager : MonoBehaviour
     private string freeDraftSortKey;
     private bool freeDraftSortAscending;
     private bool freeDraftHasUserSort;
-    private Color GreenColor = new(0.1019608f, 0.7058824f, 0.654902f, 1f);
-    private Color OrangeColor = new(0.9686275f, 0.5647059f, 0.3411765f, 1f); 
-    private Color RedColor = new(0.8823529f, 0.3843137f, 0.3333333f, 1f);
+    private static readonly Color GreenColor = new(0.1019608f, 0.7058824f, 0.654902f, 1f);
+    private static readonly Color OrangeColor = new(0.9686275f, 0.5647059f, 0.3411765f, 1f);
+    private static readonly Color RedColor = new(0.8823529f, 0.3843137f, 0.3333333f, 1f);
     public TMP_Text refereeText; // Reference to the TMP_Text for the referee
     public TMP_Text homeTeamName; // Reference to the TMP_Text for the Home Team
     public TMP_Text awayTeamName; // Reference to the TMP_Text for the Away Team
@@ -711,7 +710,7 @@ public class DraftManager : MonoBehaviour
         return true;
     }
 
-    private List<Goalkeeper> GetGoalkeeperDealOrder(IEnumerable<Goalkeeper> goalkeepers)
+    internal static List<Goalkeeper> GetGoalkeeperDealOrder(IEnumerable<Goalkeeper> goalkeepers)
     {
         return goalkeepers
             .OrderByDescending(gk => gk.Saving)
@@ -1856,7 +1855,6 @@ public class DraftManager : MonoBehaviour
         BindFreeDraftHeaderButton(headerRow, "ResHeader", "resilience");
         BindFreeDraftHeaderButton(headerRow, "Sh/SvHeader", "shootingSaving");
         BindFreeDraftHeaderButton(headerRow, "Tac/HanHeader", "tacklingHandling");
-        BindFreeDraftHeaderButton(headerRow, "TypeHeader", "type");
     }
 
     private void BindFreeDraftHeaderButton(Transform headerRow, string headerName, string columnKey)
@@ -1896,7 +1894,6 @@ public class DraftManager : MonoBehaviour
         BindFreeDraftFilterField(filterRow, "ResFilter", "resilience", true);
         BindFreeDraftFilterField(filterRow, "Sh/SvFilter", "shootingSaving", true);
         BindFreeDraftFilterField(filterRow, "Tac/HanFilter", "tacklingHandling", true);
-        BindFreeDraftFilterField(filterRow, "TypeFilter", "type", false);
     }
 
     private void BindFreeDraftFilterField(Transform filterRow, string filterName, string columnKey, bool numeric)
@@ -2092,7 +2089,6 @@ public class DraftManager : MonoBehaviour
         SetFreeDraftFilterDefault("resilience", ">=1");
         SetFreeDraftFilterDefault("shootingSaving", ">=1");
         SetFreeDraftFilterDefault("tacklingHandling", ">=1");
-        SetFreeDraftFilterDefault("type", string.Empty);
 
         foreach (KeyValuePair<string, FreeDraftTableFilterField> field in freeDraftFilterFields)
         {
@@ -2114,28 +2110,27 @@ public class DraftManager : MonoBehaviour
             ? selectedGks.Select(FreeDraftCandidateView.FromGoalkeeper)
             : draftPool.Select(FreeDraftCandidateView.FromPlayer);
 
-        candidates = candidates.Where(CandidateMatchesFreeDraftFilters);
+        candidates = candidates.Where(candidate => CandidateMatchesFreeDraftFilters(candidate, GetFreeDraftFilter));
 
         if (!freeDraftHasUserSort || string.IsNullOrEmpty(freeDraftSortKey))
         {
-            return SortFreeDraftCandidatesByDefault(candidates).ToList();
+            return SortFreeDraftCandidatesByDefault(candidates, freeDraftPhase == FreeDraftPhase.Goalkeepers).ToList();
         }
 
         return SortFreeDraftCandidates(candidates, freeDraftSortKey, freeDraftSortAscending).ToList();
     }
 
-    private bool CandidateMatchesFreeDraftFilters(FreeDraftCandidateView candidate)
+    internal static bool CandidateMatchesFreeDraftFilters(FreeDraftCandidateView candidate, System.Func<string, string> filter)
     {
-        return MatchesTextFilter(candidate.Name, GetFreeDraftFilter("name")) &&
-               MatchesTextFilter(AbbreviateNationality(candidate.Nationality), GetFreeDraftFilter("nationality")) &&
-               MatchesTextFilter(candidate.Type, GetFreeDraftFilter("type")) &&
-               MatchesNumericFilter(candidate.Pace, GetFreeDraftFilter("pace")) &&
-               MatchesNumericFilter(candidate.Dribbling, GetFreeDraftFilter("dribbling")) &&
-               MatchesNumericFilter(candidate.HeadingOrAerial, GetFreeDraftFilter("headingAerial")) &&
-               MatchesNumericFilter(candidate.HighPass, GetFreeDraftFilter("highPass")) &&
-               MatchesNumericFilter(candidate.Resilience, GetFreeDraftFilter("resilience")) &&
-               MatchesNumericFilter(candidate.ShootingOrSaving, GetFreeDraftFilter("shootingSaving")) &&
-               MatchesNumericFilter(candidate.TacklingOrHandling, GetFreeDraftFilter("tacklingHandling"));
+        return MatchesTextFilter(candidate.Name, filter("name")) &&
+               MatchesTextFilter(AbbreviateNationality(candidate.Nationality), filter("nationality")) &&
+               MatchesNumericFilter(candidate.Pace, filter("pace")) &&
+               MatchesNumericFilter(candidate.Dribbling, filter("dribbling")) &&
+               MatchesNumericFilter(candidate.HeadingOrAerial, filter("headingAerial")) &&
+               MatchesNumericFilter(candidate.HighPass, filter("highPass")) &&
+               MatchesNumericFilter(candidate.Resilience, filter("resilience")) &&
+               MatchesNumericFilter(candidate.ShootingOrSaving, filter("shootingSaving")) &&
+               MatchesNumericFilter(candidate.TacklingOrHandling, filter("tacklingHandling"));
     }
 
     private string GetFreeDraftFilter(string columnKey)
@@ -2143,7 +2138,7 @@ public class DraftManager : MonoBehaviour
         return freeDraftFilters.TryGetValue(columnKey, out string filterValue) ? filterValue : string.Empty;
     }
 
-    private bool MatchesTextFilter(string candidateValue, string filterValue)
+    private static bool MatchesTextFilter(string candidateValue, string filterValue)
     {
         if (string.IsNullOrWhiteSpace(filterValue))
         {
@@ -2189,7 +2184,7 @@ public class DraftManager : MonoBehaviour
         return int.TryParse(trimmed, out int exactValueWithoutOperator) && candidateValue == exactValueWithoutOperator;
     }
 
-    private IEnumerable<FreeDraftCandidateView> SortFreeDraftCandidates(
+    internal static IEnumerable<FreeDraftCandidateView> SortFreeDraftCandidates(
         IEnumerable<FreeDraftCandidateView> candidates,
         string columnKey,
         bool ascending)
@@ -2210,25 +2205,23 @@ public class DraftManager : MonoBehaviour
                 .ThenByDescending(candidate => candidate.Name, System.StringComparer.OrdinalIgnoreCase);
     }
 
-    private bool IsFreeDraftTextColumn(string columnKey)
+    private static bool IsFreeDraftTextColumn(string columnKey)
     {
-        return columnKey == "name" || columnKey == "nationality" || columnKey == "type";
+        return columnKey == "name" || columnKey == "nationality";
     }
 
-    private string GetFreeDraftTextSortValue(FreeDraftCandidateView candidate, string columnKey)
+    private static string GetFreeDraftTextSortValue(FreeDraftCandidateView candidate, string columnKey)
     {
         switch (columnKey)
         {
             case "nationality":
                 return AbbreviateNationality(candidate.Nationality);
-            case "type":
-                return candidate.Type;
             default:
                 return candidate.Name;
         }
     }
 
-    private int GetFreeDraftNumericSortValue(FreeDraftCandidateView candidate, string columnKey)
+    private static int GetFreeDraftNumericSortValue(FreeDraftCandidateView candidate, string columnKey)
     {
         switch (columnKey)
         {
@@ -2251,9 +2244,10 @@ public class DraftManager : MonoBehaviour
         }
     }
 
-    private IEnumerable<FreeDraftCandidateView> SortFreeDraftCandidatesByDefault(IEnumerable<FreeDraftCandidateView> candidates)
+    internal static IEnumerable<FreeDraftCandidateView> SortFreeDraftCandidatesByDefault(
+        IEnumerable<FreeDraftCandidateView> candidates, bool goalkeepers = false)
     {
-        if (freeDraftPhase == FreeDraftPhase.Goalkeepers)
+        if (goalkeepers)
         {
             return candidates
                 .OrderByDescending(candidate => candidate.ShootingOrSaving)
@@ -2272,7 +2266,7 @@ public class DraftManager : MonoBehaviour
             .ThenByDescending(candidate => candidate.Name, System.StringComparer.OrdinalIgnoreCase);
     }
 
-    private int GetFreeDraftOutfielderDefaultTotal(FreeDraftCandidateView candidate)
+    private static int GetFreeDraftOutfielderDefaultTotal(FreeDraftCandidateView candidate)
     {
         return candidate.Pace +
                candidate.Dribbling +
@@ -2339,7 +2333,6 @@ public class DraftManager : MonoBehaviour
             SetFreeDraftRowBadge(rowObject.transform, "Sh/SvCell", candidate.ShootingOrSaving);
             SetFreeDraftRowCell(rowObject.transform, "Tac/HanCell", candidate.TacklingOrHandling.ToString());
             SetFreeDraftRowBadge(rowObject.transform, "Tac/HanCell", candidate.TacklingOrHandling);
-            SetFreeDraftRowCell(rowObject.transform, "TypeCell", candidate.Type);
 
             FreeDraftTableRowDragHandler dragHandler = rowObject.GetComponent<FreeDraftTableRowDragHandler>();
             if (dragHandler == null)
@@ -2394,7 +2387,6 @@ public class DraftManager : MonoBehaviour
         SetHeaderText(headerRow, "ResHeader", FormatHeaderLabel("resilience", "Res"));
         SetHeaderText(headerRow, "Sh/SvHeader", FormatHeaderLabel("shootingSaving", showingGoalkeepers ? "Sav" : "Sht"));
         SetHeaderText(headerRow, "Tac/HanHeader", FormatHeaderLabel("tacklingHandling", showingGoalkeepers ? "Han" : "Tck"));
-        SetHeaderText(headerRow, "TypeHeader", FormatHeaderLabel("type", "Type"));
     }
 
     private string FormatHeaderLabel(string columnKey, string label)
@@ -2623,7 +2615,7 @@ public class DraftManager : MonoBehaviour
         }
     }
 
-    private struct FreeDraftCandidateView
+    internal struct FreeDraftCandidateView
     {
         public string Name;
         public string Nationality;
@@ -2634,8 +2626,8 @@ public class DraftManager : MonoBehaviour
         public int Resilience;
         public int ShootingOrSaving;
         public int TacklingOrHandling;
-        public string Type;
         public bool IsGoalkeeper;
+        public Player SourcePlayer;
 
         public static FreeDraftCandidateView FromGoalkeeper(Goalkeeper goalkeeper)
         {
@@ -2650,7 +2642,6 @@ public class DraftManager : MonoBehaviour
                 Resilience = goalkeeper.Resilience,
                 ShootingOrSaving = goalkeeper.Saving,
                 TacklingOrHandling = goalkeeper.Handling,
-                Type = goalkeeper.Type,
                 IsGoalkeeper = true
             };
         }
@@ -2660,6 +2651,7 @@ public class DraftManager : MonoBehaviour
             return new FreeDraftCandidateView
             {
                 Name = player.Name,
+                SourcePlayer = player,
                 Nationality = player.Country,
                 Pace = player.Pace,
                 Dribbling = player.Dribbling,
@@ -2668,7 +2660,6 @@ public class DraftManager : MonoBehaviour
                 Resilience = player.Resilience,
                 ShootingOrSaving = player.Shooting,
                 TacklingOrHandling = player.Tackling,
-                Type = player.Type,
                 IsGoalkeeper = false
             };
         }
@@ -2740,47 +2731,43 @@ public class DraftManager : MonoBehaviour
 
     void CreateAverageSlot(GameObject averagePanel, string teamType)
     {
-        // Create the "Starting XI" slot
-        GameObject startingXISlot = Instantiate(playerSlotPrefab, averagePanel.transform);
-        startingXISlot.name = $"{teamType}-XI";
+        ConfigureAverageSlot(Instantiate(playerSlotPrefab, averagePanel.transform), teamType, true);
+        ConfigureAverageSlot(Instantiate(playerSlotPrefab, averagePanel.transform), teamType, false);
+    }
 
-        // Navigate to the ContentWrapper and set the appropriate text
-        Transform contentWrapperXI = startingXISlot.transform.Find("ContentWrapper");
-        if (contentWrapperXI != null)
+    internal static void ConfigureAverageSlot(GameObject slot, string teamType, bool startingXI)
+    {
+        slot.name = startingXI ? $"{teamType}-XI" : $"{teamType}-TeamAverage";
+        Transform wrapper = slot.transform.Find("ContentWrapper");
+        if (wrapper == null)
         {
-            contentWrapperXI.Find("Jersey#").GetComponent<TMP_Text>().text = "XI";
-            contentWrapperXI.Find("PlayerNameInSlot").GetComponent<TMP_Text>().text = "Starting XI";
-            contentWrapperXI.Find("TopBorder").GetComponent<Image>().color = new Color(0.9137255f, 0.9647059f, 0.9568627f, 1f);
-        }
-        else
-        {
-            Debug.LogError("ContentWrapper not found in Starting XI slot prefab");
+            Debug.LogError($"ContentWrapper not found in {slot.name} prefab");
+            return;
         }
 
-        // Create the "Team Average" slot
-        GameObject teamAverageSlot = Instantiate(playerSlotPrefab, averagePanel.transform);
-        teamAverageSlot.name = $"{teamType}-TeamAverage";
-
-        Transform contentWrapperAvg = teamAverageSlot.transform.Find("ContentWrapper");
-        if (contentWrapperAvg != null)
-        {
-            contentWrapperAvg.Find("Jersey#").GetComponent<TMP_Text>().text = "";
-            contentWrapperAvg.Find("PlayerNameInSlot").GetComponent<TMP_Text>().text = "Team Average";
-        }
-        else
-        {
-            Debug.LogError("ContentWrapper not found in Team Average slot prefab");
-        }
+        wrapper.Find("Jersey#").GetComponent<TMP_Text>().text = startingXI ? "XI" : string.Empty;
+        wrapper.Find("PlayerNameInSlot").GetComponent<TMP_Text>().text = startingXI ? "Starting XI" : "Team Average";
+        if (startingXI)
+            wrapper.Find("TopBorder").GetComponent<Image>().color = new Color(0.9137255f, 0.9647059f, 0.9568627f, 1f);
     }
 
     public void UpdateTeamAverages(Transform rosterPanel, Transform averagePanel)
         => UpdateTeamAverages(rosterPanel, averagePanel, squadSize);
 
     public void UpdateTeamAverages(Transform rosterPanel, Transform averagePanel, int rosterSize, bool showEmptyBadges = false)
+        => UpdateTeamAverages(index => rosterPanel.GetChild(index), rosterSize, averagePanel, showEmptyBadges);
+
+    internal static void UpdateTeamAverages(PlayerSlotDropHandler[] slots, Transform averagePanel)
+        => UpdateTeamAverages(index => slots[index].transform, slots.Length, averagePanel, false,
+            MatchStatsUI.GetInspectionAttributeColor);
+
+    private static void UpdateTeamAverages(System.Func<int, Transform> slotAt, int rosterSize,
+        Transform averagePanel, bool showEmptyBadges, System.Func<float, Color> attributeColor = null)
     {
-        Color BadgeColor(float value) => showEmptyBadges && value <= 0
-            ? new Color32(67, 86, 100, 255)
-            : GetAttributeColor(value);
+        attributeColor ??= GetRosterAttributeColor;
+        Color BadgeColor(float value) => value > 0
+            ? attributeColor(value)
+            : showEmptyBadges ? new Color32(67, 86, 100, 255) : Color.clear;
         // Debug.Log("Updating Slot with Card");
         // The sums and counts for calculating averages
         int startXICount = 0, teamAverageCount = 0;
@@ -2796,10 +2783,8 @@ public class DraftManager : MonoBehaviour
         for (int i = 1; i <= rosterSize; i++)
         {
             // Debug.Log($"Get from {rosterPanel}, slot number {i}");
-            Transform slot = rosterPanel.GetChild(i-1);
+            Transform slot = slotAt(i - 1);
             PlayerSlotDropHandler slotHandler = slot.GetComponent<PlayerSlotDropHandler>();
-            // Find the ContentWrapper first
-
             if (slotHandler != null && slotHandler.IsSlotPopulated())
             {
                 Transform contentWrapper = slot.Find("ContentWrapper");
@@ -2912,7 +2897,7 @@ public class DraftManager : MonoBehaviour
         }
         else
         {
-            Debug.LogError($"{rosterPanel.name}-XI not found");
+            Debug.LogError($"Starting XI row not found in {averagePanel.name}");
         }
 
         if (teamAverageSlot != null)
@@ -2948,10 +2933,12 @@ public class DraftManager : MonoBehaviour
         }
         else
         {
-            Debug.LogError($"{rosterPanel.name}-TeamAverage not found");
+            Debug.LogError($"Team Average row not found in {averagePanel.name}");
         }
     }
-    internal Color GetAttributeColor(float value)
+    internal Color GetAttributeColor(float value) => GetRosterAttributeColor(value);
+
+    private static Color GetRosterAttributeColor(float value)
     {
         if (value >= 5f)
         {
