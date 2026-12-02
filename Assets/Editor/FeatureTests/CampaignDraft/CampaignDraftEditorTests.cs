@@ -61,6 +61,49 @@ public sealed class CampaignDraftEditorTests
     }
 
     [Test]
+    public void ConfirmAssignsEveryCpuLineupAndKeepsTheHumanJerseys()
+    {
+        var draft = CreateDraft(variedOutfielders: true);
+        Assert.That(draft.Confirm(), Is.False);
+        var jerseys = Enumerable.Range(2, 17).Where(jersey => jersey != 12).ToArray();
+        var picks = draft.Teams.Select(_ => new List<Player>()).ToArray();
+        while (!draft.IsComplete)
+        {
+            int teamIndex = draft.CurrentTeamIndex;
+            var card = draft.Available[0];
+            bool picked = teamIndex == CampaignDraft.HumanTeamIndex
+                ? draft.TryHumanPick(card)
+                : draft.TryCpuPick(teamIndex, card);
+            Assert.That(picked, Is.True);
+            picks[teamIndex].Add(card);
+        }
+
+        for (int teamIndex = 1; teamIndex < draft.Teams.Count; teamIndex++)
+            Assert.That(jerseys.Select(draft.Teams[teamIndex].OutfielderAt), Is.EqualTo(picks[teamIndex]));
+
+        var human = draft.Teams[CampaignDraft.HumanTeamIndex];
+        Assert.That(draft.SwapHumanJerseys(2, 18), Is.True);
+        Assert.That(draft.SwapHumanJerseys(1, 12), Is.True);
+        var humanOutfield = jerseys.Select(human.OutfielderAt).ToArray();
+        var keepers = draft.Teams.Select(team => new[] { team.GoalkeeperAt(1), team.GoalkeeperAt(12) }).ToArray();
+
+        Assert.That(draft.Confirm(), Is.True);
+        Assert.That(jerseys.Select(human.OutfielderAt), Is.EqualTo(humanOutfield));
+        for (int teamIndex = 0; teamIndex < draft.Teams.Count; teamIndex++)
+        {
+            var team = draft.Teams[teamIndex];
+            Assert.That(new[] { team.GoalkeeperAt(1), team.GoalkeeperAt(12) }, Is.EqualTo(keepers[teamIndex]));
+            Assert.That(team.Outfielders, Is.EquivalentTo(picks[teamIndex]));
+            if (teamIndex == CampaignDraft.HumanTeamIndex) continue;
+
+            var starters = DraftDecisions.BuildSophisticatedStarterAssignments(picks[teamIndex]);
+            Assert.That(jerseys.Take(10).Select(team.OutfielderAt), Is.EqualTo(starters.Select(slot => slot.Player)));
+            Assert.That(jerseys.Skip(10).Select(team.OutfielderAt), Is.EqualTo(picks[teamIndex].Take(6)));
+        }
+        Assert.That(draft.Confirm(), Is.False);
+    }
+
+    [Test]
     public void CpuScoresTheEntireRemainingPoolAndRejectsStalePicks()
     {
         var draft = CreateDraft();
@@ -113,17 +156,19 @@ public sealed class CampaignDraftEditorTests
             Assert.That(CampaignDraft.NeedsDraft(format), Is.EqualTo(format != CampaignFormat.WorldCup));
     }
 
-    private static CampaignDraft CreateDraft()
+    private static CampaignDraft CreateDraft(bool variedOutfielders = false)
     {
-        Dictionary<string, string> Fields(string name, int rating) => new Dictionary<string, string>
+        Dictionary<string, string> Fields(string name, int rating, int outfieldRating = 4) => new Dictionary<string, string>
         {
             ["Name"] = name, ["Nationality"] = "England", ["Type"] = "TableTopia",
-            ["Pace"] = "4", ["Dribbling"] = "4", ["Heading"] = "4", ["Aerial"] = "4",
-            ["HighPass"] = "4", ["Resilience"] = "4", ["Shooting"] = "4", ["Tackling"] = "4",
+            ["Pace"] = outfieldRating.ToString(), ["Dribbling"] = outfieldRating.ToString(),
+            ["Heading"] = outfieldRating.ToString(), ["Aerial"] = "4", ["HighPass"] = outfieldRating.ToString(),
+            ["Resilience"] = outfieldRating.ToString(), ["Shooting"] = outfieldRating.ToString(),
+            ["Tackling"] = outfieldRating.ToString(),
             ["Saving"] = rating.ToString(), ["Handling"] = "4"
         };
         return new CampaignDraft("My Club", 4,
-            Enumerable.Range(1, 64).Select(index => new Player(Fields($"Player {index}", 4))),
+            Enumerable.Range(1, 64).Select(index => new Player(Fields($"Player {index}", 4, variedOutfielders ? (index <= 24 ? 1 : 7) : 4))),
             Enumerable.Range(1, 8).Select(index => new Goalkeeper(Fields($"Goalkeeper {index}", index))),
             new Random(394));
     }

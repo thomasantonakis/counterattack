@@ -178,8 +178,6 @@ public static class CampaignDraftSceneFixture
             var card = draft.Available.First();
             if (draft.CurrentTeamIndex == 0) Assert.That(draft.TryHumanPick(card), Is.True);
             else Assert.That(draft.TryCpuPick(draft.CurrentTeamIndex, card), Is.True);
-            // Keep the Editor responsive while arranging the scripted CPU rosters.
-            if (draft.Round >= 10) yield return null;
         }
 
         typeof(CampaignDraftMenu).GetMethod("Initialize", BindingFlags.Instance | BindingFlags.NonPublic)
@@ -199,6 +197,7 @@ public static class CampaignDraftSceneFixture
         var destination = (PlayerSlotDropHandler)roster.GetArrayElementAtIndex(3).objectReferenceValue;
         DragRosterSlot(source, destination);
         Assert.That(draft.Teams[0].OutfielderAt(4), Is.SameAs(first));
+        var cpuRosters = draft.Teams.Skip(1).Select(team => team.Outfielders.ToArray()).ToArray();
         var confirmedCampaign = typeof(CampaignDraftMenu).GetProperty(nameof(CampaignDraftMenu.ConfirmedCampaign));
         var previousCampaign = CampaignDraftMenu.ConfirmedCampaign;
         try
@@ -212,6 +211,14 @@ public static class CampaignDraftSceneFixture
             Assert.That(confirmed.Draft, Is.SameAs(draft));
             Assert.That(confirmed.Draft.Teams[0].OutfielderAt(4), Is.SameAs(first));
             Assert.That(confirmed.Draft.SwapHumanJerseys(4, 3), Is.False);
+            for (int teamIndex = 1; teamIndex < confirmed.Draft.Teams.Count; teamIndex++)
+            {
+                var team = confirmed.Draft.Teams[teamIndex];
+                Assert.That(team.Outfielders, Is.EquivalentTo(cpuRosters[teamIndex - 1]));
+                Assert.That(Enumerable.Range(2, 10).Select(team.OutfielderAt), Has.None.Null);
+                Assert.That(team.GoalkeeperAt(1), Is.Not.Null);
+                Assert.That(team.GoalkeeperAt(12), Is.Not.Null);
+            }
         }
         finally
         {

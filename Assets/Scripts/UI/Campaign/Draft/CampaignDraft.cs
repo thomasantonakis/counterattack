@@ -42,8 +42,6 @@ public sealed class CampaignDraft
 
         internal void ArrangeCpuRoster()
         {
-            if (Picks < 10) return;
-
             var starters = DraftDecisions.BuildSophisticatedStarterAssignments(Outfielders);
             var startingPlayers = new HashSet<Player>(starters.Select(assignment => assignment.Player));
             var bench = Outfielders.Where(player => !startingPlayers.Contains(player)).ToArray();
@@ -144,9 +142,7 @@ public sealed class CampaignDraft
 
     public bool TryCpuPick(int team, Player player)
     {
-        if (team <= HumanTeamIndex || team != CurrentTeamIndex || !TryPick(player, 0)) return false;
-        teams[team].ArrangeCpuRoster();
-        return true;
+        return team > HumanTeamIndex && team == CurrentTeamIndex && TryPick(player, 0);
     }
 
     public bool HasHumanPlayerAt(int jersey) => ValidJersey(jersey)
@@ -167,6 +163,8 @@ public sealed class CampaignDraft
     public bool Confirm()
     {
         if (!IsComplete || IsConfirmed) return false;
+        for (int team = HumanTeamIndex + 1; team < teams.Length; team++)
+            teams[team].ArrangeCpuRoster();
         IsConfirmed = true;
         return true;
     }
