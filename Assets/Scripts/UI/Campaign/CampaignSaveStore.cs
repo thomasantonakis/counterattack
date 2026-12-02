@@ -15,6 +15,7 @@ public sealed class CampaignSave
     public CampaignSetup Setup { get; set; }
     public CampaignRoster[] Rosters { get; set; }
     public CampaignCalendar Calendar { get; set; }
+    public int[] DefaultLineup { get; set; }
 }
 
 public sealed class CampaignRoster
@@ -31,6 +32,7 @@ public sealed class CampaignRosterPlayer : MatchManager.RosterPlayer
 
 public sealed class CampaignSaveStore
 {
+    private static readonly object WriteGate = new();
     private static readonly JsonSerializerSettings Settings = new()
     {
         ContractResolver = new CamelCasePropertyNamesContractResolver(),
@@ -59,8 +61,27 @@ public sealed class CampaignSaveStore
         Validate(save);
         Directory.CreateDirectory(FolderPath);
         var slot = Guid.NewGuid();
+        Write(slot, save, replace: false);
+        return slot;
+    }
+
+    public void SaveDefaultLineup(Guid slot, IReadOnlyList<int> jerseys)
+    {
+        if (!CampaignHubData.IsValidLineup(jerseys))
+            throw new InvalidDataException("A lineup must use every shirt once and keep goalkeepers in goalkeeper slots.");
+
+        lock (WriteGate)
+        {
+            var save = Read(slot);
+            save.DefaultLineup = jerseys.ToArray();
+            Write(slot, save, replace: true);
+        }
+    }
+
+    private void Write(Guid slot, CampaignSave save, bool replace)
+    {
         string destination = SlotPath(slot);
-        string temporary = destination + ".tmp";
+        string temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
@@ -69,13 +90,13 @@ public sealed class CampaignSaveStore
                     writer.Write(JsonConvert.SerializeObject(save, Formatting.Indented, Settings));
                 stream.Flush(flushToDisk: true);
             }
-            File.Move(temporary, destination);
+            if (replace) File.Replace(temporary, destination, null);
+            else File.Move(temporary, destination);
         }
         finally
         {
             File.Delete(temporary);
         }
-        return slot;
     }
 
     public CampaignSave Load(Guid slot)
@@ -116,7 +137,10 @@ public sealed class CampaignSaveStore
         return saves;
     }
 
-    public void Delete(Guid slot) => File.Delete(SlotPath(slot));
+    public void Delete(Guid slot)
+    {
+        lock (WriteGate) File.Delete(SlotPath(slot));
+    }
 
     internal static bool IsSaveError(Exception error) =>
         error is IOException or UnauthorizedAccessException or JsonException or InvalidDataException;

@@ -24,18 +24,45 @@ namespace CounterAttack.Online
         {
             for(int team=0;team<2;team++)
             {
-                var roster=team==0?home:away;string name=team==0?settings.homeTeamName:settings.awayTeamName;
-                var selected=all.Where(c=>string.Equals(c.type?.Trim(),"World Cup",StringComparison.OrdinalIgnoreCase) && string.Equals(c.country?.Trim(),name?.Trim(),StringComparison.OrdinalIgnoreCase)).ToArray();
-                var keepers=RankKeepers(selected.Where(c=>c.goalkeeper)).Take(2).ToArray();
-                var players=selected.Where(c=>!c.goalkeeper).OrderBy(c=>c.squadNumber<=0).ThenBy(c=>c.squadNumber<=0?int.MaxValue:c.squadNumber).ThenBy(c=>c.name).ToArray();
-                if(keepers.Length!=2 || players.Length<roster.Length-2)throw new ArgumentException("International roster is incomplete: "+name);
-                roster[0]=keepers[0];roster[11]=keepers[1];var assigned=new HashSet<string>();
-                foreach(var c in players)
-                {int index=c.squadNumber-1;if(index>=0 && index<roster.Length && index is not (0 or 11) && roster[index]==null){roster[index]=c;assigned.Add(c.id);}}
-                foreach(var c in players.Where(c=>!assigned.Contains(c.id)))
-                {int index=Array.FindIndex(roster,c=>c==null);if(index<0)break;roster[index]=c;}
+                var roster = team == 0 ? home : away;
+                string name = team == 0 ? settings.homeTeamName : settings.awayTeamName;
+                var internationalRoster = BuildInternationalRoster(all, name, roster.Length);
+                Array.Copy(internationalRoster, roster, roster.Length);
             }
             phase="review";
+        }
+
+        internal static OnlineDraftCard[] BuildInternationalRoster(OnlineDraftCard[] all, string name, int size)
+        {
+            var roster = new OnlineDraftCard[size];
+            var selected = all.Where(card =>
+                string.Equals(card.type?.Trim(), "World Cup", StringComparison.OrdinalIgnoreCase)
+                && string.Equals(card.country?.Trim(), name?.Trim(), StringComparison.OrdinalIgnoreCase)).ToArray();
+            var keepers = RankKeepers(selected.Where(card => card.goalkeeper)).Take(2).ToArray();
+            var players = selected.Where(card => !card.goalkeeper)
+                .OrderBy(card => card.squadNumber <= 0)
+                .ThenBy(card => card.squadNumber <= 0 ? int.MaxValue : card.squadNumber)
+                .ThenBy(card => card.name).ToArray();
+            if (keepers.Length != 2 || players.Length < size - 2)
+                throw new ArgumentException("International roster is incomplete: " + name);
+
+            roster[0] = keepers[0];
+            roster[11] = keepers[1];
+            var assigned = new HashSet<string>();
+            foreach (var card in players)
+            {
+                int index = card.squadNumber - 1;
+                if (index < 0 || index >= roster.Length || index is 0 or 11 || roster[index] != null) continue;
+                roster[index] = card;
+                assigned.Add(card.id);
+            }
+            foreach (var card in players.Where(card => !assigned.Contains(card.id)))
+            {
+                int index = Array.FindIndex(roster, entry => entry == null);
+                if (index < 0) break;
+                roster[index] = card;
+            }
+            return roster;
         }
     }
 }

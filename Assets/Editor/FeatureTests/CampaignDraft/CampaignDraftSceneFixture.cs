@@ -230,11 +230,41 @@ public static class CampaignDraftSceneFixture
         {
             confirm.onClick.Invoke();
             yield return WaitFor(() => SceneManager.GetActiveScene().name == CampaignSession.HubSceneName);
-            Assert.That(SceneManager.GetActiveScene().rootCount, Is.Zero);
+            yield return null;
+            var hub = Object.FindAnyObjectByType<CampaignHubMenu>();
+            Assert.That(hub, Is.Not.Null);
+            typeof(CampaignHubMenu).GetField("store", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(hub, store);
+            var hubView = new SerializedObject(hub);
+            Assert.That(Field<TMP_Text>(hubView, "title").text, Is.EqualTo("League Menu"));
+            Assert.That(Field<TMP_Text>(hubView, "body").text, Does.Contain("League · MD1"));
+            var hubButtons = hubView.FindProperty("menuButtons");
+            Assert.That(hubButtons.arraySize, Is.EqualTo(Enum.GetValues(typeof(CampaignHubMenu.Page)).Length));
+            void OpenHubPage(CampaignHubMenu.Page page) =>
+                ((Button)hubButtons.GetArrayElementAtIndex((int)page).objectReferenceValue).onClick.Invoke();
+
+            OpenHubPage(CampaignHubMenu.Page.PlayerStats);
+            Assert.That(Field<TMP_Text>(hubView, "teamLabel").text, Is.EqualTo(setup.TeamName));
+            hub.ChangeTeam(1);
+            Assert.That(Field<TMP_Text>(hubView, "teamLabel").text, Is.EqualTo(draft.Teams[1].Name));
+            Assert.That(Field<TMP_Text>(hubView, "body").text, Does.Contain(draft.Teams[1].OutfielderAt(2).Name));
+
+            OpenHubPage(CampaignHubMenu.Page.Lineup);
+            var lineupSlots = hubView.FindProperty("lineupSlots");
+            void SelectLineupSlot(int index) =>
+                ((TMP_Text)lineupSlots.GetArrayElementAtIndex(index).objectReferenceValue)
+                .GetComponentInParent<Button>().onClick.Invoke();
+            SelectLineupSlot(1);
+            SelectLineupSlot(17);
+            var saveLineup = Field<Button>(hubView, "saveLineup");
+            Assert.That(saveLineup.interactable, Is.True);
+            saveLineup.onClick.Invoke();
+            Assert.That(Field<TMP_Text>(hubView, "message").text, Is.EqualTo("Default lineup saved."));
             Assert.That(CampaignSession.Current.HasValue, Is.True);
             var (slot, _) = CampaignSession.Current.Value;
             var saved = store.Load(slot);
             Assert.That(saved.Setup.TeamName, Is.EqualTo(setup.TeamName));
+            Assert.That(saved.DefaultLineup[1], Is.EqualTo(18));
+            Assert.That(saved.DefaultLineup[17], Is.EqualTo(2));
             Assert.That(draft.Teams[0].OutfielderAt(4), Is.SameAs(first));
             Assert.That(draft.SwapHumanJerseys(4, 3), Is.False);
             for (int teamIndex = 0; teamIndex < draft.Teams.Count; teamIndex++)
@@ -275,6 +305,7 @@ public static class CampaignDraftSceneFixture
             yield return WaitFor(() => SceneManager.GetActiveScene().name == CampaignSession.HubSceneName);
             Assert.That(CampaignSession.Current.Value.Slot, Is.EqualTo(slot));
             Assert.That(CampaignSession.Current.Value.Save.Rosters[0].Players[4].name, Is.EqualTo(first.Name));
+            Assert.That(CampaignSession.Current.Value.Save.DefaultLineup[1], Is.EqualTo(18));
 
             MainMenuManager.ReturnToCampaignMenu();
             yield return WaitFor(() => GameObject.Find("LoadCampaignButton") != null);
