@@ -13,12 +13,15 @@ public sealed class CampaignSetup
 {
     public CampaignFormat Format { get; set; }
     public int TeamCount { get; set; }
+    public string TeamName { get; set; }
     public CampaignLeagueSchedule? LeagueSchedule { get; set; }
     public CampaignKnockoutSchedule? KnockoutSchedule { get; set; }
     public bool AwayGoals { get; set; }
     public CampaignStandingsTieBreaker? StandingsTieBreaker { get; set; }
     public CampaignMatchTieBreaker? MatchTieBreaker { get; set; }
     public int PlayerAssistance { get; set; }
+    public string AIDifficulty { get; set; } = CreateNewGameManager.AIDifficultyUltraHardLabel;
+    public string InternationalTeam { get; set; }
     public string HomeKitId { get; set; }
     public string AwayKitId { get; set; }
     public string ThirdKitId { get; set; }
@@ -99,6 +102,37 @@ public static class CampaignSetupRules
         return string.Empty;
     }
 
+    internal static (TokenKitPreset Home, TokenKitPreset Away) InternationalKits(string team)
+    {
+        var presets = TokenKitCatalog.GetAllPresets();
+        return (CreateNewGameManager.FindInternationalTeamKit(presets, team, false),
+            CreateNewGameManager.FindInternationalTeamKit(presets, team, true));
+    }
+
+    internal static string FindWorldCupGoalkeeperClash(TokenKitPreset home, TokenKitPreset away, TokenKitPreset goalkeeper)
+    {
+        // The national home and away kits are alternatives. The keeper must work with either one.
+        string homeClash = FindKitClash(new[] { home, goalkeeper });
+        return homeClash.Length > 0 ? homeClash : FindKitClash(new[] { away, goalkeeper });
+    }
+
+    private static string ValidateWorldCupKits(CampaignSetup setup)
+    {
+        if (!CreateNewGameManager.LoadInternationalTeamNames().Contains(setup.InternationalTeam))
+            return "Choose an international team to play as.";
+
+        var (home, away) = InternationalKits(setup.InternationalTeam);
+        if (home == null || away == null)
+            return $"The kit catalog is missing the home or away kit for {setup.InternationalTeam}.";
+        if (setup.HomeKitId != home.Id || setup.AwayKitId != away.Id || !string.IsNullOrEmpty(setup.ThirdKitId))
+            return "Use the selected country's home and away kits.";
+
+        var goalkeeper = TokenKitCatalog.GetPresetByIdOrAlias(setup.GoalkeeperKitId);
+        return IsGoalkeeperKit(goalkeeper)
+            ? FindWorldCupGoalkeeperClash(home, away, goalkeeper)
+            : "Choose a goalkeeper kit.";
+    }
+
     public static string Validate(CampaignSetup setup, int capacity)
     {
         var allowedCounts = TeamCounts(setup.Format, capacity);
@@ -120,8 +154,16 @@ public static class CampaignSetupRules
 
         if (setup.AwayGoals && setup.KnockoutSchedule != CampaignKnockoutSchedule.HomeAndAway)
             return "Away goals are available only for Home & Away ties.";
+        if (string.IsNullOrWhiteSpace(setup.TeamName))
+            return "Enter your team name.";
+        if (setup.TeamName.Length > 20)
+            return "Team names can use up to 20 characters.";
         if (setup.PlayerAssistance < 1 || setup.PlayerAssistance > 3)
             return "Choose a player assistance level.";
+        if (setup.AIDifficulty != CreateNewGameManager.AIDifficultyUltraHardLabel)
+            return "Choose an available AI difficulty.";
+        if (setup.Format == CampaignFormat.WorldCup)
+            return ValidateWorldCupKits(setup);
 
         var kits = new[] { setup.HomeKitId, setup.AwayKitId, setup.ThirdKitId, setup.GoalkeeperKitId }
             .Select(TokenKitCatalog.GetPresetByIdOrAlias).ToArray();

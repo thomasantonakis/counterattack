@@ -32,7 +32,7 @@ public partial class CreateNewGameManager : MonoBehaviour
     private const string RoomPersonaCodexTacticianUltraHard = "Codex Tactician Ultra Hard";
     private const string TeamControlHumanLabel = "Human";
     private const string TeamControlCpuLabel = "CPU";
-    private const string AIDifficultyUltraHardLabel = "Ultra Hard";
+    internal const string AIDifficultyUltraHardLabel = "Ultra Hard";
     private const string CurrentGameSettingsPlayerPrefsKey = "currentGameSettings";
     private const string CreateNewGameReturnSourcePlayerPrefsKey = "CreateNewGameReturnSource";
     public const float KitDropdownScrollSensitivity = 55f;
@@ -92,8 +92,8 @@ public partial class CreateNewGameManager : MonoBehaviour
     private const string DefaultAwayGKKitId = "gk3";
     private const string PreviewSampleNumber = "10";
     private const string GKPreviewSampleNumber = "1";
-    private const float PreviewPlainNumberFontSize = 48f;
-    private const float PreviewVerticalNumberFontSize = 48f;
+    internal const float PreviewPlainNumberFontSize = 48f;
+    internal const float PreviewVerticalNumberFontSize = 48f;
 
     private IReadOnlyList<TokenKitPreset> availableKitPresets;
     private IReadOnlyList<TokenKitPreset> availableGKKitPresets;
@@ -721,25 +721,19 @@ public partial class CreateNewGameManager : MonoBehaviour
         internationalTeamNames.Clear();
         internationalTeamKits.Clear();
 
-        foreach (string nationality in LoadWorldCupNationalities())
-        {
-            if (!string.IsNullOrWhiteSpace(nationality) && !internationalTeamNames.Contains(nationality))
-            {
-                internationalTeamNames.Add(nationality);
-            }
-        }
+        internationalTeamNames.AddRange(LoadInternationalTeamNames());
+    }
 
-        internationalTeamNames.Sort(StringComparer.OrdinalIgnoreCase);
-
-        if (internationalTeamNames.Count == 0)
+    internal static string[] LoadInternationalTeamNames()
+    {
+        var names = LoadWorldCupNationalities().Where(name => !string.IsNullOrWhiteSpace(name))
+            .Distinct().OrderBy(name => name, StringComparer.OrdinalIgnoreCase).ToArray();
+        return names.Length > 0 ? names : new[]
         {
-            internationalTeamNames.AddRange(new[]
-            {
-                "Argentina", "Belgium", "Brazil", "England", "France", "Germany",
-                "Greece", "Ireland", "Italy", "Ivory Coast", "Japan", "Mexico",
-                "Netherlands", "Nigeria", "Portugal", "Scotland", "Spain", "USA"
-            });
-        }
+            "Argentina", "Belgium", "Brazil", "England", "France", "Germany",
+            "Greece", "Ireland", "Italy", "Ivory Coast", "Japan", "Mexico",
+            "Netherlands", "Nigeria", "Portugal", "Scotland", "Spain", "USA"
+        };
     }
 
     public static IEnumerable<string> LoadWorldCupNationalities()
@@ -927,8 +921,8 @@ public partial class CreateNewGameManager : MonoBehaviour
             return cachedOptions;
         }
 
-        TokenKitPreset homeKit = FindInternationalTeamKit(teamName, false);
-        TokenKitPreset awayKit = FindInternationalTeamKit(teamName, true);
+        TokenKitPreset homeKit = FindInternationalTeamKit(availableKitPresets, teamName, false);
+        TokenKitPreset awayKit = FindInternationalTeamKit(availableKitPresets, teamName, true);
         List<TokenKitPreset> allKits = new List<TokenKitPreset>();
         if (homeKit != null)
         {
@@ -945,10 +939,10 @@ public partial class CreateNewGameManager : MonoBehaviour
         return options;
     }
 
-    private TokenKitPreset FindInternationalTeamKit(string teamName, bool away)
+    internal static TokenKitPreset FindInternationalTeamKit(IEnumerable<TokenKitPreset> presets, string teamName, bool away)
     {
         string expectedName = away ? $"{teamName} Away" : teamName;
-        foreach (TokenKitPreset preset in availableKitPresets ?? Array.Empty<TokenKitPreset>())
+        foreach (TokenKitPreset preset in presets ?? Array.Empty<TokenKitPreset>())
         {
             if (preset != null && string.Equals(preset.DisplayName, expectedName, StringComparison.OrdinalIgnoreCase))
             {

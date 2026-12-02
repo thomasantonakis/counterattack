@@ -75,6 +75,9 @@ public sealed class CampaignSetupEditorTests
         setup.AwayGoals = true;
         Assert.That(CampaignSetupRules.Validate(setup, 7), Does.Contain("Home & Away"));
         setup.AwayGoals = false;
+        setup.TeamName = "   ";
+        Assert.That(CampaignSetupRules.Validate(setup, 7), Does.Contain("team name"));
+        setup.TeamName = "Counterattack FC";
 
         setup.Format = CampaignFormat.WorldCup;
         setup.TeamCount = 16;
@@ -84,13 +87,16 @@ public sealed class CampaignSetupEditorTests
         setup.MatchTieBreaker = CampaignMatchTieBreaker.Penalties;
         Assert.That(CampaignSetupRules.Validate(setup, 26), Does.Contain("single round robin"));
         setup.LeagueSchedule = CampaignLeagueSchedule.SingleRoundRobin;
-        Assert.That(CampaignSetupRules.Validate(setup, 26), Is.Empty);
+        Assert.That(CampaignSetupRules.Validate(setup, 26), Does.Contain("international team"));
     }
 
     [Test]
     public void ValidationRejectsDuplicateOutfieldKitsAndKeeperClashes()
     {
         var setup = ValidLeagueSetup();
+        setup.AIDifficulty = "Unavailable";
+        Assert.That(CampaignSetupRules.Validate(setup, 7), Does.Contain("AI difficulty"));
+        setup.AIDifficulty = "Ultra Hard";
         setup.ThirdKitId = setup.HomeKitId;
         Assert.That(CampaignSetupRules.Validate(setup, 7), Does.Contain("already selected"));
 
@@ -115,6 +121,9 @@ public sealed class CampaignSetupEditorTests
             var menu = UnityEngine.Object.FindAnyObjectByType<CampaignSetupMenu>();
             var fields = new SerializedObject(menu);
             TMP_Dropdown Dropdown(string name) => (TMP_Dropdown)fields.FindProperty(name).objectReferenceValue;
+            var teamName = (TMP_InputField)fields.FindProperty("teamName").objectReferenceValue;
+            Assert.That(teamName.transform.parent.GetSiblingIndex(), Is.Zero);
+            Assert.That(((TMP_Text)teamName.placeholder).text, Is.EqualTo("Team Name*"));
             var status = (TMP_Text)fields.FindProperty("status").objectReferenceValue;
             var cupSummary = (TMP_Text)fields.FindProperty("seasonCupSummary").objectReferenceValue;
             var initialize = typeof(CampaignSetupMenu).GetMethod("Initialize", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -128,9 +137,20 @@ public sealed class CampaignSetupEditorTests
             Assert.That(draft.onClick.GetPersistentMethodName(0), Is.EqualTo(nameof(menu.GoToDraft)));
             draft.onClick.SetPersistentListenerState(0, UnityEventCallState.EditorAndRuntime);
 
-            var dropdowns = new[] { "teamCount", "knockoutSchedule", "awayGoals", "homeKit", "awayKit", "thirdKit", "goalkeeperKit" };
+            var dropdowns = new[] { "teamCount", "knockoutSchedule", "awayGoals", "homeKit", "awayKit", "thirdKit", "goalkeeperKit", "internationalTeam" };
             foreach (string field in dropdowns)
                 Dropdown(field).onValueChanged.SetPersistentListenerState(0, UnityEventCallState.EditorAndRuntime);
+
+            void ChooseOption(string field, string label)
+            {
+                var dropdown = Dropdown(field);
+                int index = dropdown.options.FindIndex(option => option.text == label);
+                Assert.That(index, Is.GreaterThanOrEqualTo(0), label);
+                dropdown.value = index;
+            }
+
+            void ChooseKit(string field, string id) =>
+                ChooseOption(field, TokenKitCatalog.GetPresetByIdOrAlias(id).DisplayName);
 
             Initialize(CampaignFormat.WorldCup, 15);
             draft.onClick.Invoke();
@@ -142,7 +162,40 @@ public sealed class CampaignSetupEditorTests
             Assert.That(Dropdown("knockoutSchedule").interactable, Is.False);
             Assert.That(Dropdown("standingsTieBreaker").gameObject.activeInHierarchy, Is.False);
 
+            foreach (string field in new[] { "homeKit", "awayKit", "thirdKit" })
+                Assert.That(Dropdown(field).gameObject.activeInHierarchy, Is.False, field);
+            Assert.That(Dropdown("goalkeeperKit").gameObject.activeInHierarchy, Is.True);
+            Assert.That(Dropdown("internationalTeam").options.Select(option => option.text), Is.EqualTo(
+                CreateNewGameManager.LoadWorldCupNationalities().Distinct().OrderBy(name => name, StringComparer.OrdinalIgnoreCase)));
+            Assert.That(Dropdown("matchTieBreaker").options.Select(option => option.text),
+                Is.EqualTo(new[] { "Extra Time and Penalties", "Penalties" }));
+            ChooseOption("internationalTeam", "USA");
+            Assert.That(teamName.text, Is.Empty);
+            draft.onClick.Invoke();
+            Assert.That(status.text, Is.EqualTo("Enter your team name."));
+            teamName.text = "  Counterattack FC  ";
+            draft.onClick.Invoke();
+            Assert.That(status.text, Is.EqualTo("Choose a goalkeeper kit."));
+            var home = TokenKitCatalog.GetPresetByIdOrAlias("usa");
+            var away = TokenKitCatalog.GetPresetByIdOrAlias("usaa");
+            var keeper = TokenKitCatalog.GetAllPresets().First(kit => CampaignSetupRules.IsGoalkeeperKit(kit)
+                && !TokenKitCatalog.GetSimilarityBreakdown(home.Id, kit.Id).IsClash
+                && !TokenKitCatalog.GetSimilarityBreakdown(away.Id, kit.Id).IsClash);
+            ChooseKit("goalkeeperKit", keeper.Id);
+            draft.onClick.Invoke();
+            Assert.That(menu.ValidatedSetup, Is.Not.Null, status.text);
+            Assert.That(menu.ValidatedSetup.InternationalTeam, Is.EqualTo("USA"));
+            Assert.That(menu.ValidatedSetup.TeamName, Is.EqualTo("Counterattack FC"));
+            Assert.That(menu.ValidatedSetup.HomeKitId, Is.EqualTo("usa"));
+            Assert.That(menu.ValidatedSetup.AwayKitId, Is.EqualTo("usaa"));
+            Assert.That(menu.ValidatedSetup.ThirdKitId, Is.Null);
+            foreach (string field in new[] { "nationalHomePreview", "nationalAwayPreview" })
+                Assert.That(((RawImage)fields.FindProperty(field).FindPropertyRelative("face").objectReferenceValue).texture, Is.Not.Null);
+
             Initialize(CampaignFormat.Season, 26);
+            teamName.text = "Counterattack FC";
+            Assert.That(Dropdown("internationalTeam").gameObject.activeInHierarchy, Is.False);
+            Assert.That(Dropdown("thirdKit").gameObject.activeInHierarchy, Is.True);
             Dropdown("teamCount").value = 20;
             Assert.That(cupSummary.text, Does.Contain("8 random byes, 8 qualifying matches"));
             var knockout = Dropdown("knockoutSchedule");
@@ -158,15 +211,6 @@ public sealed class CampaignSetupEditorTests
             Assert.That(status.text, Does.Contain("Choose home"));
             Assert.That(menu.ValidatedSetup, Is.Null);
 
-            void ChooseKit(string field, string id)
-            {
-                var dropdown = Dropdown(field);
-                string label = TokenKitCatalog.GetPresetByIdOrAlias(id).DisplayName;
-                int index = dropdown.options.FindIndex(option => option.text == label);
-                Assert.That(index, Is.Positive);
-                dropdown.value = index;
-            }
-
             ChooseKit("homeKit", "juvea");
             ChooseKit("awayKit", "juvea");
             Assert.That(Dropdown("awayKit").value, Is.Zero);
@@ -176,14 +220,46 @@ public sealed class CampaignSetupEditorTests
             ChooseKit("goalkeeperKit", "gk1");
 
             Canvas.ForceUpdateCanvases();
-            var common = (RectTransform)GameObject.Find("CommonSettings").transform;
+            var common = (RectTransform)GameObject.Find("CommonSettings").transform.Find("List");
+            var competition = (RectTransform)GameObject.Find("CompetitionSettings").transform.Find("List");
             LayoutRebuilder.ForceRebuildLayoutImmediate(common);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(competition);
+            Assert.That(common.GetComponent<VerticalLayoutGroup>().spacing, Is.EqualTo(20));
+            Assert.That(competition.GetComponent<VerticalLayoutGroup>().spacing, Is.EqualTo(20));
+            foreach (var column in new[] { competition, common })
+                foreach (var dropdown in column.GetComponentsInChildren<TMP_Dropdown>())
+                    Assert.That(dropdown.GetComponent<RectTransform>().rect.height,
+                        Is.EqualTo(84).Within(0.1f), dropdown.name);
+
+            var kitPreview = Dropdown("thirdKit").transform.parent.Find("KitPreview/Face").GetComponent<RawImage>();
+            Assert.That(kitPreview.texture, Is.Not.Null);
+            Assert.That(kitPreview.rectTransform.rect.height, Is.EqualTo(128).Within(0.1f));
+            Assert.That(kitPreview.rectTransform.rect.width, Is.EqualTo(128).Within(0.1f));
+            var awayPreview = (RectTransform)Dropdown("awayKit").transform.parent.Find("KitPreview/Face");
+            float gap = common.InverseTransformPoint(awayPreview.TransformPoint(awayPreview.rect.min)).y
+                - common.InverseTransformPoint(kitPreview.rectTransform.TransformPoint(kitPreview.rectTransform.rect.max)).y;
+            Assert.That(gap, Is.EqualTo(20).Within(0.1f));
+
+            var dropdownRect = (RectTransform)Dropdown("thirdKit").transform;
+            float dropdownLeft = common.InverseTransformPoint(dropdownRect.TransformPoint(dropdownRect.rect.min)).x;
+            float previewRight = common.InverseTransformPoint(kitPreview.rectTransform.TransformPoint(kitPreview.rectTransform.rect.max)).x;
+            Assert.That(dropdownLeft - previewRight, Is.Positive);
+            Assert.That(common.InverseTransformPoint(teamName.transform.TransformPoint(
+                ((RectTransform)teamName.transform).rect.min)).x, Is.EqualTo(dropdownLeft).Within(0.1f));
+            foreach (var dropdown in common.GetComponentsInChildren<TMP_Dropdown>())
+            {
+                var rect = (RectTransform)dropdown.transform;
+                Assert.That(common.InverseTransformPoint(rect.TransformPoint(rect.rect.min)).x,
+                    Is.EqualTo(dropdownLeft).Within(0.1f), dropdown.name);
+            }
+
             Assert.That(Dropdown("thirdKit").captionText.rectTransform.rect.width,
                 Is.GreaterThan(Dropdown("thirdKit").captionText.preferredWidth));
 
             draft.onClick.Invoke();
             Assert.That(menu.ValidatedSetup.TeamCount, Is.EqualTo(24));
             Assert.That(menu.ValidatedSetup.PlayerAssistance, Is.EqualTo(2));
+            Assert.That(menu.ValidatedSetup.AIDifficulty, Is.EqualTo("Ultra Hard"));
             Assert.That(menu.ValidatedSetup.CupDraw.DirectEntries, Has.Count.EqualTo(8));
             Assert.That(menu.ValidatedSetup.CupDraw.QualifyingMatches, Has.Count.EqualTo(8));
             Assert.That(status.text, Does.Contain("Setup validated"));
@@ -202,6 +278,7 @@ public sealed class CampaignSetupEditorTests
     {
         Format = CampaignFormat.League,
         TeamCount = 7,
+        TeamName = "Counterattack FC",
         LeagueSchedule = CampaignLeagueSchedule.SingleRoundRobin,
         StandingsTieBreaker = CampaignStandingsTieBreaker.AmongTyingTeamsFirst,
         PlayerAssistance = 2,
