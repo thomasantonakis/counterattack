@@ -30,6 +30,9 @@ public class PlayerSlotDragHandler : MonoBehaviour, IBeginDragHandler, IDragHand
         if (TryGetComponent<CampaignDraftTarget>(out var campaign) && !campaign.CanDragRosterSlot())
             return;
 
+        if (TryGetComponent<CampaignFormationSlot>(out var formationSlot) && !formationSlot.CanDrag)
+            return;
+
         // Save original parent, position, and sibling index
         originalParent = transform.parent;
         originalPosition = transform.position;

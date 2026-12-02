@@ -27,3 +27,9 @@ Unity compiled successfully. One EditMode and one PlayMode case passed with zero
 
 - `TestResults/GameplayRegression/Runs/20261202T174303524Z/results.xml` verifies standings from saved scores, head-to-head precedence, and scope of team totals.
 - `TestResults/GameplayRegression/Runs/20261202T174334942Z/results.xml` verifies the authored tables, Player Stats filter and headers, Draft-slot drag highlights, shirt swaps, and the save and reload flow.
+
+## Season labels, Rosters, and cup bracket
+
+Unity compiled successfully. The focused Season PlayMode case passed with zero failures or skips. It verifies the unified schedule score separator, League/Cup selector and bracket, read-only Draft roster slots, and the existing formation save flow.
+
+Native XML is under `TestResults/GameplayRegression/Runs/20261202T175849305Z/`.

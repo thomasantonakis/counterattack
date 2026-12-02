@@ -193,7 +193,14 @@ public static class CampaignDraftSceneFixture
         yield return SceneManager.LoadSceneAsync(CampaignDraftMenu.SceneName);
         yield return null;
         var menu = Object.FindAnyObjectByType<CampaignDraftMenu>();
-        var setup = new CampaignSetup { Format = CampaignFormat.League, TeamName = "Test FC", TeamCount = 4 };
+        var setup = new CampaignSetup
+        {
+            Format = CampaignFormat.Season, TeamName = "Test FC", TeamCount = 5,
+            LeagueSchedule = CampaignLeagueSchedule.DoubleRoundRobin,
+            KnockoutSchedule = CampaignKnockoutSchedule.HomeAndAway
+        };
+        typeof(CampaignSetup).GetProperty(nameof(CampaignSetup.CupDraw))
+            .SetValue(setup, SeasonCupQualification.ForTeams(5).Draw(new System.Random(5)));
         var draft = CampaignDraft.FromCatalog(setup, new System.Random(58));
         while (!draft.IsComplete)
         {
@@ -235,7 +242,7 @@ public static class CampaignDraftSceneFixture
             Assert.That(hub, Is.Not.Null);
             typeof(CampaignHubMenu).GetField("store", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(hub, store);
             var hubView = new SerializedObject(hub);
-            Assert.That(Field<TMP_Text>(hubView, "title").text, Is.EqualTo("League Menu"));
+            Assert.That(Field<TMP_Text>(hubView, "title").text, Is.EqualTo("Season Menu"));
             var card = Field<GameObject>(hubView, "menuCard");
             Assert.That(card.name, Is.EqualTo("MenuCard_MainMenu"));
             Assert.That(card.activeInHierarchy, Is.True);
@@ -256,10 +263,24 @@ public static class CampaignDraftSceneFixture
             Assert.That(detailsCorners.Min(corner => corner.x), Is.GreaterThan(cardCorners.Max(corner => corner.x)));
             var campaignTable = Field<CampaignTableView>(hubView, "tableView");
             string[] TableLabels() => campaignTable.GetComponentsInChildren<TMP_Text>().Select(text => text.text).ToArray();
-            Assert.That(TableLabels(), Does.Contain("Match Day 1"));
+            Assert.That(TableLabels(), Does.Contain("League: Match Day 1"));
+            Assert.That(TableLabels(), Does.Contain("Cup - Qualifying Round - Leg 1"));
+            Assert.That(TableLabels(), Does.Contain("-"));
+            Assert.That(TableLabels(), Does.Not.Contain("—"));
             Assert.That(details.transform.Find("Back to Hub"), Is.Null);
             OpenHubPage(CampaignHubMenu.Page.Standings);
             Assert.That(TableLabels(), Does.Contain("Goal Diff"));
+            var competition = Field<TMP_Dropdown>(hubView, "competition");
+            Assert.That(competition.options.Select(option => option.text), Is.EqualTo(new[] { "League", "Cup" }));
+            competition.value = 1;
+            var bracket = Field<CampaignBracketView>(hubView, "bracket");
+            Assert.That(bracket.gameObject.activeInHierarchy, Is.True);
+            Assert.That(campaignTable.gameObject.activeSelf, Is.False);
+            Assert.That(bracket.GetComponentsInChildren<TMP_Text>().Select(text => text.text), Does.Contain("Final"));
+            Assert.That(bracket.GetComponentsInChildren<RectTransform>().Count(rect => rect.name == "Tie Template(Clone)"), Is.EqualTo(4));
+            competition.value = 0;
+            Assert.That(campaignTable.gameObject.activeSelf, Is.True);
+            Assert.That(bracket.gameObject.activeSelf, Is.False);
             OpenHubPage(CampaignHubMenu.Page.TeamStats);
             Assert.That(TableLabels(), Does.Contain("Yellow Cards"));
 
@@ -291,13 +312,23 @@ public static class CampaignDraftSceneFixture
             goalHeader.onClick.Invoke();
             Assert.That(Cell(3), Is.EqualTo("5"));
 
-            OpenHubPage(CampaignHubMenu.Page.Lineup);
+            OpenHubPage(CampaignHubMenu.Page.Rosters);
+            var rosterTeam = Field<TMP_Dropdown>(hubView, "rosterTeam");
+            rosterTeam.value = 1;
             var lineupSlots = hubView.FindProperty("lineupSlots");
             PlayerSlotDropHandler Slot(int index) =>
                 ((CampaignFormationSlot)lineupSlots.GetArrayElementAtIndex(index).objectReferenceValue)
                 .GetComponent<PlayerSlotDropHandler>();
             var starter = Slot(1);
             var bench = Slot(17);
+            Assert.That(starter.transform.Find("ContentWrapper/PlayerNameInSlot").GetComponent<TMP_Text>().text,
+                Is.EqualTo(draft.Teams[1].OutfielderAt(2).Name));
+            Assert.That(Field<GameObject>(hubView, "formationInstructions").activeSelf, Is.False);
+            var rosterParent = starter.transform.parent;
+            starter.GetComponent<PlayerSlotDragHandler>().OnBeginDrag(new PointerEventData(EventSystem.current));
+            Assert.That(starter.transform.parent, Is.SameAs(rosterParent));
+
+            OpenHubPage(CampaignHubMenu.Page.Lineup);
             string Jersey(PlayerSlotDropHandler drop) => drop.transform.Find("ContentWrapper/Jersey#").GetComponent<TMP_Text>().text;
             Assert.That(Jersey(starter), Is.EqualTo("2"));
             var drag = starter.GetComponent<PlayerSlotDragHandler>();

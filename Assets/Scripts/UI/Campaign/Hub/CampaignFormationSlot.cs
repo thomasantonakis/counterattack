@@ -7,6 +7,8 @@ public sealed class CampaignFormationSlot : MonoBehaviour, IPointerClickHandler
     [SerializeField] private CampaignHubMenu menu;
     [SerializeField] private int index;
 
+    internal bool CanDrag => menu.CanDragFormation;
+
     internal bool CanReceive(CampaignFormationSlot source) =>
         source != null && source.menu == menu && menu.CanSwapFormation(source.index, index);
 

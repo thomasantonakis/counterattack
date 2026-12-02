@@ -92,14 +92,18 @@ public sealed class CampaignHubData
     {
         CampaignStage.League => $"League · MD{day.Number}",
         CampaignStage.GroupStage => $"Group Stage · MD{day.Number}",
-        CampaignStage.QualifyingRound => KnockoutName("Qualifying Round", day),
-        CampaignStage.RoundOf32 => KnockoutName("Round of 32", day),
-        CampaignStage.RoundOf16 => KnockoutName("Round of 16", day),
-        CampaignStage.QuarterFinal => KnockoutName("Quarter Final", day),
-        CampaignStage.Semifinal => KnockoutName("Semifinal", day),
+        CampaignStage.ThirdPlace or CampaignStage.Final => RoundName(day.Stage),
+        _ => $"{RoundName(day.Stage)} · Leg {day.Leg}"
+    };
+
+    internal static string RoundName(CampaignStage stage) => stage switch
+    {
+        CampaignStage.QualifyingRound => "Qualifying Round",
+        CampaignStage.RoundOf32 => "Round of 32",
+        CampaignStage.RoundOf16 => "Round of 16",
+        CampaignStage.QuarterFinal => "Quarter Final",
+        CampaignStage.Semifinal => "Semifinal",
         CampaignStage.ThirdPlace => "Third Place",
         _ => "Final"
     };
-
-    private static string KnockoutName(string name, CampaignMatchDay day) => $"{name} · Leg {day.Leg}";
 }
