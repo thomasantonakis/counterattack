@@ -133,6 +133,9 @@ public sealed class CampaignSetupEditorTests
             var back = GameObject.Find("BackButton").GetComponent<Button>();
             Assert.That(back.onClick.GetPersistentTarget(0), Is.SameAs(menu));
             Assert.That(back.onClick.GetPersistentMethodName(0), Is.EqualTo(nameof(menu.Back)));
+            Assert.That(draft.targetGraphic.raycastTarget, Is.True);
+            Assert.That(((RectTransform)draft.transform).rect.width, Is.Positive);
+            Assert.That(draft.animator.runtimeAnimatorController.name, Is.EqualTo("AlternativeButton"));
             Assert.That(draft.onClick.GetPersistentTarget(0), Is.SameAs(menu));
             Assert.That(draft.onClick.GetPersistentMethodName(0), Is.EqualTo(nameof(menu.GoToDraft)));
             draft.onClick.SetPersistentListenerState(0, UnityEventCallState.EditorAndRuntime);

@@ -65,9 +65,9 @@ public static class OnlineDraftTableAuthoring
             var filterRow = table.transform.Find("FilterRow");
             view.poolHeaders = headerRow.Cast<Transform>().Select(child => child.GetComponent<Button>()).ToArray();
             view.poolFilters = filterRow.Cast<Transform>().Select(child => child.GetComponentInChildren<TMP_InputField>(true)).ToArray();
-            if (view.poolHeaders.Length != 10 || view.poolFilters.Length != 10
+            if (view.poolHeaders.Length != 9 || view.poolFilters.Length != 9
                 || view.poolHeaders.Any(button => button == null) || view.poolFilters.Any(filter => filter == null))
-                throw new InvalidOperationException("The table should have ten sort buttons and ten input fields");
+                throw new InvalidOperationException("The table should have nine sort buttons and nine input fields");
             foreach (var button in view.poolHeaders) button.onClick = new Button.ButtonClickedEvent();
             foreach (var filter in view.poolFilters)
             {
@@ -83,8 +83,8 @@ public static class OnlineDraftTableAuthoring
                 var target = row.AddComponent<OnlineDraftClickTarget>();
                 target.view = view;
                 target.poolCells = row.transform.Cast<Transform>().Select(cell => cell.GetComponentInChildren<TMP_Text>(true)).ToArray();
-                if (target.poolCells.Length != 10 || target.poolCells.Any(cell => cell == null))
-                    throw new InvalidOperationException("The row should have ten text cells");
+                if (target.poolCells.Length != 9 || target.poolCells.Any(cell => cell == null))
+                    throw new InvalidOperationException("The row should have nine text cells");
                 if (!row.TryGetComponent<CanvasGroup>(out _)) row.AddComponent<CanvasGroup>();
                 return target;
             }

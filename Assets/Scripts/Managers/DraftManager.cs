@@ -24,7 +24,7 @@ public class DraftManager : MonoBehaviour
     private const float RegularDraftCardAspectRatio = 0.625f;
     private const float RegularDraftCardSpacing = 64.0f;
     private const float RegularDraftPanelVerticalPadding = 96f;
-    private static readonly string[] FreeDraftFilterOrder =
+    internal static readonly string[] FreeDraftFilterOrder =
     {
         "name",
         "nationality",
@@ -34,8 +34,7 @@ public class DraftManager : MonoBehaviour
         "highPass",
         "resilience",
         "shootingSaving",
-        "tacklingHandling",
-        "type"
+        "tacklingHandling"
     };
 
     [Header("Dependencies")]
@@ -1856,7 +1855,6 @@ public class DraftManager : MonoBehaviour
         BindFreeDraftHeaderButton(headerRow, "ResHeader", "resilience");
         BindFreeDraftHeaderButton(headerRow, "Sh/SvHeader", "shootingSaving");
         BindFreeDraftHeaderButton(headerRow, "Tac/HanHeader", "tacklingHandling");
-        BindFreeDraftHeaderButton(headerRow, "TypeHeader", "type");
     }
 
     private void BindFreeDraftHeaderButton(Transform headerRow, string headerName, string columnKey)
@@ -1896,7 +1894,6 @@ public class DraftManager : MonoBehaviour
         BindFreeDraftFilterField(filterRow, "ResFilter", "resilience", true);
         BindFreeDraftFilterField(filterRow, "Sh/SvFilter", "shootingSaving", true);
         BindFreeDraftFilterField(filterRow, "Tac/HanFilter", "tacklingHandling", true);
-        BindFreeDraftFilterField(filterRow, "TypeFilter", "type", false);
     }
 
     private void BindFreeDraftFilterField(Transform filterRow, string filterName, string columnKey, bool numeric)
@@ -2092,7 +2089,6 @@ public class DraftManager : MonoBehaviour
         SetFreeDraftFilterDefault("resilience", ">=1");
         SetFreeDraftFilterDefault("shootingSaving", ">=1");
         SetFreeDraftFilterDefault("tacklingHandling", ">=1");
-        SetFreeDraftFilterDefault("type", string.Empty);
 
         foreach (KeyValuePair<string, FreeDraftTableFilterField> field in freeDraftFilterFields)
         {
@@ -2114,28 +2110,27 @@ public class DraftManager : MonoBehaviour
             ? selectedGks.Select(FreeDraftCandidateView.FromGoalkeeper)
             : draftPool.Select(FreeDraftCandidateView.FromPlayer);
 
-        candidates = candidates.Where(CandidateMatchesFreeDraftFilters);
+        candidates = candidates.Where(candidate => CandidateMatchesFreeDraftFilters(candidate, GetFreeDraftFilter));
 
         if (!freeDraftHasUserSort || string.IsNullOrEmpty(freeDraftSortKey))
         {
-            return SortFreeDraftCandidatesByDefault(candidates).ToList();
+            return SortFreeDraftCandidatesByDefault(candidates, freeDraftPhase == FreeDraftPhase.Goalkeepers).ToList();
         }
 
         return SortFreeDraftCandidates(candidates, freeDraftSortKey, freeDraftSortAscending).ToList();
     }
 
-    private bool CandidateMatchesFreeDraftFilters(FreeDraftCandidateView candidate)
+    internal static bool CandidateMatchesFreeDraftFilters(FreeDraftCandidateView candidate, System.Func<string, string> filter)
     {
-        return MatchesTextFilter(candidate.Name, GetFreeDraftFilter("name")) &&
-               MatchesTextFilter(AbbreviateNationality(candidate.Nationality), GetFreeDraftFilter("nationality")) &&
-               MatchesTextFilter(candidate.Type, GetFreeDraftFilter("type")) &&
-               MatchesNumericFilter(candidate.Pace, GetFreeDraftFilter("pace")) &&
-               MatchesNumericFilter(candidate.Dribbling, GetFreeDraftFilter("dribbling")) &&
-               MatchesNumericFilter(candidate.HeadingOrAerial, GetFreeDraftFilter("headingAerial")) &&
-               MatchesNumericFilter(candidate.HighPass, GetFreeDraftFilter("highPass")) &&
-               MatchesNumericFilter(candidate.Resilience, GetFreeDraftFilter("resilience")) &&
-               MatchesNumericFilter(candidate.ShootingOrSaving, GetFreeDraftFilter("shootingSaving")) &&
-               MatchesNumericFilter(candidate.TacklingOrHandling, GetFreeDraftFilter("tacklingHandling"));
+        return MatchesTextFilter(candidate.Name, filter("name")) &&
+               MatchesTextFilter(AbbreviateNationality(candidate.Nationality), filter("nationality")) &&
+               MatchesNumericFilter(candidate.Pace, filter("pace")) &&
+               MatchesNumericFilter(candidate.Dribbling, filter("dribbling")) &&
+               MatchesNumericFilter(candidate.HeadingOrAerial, filter("headingAerial")) &&
+               MatchesNumericFilter(candidate.HighPass, filter("highPass")) &&
+               MatchesNumericFilter(candidate.Resilience, filter("resilience")) &&
+               MatchesNumericFilter(candidate.ShootingOrSaving, filter("shootingSaving")) &&
+               MatchesNumericFilter(candidate.TacklingOrHandling, filter("tacklingHandling"));
     }
 
     private string GetFreeDraftFilter(string columnKey)
@@ -2143,7 +2138,7 @@ public class DraftManager : MonoBehaviour
         return freeDraftFilters.TryGetValue(columnKey, out string filterValue) ? filterValue : string.Empty;
     }
 
-    private bool MatchesTextFilter(string candidateValue, string filterValue)
+    private static bool MatchesTextFilter(string candidateValue, string filterValue)
     {
         if (string.IsNullOrWhiteSpace(filterValue))
         {
@@ -2189,7 +2184,7 @@ public class DraftManager : MonoBehaviour
         return int.TryParse(trimmed, out int exactValueWithoutOperator) && candidateValue == exactValueWithoutOperator;
     }
 
-    private IEnumerable<FreeDraftCandidateView> SortFreeDraftCandidates(
+    internal static IEnumerable<FreeDraftCandidateView> SortFreeDraftCandidates(
         IEnumerable<FreeDraftCandidateView> candidates,
         string columnKey,
         bool ascending)
@@ -2210,25 +2205,23 @@ public class DraftManager : MonoBehaviour
                 .ThenByDescending(candidate => candidate.Name, System.StringComparer.OrdinalIgnoreCase);
     }
 
-    private bool IsFreeDraftTextColumn(string columnKey)
+    private static bool IsFreeDraftTextColumn(string columnKey)
     {
-        return columnKey == "name" || columnKey == "nationality" || columnKey == "type";
+        return columnKey == "name" || columnKey == "nationality";
     }
 
-    private string GetFreeDraftTextSortValue(FreeDraftCandidateView candidate, string columnKey)
+    private static string GetFreeDraftTextSortValue(FreeDraftCandidateView candidate, string columnKey)
     {
         switch (columnKey)
         {
             case "nationality":
                 return AbbreviateNationality(candidate.Nationality);
-            case "type":
-                return candidate.Type;
             default:
                 return candidate.Name;
         }
     }
 
-    private int GetFreeDraftNumericSortValue(FreeDraftCandidateView candidate, string columnKey)
+    private static int GetFreeDraftNumericSortValue(FreeDraftCandidateView candidate, string columnKey)
     {
         switch (columnKey)
         {
@@ -2251,9 +2244,10 @@ public class DraftManager : MonoBehaviour
         }
     }
 
-    private IEnumerable<FreeDraftCandidateView> SortFreeDraftCandidatesByDefault(IEnumerable<FreeDraftCandidateView> candidates)
+    internal static IEnumerable<FreeDraftCandidateView> SortFreeDraftCandidatesByDefault(
+        IEnumerable<FreeDraftCandidateView> candidates, bool goalkeepers = false)
     {
-        if (freeDraftPhase == FreeDraftPhase.Goalkeepers)
+        if (goalkeepers)
         {
             return candidates
                 .OrderByDescending(candidate => candidate.ShootingOrSaving)
@@ -2272,7 +2266,7 @@ public class DraftManager : MonoBehaviour
             .ThenByDescending(candidate => candidate.Name, System.StringComparer.OrdinalIgnoreCase);
     }
 
-    private int GetFreeDraftOutfielderDefaultTotal(FreeDraftCandidateView candidate)
+    private static int GetFreeDraftOutfielderDefaultTotal(FreeDraftCandidateView candidate)
     {
         return candidate.Pace +
                candidate.Dribbling +
@@ -2339,7 +2333,6 @@ public class DraftManager : MonoBehaviour
             SetFreeDraftRowBadge(rowObject.transform, "Sh/SvCell", candidate.ShootingOrSaving);
             SetFreeDraftRowCell(rowObject.transform, "Tac/HanCell", candidate.TacklingOrHandling.ToString());
             SetFreeDraftRowBadge(rowObject.transform, "Tac/HanCell", candidate.TacklingOrHandling);
-            SetFreeDraftRowCell(rowObject.transform, "TypeCell", candidate.Type);
 
             FreeDraftTableRowDragHandler dragHandler = rowObject.GetComponent<FreeDraftTableRowDragHandler>();
             if (dragHandler == null)
@@ -2394,7 +2387,6 @@ public class DraftManager : MonoBehaviour
         SetHeaderText(headerRow, "ResHeader", FormatHeaderLabel("resilience", "Res"));
         SetHeaderText(headerRow, "Sh/SvHeader", FormatHeaderLabel("shootingSaving", showingGoalkeepers ? "Sav" : "Sht"));
         SetHeaderText(headerRow, "Tac/HanHeader", FormatHeaderLabel("tacklingHandling", showingGoalkeepers ? "Han" : "Tck"));
-        SetHeaderText(headerRow, "TypeHeader", FormatHeaderLabel("type", "Type"));
     }
 
     private string FormatHeaderLabel(string columnKey, string label)
@@ -2623,7 +2615,7 @@ public class DraftManager : MonoBehaviour
         }
     }
 
-    private struct FreeDraftCandidateView
+    internal struct FreeDraftCandidateView
     {
         public string Name;
         public string Nationality;
@@ -2634,8 +2626,8 @@ public class DraftManager : MonoBehaviour
         public int Resilience;
         public int ShootingOrSaving;
         public int TacklingOrHandling;
-        public string Type;
         public bool IsGoalkeeper;
+        public Player SourcePlayer;
 
         public static FreeDraftCandidateView FromGoalkeeper(Goalkeeper goalkeeper)
         {
@@ -2650,7 +2642,6 @@ public class DraftManager : MonoBehaviour
                 Resilience = goalkeeper.Resilience,
                 ShootingOrSaving = goalkeeper.Saving,
                 TacklingOrHandling = goalkeeper.Handling,
-                Type = goalkeeper.Type,
                 IsGoalkeeper = true
             };
         }
@@ -2660,6 +2651,7 @@ public class DraftManager : MonoBehaviour
             return new FreeDraftCandidateView
             {
                 Name = player.Name,
+                SourcePlayer = player,
                 Nationality = player.Country,
                 Pace = player.Pace,
                 Dribbling = player.Dribbling,
@@ -2668,7 +2660,6 @@ public class DraftManager : MonoBehaviour
                 Resilience = player.Resilience,
                 ShootingOrSaving = player.Shooting,
                 TacklingOrHandling = player.Tackling,
-                Type = player.Type,
                 IsGoalkeeper = false
             };
         }

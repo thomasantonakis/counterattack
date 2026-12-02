@@ -25,7 +25,11 @@ public static class CampaignDraftSceneFixture
         ChooseKit(fields, "awayKit", "021");
         ChooseKit(fields, "thirdKit", "022");
         ChooseKit(fields, "goalkeeperKit", "gk1");
-        GameObject.Find("PlayMatchButton").GetComponent<Button>().onClick.Invoke();
+        var goToDraft = GameObject.Find("PlayMatchButton").GetComponent<Button>();
+        var arrow = goToDraft.transform.Find("ArrowPanel");
+        goToDraft.OnPointerEnter(new PointerEventData(EventSystem.current));
+        yield return WaitFor(() => arrow.localScale.x > .9f);
+        goToDraft.onClick.Invoke();
 
         yield return WaitFor(() => SceneManager.GetActiveScene().name == CampaignDraftMenu.SceneName);
         var menu = Object.FindAnyObjectByType<CampaignDraftMenu>();
@@ -40,17 +44,65 @@ public static class CampaignDraftSceneFixture
                 Is.EqualTo(index != 0 && index != 11));
         }
 
+        Assert.That(Field<Button>(view, "confirm").gameObject.activeSelf, Is.False);
+        var table = Field<GameObject>(view, "playerTable").transform;
         var pool = Field<Transform>(view, "poolTemplate").parent;
-        var visible = pool.Cast<Transform>().First(row => row.gameObject.activeSelf);
-        string name = visible.Find("NameCell").GetComponentInChildren<TMP_Text>().text;
+        Transform[] VisibleRows() => pool.Cast<Transform>().Where(row => row.gameObject.activeSelf).ToArray();
+        string[] Names() => VisibleRows().Select(row => row.Find("NameCell").GetComponentInChildren<TMP_Text>().text).ToArray();
+        Assert.That(table.Find("HeaderRow").childCount, Is.EqualTo(9));
+        Assert.That(table.Find("FilterRow").childCount, Is.EqualTo(9));
+        Assert.That(Field<Transform>(view, "poolTemplate").Find("TypeCell"), Is.Null);
+
+        var names = Names();
+        var scroll = Field<ScrollRect>(view, "poolScroll");
+        scroll.verticalNormalizedPosition = 0;
+        yield return null;
+        yield return null;
+        Assert.That(Names(), Is.Not.Empty);
+        Assert.That(Names().Intersect(names), Is.Empty);
+        scroll.verticalNormalizedPosition = 1;
+        yield return null;
+        yield return null;
+        Assert.That(Names(), Is.EqualTo(names));
+
+        var nameHeader = table.Find("HeaderRow/NameHeader").GetComponent<Button>();
+        var label = nameHeader.GetComponentInChildren<TMP_Text>();
+        nameHeader.onClick.Invoke();
+        Assert.That(label.text, Is.EqualTo("Name v"));
+        Assert.That(Names(), Is.EqualTo(Names().OrderByDescending(name => name, StringComparer.OrdinalIgnoreCase)));
+        nameHeader.onClick.Invoke();
+        Assert.That(label.text, Is.EqualTo("Name ^"));
+        Assert.That(Names(), Is.EqualTo(Names().OrderBy(name => name, StringComparer.OrdinalIgnoreCase)));
+        nameHeader.onClick.Invoke();
+        Assert.That(label.text, Is.EqualTo("Name"));
+        Assert.That(Names(), Is.EqualTo(names));
+
+        var paceFilter = table.Find("FilterRow/PaceFilter").GetComponentInChildren<TMP_InputField>();
+        paceFilter.text = ">=6";
+        Assert.That(VisibleRows(), Is.Not.Empty);
+        Assert.That(VisibleRows().All(row => int.Parse(row.Find("PaceCell").GetComponentInChildren<TMP_Text>().text) >= 6), Is.True);
+        paceFilter.text = ">=1";
+        Assert.That(Names(), Is.EqualTo(names));
+
+        var draft = (CampaignDraft)typeof(CampaignDraftMenu).GetField("draft", BindingFlags.Instance | BindingFlags.NonPublic)
+            .GetValue(menu);
+        var rivals = Field<Transform>(view, "rivalTemplate").parent;
+        string[] rivalNames = draft.FirstRoundOrder.Where(index => index != 0).Select(index => draft.Teams[index].Name).ToArray();
+        Assert.That(rivals.Cast<Transform>().Where(row => row.gameObject.activeSelf)
+            .Select(row => row.Find("NameCell").GetComponentInChildren<TMP_Text>().text), Is.EqualTo(rivalNames));
+
+        var visible = VisibleRows().First();
+        string name = names[0];
+        string pace = visible.Find("PaceCell").GetComponentInChildren<TMP_Text>().text;
         var destination = (PlayerSlotDropHandler)roster.GetArrayElementAtIndex(1).objectReferenceValue;
-        destination.GetComponent<CampaignDraftTarget>().OnDrop(new PointerEventData(EventSystem.current)
-        {
-            pointerDrag = visible.gameObject
-        });
+        var target = visible.GetComponent<CampaignDraftTarget>();
+        target.OnPointerClick(new PointerEventData(EventSystem.current) { clickCount = 1, button = PointerEventData.InputButton.Left });
+        target.OnPointerClick(new PointerEventData(EventSystem.current) { clickCount = 2, button = PointerEventData.InputButton.Left });
         Assert.That(destination.transform.Find("ContentWrapper/PlayerNameInSlot").GetComponent<TMP_Text>().text, Is.EqualTo(name));
-        Assert.That(pool.Cast<Transform>().Where(row => row.gameObject.activeSelf)
-            .Select(row => row.Find("NameCell").GetComponentInChildren<TMP_Text>().text), Has.No.Member(name));
+        Assert.That(Names(), Has.No.Member(name));
+        var averages = Field<Transform>(view, "humanAverage");
+        Assert.That(averages.Find("PaceCell").GetComponentInChildren<TMP_Text>().text, Is.EqualTo(pace + ".0"));
+        Assert.That(averages.Find("PicksCell"), Is.Null);
 
         var back = GameObject.Find("BackSettingsButton").GetComponent<Button>();
         back.onClick.Invoke();
@@ -61,11 +113,12 @@ public static class CampaignDraftSceneFixture
         Assert.That(confirmation.IsOpen, Is.False);
         yield return WaitFor(() => Field<TMP_Text>(view, "turn").text == "Your pick");
 
-        var rivals = Field<Transform>(view, "rivalTemplate").parent;
+        Assert.That(rivals.Cast<Transform>().Where(row => row.gameObject.activeSelf)
+            .Select(row => row.Find("NameCell").GetComponentInChildren<TMP_Text>().text), Is.EqualTo(rivalNames));
         foreach (var row in rivals.Cast<Transform>().Where(row => row.gameObject.activeSelf))
         {
             Assert.That(row.Find("NameCell").GetComponentInChildren<TMP_Text>().text, Does.StartWith("Team "));
-            Assert.That(row.Find("TypeCell").GetComponentInChildren<TMP_Text>().text, Is.Not.EqualTo("0/16"));
+            Assert.That(row.Find("PicksCell").GetComponentInChildren<TMP_Text>().text, Is.Not.EqualTo("0/16"));
             Assert.That(row.Find("PaceCell").GetComponentInChildren<TMP_Text>().text, Is.Not.EqualTo("—"));
         }
 
@@ -99,22 +152,19 @@ public static class CampaignDraftSceneFixture
         var view = new SerializedObject(menu);
         var confirm = Field<Button>(view, "confirm");
         Assert.That(confirm.isActiveAndEnabled && confirm.interactable, Is.True);
-        Assert.That(Field<TMP_Text>(view, "progress").text, Does.Contain("to rearrange"));
+        Assert.That(Field<TMP_Text>(view, "progress").text, Is.EqualTo("18 players"));
         var first = draft.Teams[0].OutfielderAt(2);
         menu.ClickJersey(2);
         menu.ClickJersey(3);
         Assert.That(draft.Teams[0].OutfielderAt(3), Is.SameAs(first));
-        typeof(CampaignDraftMenu).GetField("reviewDeadline", BindingFlags.Instance | BindingFlags.NonPublic)
-            .SetValue(menu, Time.unscaledTimeAsDouble);
         yield return null;
         menu.Swap(3, 4);
-        Assert.That(draft.Teams[0].OutfielderAt(3), Is.SameAs(first));
-        Assert.That(Field<TMP_Text>(view, "progress").text, Is.EqualTo("0:00 to rearrange"));
+        Assert.That(draft.Teams[0].OutfielderAt(4), Is.SameAs(first));
         confirm.onClick.Invoke();
         Assert.That(Field<TMP_Text>(view, "turn").text, Is.EqualTo("Roster confirmed"));
         Assert.That(confirm.interactable, Is.False);
         menu.Swap(3, 4);
-        Assert.That(draft.Teams[0].OutfielderAt(3), Is.SameAs(first));
+        Assert.That(draft.Teams[0].OutfielderAt(4), Is.SameAs(first));
     }
 
     private static void ChooseKit(SerializedObject fields, string field, string id)

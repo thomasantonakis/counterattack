@@ -47,6 +47,7 @@ public sealed class CampaignDraftEditorTests
         }
 
         Assert.That(order, Is.EquivalentTo(new[] { 0, 1, 2, 3 }));
+        Assert.That(draft.FirstRoundOrder, Is.EqualTo(order));
         Assert.That(draft.IsComplete, Is.True);
         Assert.That(draft.Available, Is.Empty);
 

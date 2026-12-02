@@ -68,6 +68,7 @@ public sealed class CampaignDraft
     private readonly List<Player> available;
     private int picksMade;
     public IReadOnlyList<Team> Teams { get; }
+    public IReadOnlyList<int> FirstRoundOrder { get; }
     public IReadOnlyList<Player> Available { get; }
     public int Round => Math.Min(Rounds, picksMade / teams.Length + 1);
     public int PositionInRound => IsComplete ? teams.Length : picksMade % teams.Length + 1;
@@ -85,6 +86,7 @@ public sealed class CampaignDraft
 
         firstRound = Enumerable.Range(0, teamCount).ToArray();
         Shuffle(firstRound, random);
+        FirstRoundOrder = Array.AsReadOnly(firstRound);
         Shuffle(goalkeeperDeck, random);
         teams = new Team[teamCount];
         int cpuNumber = 0;

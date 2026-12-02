@@ -16,7 +16,7 @@ namespace CounterAttack.Online
         public TMP_InputField[] poolFilters;
         public OnlineDraftClickTarget[] poolRows;
 
-        private readonly string[] filters = new string[10];
+        private readonly string[] filters = new string[9];
         private int sortColumn = -1;
         private bool ascending;
         private int poolCount;
@@ -191,11 +191,11 @@ namespace CounterAttack.Online
         internal static string CellValue(OnlineDraftCard card, int column) => IsTextColumn(column) ? TextValue(card, column)
             : StatValue(card, column).ToString();
 
-        private static bool IsTextColumn(int column) => column is 0 or 1 or 9;
+        private static bool IsTextColumn(int column) => column is 0 or 1;
 
         private static string TextValue(OnlineDraftCard card, int column) => (column switch
         {
-            0 => card.name, 1 => DraftManager.AbbreviateNationality(card.country), _ => card.type
+            0 => card.name, 1 => DraftManager.AbbreviateNationality(card.country), _ => string.Empty
         }) ?? string.Empty;
 
         internal static int StatValue(OnlineDraftCard card, int column) => column switch
@@ -208,7 +208,7 @@ namespace CounterAttack.Online
         private static string ColumnLabel(int column, bool keeper) => column switch
         {
             0 => "Name", 1 => "Nat", 2 => "Pace", 3 => "Dr", 4 => keeper ? "Aer" : "Hd",
-            5 => "HP", 6 => "Res", 7 => keeper ? "Sv" : "Sh", 8 => keeper ? "Han" : "Tac", _ => "Type"
+            5 => "HP", 6 => "Res", 7 => keeper ? "Sv" : "Sh", 8 => keeper ? "Han" : "Tac", _ => string.Empty
         };
     }
 }

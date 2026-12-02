@@ -13,8 +13,14 @@ using UnityEngine.UI;
 public sealed class CampaignDraftMenu : MonoBehaviour
 {
     public const string SceneName = "CampaignDraft";
-    private const int PageSize = 20;
+    private const int PoolRowCount = 24;
+    private const float RowPitch = 72;
     private static CampaignSetup pendingSetup;
+    private static readonly string[] HeadingNames = { "NameHeader", "NatHeader", "PaceHeader", "DrHeader", "H/AHeader",
+        "HPHeader", "ResHeader", "Sh/SvHeader", "Tac/HanHeader" };
+    private static readonly string[] HeadingLabels = { "Name", "Nat", "Pac", "Drb", "Hea", "HP", "Res", "Sht", "Tck" };
+    private static readonly string[] FilterNames = { "NameFilter", "NatFilter", "PaceFilter", "DrFilter", "H/AFilter",
+        "HPFilter", "ResFilter", "Sh/SvFilter", "Tac/HanFilter" };
     private static readonly string[] Cells = { "PaceCell", "DrCell", "H/ACell", "HPCell", "ResCell", "Sh/SvCell", "Tac/HanCell" };
 
     [SerializeField] private TMP_Text title;
@@ -22,19 +28,15 @@ public sealed class CampaignDraftMenu : MonoBehaviour
     [SerializeField] private TMP_Text turn;
     [SerializeField] private TMP_Text progress;
     [SerializeField] private TMP_Text instructions;
-    [SerializeField] private TMP_Text pageLabel;
     [SerializeField] private TMP_Text dragLabel;
-    [SerializeField] private Button previousPage;
-    [SerializeField] private Button nextPage;
     [SerializeField] private Button confirm;
-    [SerializeField] private GameObject paging;
     [SerializeField] private GameObject playerTable;
-    [SerializeField] private TMP_InputField nameFilter;
     [SerializeField] private Transform poolTemplate;
     [SerializeField] private Transform rivalTemplate;
     [SerializeField] private PlayerSlotDropHandler[] roster;
     [SerializeField] private MenuConfirmation discardPrompt;
-    [SerializeField, Min(1)] private float reviewSeconds = 60f;
+    [SerializeField] private Transform humanAverage;
+    [SerializeField] private ScrollRect poolScroll;
 
     private CampaignSetup setup;
     private CampaignDraft draft;
@@ -42,10 +44,11 @@ public sealed class CampaignDraftMenu : MonoBehaviour
     private Transform[] rivalRows;
     private Player selectedPlayer;
     private int selectedJersey;
-    private int page;
-    private int sortColumn;
-    private bool ascending = true;
-    private double reviewDeadline;
+    private readonly Dictionary<string, string> filters = new();
+    private FreeDraftTableFilterField[] filterFields;
+    private Player[] filteredPool = Array.Empty<Player>();
+    private int sortColumn = -1;
+    private bool ascending;
     private Coroutine cpuRoutine;
     private const float CpuPickInterval = 0.06f;
 
@@ -65,7 +68,6 @@ public sealed class CampaignDraftMenu : MonoBehaviour
         {
             turn.text = "Open Campaign Draft from Campaign Setup.";
             playerTable.SetActive(false);
-            paging.SetActive(false);
             confirm.gameObject.SetActive(false);
             return;
         }
@@ -79,8 +81,13 @@ public sealed class CampaignDraftMenu : MonoBehaviour
         draft = state;
         title.text = $"{CampaignSetupRules.FormatName(setup.Format)} Draft";
         humanName.text = setup.TeamName;
-        poolRows = Enumerable.Range(0, PageSize).Select(_ => CreateRow(poolTemplate)).ToArray();
-        rivalRows = draft.Teams.Skip(1).Select(_ => CreateRow(rivalTemplate)).ToArray();
+        poolRows = Enumerable.Range(0, PoolRowCount).Select(_ => CreateRow(poolTemplate)).ToArray();
+        rivalRows = new Transform[draft.Teams.Count];
+        foreach (int teamIndex in draft.FirstRoundOrder)
+            if (teamIndex != CampaignDraft.HumanTeamIndex)
+                rivalRows[teamIndex] = CreateRow(rivalTemplate);
+        BindFilters();
+        poolScroll.onValueChanged.AddListener(_ => RenderPoolRows());
         for (int index = 0; index < roster.Length; index++)
         {
             var target = roster[index].GetComponent<CampaignDraftTarget>();
@@ -102,74 +109,121 @@ public sealed class CampaignDraftMenu : MonoBehaviour
         return Instantiate(template.gameObject, template.parent, false).transform;
     }
 
-    public void ChangeSearch(string _)
+    private void BindFilters()
     {
-        page = 0;
-        selectedPlayer = null;
-        if (draft != null) RefreshPool();
+        var row = playerTable.transform.Find("FilterRow");
+        var columns = DraftManager.FreeDraftFilterOrder;
+        filterFields = new FreeDraftTableFilterField[columns.Length];
+        for (int index = 0; index < columns.Length; index++)
+        {
+            string key = columns[index];
+            bool numeric = index >= 2;
+            string initial = numeric ? ">=1" : string.Empty;
+            filters[key] = initial;
+            var field = NamedChild(row, FilterNames[index]).GetComponent<FreeDraftTableFilterField>();
+            field.Configure(UpdateFilter, FocusAdjacentFilter, key, numeric, initial, numeric ? ">=1" : "Filter");
+            filterFields[index] = field;
+        }
+    }
+
+    private void UpdateFilter(string column, string value)
+    {
+        filters[column] = value;
+        ResetPoolScroll();
+    }
+
+    private void FocusAdjacentFilter(string column, int direction)
+    {
+        int index = Array.IndexOf(DraftManager.FreeDraftFilterOrder, column);
+        filterFields[(index + direction + filterFields.Length) % filterFields.Length].FocusInput();
     }
 
     public void SortBy(int column)
     {
-        ascending = sortColumn != column ? column < 2 : !ascending;
-        sortColumn = column;
-        ChangeSearch(string.Empty);
+        if (sortColumn != column)
+        {
+            sortColumn = column;
+            ascending = false;
+        }
+        else if (!ascending)
+            ascending = true;
+        else
+            sortColumn = -1;
+
+        var header = playerTable.transform.Find("HeaderRow");
+        for (int index = 0; index < HeadingNames.Length; index++)
+            NamedChild(header, HeadingNames[index]).GetComponentInChildren<TMP_Text>().text =
+                HeadingLabels[index] + (sortColumn == index ? ascending ? " ^" : " v" : string.Empty);
+        ResetPoolScroll();
     }
 
-    public void PreviousPage() { page = Math.Max(0, page - 1); RefreshPool(); }
-    public void NextPage() { page++; RefreshPool(); }
+    private void ResetPoolScroll()
+    {
+        selectedPlayer = null;
+        poolScroll.StopMovement();
+        poolScroll.content.anchoredPosition = Vector2.zero;
+        RefreshPool();
+    }
 
     private void RefreshPool()
     {
         if (draft == null || draft.IsComplete) return;
-        string search = nameFilter.text.Trim();
-        IEnumerable<Player> players = draft.Available.Where(player =>
-            player.Name.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0
-            || player.Country.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0
-            || DraftManager.AbbreviateNationality(player.Country).IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0);
-        players = sortColumn switch
-        {
-            0 => ascending ? players.OrderBy(player => player.Name) : players.OrderByDescending(player => player.Name),
-            1 => ascending ? players.OrderBy(player => player.Country) : players.OrderByDescending(player => player.Country),
-            _ => ascending ? players.OrderBy(player => Attribute(player, sortColumn - 2))
-                : players.OrderByDescending(player => Attribute(player, sortColumn - 2))
-        };
-        var filtered = players.ToArray();
-        int pages = Math.Max(1, (filtered.Length + PageSize - 1) / PageSize);
-        page = Math.Min(page, pages - 1);
-        var visible = filtered.Skip(page * PageSize).Take(PageSize).ToArray();
+        var candidates = draft.Available.Select(DraftManager.FreeDraftCandidateView.FromPlayer)
+            .Where(candidate => DraftManager.CandidateMatchesFreeDraftFilters(candidate, key => filters[key]));
+        var sorted = sortColumn < 0
+            ? DraftManager.SortFreeDraftCandidatesByDefault(candidates)
+            : DraftManager.SortFreeDraftCandidates(candidates, DraftManager.FreeDraftFilterOrder[sortColumn], ascending);
+        filteredPool = sorted.Select(candidate => candidate.SourcePlayer).ToArray();
+        var content = poolScroll.content;
+        content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,
+            Mathf.Max(poolScroll.viewport.rect.height, filteredPool.Length * RowPitch));
+        RenderPoolRows();
+    }
+
+    private void RenderPoolRows()
+    {
+        if (poolRows == null) return;
+        int first = Mathf.Max(0, Mathf.FloorToInt(poolScroll.content.anchoredPosition.y / RowPitch));
         for (int index = 0; index < poolRows.Length; index++)
         {
-            var row = poolRows[index];
-            row.gameObject.SetActive(index < visible.Length);
-            if (index >= visible.Length) continue;
-            var player = visible[index];
-            row.GetComponent<CampaignDraftTarget>().Player = player;
+            var row = (RectTransform)poolRows[index];
+            int poolIndex = first + index;
+            row.gameObject.SetActive(poolIndex < filteredPool.Length);
+            if (poolIndex >= filteredPool.Length) continue;
+            row.anchoredPosition = new Vector2(0, -poolIndex * RowPitch);
+            var player = filteredPool[poolIndex];
+            var target = row.GetComponent<CampaignDraftTarget>();
+            if (target.Player == player) continue;
+            target.Player = player;
             WriteCell(row, "NameCell", player.Name);
             WriteCell(row, "NatCell", DraftManager.AbbreviateNationality(player.Country));
-            WriteCell(row, "TypeCell", player.Type);
             for (int stat = 0; stat < Cells.Length; stat++)
                 WriteCell(row, Cells[stat], Attribute(player, stat).ToString(), Attribute(player, stat));
         }
-        pageLabel.text = $"{page + 1} / {pages}";
-        previousPage.interactable = page > 0;
-        nextPage.interactable = page + 1 < pages;
     }
 
     private void RefreshRival(int teamIndex)
     {
         var team = draft.Teams[teamIndex];
-        var row = rivalRows[teamIndex - 1];
+        var row = rivalRows[teamIndex];
         row.gameObject.SetActive(true);
-        WriteCell(row, "NameCell", team.Name);
+        WriteAverage(row, team.Name, team);
+        WriteCell(row, "PicksCell", $"{team.Picks}/{CampaignDraft.Rounds}");
+    }
+
+    private static void WriteAverage(Transform row, string label, CampaignDraft.Team team)
+    {
+        WriteCell(row, "NameCell", label);
         WriteCell(row, "NatCell", string.Empty);
-        WriteCell(row, "TypeCell", $"{team.Picks}/{CampaignDraft.Rounds}");
         for (int stat = 0; stat < Cells.Length; stat++)
         {
             float average = team.Picks == 0 ? 0f : (float)team.Outfielders.Average(player => Attribute(player, stat));
             WriteCell(row, Cells[stat], team.Picks == 0 ? "—" : average.ToString("0.0", CultureInfo.InvariantCulture), average);
         }
     }
+
+    private static Transform NamedChild(Transform parent, string name) =>
+        parent.Cast<Transform>().First(child => child.name == name);
 
     private static int Attribute(Player player, int index) => index switch
     {
@@ -179,7 +233,7 @@ public sealed class CampaignDraftMenu : MonoBehaviour
 
     private static void WriteCell(Transform row, string name, string text, float rating = 0f)
     {
-        var cell = row.Cast<Transform>().First(child => child.name == name);
+        var cell = NamedChild(row, name);
         cell.GetComponentInChildren<TMP_Text>(true).text = text;
         var badge = cell.Find("Badge");
         if (badge != null)
@@ -309,18 +363,17 @@ public sealed class CampaignDraftMenu : MonoBehaviour
     {
         bool complete = draft.IsComplete;
         for (int index = 1; index < draft.Teams.Count; index++)
-            if (!rivalRows[index - 1].gameObject.activeSelf) RefreshRival(index);
+            if (!rivalRows[index].gameObject.activeSelf) RefreshRival(index);
         playerTable.SetActive(!complete);
-        paging.SetActive(!complete);
+        WriteAverage(humanAverage, "Outfield Averages", draft.Teams[0]);
         confirm.gameObject.SetActive(complete);
         confirm.interactable = !draft.IsConfirmed;
         if (complete)
         {
-            if (reviewDeadline == 0) reviewDeadline = Time.unscaledTimeAsDouble + reviewSeconds;
             turn.text = draft.IsConfirmed ? "Roster confirmed" : "Review your roster";
+            progress.text = "18 players";
             instructions.text = draft.IsConfirmed ? string.Empty
-                : CanRearrange ? "Drag between matching positions or select two jerseys to swap." : "Roster editing time has ended.";
-            RefreshTimer();
+                : "Drag between matching positions or select two jerseys to swap.";
             return;
         }
 
@@ -331,20 +384,8 @@ public sealed class CampaignDraftMenu : MonoBehaviour
         RefreshPool();
     }
 
-    private bool CanRearrange => draft != null && draft.IsComplete && !draft.IsConfirmed && Time.unscaledTimeAsDouble < reviewDeadline;
+    private bool CanRearrange => draft != null && draft.IsComplete && !draft.IsConfirmed;
     private bool CanInteract() => draft != null && !discardPrompt.IsOpen;
-    private void Update()
-    {
-        if (draft != null && draft.IsComplete && !draft.IsConfirmed) RefreshTimer();
-    }
-
-    private void RefreshTimer()
-    {
-        int seconds = Math.Max(0, (int)Math.Ceiling(reviewDeadline - Time.unscaledTimeAsDouble));
-        progress.text = draft.IsConfirmed ? "18 players confirmed" : $"{seconds / 60}:{seconds % 60:00} to rearrange";
-        if (!draft.IsConfirmed && seconds == 0)
-            instructions.text = "Roster editing time has ended. Confirm your roster.";
-    }
 
     public void Confirm()
     {
