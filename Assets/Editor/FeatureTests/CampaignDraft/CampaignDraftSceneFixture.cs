@@ -160,11 +160,24 @@ public static class CampaignDraftSceneFixture
         yield return null;
         menu.Swap(3, 4);
         Assert.That(draft.Teams[0].OutfielderAt(4), Is.SameAs(first));
-        confirm.onClick.Invoke();
-        Assert.That(Field<TMP_Text>(view, "turn").text, Is.EqualTo("Roster confirmed"));
-        Assert.That(confirm.interactable, Is.False);
-        menu.Swap(3, 4);
-        Assert.That(draft.Teams[0].OutfielderAt(4), Is.SameAs(first));
+        var confirmedCampaign = typeof(CampaignDraftMenu).GetProperty(nameof(CampaignDraftMenu.ConfirmedCampaign));
+        var previousCampaign = CampaignDraftMenu.ConfirmedCampaign;
+        try
+        {
+            confirm.onClick.Invoke();
+            yield return WaitFor(() => SceneManager.GetActiveScene().name == CampaignDraftMenu.ConfirmedSceneName);
+            Assert.That(SceneManager.GetActiveScene().rootCount, Is.Zero);
+            Assert.That(CampaignDraftMenu.ConfirmedCampaign.HasValue, Is.True);
+            var confirmed = CampaignDraftMenu.ConfirmedCampaign.Value;
+            Assert.That(confirmed.Setup, Is.SameAs(setup));
+            Assert.That(confirmed.Draft, Is.SameAs(draft));
+            Assert.That(confirmed.Draft.Teams[0].OutfielderAt(4), Is.SameAs(first));
+            Assert.That(confirmed.Draft.SwapHumanJerseys(4, 3), Is.False);
+        }
+        finally
+        {
+            confirmedCampaign.SetValue(null, previousCampaign);
+        }
     }
 
     private static void ChooseKit(SerializedObject fields, string field, string id)

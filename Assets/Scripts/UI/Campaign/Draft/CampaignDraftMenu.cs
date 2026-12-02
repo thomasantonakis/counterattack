@@ -13,6 +13,8 @@ using UnityEngine.UI;
 public sealed class CampaignDraftMenu : MonoBehaviour
 {
     public const string SceneName = "CampaignDraft";
+    public const string ConfirmedSceneName = "CampaignHub";
+    public static (CampaignSetup Setup, CampaignDraft Draft)? ConfirmedCampaign { get; private set; }
     private const int PoolRowCount = 24;
     private const float RowPitch = 72;
     private static CampaignSetup pendingSetup;
@@ -52,9 +54,17 @@ public sealed class CampaignDraftMenu : MonoBehaviour
     private Coroutine cpuRoutine;
     private const float CpuPickInterval = 0.06f;
 
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetCampaign()
+    {
+        pendingSetup = null;
+        ConfirmedCampaign = null;
+    }
+
     public static void Open(CampaignSetup config)
     {
         if (!CampaignDraft.NeedsDraft(config.Format)) return;
+        ConfirmedCampaign = null;
         pendingSetup = config;
         MenuAudioPlayer.Play(GameplayAudioPool.MenuAdvance);
         SceneManager.LoadScene(SceneName);
@@ -390,8 +400,9 @@ public sealed class CampaignDraftMenu : MonoBehaviour
     public void Confirm()
     {
         if (!CanInteract() || !draft.Confirm()) return;
+        ConfirmedCampaign = (setup, draft);
         MenuAudioPlayer.Play(GameplayAudioPool.MenuAdvance);
-        Refresh();
+        SceneManager.LoadScene(ConfirmedSceneName);
     }
 
     public void Back()

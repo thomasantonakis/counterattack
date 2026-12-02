@@ -5,4 +5,4 @@
 - In the player pool, check all nine filters and that each sort cycles descending, ascending, then default on the third click. Campaign, offline and online player tables should have no Type column.
 - Pick with drag and drop or double-click to the first free outfield slot. Check the card leaves the shared pool, both sides show updated outfield averages, and each round rotates the first team to the back.
 - Open Back, cancel the confirmation, then check the draft can continue. Accepting Back discards the picks and restores the original setup.
-- After round 16, check jersey swaps remain available until Confirm Roster. World Cup should use Confirm Setup and skip the draft.
+- After round 16, check jersey swaps remain available until Confirm Roster. Confirm should open the empty CampaignHub scene and retain the confirmed squads in memory. World Cup should use Confirm Setup and skip the draft.
