@@ -14,6 +14,8 @@ public sealed class CampaignMatchDayProgress
         this.save = save;
         this.roll = roll;
         data = new CampaignHubData(save);
+        foreach (var fixture in data.MatchDays.SelectMany(day => day.Fixtures))
+            PublishTieResult(fixture);
     }
 
     public CampaignMatchDay CurrentDay => save.CurrentMatchDay >= 0 && save.CurrentMatchDay < data.MatchDays.Length
@@ -166,7 +168,7 @@ public sealed class CampaignMatchDayProgress
         CreditGoals(awayTeam, away, awayGoals);
     }
 
-    private static void SetScore(CampaignFixture fixture, int home, int away, bool extra,
+    private void SetScore(CampaignFixture fixture, int home, int away, bool extra,
         int? winner, int? homePenalties, int? awayPenalties)
     {
         fixture.HomeGoals = home;
@@ -175,6 +177,26 @@ public sealed class CampaignMatchDayProgress
         fixture.WinnerTeam = winner;
         fixture.HomePenalties = homePenalties;
         fixture.AwayPenalties = awayPenalties;
+        PublishTieResult(fixture);
+    }
+
+    private void PublishTieResult(CampaignFixture result)
+    {
+        if (!result.Played || result.TieId is not int tieId || result.WinnerTeam is not int winner) return;
+        int? loser = result.HomeTeam == winner ? result.AwayTeam : result.HomeTeam;
+        foreach (var fixture in data.MatchDays.SelectMany(day => day.Fixtures))
+        {
+            if (fixture.Played || !fixture.TieId.HasValue) continue;
+            fixture.HomeTeam ??= Qualifier(fixture.Home);
+            fixture.AwayTeam ??= Qualifier(fixture.Away);
+        }
+
+        int? Qualifier(CampaignEntrant entrant) => entrant.Index != tieId ? null : entrant.Kind switch
+        {
+            CampaignEntrantKind.Winner => winner,
+            CampaignEntrantKind.Loser => loser,
+            _ => null
+        };
     }
 
     private static int[] Shooters(int[] lineup, Dictionary<int, CampaignRosterPlayer> roster) => lineup.Skip(1)

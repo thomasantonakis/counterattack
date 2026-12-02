@@ -128,17 +128,64 @@ public sealed class CampaignMatchDayEditorTests
         Assert.That(progress.PendingPlayerMatch, Is.SameAs(final));
     }
 
+    [TestCase(true, true)]
+    [TestCase(false, false)]
+    public void CupResultsImmediatelyPublishFutureOpponents(bool cpuFirst, bool simulatePlayer)
+    {
+        var human = Fixture(0, 1, 1);
+        var cpu = Fixture(2, 3, 2);
+        var final = new CampaignFixture
+        {
+            TieId = 3,
+            Home = new CampaignEntrant { Kind = CampaignEntrantKind.Winner, Index = 1 },
+            Away = new CampaignEntrant { Kind = CampaignEntrantKind.Winner, Index = 2 }
+        };
+        var thirdPlace = new CampaignFixture
+        {
+            TieId = 4,
+            Home = new CampaignEntrant { Kind = CampaignEntrantKind.Loser, Index = 1 },
+            Away = new CampaignEntrant { Kind = CampaignEntrantKind.Loser, Index = 2 }
+        };
+        var save = Save(Day(CampaignStage.Semifinal, 1, cpuFirst ? new[] { cpu, human } : new[] { human, cpu }),
+            Day(CampaignStage.ThirdPlace, 1, thirdPlace), Day(CampaignStage.Final, 1, final));
+        var scores = new Queue<int>(new[] { 1, 0, 1, 0 });
+        var progress = new CampaignMatchDayProgress(save, limit => limit == 6 ? scores.Dequeue() : 0);
+
+        Assert.That(progress.Advance(), Is.True);
+        Assert.That(final.HomeTeam, Is.Null);
+        Assert.That(final.AwayTeam, Is.EqualTo(cpuFirst ? (int?)2 : null));
+        Assert.That(thirdPlace.AwayTeam, Is.EqualTo(cpuFirst ? (int?)3 : null));
+
+        if (simulatePlayer) Assert.That(progress.SimulatePlayer(), Is.True);
+        else progress.CompletePlayedMatch(human, 1, 0, false, null, null, Enumerable.Empty<CampaignMatchPlayerResult>());
+        Assert.That(save.CurrentMatchDay, Is.Zero);
+        Assert.That(new CampaignHubData(save).FixtureName(final), Is.EqualTo("Team 0 vs Team 2"));
+        Assert.That(new CampaignHubData(save).FixtureName(thirdPlace), Is.EqualTo("Team 1 vs Team 3"));
+        Assert.That(final.Played, Is.False);
+        Assert.That(thirdPlace.Played, Is.False);
+
+        var restored = JsonConvert.DeserializeObject<CampaignSave>(JsonConvert.SerializeObject(save));
+        Assert.That(restored.Calendar.MatchDays[2].Fixtures[0].AwayTeam, Is.EqualTo(2));
+        restored.Calendar.MatchDays[2].Fixtures[0].AwayTeam = null;
+        _ = new CampaignMatchDayProgress(restored, _ => 0);
+        Assert.That(restored.Calendar.MatchDays[2].Fixtures[0].AwayTeam, Is.EqualTo(2));
+    }
+
     [Test]
     public void ReturnLegUsesAggregateAndOptionalAwayGoals()
     {
         var first = Fixture(0, 1, 1);
         var second = Fixture(1, 0, 1);
-        var save = Save(Day(CampaignStage.Semifinal, 1, first), Day(CampaignStage.Semifinal, 2, second));
+        var final = Fixture(0, 2, 2);
+        final.Home = new CampaignEntrant { Kind = CampaignEntrantKind.Winner, Index = 1 };
+        var save = Save(Day(CampaignStage.Semifinal, 1, first), Day(CampaignStage.Semifinal, 2, second),
+            Day(CampaignStage.Final, 1, final));
         save.Setup.AwayGoals = true;
         var progress = new CampaignMatchDayProgress(save, _ => 0);
         Assert.That(progress.Advance(), Is.True);
         progress.CompletePlayedMatch(first, 1, 0, false, null, null, Enumerable.Empty<CampaignMatchPlayerResult>());
         Assert.That(first.WinnerTeam, Is.Null);
+        Assert.That(final.HomeTeam, Is.Null);
         Assert.That(progress.Advance(), Is.True);
         Assert.That(progress.Winner(progress.CurrentDay, second, 2, 1), Is.Zero);
         save.Setup.AwayGoals = false;
