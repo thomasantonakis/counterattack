@@ -104,7 +104,6 @@ public sealed class CampaignHubMenu : MonoBehaviour
     public void ShowPage(int index)
     {
         if (data == null || index < 0 || index >= menuButtons.Length) return;
-        menuCard.SetActive(false);
         details.SetActive(true);
         page = (Page)index;
         pageTitle.text = PageName(page);

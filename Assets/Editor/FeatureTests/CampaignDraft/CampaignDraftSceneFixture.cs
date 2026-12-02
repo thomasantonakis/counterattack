@@ -236,13 +236,24 @@ public static class CampaignDraftSceneFixture
             typeof(CampaignHubMenu).GetField("store", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(hub, store);
             var hubView = new SerializedObject(hub);
             Assert.That(Field<TMP_Text>(hubView, "title").text, Is.EqualTo("League Menu"));
-            Assert.That(Field<GameObject>(hubView, "menuCard").activeSelf, Is.True);
+            var card = Field<GameObject>(hubView, "menuCard");
+            Assert.That(card.name, Is.EqualTo("MenuCard_MainMenu"));
+            Assert.That(card.activeInHierarchy, Is.True);
+            Assert.That(Camera.main, Is.Not.Null);
             var hubButtons = hubView.FindProperty("menuButtons");
             Assert.That(hubButtons.arraySize, Is.EqualTo(Enum.GetValues(typeof(CampaignHubMenu.Page)).Length));
             void OpenHubPage(CampaignHubMenu.Page page) =>
                 ((Button)hubButtons.GetArrayElementAtIndex((int)page).objectReferenceValue).onClick.Invoke();
 
             OpenHubPage(CampaignHubMenu.Page.Schedule);
+            var details = Field<GameObject>(hubView, "details");
+            Assert.That(details.activeInHierarchy && card.activeInHierarchy, Is.True);
+            Canvas.ForceUpdateCanvases();
+            var cardCorners = new Vector3[4];
+            var detailsCorners = new Vector3[4];
+            ((RectTransform)card.transform).GetWorldCorners(cardCorners);
+            ((RectTransform)details.transform).GetWorldCorners(detailsCorners);
+            Assert.That(detailsCorners.Min(corner => corner.x), Is.GreaterThan(cardCorners.Max(corner => corner.x)));
             Assert.That(Field<TMP_Text>(hubView, "body").text, Does.Contain("League · MD1"));
 
             var activeSave = CampaignSession.Current.Value.Save;
