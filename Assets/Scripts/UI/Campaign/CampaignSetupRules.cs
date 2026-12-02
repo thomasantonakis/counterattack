@@ -26,6 +26,7 @@ public sealed class CampaignSetup
     public string AwayKitId { get; set; }
     public string ThirdKitId { get; set; }
     public string GoalkeeperKitId { get; set; }
+    [Newtonsoft.Json.JsonProperty]
     public SeasonCupDraw CupDraw { get; internal set; }
 }
 

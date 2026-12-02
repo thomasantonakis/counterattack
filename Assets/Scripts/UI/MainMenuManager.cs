@@ -28,6 +28,8 @@ public class MainMenuManager : MonoBehaviour
         CampaignSetupMenu.Open((CampaignFormat)format);
     }
 
+    public void OpenCampaignSaves() => CreateLoadRoomManager.OpenCampaignBrowser();
+
     public static void ReturnToCampaignMenu()
     {
         returnToCampaign = true;

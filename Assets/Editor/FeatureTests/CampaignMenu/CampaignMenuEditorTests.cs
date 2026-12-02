@@ -49,7 +49,9 @@ public sealed class CampaignMenuEditorTests
             Assert.That(rows.Select(row => row.transform.Find("MaskContainer/Text (TMP)").GetComponent<TMP_Text>().text),
                 Is.EqualTo(new[] { "League", "Season (League with Cup)", "Knockout Cup",
                     "Group and Knockout Cup", "World Cup", "Load Campaign", "Back to Main Menu" }));
-            Assert.That(rows.Where(row => row.IsInteractable()), Is.EqualTo(rows.Take(5).Append(back)));
+            Assert.That(rows.All(row => row.IsInteractable()), Is.True);
+            Assert.That(rows[5].onClick.GetPersistentTarget(0), Is.SameAs(menu));
+            Assert.That(rows[5].onClick.GetPersistentMethodName(0), Is.EqualTo(nameof(menu.OpenCampaignSaves)));
             for (int format = 0; format < 5; format++)
             {
                 var button = rows[format];

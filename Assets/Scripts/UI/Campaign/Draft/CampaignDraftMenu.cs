@@ -13,8 +13,6 @@ using UnityEngine.UI;
 public sealed class CampaignDraftMenu : MonoBehaviour
 {
     public const string SceneName = "CampaignDraft";
-    public const string ConfirmedSceneName = "CampaignHub";
-    public static (CampaignSetup Setup, CampaignDraft Draft)? ConfirmedCampaign { get; private set; }
     private const int PoolRowCount = 24;
     private const float RowPitch = 72;
     private static CampaignSetup pendingSetup;
@@ -40,6 +38,7 @@ public sealed class CampaignDraftMenu : MonoBehaviour
     [SerializeField] private Transform humanAveragePanel;
     [SerializeField] private ScrollRect poolScroll;
 
+    private CampaignSaveStore saveStore;
     private CampaignSetup setup;
     private CampaignDraft draft;
     private Transform[] poolRows;
@@ -58,13 +57,11 @@ public sealed class CampaignDraftMenu : MonoBehaviour
     private static void ResetCampaign()
     {
         pendingSetup = null;
-        ConfirmedCampaign = null;
     }
 
     public static void Open(CampaignSetup config)
     {
         if (!CampaignDraft.NeedsDraft(config.Format)) return;
-        ConfirmedCampaign = null;
         pendingSetup = config;
         MenuAudioPlayer.Play(GameplayAudioPool.MenuAdvance);
         SceneManager.LoadScene(SceneName);
@@ -395,10 +392,18 @@ public sealed class CampaignDraftMenu : MonoBehaviour
 
     public void Confirm()
     {
-        if (!CanInteract() || !draft.Confirm()) return;
-        ConfirmedCampaign = (setup, draft);
-        MenuAudioPlayer.Play(GameplayAudioPool.MenuAdvance);
-        SceneManager.LoadScene(ConfirmedSceneName);
+        if (!confirm.interactable || !CanInteract() || (!draft.IsConfirmed && !draft.Confirm())) return;
+        try
+        {
+            var slot = (saveStore ??= new CampaignSaveStore()).Create(setup, draft, out var save);
+            confirm.interactable = false;
+            CampaignSession.Open(slot, save);
+        }
+        catch (Exception error) when (CampaignSaveStore.IsSaveError(error))
+        {
+            instructions.text = "Could not save campaign. Select Confirm to retry.";
+            Debug.LogWarning(error.Message);
+        }
     }
 
     public void Back()

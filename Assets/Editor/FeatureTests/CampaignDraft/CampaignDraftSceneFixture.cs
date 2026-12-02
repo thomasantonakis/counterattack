@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
@@ -198,32 +199,93 @@ public static class CampaignDraftSceneFixture
         DragRosterSlot(source, destination);
         Assert.That(draft.Teams[0].OutfielderAt(4), Is.SameAs(first));
         var cpuRosters = draft.Teams.Skip(1).Select(team => team.Outfielders.ToArray()).ToArray();
-        var confirmedCampaign = typeof(CampaignDraftMenu).GetProperty(nameof(CampaignDraftMenu.ConfirmedCampaign));
-        var previousCampaign = CampaignDraftMenu.ConfirmedCampaign;
+        var currentSession = typeof(CampaignSession).GetProperty(nameof(CampaignSession.Current));
+        var previousSession = CampaignSession.Current;
+        string folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var store = new CampaignSaveStore(folder);
+        typeof(CampaignDraftMenu).GetField("saveStore", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(menu, store);
         try
         {
             confirm.onClick.Invoke();
-            yield return WaitFor(() => SceneManager.GetActiveScene().name == CampaignDraftMenu.ConfirmedSceneName);
+            yield return WaitFor(() => SceneManager.GetActiveScene().name == CampaignSession.HubSceneName);
             Assert.That(SceneManager.GetActiveScene().rootCount, Is.Zero);
-            Assert.That(CampaignDraftMenu.ConfirmedCampaign.HasValue, Is.True);
-            var confirmed = CampaignDraftMenu.ConfirmedCampaign.Value;
-            Assert.That(confirmed.Setup, Is.SameAs(setup));
-            Assert.That(confirmed.Draft, Is.SameAs(draft));
-            Assert.That(confirmed.Draft.Teams[0].OutfielderAt(4), Is.SameAs(first));
-            Assert.That(confirmed.Draft.SwapHumanJerseys(4, 3), Is.False);
-            for (int teamIndex = 1; teamIndex < confirmed.Draft.Teams.Count; teamIndex++)
+            Assert.That(CampaignSession.Current.HasValue, Is.True);
+            var (slot, _) = CampaignSession.Current.Value;
+            var saved = store.Load(slot);
+            Assert.That(saved.Setup.TeamName, Is.EqualTo(setup.TeamName));
+            Assert.That(draft.Teams[0].OutfielderAt(4), Is.SameAs(first));
+            Assert.That(draft.SwapHumanJerseys(4, 3), Is.False);
+            for (int teamIndex = 0; teamIndex < draft.Teams.Count; teamIndex++)
             {
-                var team = confirmed.Draft.Teams[teamIndex];
+                var team = draft.Teams[teamIndex];
+                Assert.That(saved.Rosters[teamIndex].TeamName, Is.EqualTo(team.Name));
+                foreach (var (jersey, player) in saved.Rosters[teamIndex].Players)
+                {
+                    string expectedName = CampaignDraft.IsGoalkeeperJersey(jersey)
+                        ? team.GoalkeeperAt(jersey).Name : team.OutfielderAt(jersey).Name;
+                    Assert.That(player.name, Is.EqualTo(expectedName), $"Team {teamIndex}, jersey {jersey}");
+                }
+            }
+
+            for (int teamIndex = 1; teamIndex < draft.Teams.Count; teamIndex++)
+            {
+                var team = draft.Teams[teamIndex];
                 Assert.That(team.Outfielders, Is.EquivalentTo(cpuRosters[teamIndex - 1]));
                 Assert.That(Enumerable.Range(2, 10).Select(team.OutfielderAt), Has.None.Null);
                 Assert.That(team.GoalkeeperAt(1), Is.Not.Null);
                 Assert.That(team.GoalkeeperAt(12), Is.Not.Null);
             }
+
+            MainMenuManager.ReturnToCampaignMenu();
+            yield return WaitFor(() => GameObject.Find("LoadCampaignButton") != null);
+            yield return OpenCampaignBrowser(store);
+            var browser = new SerializedObject(Object.FindAnyObjectByType<CreateLoadRoomManager>());
+            Field<Button>(browser, "loadBrowserCancelButton").onClick.Invoke();
+
+            yield return WaitFor(() => GameObject.Find("LoadCampaignButton") != null);
+            yield return OpenCampaignBrowser(store);
+            browser = new SerializedObject(Object.FindAnyObjectByType<CreateLoadRoomManager>());
+            var row = Field<Transform>(browser, "rowsContent").Find($"SaveRow_{slot:N}");
+            Assert.That(row, Is.Not.Null);
+            Assert.That(row.Find("TeamsColumn").GetComponent<TMP_Text>().text, Is.EqualTo(setup.TeamName));
+            currentSession.SetValue(null, null);
+            row.GetComponent<Button>().onClick.Invoke();
+            yield return WaitFor(() => SceneManager.GetActiveScene().name == CampaignSession.HubSceneName);
+            Assert.That(CampaignSession.Current.Value.Slot, Is.EqualTo(slot));
+            Assert.That(CampaignSession.Current.Value.Save.Rosters[0].Players[4].name, Is.EqualTo(first.Name));
+
+            MainMenuManager.ReturnToCampaignMenu();
+            yield return WaitFor(() => GameObject.Find("LoadCampaignButton") != null);
+            yield return OpenCampaignBrowser(store);
+            browser = new SerializedObject(Object.FindAnyObjectByType<CreateLoadRoomManager>());
+            row = Field<Transform>(browser, "rowsContent").Find($"SaveRow_{slot:N}");
+            row.Find("DeleteColumn").GetComponent<Button>().onClick.Invoke();
+            Assert.That(store.Browse(out _), Is.Empty);
+            Assert.That(Field<TMP_Text>(browser, "emptyStateText").text, Is.EqualTo("No saved campaigns found."));
         }
         finally
         {
-            confirmedCampaign.SetValue(null, previousCampaign);
+            currentSession.SetValue(null, previousSession);
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
         }
+    }
+
+    private static IEnumerator OpenCampaignBrowser(CampaignSaveStore store)
+    {
+        var load = GameObject.Find("LoadCampaignButton").GetComponent<Button>();
+        Assert.That(load.IsInteractable(), Is.True);
+        load.onClick.Invoke();
+        yield return WaitFor(() => SceneManager.GetActiveScene().name == "CreateLoadRoom");
+        yield return null;
+        var manager = Object.FindAnyObjectByType<CreateLoadRoomManager>();
+        typeof(CreateLoadRoomManager).GetField("campaignStore", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(manager, store);
+        yield return WaitFor(() => Field<GameObject>(new SerializedObject(manager), "loadBrowserOverlay").activeSelf);
+        manager.LoadRoom();
+        var browser = new SerializedObject(manager);
+        Assert.That(Field<TMP_Text>(browser, "loadBrowserTitleText").text, Is.EqualTo("Load Campaign"));
+        yield return null;
     }
 
     private static void DragRosterSlot(PlayerSlotDropHandler source, PlayerSlotDropHandler destination)

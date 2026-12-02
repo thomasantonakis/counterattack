@@ -245,8 +245,22 @@ public sealed class CampaignSetupMenu : MonoBehaviour
                 ?? SeasonCupQualification.ForTeams(setup.TeamCount).Draw(new System.Random());
         ValidatedSetup = setup;
         status.text = "Setup validated.";
-        if (CampaignDraft.NeedsDraft(setup.Format) && Application.isPlaying)
+        if (!Application.isPlaying) return;
+        if (CampaignDraft.NeedsDraft(setup.Format))
+        {
             CampaignDraftMenu.Open(setup);
+            return;
+        }
+        try
+        {
+            var slot = new CampaignSaveStore().Create(setup, null, out var save);
+            CampaignSession.Open(slot, save);
+        }
+        catch (System.Exception exception) when (CampaignSaveStore.IsSaveError(exception))
+        {
+            status.text = "Could not save campaign. Try again.";
+            Debug.LogWarning(exception.Message);
+        }
     }
 
     public void Back()

@@ -53,6 +53,7 @@ public sealed class SeasonCupDraw
     public IReadOnlyList<int> DirectEntries { get; }
     public IReadOnlyList<(int First, int Second)> QualifyingMatches { get; }
 
+    [Newtonsoft.Json.JsonConstructor]
     internal SeasonCupDraw(int[] directEntries, (int First, int Second)[] qualifyingMatches)
     {
         DirectEntries = Array.AsReadOnly(directEntries);
