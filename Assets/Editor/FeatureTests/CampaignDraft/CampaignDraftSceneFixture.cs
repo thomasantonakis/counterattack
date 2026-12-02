@@ -272,6 +272,8 @@ public static class CampaignDraftSceneFixture
             Assert.That(TableLabels(), Does.Contain("Goal Diff"));
             var competition = Field<TMP_Dropdown>(hubView, "competition");
             Assert.That(competition.options.Select(option => option.text), Is.EqualTo(new[] { "League", "Cup" }));
+            yield return null;
+            AssertDropdownFitsOptions(competition);
             competition.value = 1;
             var bracket = Field<CampaignBracketView>(hubView, "bracket");
             Assert.That(bracket.gameObject.activeInHierarchy, Is.True);
@@ -294,6 +296,8 @@ public static class CampaignDraftSceneFixture
             var dropdown = Field<TMP_Dropdown>(table, "teamDropdown");
             Assert.That(dropdown.options.Select(option => option.text),
                 Is.EqualTo(new[] { "All Teams" }.Concat(draft.Teams.Select(team => team.Name))));
+            yield return null;
+            AssertDropdownFitsOptions(dropdown);
             var cells = table.FindProperty("cells");
             Assert.That(cells.arraySize, Is.EqualTo(15 * CampaignStatsTable.Labels.Length));
             string Cell(int index) => ((TMP_Text)cells.GetArrayElementAtIndex(index).objectReferenceValue).text;
@@ -315,6 +319,8 @@ public static class CampaignDraftSceneFixture
 
             OpenHubPage(CampaignHubMenu.Page.Rosters);
             var rosterTeam = Field<TMP_Dropdown>(hubView, "rosterTeam");
+            yield return null;
+            AssertDropdownFitsOptions(rosterTeam);
             rosterTeam.value = 1;
             var lineupSlots = hubView.FindProperty("lineupSlots");
             PlayerSlotDropHandler Slot(int index) =>
@@ -326,12 +332,23 @@ public static class CampaignDraftSceneFixture
             var benchPosition = ((RectTransform)bench.transform).anchoredPosition;
             Assert.That(benchPosition.x, Is.EqualTo(starterPosition.x));
             Assert.That(benchPosition.y, Is.LessThan(starterPosition.y));
-            var averages = Field<Transform>(hubView, "lineupAverages");
-            Assert.That(averages.Find("Home-TeamAverage/ContentWrapper/PaceInSlot").GetComponent<TMP_Text>().text,
-                Is.EqualTo(draft.Teams[1].Outfielders.Average(player => player.Pace).ToString("F1")));
+            Assert.That(starter.transform.localScale.x, Is.GreaterThan(.38f));
+            var squad = starter.transform.parent;
+            Assert.That(squad.Find("Starting eleven"), Is.Null);
+            Assert.That(squad.Find("Substitutes"), Is.Null);
+            Assert.That(squad.Find("Squad averages"), Is.Null);
+            Assert.That(details.transform.Find("Status"), Is.Null);
+            var keeperBackground = Slot(0).transform.Find("ContentWrapper").GetComponent<Image>();
+            var keeperPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/UI/List/GoalkeeperSlot.prefab");
+            var outfieldPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/UI/List/PlayerSlot.prefab");
+            Assert.That(keeperBackground.color, Is.EqualTo(keeperPrefab.transform.Find("ContentWrapper").GetComponent<Image>().color));
+            Assert.That(starter.transform.Find("ContentWrapper").GetComponent<Image>().color,
+                Is.EqualTo(outfieldPrefab.transform.Find("ContentWrapper").GetComponent<Image>().color));
+            Assert.That(Slot(11).transform.Find("ContentWrapper/TopBorder").GetComponent<Image>().color.a, Is.EqualTo(1f));
+            Assert.That(Slot(10).transform.Find("ContentWrapper/TopBorder").GetComponent<Image>().color.a, Is.Zero);
             Assert.That(starter.transform.Find("ContentWrapper/PlayerNameInSlot").GetComponent<TMP_Text>().text,
                 Is.EqualTo(draft.Teams[1].OutfielderAt(2).Name));
-            Assert.That(Field<GameObject>(hubView, "formationInstructions").activeSelf, Is.False);
+            Assert.That(Field<TMP_Text>(hubView, "message").gameObject.activeSelf, Is.False);
             var rosterParent = starter.transform.parent;
             starter.GetComponent<PlayerSlotDragHandler>().OnBeginDrag(new PointerEventData(EventSystem.current));
             Assert.That(starter.transform.parent, Is.SameAs(rosterParent));
@@ -492,6 +509,22 @@ public static class CampaignDraftSceneFixture
 
     private static T Field<T>(SerializedObject obj, string name) where T : Object =>
         (T)obj.FindProperty(name).objectReferenceValue;
+
+    private static void AssertDropdownFitsOptions(TMP_Dropdown dropdown)
+    {
+        Canvas.ForceUpdateCanvases();
+        Assert.That(dropdown.itemText.fontSize, Is.EqualTo(dropdown.captionText.fontSize));
+        var templateItem = (RectTransform)dropdown.template.Find("Viewport/Content/Item");
+        float expectedHeight = dropdown.options.Count * templateItem.rect.height;
+        dropdown.Show();
+        Canvas.ForceUpdateCanvases();
+        var list = (RectTransform)dropdown.template.parent.Find("Dropdown List");
+        Assert.That(list, Is.Not.Null);
+        Assert.That(list.rect.height, Is.EqualTo(expectedHeight).Within(.1f));
+        var options = list.Find("Viewport/Content").Cast<Transform>().Count(item => item.gameObject.activeSelf);
+        Assert.That(options, Is.EqualTo(dropdown.options.Count));
+        dropdown.Hide();
+    }
 
     private static IEnumerator WaitFor(Func<bool> ready)
     {

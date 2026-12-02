@@ -26,6 +26,7 @@ public sealed class CampaignStatsTable : MonoBehaviour
         teamDropdown.AddOptions(new[] { "All Teams" }.Concat(data.Teams).ToList());
         teamDropdown.SetValueWithoutNotify(0);
         teamDropdown.RefreshShownValue();
+        CreateNewGameManager.FitDropdownTemplateToOptions(teamDropdown);
     }
 
     public void Show()

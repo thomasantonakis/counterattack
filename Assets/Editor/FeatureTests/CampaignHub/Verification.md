@@ -37,3 +37,7 @@ Native XML is under `TestResults/GameplayRegression/Runs/20261202T175849305Z/`.
 ## Single-column squads and 15-player pages
 
 `FinishedRosterCanBeRearrangedThenConfirmed` passed. It checks the authored 15-row Player Stats table, bench placement below the starters, the Draft-calculated team average, and formation drag and save. Native XML is under `TestResults/GameplayRegression/Runs/20261202T230142686Z/`. Standalone visual review is pending.
+
+## Draft roster styling and dropdown fit
+
+Unity compiled cleanly. The focused `FinishedRosterCanBeRearrangedThenConfirmed` PlayMode case passed. It checks the larger squad rows, goalkeeper and outfield prefab colors, the divider above slot 12, formation drag and save, and the actual rendered height and option count of all three dropdowns. Native XML is under `TestResults/GameplayRegression/Runs/20261202T232143322Z/`.

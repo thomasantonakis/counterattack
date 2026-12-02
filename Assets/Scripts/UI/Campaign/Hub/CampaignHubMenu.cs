@@ -20,11 +20,9 @@ public sealed class CampaignHubMenu : MonoBehaviour
     [SerializeField] private ScrollRect scroll;
     [SerializeField] private TMP_Dropdown rosterTeam;
     [SerializeField] private TMP_Dropdown competition;
-    [SerializeField] private GameObject formationInstructions;
     [SerializeField] private CampaignBracketView bracket;
     [SerializeField] private GameObject lineupPanel;
     [SerializeField] private CampaignFormationSlot[] lineupSlots;
-    [SerializeField] private Transform lineupAverages;
     [SerializeField] private CampaignTableView tableView;
     [SerializeField] private Button saveLineup;
     [SerializeField] private Button[] menuButtons;
@@ -48,6 +46,7 @@ public sealed class CampaignHubMenu : MonoBehaviour
     private CampaignSaveStore store;
     private float nextWorkingCopy;
     private const float WorkingCopyInterval = 30f;
+    private const string FormationInstructions = "Drag a player onto another slot to swap.";
 
     private void Start()
     {
@@ -72,11 +71,13 @@ public sealed class CampaignHubMenu : MonoBehaviour
         rosterTeam.AddOptions(data.Teams.ToList());
         rosterTeam.SetValueWithoutNotify(0);
         rosterTeam.RefreshShownValue();
+        CreateNewGameManager.FitDropdownTemplateToOptions(rosterTeam);
         competition.ClearOptions();
         if (CampaignSetupRules.HasLeagueStage(save.Setup.Format)) competition.AddOptions(new List<string> { "League" });
         if (CampaignSetupRules.HasKnockoutStage(save.Setup.Format)) competition.AddOptions(new List<string> { "Cup" });
         competition.SetValueWithoutNotify(0);
         competition.RefreshShownValue();
+        CreateNewGameManager.FitDropdownTemplateToOptions(competition);
         nextWorkingCopy = Time.unscaledTime + WorkingCopyInterval;
         ShowMenu();
         RefreshMatchDay();
@@ -187,7 +188,7 @@ public sealed class CampaignHubMenu : MonoBehaviour
         details.SetActive(true);
         page = (Page)index;
         pageTitle.text = PageName(page);
-        message.text = string.Empty;
+        message.text = FormationInstructions;
         selectedSlot = -1;
         if (page == Page.Lineup)
         {
@@ -227,7 +228,7 @@ public sealed class CampaignHubMenu : MonoBehaviour
     public void SelectLineupSlot(int index)
     {
         if (page != Page.Lineup || lineup == null || index < 0 || index >= lineup.Length) return;
-        message.text = string.Empty;
+        message.text = FormationInstructions;
         if (selectedSlot == index) selectedSlot = -1;
         else if (selectedSlot < 0) selectedSlot = index;
         else if (CampaignDraft.IsGoalkeeperJersey(selectedSlot + 1) != CampaignDraft.IsGoalkeeperJersey(index + 1))
@@ -251,7 +252,7 @@ public sealed class CampaignHubMenu : MonoBehaviour
         if (!CanSwapFormation(source, target)) return;
         (lineup[source], lineup[target]) = (lineup[target], lineup[source]);
         selectedSlot = -1;
-        message.text = string.Empty;
+        message.text = FormationInstructions;
         RenderLineup();
     }
 
@@ -270,7 +271,7 @@ public sealed class CampaignHubMenu : MonoBehaviour
         bool rosterMode = page == Page.Rosters;
         lineupPanel.SetActive(lineupMode || rosterMode);
         saveLineup.gameObject.SetActive(lineupMode);
-        formationInstructions.SetActive(lineupMode);
+        message.gameObject.SetActive(lineupMode);
         rosterTeam.transform.parent.gameObject.SetActive(rosterMode);
         competition.transform.parent.gameObject.SetActive(page == Page.Standings && competition.options.Count > 1);
         bool showStats = page == Page.PlayerStats;
@@ -311,7 +312,6 @@ public sealed class CampaignHubMenu : MonoBehaviour
             lineupSlots[index].gameObject.SetActive(found);
             if (found) lineupSlots[index].Render(jersey, card, selectedSlot == index);
         }
-        DraftManager.UpdateTeamAverages(lineupSlots, lineupAverages);
     }
 
     private string NextMatch()

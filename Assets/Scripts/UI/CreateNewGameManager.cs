@@ -588,7 +588,7 @@ public partial class CreateNewGameManager : MonoBehaviour
         FitDropdownTemplateToOptions(tiebreakerDropdown);
     }
 
-    private static void FitDropdownTemplateToOptions(TMP_Dropdown dropdown)
+    internal static void FitDropdownTemplateToOptions(TMP_Dropdown dropdown)
     {
         if (dropdown == null || dropdown.template == null || dropdown.options.Count == 0)
         {
