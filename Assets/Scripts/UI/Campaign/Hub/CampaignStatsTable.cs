@@ -83,7 +83,7 @@ public sealed class CampaignStatsTable : MonoBehaviour
             var row = rows[index];
             first.text = row.Jersey.ToString();
             cells[i * Columns + 1].text = $"{row.Player} ({row.Team})";
-            cells[i * Columns + 2].text = row.Stats.Appearances.ToString();
+            cells[i * Columns + 2].text = row.Stats.AppearanceLabel;
             cells[i * Columns + 3].text = row.Stats.Goals.ToString();
             cells[i * Columns + 4].text = row.Stats.Assists.ToString();
             cells[i * Columns + 5].text = row.Stats.YellowCards.ToString();

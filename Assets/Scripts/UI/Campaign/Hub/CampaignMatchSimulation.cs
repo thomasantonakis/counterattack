@@ -8,11 +8,14 @@ public sealed class CampaignMatchEvent
 {
     public CampaignMatchEventKind Kind { get; set; }
     public int Minute { get; set; }
+    public string MinuteLabel { get; set; }
     public int Team { get; set; }
     public int Jersey { get; set; }
+    public string PlayerLabel { get; set; }
     public int? AssistJersey { get; set; }
     public int? SubstituteJersey { get; set; }
     public int MatchesOut { get; set; }
+    public bool Penalty { get; set; }
 }
 
 internal sealed class CampaignMatchSimulation
@@ -27,6 +30,7 @@ internal sealed class CampaignMatchSimulation
         public readonly Dictionary<int, CampaignRosterPlayer> Roster;
         public readonly int[] Starters;
         public readonly HashSet<int> Appearances;
+        public readonly HashSet<int> InitialStarters;
         public readonly HashSet<int> Booked = new();
         private readonly List<int> bench;
 
@@ -35,7 +39,8 @@ internal sealed class CampaignMatchSimulation
             Team = team;
             Roster = roster;
             Starters = lineup.Take(11).ToArray();
-            Appearances = Starters.Where(jersey => jersey > 0).ToHashSet();
+            InitialStarters = Starters.Where(jersey => jersey > 0).ToHashSet();
+            Appearances = new HashSet<int>(InitialStarters);
             bench = lineup.Skip(11).Where(jersey => jersey > 0).ToList();
         }
 
@@ -115,6 +120,7 @@ internal sealed class CampaignMatchSimulation
 
         int assist = penalty ? 0 : passer != 0 ? passer : Pick(attack.Outfield.Where(jersey => jersey != shooter).ToArray());
         var goal = Add(CampaignMatchEventKind.Goal, attack, shooter, minute);
+        goal.Penalty = penalty;
         if (assist != 0) goal.AssistJersey = assist;
     }
 
@@ -131,7 +137,6 @@ internal sealed class CampaignMatchSimulation
                 if (D6() >= attack.Roster[dribbler].resilience)
                 {
                     var injury = Add(CampaignMatchEventKind.Injury, attack, dribbler, minute);
-                    injury.MatchesOut = InjuryDuration(D6());
                     injury.SubstituteJersey = attack.Remove(dribbler, substitute: true);
                 }
                 if (D6() >= RefereeLeniency)
@@ -139,7 +144,7 @@ internal sealed class CampaignMatchSimulation
                     Add(CampaignMatchEventKind.YellowCard, defence, tackler, minute);
                     if (!defence.Booked.Add(tackler))
                     {
-                        Add(CampaignMatchEventKind.RedCard, defence, tackler, minute).MatchesOut = 1;
+                        Add(CampaignMatchEventKind.RedCard, defence, tackler, minute);
                         defence.Remove(tackler, substitute: false);
                     }
                 }
@@ -167,8 +172,6 @@ internal sealed class CampaignMatchSimulation
         if (keeper != 0 && score <= defence.Roster[keeper].aerial + D6()) return;
         Add(CampaignMatchEventKind.Goal, attack, header, minute).AssistJersey = passer;
     }
-
-    internal static int InjuryDuration(int die) => die <= 3 ? 1 : die <= 5 ? 2 : 3;
 
     internal static int ClosestReplacement(Dictionary<int, CampaignRosterPlayer> roster, int jersey, IEnumerable<int> bench)
     {

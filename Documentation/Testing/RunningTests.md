@@ -866,3 +866,9 @@ Run the EditMode fixture `CampaignChanceSimulationTests` in
 chances, attribution, fouls, substitutions, and persisted player availability.
 The [feature checklist](../../Assets/Editor/FeatureTests/CampaignChanceSimulation/Verification.md)
 covers the Campaign Hub match report and roster indicators.
+
+For appearance sorting, consecutive selection, league byes and D12 availability,
+run `CampaignPlayerAvailabilityTests` in
+`Assets/Editor/FeatureTests/CampaignPlayerAvailability/`.
+The PlayMode case `CampaignMatchDayPlayModeTests.HumanFixtureReturnsFromRoomWithTheCompletedMatchday`
+also exercises the authored Schedule report and roster/formation columns.

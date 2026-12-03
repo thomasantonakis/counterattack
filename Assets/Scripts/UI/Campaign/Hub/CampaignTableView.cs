@@ -2,12 +2,19 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.InputSystem;
 
 public sealed class CampaignTableView : MonoBehaviour
 {
     [SerializeField] private ScrollRect scroll;
     [SerializeField] private TMP_Text bandTemplate;
     [SerializeField] private RectTransform rowTemplate;
+    [SerializeField] private RectTransform matchReport;
+    [SerializeField] private TMP_Text reportScore, reportHome, reportAway;
+
+    private IReadOnlyDictionary<string[], CampaignFixtureReport> reports;
+    private CampaignFixtureReportRow activeReport;
+    private bool pinned;
 
     private const float RowPitch = 42f;
     private static readonly Color32 EvenRow = new(11, 24, 33, 255);
@@ -22,8 +29,11 @@ public sealed class CampaignTableView : MonoBehaviour
     private void OnEnable() => scroll.onValueChanged.AddListener(OnScroll);
     private void OnDisable() => scroll.onValueChanged.RemoveListener(OnScroll);
 
-    public void Show(string[] headings, float[] columnWidths, IEnumerable<(string Band, string[] Cells)> rows, int firstRow = 0)
+    public void Show(string[] headings, float[] columnWidths, IEnumerable<(string Band, string[] Cells)> rows, int firstRow = 0,
+        IReadOnlyDictionary<string[], CampaignFixtureReport> fixtureReports = null)
     {
+        CloseReport();
+        reports = fixtureReports;
         widths = columnWidths;
         entries.Clear();
         if (headings != null) entries.Add((null, headings, Header));
@@ -45,9 +55,67 @@ public sealed class CampaignTableView : MonoBehaviour
         RenderVisible();
     }
 
-    public void Hide() => gameObject.SetActive(false);
+    public void Hide()
+    {
+        CloseReport();
+        gameObject.SetActive(false);
+    }
 
-    private void OnScroll(Vector2 _) => RenderVisible();
+    private void OnScroll(Vector2 _)
+    {
+        CloseReport();
+        RenderVisible();
+    }
+
+    private void Update()
+    {
+        if (activeReport != null && Keyboard.current?.escapeKey.wasPressedThisFrame == true) CloseReport();
+    }
+
+    internal void Preview(CampaignFixtureReportRow row)
+    {
+        if (!pinned) ShowReport(row);
+    }
+
+    internal void EndPreview(CampaignFixtureReportRow row)
+    {
+        if (!pinned && activeReport == row) CloseReport();
+    }
+
+    internal void Pin(CampaignFixtureReportRow row)
+    {
+        if (pinned && activeReport == row)
+        {
+            CloseReport();
+            return;
+        }
+        ShowReport(row);
+        pinned = activeReport == row;
+    }
+
+    private void ShowReport(CampaignFixtureReportRow row)
+    {
+        if (matchReport == null || row.Report == null) return;
+        activeReport = row;
+        reportScore.text = row.Report.Score;
+        reportHome.text = row.Report.Home;
+        reportAway.text = row.Report.Away;
+        var viewport = (RectTransform)matchReport.parent;
+        float center = viewport.InverseTransformPoint(row.transform.position).y;
+        float height = matchReport.rect.height;
+        float top = center - RowPitch;
+        if (top - height < viewport.rect.yMin) top = center + height;
+        matchReport.anchoredPosition = new Vector2(0, Mathf.Clamp(top, viewport.rect.yMin + height, viewport.rect.yMax)
+            - viewport.rect.yMax);
+        matchReport.gameObject.SetActive(true);
+    }
+
+    private void CloseReport()
+    {
+        if (matchReport != null) matchReport.gameObject.SetActive(false);
+        activeReport = null;
+        pinned = false;
+    }
 
     private void RenderVisible()
     {
@@ -65,6 +133,13 @@ public sealed class CampaignTableView : MonoBehaviour
             var (row, band) = visible[i];
             bool inRange = i < needed && index < entries.Count;
             bool showBand = inRange && entries[index].Band != null;
+            if (row.TryGetComponent(out CampaignFixtureReportRow trigger))
+            {
+                trigger.Table = this;
+                CampaignFixtureReport report = null;
+                if (inRange && !showBand) reports?.TryGetValue(entries[index].Cells, out report);
+                trigger.Report = report;
+            }
             row.gameObject.SetActive(inRange && !showBand);
             band.gameObject.SetActive(showBand);
             if (!inRange) continue;

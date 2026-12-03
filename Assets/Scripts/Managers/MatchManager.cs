@@ -950,18 +950,21 @@ public partial class MatchManager : MonoBehaviour
                     logEntry += $"is shown a Yellow Card 🟨 for something on {connectedToken.name}";
                     playerStats.yellowCards += value;
                     teamStats.totalYellowCards += value;
+                    CampaignRoomMatch.RecordIncident(MatchManager.Instance, token, CampaignMatchEventKind.YellowCard);
                     break;
 
                 case ActionType.RedCardShown:
                     logEntry += $"is Sent Off for something on {connectedToken.name}";
                     playerStats.redCards += value;
                     teamStats.totalRedCards += value;
+                    CampaignRoomMatch.RecordIncident(MatchManager.Instance, token, CampaignMatchEventKind.RedCard);
                     break;
 
                 case ActionType.Injured:
                     logEntry += $"is Injured 🚑 by {connectedToken.name}";
                     playerStats.injuries += value;
                     teamStats.totalInjuries += value;
+                    CampaignRoomMatch.RecordIncident(MatchManager.Instance, token, CampaignMatchEventKind.Injury);
                     break;
 
                 case ActionType.Substituted:
@@ -2011,6 +2014,7 @@ public partial class MatchManager : MonoBehaviour
         if (playerOn != null)
         {
             IncrementPlayerEventCount(playerSubOnCounts, GetStableTokenKey(playerOn), value);
+            if (currentHalf == 1 && !isHalfExpired) CampaignRoomMatch.RecordFirstHalfSubstitute(playerOn);
         }
         MatchEventAnnouncements.Publish(MatchBannerEvent.Substitution, $"{playerOff?.playerName} → {playerOn?.playerName}");
         if (playerOff != null && playerOn != null)

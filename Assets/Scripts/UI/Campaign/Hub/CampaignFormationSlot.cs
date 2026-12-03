@@ -24,12 +24,11 @@ public sealed class CampaignFormationSlot : MonoBehaviour, IPointerClickHandler
         if (eventData.button == PointerEventData.InputButton.Left) menu.SelectLineupSlot(index);
     }
 
-    internal void Render(int jersey, CampaignRosterPlayer card, bool selected, int matchesOut)
+    internal void Render(int jersey, CampaignRosterPlayer card, bool selected)
     {
         var wrapper = transform.Find("ContentWrapper");
         wrapper.Find("Jersey#").GetComponent<TMP_Text>().text = jersey.ToString();
-        wrapper.Find("PlayerNameInSlot").GetComponent<TMP_Text>().text = (selected ? "▶ " : "") + card.name
-            + (matchesOut > 0 ? $" (Out {matchesOut})" : "");
+        wrapper.Find("PlayerNameInSlot").GetComponent<TMP_Text>().text = (selected ? "▶ " : "") + card.name;
         bool keeper = CampaignDraft.IsGoalkeeperJersey(jersey);
         Set("Pace", card.pace);
         Set("Dribbling", card.dribbling);

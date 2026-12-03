@@ -78,6 +78,7 @@ public static class CampaignMatchDaySceneFixture
             Assert.That(humanHome ? game.gameSettings.homeTeamControl : game.gameSettings.awayTeamControl, Is.EqualTo("Human"));
             var tokens = UnityEngine.Object.FindAnyObjectByType<PlayerTokenManager>().allTokens;
             var scorer = tokens.First(token => token.isHomeTeam == humanHome && token.jerseyNumber == 8);
+            string scorerName = scorer.playerName;
             game.gameLog.LogEvent(scorer, MatchManager.ActionType.GoalScored);
             EndGamePanelManager.ShowMatchEndedPanel();
             Assert.That(fixture.Played, Is.True);
@@ -98,6 +99,27 @@ public static class CampaignMatchDaySceneFixture
             hub = UnityEngine.Object.FindAnyObjectByType<CampaignHubMenu>();
             typeof(CampaignHubMenu).GetField("store", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(hub, store);
             AssertSchedule(hub, saved, 1);
+            view = new SerializedObject(hub);
+            var schedule = (CampaignTableView)view.FindProperty("tableView").objectReferenceValue;
+            var squad = (GameObject)view.FindProperty("lineupPanel").objectReferenceValue;
+            string[] fixtureCells = { saved.Calendar.Teams[fixture.HomeTeam.Value], fixture.HomeGoals.Value.ToString(),
+                "-", fixture.AwayGoals.Value.ToString(), saved.Calendar.Teams[fixture.AwayTeam.Value] };
+            var reportRow = schedule.GetComponentsInChildren<CampaignFixtureReportRow>()
+                .Single(row => row.GetComponentsInChildren<TMP_Text>().Select(text => text.text).SequenceEqual(fixtureCells));
+            reportRow.OnPointerEnter(null);
+            var report = schedule.transform.Find("Fixture Report");
+            Assert.That(report.gameObject.activeSelf, Is.True);
+            Assert.That(report.GetComponentsInChildren<TMP_Text>().Any(text => text.text.Contains(scorerName)), Is.True);
+            reportRow.OnPointerExit(null);
+            Assert.That(report.gameObject.activeSelf, Is.False);
+
+            hub.ShowPage((int)CampaignHubMenu.Page.Rosters);
+            Assert.That(squad.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "Suspension"), Is.True);
+            var columns = view.FindProperty("rosterStatistics");
+            Assert.That(((TMP_Text)columns.GetArrayElementAtIndex(0).objectReferenceValue).text, Does.Contain("1"));
+            hub.ShowPage((int)CampaignHubMenu.Page.Lineup);
+            Assert.That(squad.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "Consecutive"), Is.True);
+            hub.ShowPage((int)CampaignHubMenu.Page.Schedule);
             hub.AdvanceMatchDay();
             AssertSchedule(hub, saved, 1);
             hub.SimulateNextMatch();
@@ -184,7 +206,7 @@ public static class CampaignMatchDaySceneFixture
     private static void AssertSchedule(CampaignHubMenu hub, CampaignSave save, int day)
     {
         float offset = 42f * save.Calendar.MatchDays.Take(day - 1).Sum(previous =>
-            1 + previous.Fixtures.Sum(fixture => 1 + (fixture.Events?.Count ?? 0)));
+            1 + previous.Fixtures.Length + previous.ByeTeams.Length);
         var view = new SerializedObject(hub);
         Assert.That(((TMP_Text)view.FindProperty("pageTitle").objectReferenceValue).text, Is.EqualTo("Schedule"));
         var table = (CampaignTableView)view.FindProperty("tableView").objectReferenceValue;

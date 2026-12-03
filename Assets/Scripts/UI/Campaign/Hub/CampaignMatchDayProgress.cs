@@ -32,6 +32,9 @@ public sealed class CampaignMatchDayProgress
         if (!CanAdvance) return false;
         var next = data.MatchDays[save.CurrentMatchDay + 1];
         foreach (var fixture in next.Fixtures) Resolve(fixture);
+        if (next.Stage == CampaignStage.League)
+            foreach (int team in next.ByeTeams)
+                ResetStreaks(team, Array.Empty<int>());
         save.CurrentMatchDay++;
         FillUntilPlayer();
         return true;
@@ -61,15 +64,31 @@ public sealed class CampaignMatchDayProgress
 
         var results = players.ToArray();
         AgeAvailability(fixture);
+        foreach (int team in new[] { fixture.HomeTeam.Value, fixture.AwayTeam.Value })
+            ResetStreaks(team, results.Where(player => player.Team == team && player.CountsTowardStreak)
+                .Select(player => player.Jersey));
         SetScore(fixture, homeGoals, awayGoals, extraTime, winner, homePenalties, awayPenalties);
         foreach (var player in results)
         {
             var stats = RecordPlayer(player.Team, player.Jersey, player.Goals, player.Assists,
-                player.YellowCards, player.RedCards, player.Injuries);
-            for (int injury = 0; injury < player.Injuries; injury++)
-                stats.InjuryMatchesRemaining = Math.Max(stats.InjuryMatchesRemaining,
-                    CampaignMatchSimulation.InjuryDuration(1 + roll(6)));
-            if (player.RedCards > 0) stats.SuspensionMatchesRemaining = 1;
+                player.YellowCards, player.RedCards, player.Injuries, player.Started, player.CountsTowardStreak);
+            var incidents = (fixture.Events ?? new()).Where(entry => entry.Team == player.Team && entry.Jersey == player.Jersey);
+            ApplyAbsences(CampaignMatchEventKind.Injury, player.Injuries);
+            ApplyAbsences(CampaignMatchEventKind.RedCard, player.RedCards);
+
+            void ApplyAbsences(CampaignMatchEventKind kind, int count)
+            {
+                var entries = incidents.Where(entry => entry.Kind == kind).ToArray();
+                for (int index = 0; index < count; index++)
+                {
+                    int duration = AbsenceDuration(1 + roll(12));
+                    if (index < entries.Length) entries[index].MatchesOut = duration;
+                    if (kind == CampaignMatchEventKind.Injury)
+                        stats.InjuryMatchesRemaining = Math.Max(stats.InjuryMatchesRemaining, duration);
+                    else
+                        stats.SuspensionMatchesRemaining = Math.Max(stats.SuspensionMatchesRemaining, duration);
+                }
+            }
         }
         FillUntilPlayer();
     }
@@ -152,6 +171,31 @@ public sealed class CampaignMatchDayProgress
         }
     }
 
+    private static int AbsenceDuration(int die) => die <= 7 ? 1 : die <= 10 ? 2 : die == 11 ? 3 : 0;
+
+    private void ResetStreaks(int team, IEnumerable<int> qualifying)
+    {
+        if (save.PlayerStats?.TryGetValue(team, out var roster) != true) return;
+        var keep = qualifying.ToHashSet();
+        foreach (var (jersey, player) in roster)
+            if (!keep.Contains(jersey)) player.Consecutive = 0;
+    }
+
+    public string NextAvailableMatchDay(int team, int matchesOut)
+    {
+        if (matchesOut <= 0) return "–";
+        foreach (var day in data.MatchDays.Skip(Math.Max(0, save.CurrentMatchDay)))
+        {
+            if (!day.Fixtures.Any(fixture => !fixture.Played &&
+                (BelongsToTeam(fixture.HomeTeam, fixture.Home) || BelongsToTeam(fixture.AwayTeam, fixture.Away)))) continue;
+            if (matchesOut-- == 0) return CampaignHubData.DayName(day);
+        }
+        return "TBD";
+
+        bool BelongsToTeam(int? resolved, CampaignEntrant entrant) =>
+            resolved.HasValue ? resolved == team : entrant?.Kind == CampaignEntrantKind.Team && entrant.Index == team;
+    }
+
     internal Dictionary<int, CampaignRosterPlayer> Roster(int team) => data.RosterCards(team);
 
     private bool PlaysReturnLeg(CampaignFixture fixture) => fixture.TieId.HasValue && data.MatchDays
@@ -208,6 +252,9 @@ public sealed class CampaignMatchDayProgress
 
         AgeAvailability(fixture);
         fixture.Events = simulation.Events;
+        foreach (var entry in fixture.Events)
+            if (entry.Kind is CampaignMatchEventKind.Injury or CampaignMatchEventKind.RedCard)
+                entry.MatchesOut = AbsenceDuration(1 + roll(12));
         RecordSide(home);
         RecordSide(away);
         SetScore(fixture, homeGoals, awayGoals, extraTime, winner, homePenalties, awayPenalties);
@@ -217,6 +264,10 @@ public sealed class CampaignMatchDayProgress
         void RecordSide(CampaignMatchSimulation.Side side)
         {
             var entries = simulation.Events.Where(entry => entry.Team == side.Team).ToArray();
+            var qualifying = new HashSet<int>(side.InitialStarters);
+            qualifying.UnionWith(entries.Where(entry => entry.Minute <= 45 && entry.SubstituteJersey.HasValue)
+                .Select(entry => entry.SubstituteJersey.Value));
+            ResetStreaks(side.Team, qualifying);
             foreach (int jersey in side.Appearances)
             {
                 var player = entries.Where(entry => entry.Jersey == jersey).ToArray();
@@ -225,7 +276,8 @@ public sealed class CampaignMatchDayProgress
                     entries.Count(entry => entry.AssistJersey == jersey),
                     player.Count(entry => entry.Kind == CampaignMatchEventKind.YellowCard),
                     player.Count(entry => entry.Kind == CampaignMatchEventKind.RedCard),
-                    player.Count(entry => entry.Kind == CampaignMatchEventKind.Injury));
+                    player.Count(entry => entry.Kind == CampaignMatchEventKind.Injury),
+                    side.InitialStarters.Contains(jersey), qualifying.Contains(jersey));
                 foreach (var entry in player)
                 {
                     if (entry.Kind == CampaignMatchEventKind.Injury) stats.InjuryMatchesRemaining = entry.MatchesOut;
@@ -310,12 +362,15 @@ public sealed class CampaignMatchDayProgress
         return difference > 0 || (difference == 0 && roll(6) < 2);
     }
 
-    private CampaignPlayerStatistics RecordPlayer(int team, int jersey, int goals, int assists, int yellow, int red, int injuries)
+    private CampaignPlayerStatistics RecordPlayer(int team, int jersey, int goals, int assists, int yellow, int red, int injuries,
+        bool started, bool countsTowardStreak)
     {
         save.PlayerStats ??= new();
         if (!save.PlayerStats.TryGetValue(team, out var roster)) save.PlayerStats[team] = roster = new();
         if (!roster.TryGetValue(jersey, out var stats)) roster[jersey] = stats = new();
         stats.Appearances++;
+        if (!started) stats.SubstituteAppearances++;
+        if (countsTowardStreak) stats.Consecutive++;
         stats.Goals += goals;
         stats.Assists += assists;
         stats.YellowCards += yellow;
@@ -329,10 +384,15 @@ public readonly struct CampaignMatchPlayerResult
 {
     public readonly int Team, Jersey, Goals, Assists, YellowCards, RedCards, Injuries;
 
-    public CampaignMatchPlayerResult(int team, int jersey, MatchManager.PlayerStats stats)
+    public readonly bool Started, CountsTowardStreak;
+
+    public CampaignMatchPlayerResult(int team, int jersey, MatchManager.PlayerStats stats,
+        bool started = true, bool firstHalfSubstitute = false)
     {
         Team = team;
         Jersey = jersey;
+        Started = started;
+        CountsTowardStreak = started || firstHalfSubstitute;
         Goals = stats?.goals ?? 0;
         Assists = stats?.assists ?? 0;
         YellowCards = stats?.yellowCards ?? 0;

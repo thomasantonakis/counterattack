@@ -104,14 +104,15 @@ public sealed class CampaignChanceSimulationTests
             new[] { 0, 0, 0, 0, 0 },
             new[] { 0, 0, 0 },
             new[] { 0, 0, 0 },
-            new[] { 0, 0, 0, 0, 0, 5, 2, 0, 1, 5 }, // Injury for 3, first yellow, penalty ties.
+            new[] { 0, 0, 0, 0, 0, 2, 0, 1, 5 }, // Injury for 3, first yellow, penalty ties.
             new[] { 0, 0, 0, 1, 5, 0, 0 },
-            new[] { 0, 0, 0, 0, 0, 0, 2, 0, 5, 0 }, // Substitute injured, second yellow, penalty scores.
+            new[] { 0, 0, 0, 0, 0, 2, 0, 5, 0 }, // Substitute injured, second yellow, penalty scores.
             new[] { 0, 0, 0, 1, 5, 0, 0 },
             new[] { 0, 0, 0 },
             new[] { 0, 0, 0 }
         })
             foreach (int value in chance) rolls.Enqueue(value);
+        foreach (int durationRoll in new[] { 10, 0, 0 }) rolls.Enqueue(durationRoll);
         var progress = new CampaignMatchDayProgress(save, _ => rolls.Count > 0 ? rolls.Dequeue() : 0);
 
         Assert.That(progress.Advance(), Is.True);
@@ -147,10 +148,11 @@ public sealed class CampaignChanceSimulationTests
     }
 
     [TestCase(1, 1)]
-    [TestCase(3, 1)]
-    [TestCase(4, 2)]
-    [TestCase(5, 2)]
-    [TestCase(6, 3)]
+    [TestCase(7, 1)]
+    [TestCase(8, 2)]
+    [TestCase(10, 2)]
+    [TestCase(11, 3)]
+    [TestCase(12, 0)]
     public void InjuryFromPlayedFixtureUsesCampaignRecoveryAndIsRecordedOnce(int die, int matchesOut)
     {
         var fixture = Fixture(0, 1);
@@ -164,8 +166,7 @@ public sealed class CampaignChanceSimulationTests
 
         Assert.That(save.PlayerStats[0][2].InjuryMatchesRemaining, Is.EqualTo(matchesOut));
         Assert.That(save.PlayerStats[0][2].Injuries, Is.EqualTo(1));
-        Assert.That(progress.Lineup(0), Has.None.EqualTo(2));
-        Assert.That(progress.Lineup(0)[1], Is.EqualTo(13));
+        Assert.That(progress.Lineup(0)[1], Is.EqualTo(matchesOut == 0 ? 2 : 13));
     }
 
     private static CampaignFixture Fixture(int home, int away) => new()
