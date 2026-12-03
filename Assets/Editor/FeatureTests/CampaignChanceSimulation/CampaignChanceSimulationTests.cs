@@ -41,10 +41,14 @@ public sealed class CampaignChanceSimulationTests
         Assert.That((fixture.HomeGoals, fixture.AwayGoals), Is.EqualTo(((int?)5, (int?)5)));
         Assert.That(fixture.Events.Select(entry => entry.Minute), Is.EqualTo(Enumerable.Range(1, 10).Select(bin => bin * 9)));
         Assert.That(fixture.Events.All(entry => entry.Kind == CampaignMatchEventKind.Goal), Is.True);
-        Assert.That(fixture.Events.Where(entry => entry.Team == 0).Select(entry => entry.Jersey), Is.EqualTo(new[] { 4, 2, 3, 3, 3 }));
-        Assert.That(fixture.Events.Where(entry => entry.Team == 1).Select(entry => entry.AssistJersey), Is.EqualTo(new[] { 3, 3, 2, 2, 2 }));
-        Assert.That(save.PlayerStats[0][3].Goals, Is.EqualTo(3));
-        Assert.That(save.PlayerStats[1][2].Assists, Is.EqualTo(3));
+        var home = fixture.HomeStartingLineup.Jerseys;
+        var away = fixture.AwayStartingLineup.Jerseys;
+        Assert.That(fixture.Events.Where(entry => entry.Team == 0).Select(entry => entry.Jersey),
+            Is.EqualTo(new[] { home[3], home[1], home[2], home[2], home[2] }));
+        Assert.That(fixture.Events.Where(entry => entry.Team == 1).Select(entry => entry.AssistJersey),
+            Is.EqualTo(new[] { away[2], away[2], away[1], away[1], away[1] }));
+        Assert.That(save.PlayerStats[0][home[2]].Goals, Is.EqualTo(3));
+        Assert.That(save.PlayerStats[1][away[1]].Assists, Is.EqualTo(3));
         Assert.That(progress.SimulatePlayer(), Is.False);
     }
 
@@ -90,10 +94,11 @@ public sealed class CampaignChanceSimulationTests
         var bye = Fixture(2, 3);
         var next = Fixture(0, 1);
         var save = Save(fixture, bye, next);
-        save.Rosters[0].Players[2].resilience = 1;
-        save.Rosters[0].Players[2].pace = 5;
-        save.Rosters[0].Players[15].resilience = 1;
-        save.Rosters[0].Players[15].pace = 4;
+        foreach (var (jersey, player) in save.Rosters[0].Players)
+        {
+            player.resilience = 1;
+            player.pace = jersey % 6;
+        }
         save.Rosters[1].Players[4].tackling = 6;
         save.Rosters[1].Players[1].saving = 4;
 
@@ -119,32 +124,41 @@ public sealed class CampaignChanceSimulationTests
         Assert.That(progress.SimulatePlayer(), Is.True);
         Assert.That(rolls, Is.Empty);
         var injuries = fixture.Events.Where(entry => entry.Kind == CampaignMatchEventKind.Injury).ToArray();
-        Assert.That(injuries.Select(entry => entry.Jersey), Is.EqualTo(new[] { 2, 15 }));
-        Assert.That(injuries[0].SubstituteJersey, Is.EqualTo(15));
+        int starter = fixture.HomeStartingLineup.Jerseys[1];
+        var bench = save.Rosters[0].Players.Keys.Except(fixture.HomeStartingLineup.Jerseys).Where(jersey => jersey != 12).ToArray();
+        int substitute = Nearest(starter, bench);
+        int secondSubstitute = Nearest(substitute, bench.Where(jersey => jersey != substitute));
+        int tackler = fixture.AwayStartingLineup.Jerseys.Skip(1)
+            .OrderByDescending(jersey => save.Rosters[1].Players[jersey].tackling).First();
+        Assert.That(injuries.Select(entry => entry.Jersey), Is.EqualTo(new[] { starter, substitute }));
+        Assert.That(injuries[0].SubstituteJersey, Is.EqualTo(substitute));
         Assert.That(injuries[0].MatchesOut, Is.EqualTo(3));
         Assert.That(injuries[1].MatchesOut, Is.EqualTo(1));
         var penalty = fixture.Events.Single(entry => entry.Kind == CampaignMatchEventKind.Goal && entry.Minute == 55);
-        Assert.That(injuries[1].SubstituteJersey, Is.EqualTo(13));
-        Assert.That(penalty.Jersey, Is.EqualTo(13));
+        Assert.That(injuries[1].SubstituteJersey, Is.EqualTo(secondSubstitute));
+        Assert.That(penalty.Jersey, Is.EqualTo(secondSubstitute));
         Assert.That(penalty.AssistJersey, Is.Null);
-        Assert.That(save.PlayerStats[0][15].Appearances, Is.EqualTo(1));
-        Assert.That(save.PlayerStats[1][4].YellowCards, Is.EqualTo(2));
-        Assert.That(save.PlayerStats[1][4].RedCards, Is.EqualTo(1));
+        Assert.That(save.PlayerStats[0][substitute].Appearances, Is.EqualTo(1));
+        Assert.That(save.PlayerStats[1][tackler].YellowCards, Is.EqualTo(2));
+        Assert.That(save.PlayerStats[1][tackler].RedCards, Is.EqualTo(1));
 
         var restored = JsonConvert.DeserializeObject<CampaignSave>(JsonConvert.SerializeObject(save));
-        var resumed = new CampaignMatchDayProgress(restored, _ => 0);
+        var resumed = new CampaignMatchDayProgress(restored, limit => limit == 6 ? 1 : 0);
         Assert.That(restored.Calendar.MatchDays[0].Fixtures[0].Events.Count, Is.EqualTo(fixture.Events.Count));
-        Assert.That(resumed.Lineup(0), Has.None.EqualTo(2));
-        Assert.That(resumed.Lineup(0), Has.None.EqualTo(15));
-        Assert.That(resumed.Lineup(1), Has.None.EqualTo(4));
+        Assert.That(resumed.Lineup(0), Has.None.EqualTo(starter));
+        Assert.That(resumed.Lineup(0), Has.None.EqualTo(substitute));
+        Assert.That(resumed.Lineup(1), Has.None.EqualTo(tackler));
         Assert.That(resumed.Advance(), Is.True);
-        Assert.That(restored.PlayerStats[0][2].InjuryMatchesRemaining, Is.EqualTo(3), "Bye does not serve time out.");
+        Assert.That(restored.PlayerStats[0][starter].InjuryMatchesRemaining, Is.EqualTo(3), "Bye does not serve time out.");
         Assert.That(resumed.Advance(), Is.True);
         Assert.That(resumed.SimulatePlayer(), Is.True);
-        Assert.That(restored.PlayerStats[0][2].InjuryMatchesRemaining, Is.EqualTo(2));
-        Assert.That(restored.PlayerStats[0][15].IsAvailable, Is.True);
-        Assert.That(restored.PlayerStats[1][4].IsAvailable, Is.True);
-        Assert.That(restored.PlayerStats[0][2].Appearances, Is.EqualTo(1));
+        Assert.That(restored.PlayerStats[0][starter].InjuryMatchesRemaining, Is.EqualTo(2));
+        Assert.That(restored.PlayerStats[0][substitute].IsAvailable, Is.True);
+        Assert.That(restored.PlayerStats[1][tackler].IsAvailable, Is.True);
+        Assert.That(restored.PlayerStats[0][starter].Appearances, Is.EqualTo(1));
+
+        int Nearest(int jersey, IEnumerable<int> available) => available
+            .OrderBy(other => System.Math.Abs(jersey % 6 - other % 6)).First();
     }
 
     [TestCase(1, 1)]

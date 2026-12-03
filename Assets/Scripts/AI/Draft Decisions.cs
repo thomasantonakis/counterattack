@@ -669,7 +669,7 @@ public static partial class DraftDecisions
         }
     }
 
-    private static float GetRoleScore(Player player, StarterRole role)
+    internal static float GetRoleScore(Player player, StarterRole role)
     {
         if (player == null)
         {

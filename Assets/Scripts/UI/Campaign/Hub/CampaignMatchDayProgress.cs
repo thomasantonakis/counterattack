@@ -8,6 +8,8 @@ public sealed class CampaignMatchDayProgress
     private readonly CampaignSave save;
     private readonly CampaignHubData data;
     private readonly Func<int, int> roll;
+    private readonly Dictionary<int, (int[] Preference, CampaignRotationPlanner Planner)> rotationPlanners = new();
+    private static readonly Dictionary<int, CampaignPlayerStatistics> NoStatistics = new();
 
     public CampaignMatchDayProgress(CampaignSave save, Func<int, int> roll)
     {
@@ -137,8 +139,7 @@ public sealed class CampaignMatchDayProgress
 
     public int[] Lineup(int team)
     {
-        int[] lineup = team == CampaignDraft.HumanTeamIndex
-            ? data.EditDefaultLineup() : Enumerable.Range(1, CampaignDraft.SquadSize).ToArray();
+        int[] lineup = PreferredLineup(team);
         if (save.PlayerStats?.TryGetValue(team, out var stats) != true) return lineup;
 
         var roster = Roster(team);
@@ -155,7 +156,55 @@ public sealed class CampaignMatchDayProgress
             if (!bench.Contains(lineup[position])) lineup[position] = 0;
         return lineup;
 
-        bool Available(int jersey) => !stats.TryGetValue(jersey, out var player) || player.IsAvailable;
+        bool Available(int jersey) => !stats.TryGetValue(jersey, out var player) || player.CanPlay(jersey);
+    }
+
+    private int[] PreferredLineup(int team) => team == CampaignDraft.HumanTeamIndex
+        ? data.EditDefaultLineup() : Enumerable.Range(1, CampaignDraft.SquadSize).ToArray();
+
+    public CampaignStartingLineup PlanSimulatedLineup(CampaignFixture fixture, int team) =>
+        PlanLineup(CurrentDay, fixture, team, RotationTarget(CurrentDay, fixture)).Selection;
+
+    private (CampaignStartingLineup Selection, int[] MatchSquad) PlanLineup(
+        CampaignMatchDay day, CampaignFixture fixture, int team, int targetChanges)
+    {
+        if (team != fixture.HomeTeam && team != fixture.AwayTeam)
+            throw new ArgumentException("The team is not in this fixture.", nameof(team));
+        var preference = PreferredLineup(team);
+        if (!rotationPlanners.TryGetValue(team, out var cached) || !cached.Preference.SequenceEqual(preference))
+        {
+            cached = (preference, new CampaignRotationPlanner(Roster(team), preference));
+            rotationPlanners[team] = cached;
+        }
+
+        Dictionary<int, CampaignPlayerStatistics> stats = null;
+        save.PlayerStats?.TryGetValue(team, out stats);
+        bool protectForCup = day.Stage == CampaignStage.League && NextKnownFixtureIsCup(team);
+        return cached.Planner.Plan(stats ?? NoStatistics, targetChanges, protectForCup);
+    }
+
+    private int RotationTarget(CampaignMatchDay day, CampaignFixture fixture)
+    {
+        if (day.Stage != CampaignStage.League) return 2;
+        var standings = new CampaignTeamTable(data).Standings(Enumerable.Range(0, data.Teams.Count), false);
+        var points = standings.ToDictionary(row => row.Team, row => row.Points);
+        return Math.Abs(points[fixture.HomeTeam.Value] - points[fixture.AwayTeam.Value]) <= 6 ? 3 : 4;
+    }
+
+    private bool NextKnownFixtureIsCup(int team)
+    {
+        foreach (var day in data.MatchDays.Skip(save.CurrentMatchDay + 1))
+        {
+            if (day.Stage == CampaignStage.League && day.ByeTeams.Contains(team)) return false;
+            if (day.Fixtures.Any(fixture => !fixture.Played &&
+                (MatchesTeam(fixture.HomeTeam, fixture.Home) || MatchesTeam(fixture.AwayTeam, fixture.Away))))
+                return day.Stage != CampaignStage.League;
+        }
+
+        return false;
+
+        bool MatchesTeam(int? resolved, CampaignEntrant entrant) =>
+            resolved.HasValue ? resolved == team : entrant?.Kind == CampaignEntrantKind.Team && entrant.Index == team;
     }
 
     private void AgeAvailability(CampaignFixture fixture)
@@ -225,8 +274,11 @@ public sealed class CampaignMatchDayProgress
     private void Simulate(CampaignMatchDay day, CampaignFixture fixture)
     {
         int homeTeam = fixture.HomeTeam.Value, awayTeam = fixture.AwayTeam.Value;
-        var home = new CampaignMatchSimulation.Side(homeTeam, Roster(homeTeam), Lineup(homeTeam));
-        var away = new CampaignMatchSimulation.Side(awayTeam, Roster(awayTeam), Lineup(awayTeam));
+        int targetChanges = RotationTarget(day, fixture);
+        var homePlan = PlanLineup(day, fixture, homeTeam, targetChanges);
+        var awayPlan = PlanLineup(day, fixture, awayTeam, targetChanges);
+        var home = new CampaignMatchSimulation.Side(homeTeam, Roster(homeTeam), homePlan.MatchSquad);
+        var away = new CampaignMatchSimulation.Side(awayTeam, Roster(awayTeam), awayPlan.MatchSquad);
         var simulation = new CampaignMatchSimulation(roll);
         simulation.Regulation(home, away);
         int homeGoals = Goals(homeTeam), awayGoals = Goals(awayTeam);
@@ -251,6 +303,8 @@ public sealed class CampaignMatchDayProgress
         }
 
         AgeAvailability(fixture);
+        fixture.HomeStartingLineup = homePlan.Selection;
+        fixture.AwayStartingLineup = awayPlan.Selection;
         fixture.Events = simulation.Events;
         foreach (var entry in fixture.Events)
             if (entry.Kind is CampaignMatchEventKind.Injury or CampaignMatchEventKind.RedCard)

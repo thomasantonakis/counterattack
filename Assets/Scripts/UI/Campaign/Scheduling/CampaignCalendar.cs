@@ -42,6 +42,8 @@ public sealed class CampaignFixture
     public int? HomePenalties { get; set; }
     public int? AwayPenalties { get; set; }
     public bool ExtraTime { get; set; }
+    public CampaignStartingLineup HomeStartingLineup { get; set; }
+    public CampaignStartingLineup AwayStartingLineup { get; set; }
     public List<CampaignMatchEvent> Events { get; set; } = new();
     [JsonIgnore] public bool Played => HomeGoals.HasValue && AwayGoals.HasValue;
 }

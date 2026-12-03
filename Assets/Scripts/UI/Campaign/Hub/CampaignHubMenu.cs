@@ -343,7 +343,7 @@ public sealed class CampaignHubMenu : MonoBehaviour
             CampaignPlayerStatistics player = null;
             stats?.TryGetValue(jersey, out player);
             player ??= new CampaignPlayerStatistics();
-            string streak = player.Consecutive switch
+            string streak = CampaignDraft.IsGoalkeeperJersey(jersey) ? player.Consecutive.ToString() : player.Consecutive switch
             {
                 >= 4 => $"{player.Consecutive} · Exhausted",
                 3 => "3 · Tired",
@@ -442,10 +442,11 @@ public sealed class CampaignHubMenu : MonoBehaviour
                 rows.Add((null, cells));
                 if (!fixture.Played || !fixture.HomeTeam.HasValue || !fixture.AwayTeam.HasValue) continue;
                 reports[cells] = new CampaignFixtureReport($"{cells[0]}   {cells[1]} – {cells[3]}   {cells[4]}",
-                    Describe(fixture, fixture.HomeTeam.Value), Describe(fixture, fixture.AwayTeam.Value));
+                    Describe(fixture, fixture.HomeTeam.Value, fixture.HomeStartingLineup),
+                    Describe(fixture, fixture.AwayTeam.Value, fixture.AwayStartingLineup));
             }
 
-            string Describe(CampaignFixture fixture, int teamIndex)
+            string Describe(CampaignFixture fixture, int teamIndex, CampaignStartingLineup lineup)
             {
                 if (!rosters.TryGetValue(teamIndex, out var roster))
                     rosters[teamIndex] = roster = data.Roster(teamIndex);
@@ -453,7 +454,11 @@ public sealed class CampaignHubMenu : MonoBehaviour
                 var lines = events.GroupBy(entry => (Player: entry.PlayerLabel ?? Name(entry.Jersey), Goals: entry.Kind == CampaignMatchEventKind.Goal))
                     .OrderByDescending(group => group.Key.Goals)
                     .Select(group => $"{group.Key.Player}  {string.Join(", ", group.Select(Detail))}").ToArray();
-                return lines.Length > 0 ? string.Join("\n", lines) : "–";
+                string summary = lines.Length > 0 ? string.Join("\n", lines) : "–";
+                if (lineup == null) return summary;
+                string rotation = lineup.RotatedIn is { Length: > 0 }
+                    ? $"\nIn: {string.Join(", ", lineup.RotatedIn.Select(Name))}" : "";
+                return $"{lineup.Formation} · {lineup.ChangesFromStrongest} changes{rotation}\n{summary}";
 
                 string Name(int jersey) => roster.TryGetValue(jersey, out string name) ? name : $"#{jersey}";
                 string Detail(CampaignMatchEvent entry)

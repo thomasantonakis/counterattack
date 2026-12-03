@@ -30,9 +30,11 @@ public sealed class CampaignMatchDayEditorTests
         Assert.That(progress.SimulatePlayer(), Is.True);
         Assert.That((human.HomeGoals.Value, human.AwayGoals.Value), Is.EqualTo((1, 1)));
         Assert.That((after.HomeGoals.Value, after.AwayGoals.Value), Is.EqualTo((1, 1)));
-        Assert.That(save.PlayerStats[0][18].Goals, Is.EqualTo(1));
-        Assert.That(save.PlayerStats[0][18].Appearances, Is.EqualTo(1));
-        Assert.That(save.PlayerStats[0].ContainsKey(2), Is.False);
+        int shooter = human.HomeStartingLineup.Jerseys[1];
+        Assert.That(save.PlayerStats[0][shooter].Goals, Is.EqualTo(1));
+        Assert.That(save.PlayerStats[0][shooter].Appearances, Is.EqualTo(1));
+        Assert.That(save.PlayerStats[0].Keys, Is.EquivalentTo(human.HomeStartingLineup.Jerseys));
+        Assert.That(progress.Lineup(0)[1], Is.EqualTo(18));
         Assert.That(save.PlayerStats.Values.SelectMany(players => players.Values)
             .All(player => player.YellowCards == 0 && player.RedCards == 0), Is.True);
         Assert.That(save.PlayerStats[0].Values.Sum(player => player.Assists), Is.EqualTo(1));

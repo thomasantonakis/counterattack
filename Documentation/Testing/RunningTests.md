@@ -872,3 +872,7 @@ run `CampaignPlayerAvailabilityTests` in
 `Assets/Editor/FeatureTests/CampaignPlayerAvailability/`.
 The PlayMode case `CampaignMatchDayPlayModeTests.HumanFixtureReturnsFromRoomWithTheCompletedMatchday`
 also exercises the authored Schedule report and roster/formation columns.
+
+For the simulated starting-XI planner, run `CampaignRotationTests` in
+`Assets/Editor/FeatureTests/CampaignRotation/`. The fixture covers an eight-match
+rotation, formation role fit, league and cup priorities, and goalkeeper availability.

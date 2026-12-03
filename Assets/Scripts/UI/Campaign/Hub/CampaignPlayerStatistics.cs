@@ -19,6 +19,9 @@ public sealed class CampaignPlayerStatistics
     public int SuspensionMatchesRemaining { get; set; }
     [Newtonsoft.Json.JsonIgnore]
     public bool IsAvailable => InjuryMatchesRemaining <= 0 && SuspensionMatchesRemaining <= 0 && Consecutive < 4;
+
+    internal bool CanPlay(int jersey) => CampaignDraft.IsGoalkeeperJersey(jersey)
+        ? InjuryMatchesRemaining <= 0 && SuspensionMatchesRemaining <= 0 : IsAvailable;
 }
 
 public enum CampaignStatsColumn { Jersey, Player, Appearances, Goals, Assists, Yellow, Red }
