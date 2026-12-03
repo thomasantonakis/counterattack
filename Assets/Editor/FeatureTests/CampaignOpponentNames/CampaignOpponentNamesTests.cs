@@ -14,6 +14,8 @@ public sealed class CampaignOpponentNamesTests
 
     [TestCase("My Club", null)]
     [TestCase("Aurora FC", "Aurora FC")]
+    [TestCase("AS ROma", "AS Romans")]
+    [TestCase("AS Rom", null)]
     [TestCase("  aurroa f.c. ", "Aurora FC")]
     [TestCase("Grun-Weiss Galoppa", "FC Grün-Weiß Galoppa")]
     [TestCase("Pacos de Ferreira", "FC Paços de Ferreira")]
@@ -29,11 +31,12 @@ public sealed class CampaignOpponentNamesTests
         Assert.That(names.Skip(1), Is.EquivalentTo(expected));
     }
 
-    [Test]
-    public void SmallerLeagueOmitsBothTheConflictingNameAndReserve()
+    [TestCase("AURORA", "Aurora FC")]
+    [TestCase("AS ROma", "AS Romans")]
+    public void SmallerLeagueOmitsBothTheConflictingNameAndReserve(string playerName, string excludedName)
     {
-        var names = DraftNames("AURORA", 25, 17);
-        Assert.That(names.Skip(1), Is.EquivalentTo(RegularNames.Where(name => name != "Aurora FC")));
+        var names = DraftNames(playerName, 25, 17);
+        Assert.That(names.Skip(1), Is.EquivalentTo(RegularNames.Where(name => name != excludedName)));
     }
 
     [Test]

@@ -228,8 +228,13 @@ public sealed class CampaignDraft
     private static bool NamesClash(string first, string second)
     {
         if (first == second) return true;
-        if (Math.Abs(first.Length - second.Length) > 1) return false;
         if (first.Length > second.Length) (first, second) = (second, first);
+
+        int lengthDifference = second.Length - first.Length;
+        // A short truncation such as Roma/Romans still looks like the same club.
+        if (lengthDifference == 2 && first.Length >= 4 && second.StartsWith(first, StringComparison.Ordinal))
+            return true;
+        if (lengthDifference > 1) return false;
 
         int mismatch = 0;
         while (mismatch < first.Length && first[mismatch] == second[mismatch])
