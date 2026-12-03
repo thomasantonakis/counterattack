@@ -16,6 +16,8 @@ public sealed class CampaignDraftMenu : MonoBehaviour
     private const int PoolRowCount = 24;
     private const float RowPitch = 72;
     private static CampaignSetup pendingSetup;
+    private static Action pendingReturn;
+    private Action returnFromDraft;
     private static readonly string[] HeadingNames = { "NameHeader", "NatHeader", "PaceHeader", "DrHeader", "H/AHeader",
         "HPHeader", "ResHeader", "Sh/SvHeader", "Tac/HanHeader" };
     private static readonly string[] HeadingLabels = { "Name", "Nat", "Pac", "Drb", "Hea", "HP", "Res", "Sht", "Tck" };
@@ -57,12 +59,14 @@ public sealed class CampaignDraftMenu : MonoBehaviour
     private static void ResetCampaign()
     {
         pendingSetup = null;
+        pendingReturn = null;
     }
 
-    public static void Open(CampaignSetup config)
+    public static void Open(CampaignSetup config, Action onDiscard = null)
     {
         if (!CampaignDraft.NeedsDraft(config.Format)) return;
         pendingSetup = config;
+        pendingReturn = onDiscard;
         MenuAudioPlayer.Play(GameplayAudioPool.MenuAdvance);
         SceneManager.LoadScene(SceneName);
     }
@@ -70,7 +74,9 @@ public sealed class CampaignDraftMenu : MonoBehaviour
     private void Start()
     {
         setup = pendingSetup;
+        returnFromDraft = pendingReturn;
         pendingSetup = null;
+        pendingReturn = null;
         if (setup == null)
         {
             turn.text = "Open Campaign Draft from Campaign Setup.";
@@ -414,6 +420,6 @@ public sealed class CampaignDraftMenu : MonoBehaviour
             return;
         }
         EndDrag();
-        discardPrompt.Show(() => CampaignSetupMenu.ReturnFromDraft(setup));
+        discardPrompt.Show(returnFromDraft ?? (() => CampaignSetupMenu.ReturnFromDraft(setup)));
     }
 }
