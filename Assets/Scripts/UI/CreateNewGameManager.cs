@@ -67,6 +67,10 @@ public partial class CreateNewGameManager : MonoBehaviour
     public TMP_Text homeKitPreviewNumberText;
     public RawImage awayKitPreviewImage;
     public TMP_Text awayKitPreviewNumberText;
+    [SerializeField] private RawImage awayKitCaptionFace;
+    [SerializeField] private TMP_Text awayKitCaptionNumber;
+    [SerializeField] private RectTransform awayKitItemThumbnail;
+    private Transform paintedAwayKitPopup;
     public RawImage homeGKKitPreviewImage;
     public TMP_Text homeGKKitPreviewNumberText;
     public RawImage awayGKKitPreviewImage;
@@ -146,6 +150,15 @@ public partial class CreateNewGameManager : MonoBehaviour
             return;
         }
 
+        if (dropdown == awayKitDropdown && awayKitItemThumbnail != null && popup != paintedAwayKitPopup)
+        {
+            paintedAwayKitPopup = popup;
+            if (awayKitItemThumbnail.gameObject.activeSelf)
+            {
+                PaintAwayKitPopup(popup);
+            }
+        }
+
         int visibleRows = dropdown.options.Count;
         if (!IsAlwaysVisibleKitDropdown(dropdown) && GetRequestedCreateLoadGameMode() == ApplicationManager.OnlineGameMode)
             visibleRows = Mathf.Min(8, visibleRows);
@@ -158,6 +171,55 @@ public partial class CreateNewGameManager : MonoBehaviour
         {
             viewport.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, desiredHeight);
         }
+    }
+
+    private void PaintAwayKitPopup(Transform popup)
+    {
+        Transform content = popup.Find("Viewport/Content");
+        if (content == null)
+        {
+            return;
+        }
+
+        IReadOnlyList<TokenKitPreset> presets = GetPresetListForDropdown(awayKitDropdown);
+        // TMP leaves the inactive row template as the first child, then adds options in order.
+        for (int i = 0; i < presets.Count && i + 1 < content.childCount; i++)
+        {
+            Transform thumbnail = content.GetChild(i + 1).Find(awayKitItemThumbnail.name);
+            if (thumbnail != null)
+            {
+                RenderKitThumbnail(thumbnail.GetComponentInChildren<RawImage>(),
+                    thumbnail.GetComponentInChildren<TMP_Text>(), presets[i].Style, 48f);
+            }
+        }
+    }
+
+    private void RenderKitThumbnail(RawImage face, TMP_Text number, TokenStyleDefinition style, float size)
+    {
+        face.texture = TokenFacePreviewUtility.GetOrCreateFaceTexture(style, 64);
+        number.text = PreviewSampleNumber;
+        TokenFacePreviewUtility.ApplyNumberStyle(number, style,
+            PreviewPlainNumberFontSize * size / 60f, PreviewVerticalNumberFontSize * size / 60f,
+            defaultFont: awayKitItemThumbnail.GetComponentInChildren<TMP_Text>(true).font);
+        number.rectTransform.anchoredPosition *= size / 60f;
+    }
+
+    private void RefreshAwayKitCaption()
+    {
+        if (awayKitCaptionFace == null || !awayKitCaptionFace.gameObject.activeInHierarchy)
+        {
+            return;
+        }
+
+        TokenKitPreset preset = GetSelectedKitPreset(awayKitDropdown);
+        if (preset == null)
+        {
+            TokenFaceUiRenderer.Clear(awayKitCaptionFace, awayKitCaptionNumber);
+            return;
+        }
+
+        awayKitCaptionFace.color = Color.white;
+        RenderKitThumbnail(awayKitCaptionFace, awayKitCaptionNumber, preset.Style, 64f);
     }
 
     private bool IsAlwaysVisibleKitDropdown(TMP_Dropdown dropdown)
@@ -856,14 +918,35 @@ public partial class CreateNewGameManager : MonoBehaviour
         dropdown.ClearOptions();
         dropdown.AddOptions(options);
 
+        if (dropdown == awayKitDropdown && awayKitCaptionFace != null && awayKitItemThumbnail != null)
+        {
+            bool showThumbnails = string.Equals(GetRequestedCreateLoadGameMode(),
+                ApplicationManager.HotSeatGameMode, StringComparison.OrdinalIgnoreCase);
+            awayKitCaptionFace.transform.parent.gameObject.SetActive(showThumbnails);
+            awayKitItemThumbnail.gameObject.SetActive(showThumbnails);
+            SetKitLabelInset(dropdown.captionText, showThumbnails ? 84f : 16f);
+            SetKitLabelInset(dropdown.itemText, showThumbnails ? 104f : 48f);
+        }
+
         int defaultIndex = FindPresetIndex(defaultPresetId, presets);
         dropdown.SetValueWithoutNotify(defaultIndex >= 0 ? defaultIndex : 0);
         dropdown.RefreshShownValue();
+
+        if (dropdown == awayKitDropdown)
+        {
+            RefreshAwayKitCaption();
+        }
 
         if (IsAlwaysVisibleKitDropdown(dropdown) || GetRequestedCreateLoadGameMode() == ApplicationManager.OnlineGameMode)
         {
             ConfigureInternationalOutfieldKitListHeight(dropdown);
         }
+    }
+
+    private static void SetKitLabelInset(TMP_Text label, float inset)
+    {
+        RectTransform rect = label.rectTransform;
+        rect.offsetMin = new Vector2(inset, rect.offsetMin.y);
     }
 
     private static void ConfigureInternationalOutfieldKitListHeight(TMP_Dropdown dropdown)
@@ -1299,6 +1382,10 @@ public partial class CreateNewGameManager : MonoBehaviour
         int presetIndex = FindPresetIndex(presetId, GetPresetListForDropdown(dropdown));
         dropdown.SetValueWithoutNotify(presetIndex >= 0 ? presetIndex : 0);
         dropdown.RefreshShownValue();
+        if (dropdown == awayKitDropdown)
+        {
+            RefreshAwayKitCaption();
+        }
     }
 
     private void RememberCurrentValidKitSelections()
@@ -1485,6 +1572,7 @@ public partial class CreateNewGameManager : MonoBehaviour
 
     private void UpdateKitPreviews()
     {
+        RefreshAwayKitCaption();
         UpdateKitPreview(homeKitPreviewImage, homeKitPreviewNumberText, GetSelectedKitPreset(homeKitDropdown));
         UpdateKitPreview(awayKitPreviewImage, awayKitPreviewNumberText, GetSelectedKitPreset(awayKitDropdown));
         UpdateKitPreview(homeGKKitPreviewImage, homeGKKitPreviewNumberText, GetSelectedKitPreset(homeGKKitDropdown), GKPreviewSampleNumber);
