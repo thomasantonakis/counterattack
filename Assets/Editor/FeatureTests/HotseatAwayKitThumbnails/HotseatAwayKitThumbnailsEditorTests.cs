@@ -6,6 +6,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 [Category("HotseatAwayKitThumbnails")]
@@ -68,6 +69,17 @@ public sealed class HotseatAwayKitThumbnailsEditorTests
                 VerifyScaledPreview(manager, thumbnail.GetComponentInChildren<RawImage>(),
                     thumbnail.GetComponentInChildren<TMP_Text>(), presets[i], ((RectTransform)row).rect.height);
             }
+
+            var option = (RectTransform)content.GetChild(2);
+            var hitArea = option.GetComponent<Image>();
+            Assert.That(hitArea, Is.Not.Null);
+            Assert.That(hitArea.raycastTarget && hitArea.isActiveAndEnabled, Is.True);
+            Assert.That(hitArea.color.a, Is.Zero);
+            var thumbnailRect = (RectTransform)option.Find("Kit Thumbnail");
+            Assert.That(hitArea.rectTransform.rect.Contains(option.InverseTransformPoint(
+                thumbnailRect.TransformPoint(thumbnailRect.rect.center))), Is.True);
+            Assert.That(ExecuteEvents.GetEventHandler<IPointerClickHandler>(hitArea.gameObject),
+                Is.SameAs(option.gameObject), "The option's Toggle must handle clicks on the full row.");
 
             ApplicationManager.Instance.SetSelectedRoomGameMode(ApplicationManager.SinglePlayerGameMode);
             populate.Invoke(manager, new object[] { dropdown, presets[1].Id });
