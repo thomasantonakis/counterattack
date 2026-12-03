@@ -10,7 +10,9 @@ public sealed class CampaignTableView : MonoBehaviour
     [SerializeField] private TMP_Text bandTemplate;
     [SerializeField] private RectTransform rowTemplate;
     [SerializeField] private RectTransform matchReport;
-    [SerializeField] private TMP_Text reportScore, reportHome, reportAway, reportEvents, reportHomeTitle, reportAwayTitle;
+    [SerializeField] private TMP_Text reportScore, reportHomeTitle, reportAwayTitle;
+    [SerializeField] private TMP_Text reportHome, reportAway, reportHomeBench, reportAwayBench;
+    [SerializeField] private TMP_Text reportHomeGoals, reportAwayGoals, reportHomeIncidents, reportAwayIncidents;
     [SerializeField] private ScrollRect reportScroll;
 
     private IReadOnlyDictionary<string[], System.Func<CampaignFixtureReport>> reports;
@@ -24,6 +26,7 @@ public sealed class CampaignTableView : MonoBehaviour
     private readonly List<(string Band, string[] Cells, Color32 Color)> entries = new();
     private float[] widths;
     private int firstVisible = -1;
+    private float reportWidth;
 
     private void OnEnable() => scroll.onValueChanged.AddListener(OnScroll);
     private void OnDisable() => scroll.onValueChanged.RemoveListener(OnScroll);
@@ -64,8 +67,9 @@ public sealed class CampaignTableView : MonoBehaviour
 
     private void Update()
     {
-        if (matchReport != null && matchReport.gameObject.activeSelf
-            && Keyboard.current?.escapeKey.wasPressedThisFrame == true) CloseReport();
+        if (matchReport == null || !matchReport.gameObject.activeSelf) return;
+        if (Keyboard.current?.escapeKey.wasPressedThisFrame == true) CloseReport();
+        else if (!Mathf.Approximately(reportWidth, reportScroll.viewport.rect.width)) LayoutReport();
     }
 
     internal void OpenReport(CampaignFixtureReport report)
@@ -75,16 +79,49 @@ public sealed class CampaignTableView : MonoBehaviour
         scroll.enabled = false;
         matchReport.gameObject.SetActive(true);
         reportScore.text = report.Score;
-        reportHomeTitle.text = report.HomeTitle;
-        reportAwayTitle.text = report.AwayTitle;
-        reportHome.text = report.HomeSquad;
-        reportEvents.text = report.Events;
-        reportAway.text = report.AwaySquad;
+        reportHomeTitle.text = report.Home.Title;
+        reportAwayTitle.text = report.Away.Title;
+        reportHome.text = report.Home.Starters;
+        reportAway.text = report.Away.Starters;
+        reportHomeBench.text = report.Home.Bench;
+        reportAwayBench.text = report.Away.Bench;
+        reportHomeGoals.text = report.Home.Goals;
+        reportAwayGoals.text = report.Away.Goals;
+        reportHomeIncidents.text = report.Home.Incidents;
+        reportAwayIncidents.text = report.Away.Incidents;
         Canvas.ForceUpdateCanvases();
-        float contentHeight = Mathf.Max(reportHome.preferredHeight, reportEvents.preferredHeight, reportAway.preferredHeight);
-        reportScroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,
-            Mathf.Max(reportScroll.viewport.rect.height, contentHeight + 24f));
+        LayoutReport();
         reportScroll.verticalNormalizedPosition = 1f;
+    }
+
+    private void LayoutReport()
+    {
+        const float gap = 28f;
+        const float inset = 10f;
+        reportWidth = reportScroll.viewport.rect.width;
+        float benchTop = inset + Mathf.Max(Fit(reportHome), Fit(reportAway)) + gap;
+        float incidentTop = inset + Mathf.Max(Fit(reportHomeGoals), Fit(reportAwayGoals)) + gap;
+        Move(reportHomeBench, benchTop);
+        Move(reportAwayBench, benchTop);
+        Move(reportHomeIncidents, incidentTop);
+        Move(reportAwayIncidents, incidentTop);
+        float bottom = Mathf.Max(benchTop + Mathf.Max(Fit(reportHomeBench), Fit(reportAwayBench)),
+            incidentTop + Mathf.Max(Fit(reportHomeIncidents), Fit(reportAwayIncidents)));
+        reportScroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,
+            Mathf.Max(reportScroll.viewport.rect.height, bottom + inset));
+
+        static float Fit(TMP_Text label)
+        {
+            float height = string.IsNullOrEmpty(label.text) ? 0f : label.preferredHeight;
+            label.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
+            return height;
+        }
+
+        static void Move(TMP_Text label, float top)
+        {
+            var rect = label.rectTransform;
+            rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, -top);
+        }
     }
 
     public void CloseReport()

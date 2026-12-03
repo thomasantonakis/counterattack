@@ -442,7 +442,7 @@ public sealed class CampaignHubMenu : MonoBehaviour
                 rows.Add((null, cells));
                 if (!fixture.Played || !fixture.HomeTeam.HasValue || !fixture.AwayTeam.HasValue) continue;
                 reports[cells] = () => CampaignFixtureReport.Build(fixture, cells[0], cells[4],
-                    $"{cells[1]} – {cells[3]}", Roster(fixture.HomeTeam.Value), Roster(fixture.AwayTeam.Value));
+                    Roster(fixture.HomeTeam.Value), Roster(fixture.AwayTeam.Value));
             }
 
             Dictionary<int, string> Roster(int teamIndex)

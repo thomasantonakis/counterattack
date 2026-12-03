@@ -10,7 +10,8 @@ public sealed class CampaignFixtureDetailTests
     {
         var fixture = new CampaignFixture
         {
-            HomeTeam = 0, AwayTeam = 1,
+            HomeTeam = 0, AwayTeam = 1, HomeGoals = 2, AwayGoals = 2,
+            ExtraTime = true, HomePenalties = 5, AwayPenalties = 4,
             HomeStartingLineup = new CampaignStartingLineup { Formation = "4-4-2", Jerseys = new[] { 1, 7, 0 } },
             HomeBench = new[] { 14 }
         };
@@ -25,13 +26,17 @@ public sealed class CampaignFixtureDetailTests
         var restored = JsonConvert.DeserializeObject<CampaignFixture>(JsonConvert.SerializeObject(fixture));
         var home = new System.Collections.Generic.Dictionary<int, string> { [1] = "Keeper", [7] = "Starter",
             [14] = "Substitute", [15] = "Unavailable" };
-        var detail = CampaignFixtureReport.Build(restored, "Home", "Away", "2 – 0", home, home);
+        var detail = CampaignFixtureReport.Build(restored, "Home", "Away", home, home);
 
-        Assert.That(detail.HomeSquad, Does.Contain("14</b>  Substitute").And.Contain("↑")
-            .And.Contain("↓").And.Contain("■").And.Contain("+"));
-        Assert.That(detail.HomeSquad, Does.Not.Contain("Unavailable").And.Not.Contain("4-4-2"));
-        Assert.That(detail.Events, Does.Contain("28′ (Keeper)").And.Contain("71′ (p)").And.Contain("39′"));
-        Assert.That(detail.AwaySquad, Does.Contain("Squad data unavailable"));
+        Assert.That(detail.Score, Is.EqualTo("2 – 2 (a.e.t.) · 5 – 4 on penalties"));
+        Assert.That(detail.Home.Bench, Does.Contain("14  Substitute").And.Contain("↑").And.Not.Contain("<b>"));
+        Assert.That(detail.Home.Starters, Does.Contain("↓").And.Contain("■").And.Contain("+")
+            .And.Not.Contain("Unavailable").And.Not.Contain("4-4-2"));
+        Assert.That(detail.Home.Goals, Does.Contain("28′ (Keeper)").And.Contain("71′ (p)").And.Not.Contain("Home"));
+        Assert.That(detail.Home.Incidents, Does.Contain("39′").And.Contain("■").And.Contain("+")
+            .And.Not.Contain("Yellow").And.Not.Contain("Injury").And.Not.Contain("<b>"));
+        Assert.That(detail.Away.Goals, Is.Empty);
+        Assert.That(detail.Away.Starters, Does.Contain("Squad data unavailable"));
     }
 
     [TestCase(1, 1, 0)]

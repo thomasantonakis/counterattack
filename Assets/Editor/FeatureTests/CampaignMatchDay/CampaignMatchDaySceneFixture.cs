@@ -117,6 +117,17 @@ public static class CampaignMatchDaySceneFixture
             Assert.That(report.gameObject.activeSelf, Is.True);
             Assert.That(report.GetComponentsInChildren<TMP_Text>().Any(text => text.text.Contains(scorerName)), Is.True);
             Assert.That(report.GetComponentsInChildren<TMP_Text>().Count(text => text.text.Contains("Starting XI")), Is.EqualTo(2));
+            TMP_Text ReportLabel(string name) => report.GetComponentsInChildren<TMP_Text>().Single(label => label.name == name);
+            Assert.That(ReportLabel("Report heading").text, Is.EqualTo("Fixture report"));
+            Assert.That(ReportLabel("Final score").text, Is.EqualTo($"{fixture.HomeGoals} – {fixture.AwayGoals}"));
+            Assert.That(ReportLabel("Home goals").alignment, Is.EqualTo(TextAlignmentOptions.TopRight));
+            Assert.That(ReportLabel("Away goals").alignment, Is.EqualTo(TextAlignmentOptions.TopLeft));
+            float incidentRow = ReportLabel("Home incidents").rectTransform.anchoredPosition.y;
+            Assert.That(ReportLabel("Away incidents").rectTransform.anchoredPosition.y, Is.EqualTo(incidentRow));
+            Assert.That(-incidentRow, Is.GreaterThan(Mathf.Max(ReportLabel("Home goals").preferredHeight,
+                ReportLabel("Away goals").preferredHeight) + 10f));
+            Assert.That(ReportLabel("Home bench").rectTransform.anchoredPosition.y,
+                Is.EqualTo(ReportLabel("Away bench").rectTransform.anchoredPosition.y));
             store.Save(slot, saved);
             var manualFixture = store.Load(slot).Calendar.MatchDays[0].Fixtures
                 .Single(item => item.HomeTeam == 0 || item.AwayTeam == 0);
