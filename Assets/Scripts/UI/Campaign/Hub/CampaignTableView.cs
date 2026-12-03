@@ -10,11 +10,10 @@ public sealed class CampaignTableView : MonoBehaviour
     [SerializeField] private TMP_Text bandTemplate;
     [SerializeField] private RectTransform rowTemplate;
     [SerializeField] private RectTransform matchReport;
-    [SerializeField] private TMP_Text reportScore, reportHome, reportAway;
+    [SerializeField] private TMP_Text reportScore, reportHome, reportAway, reportEvents, reportHomeTitle, reportAwayTitle;
+    [SerializeField] private ScrollRect reportScroll;
 
-    private IReadOnlyDictionary<string[], CampaignFixtureReport> reports;
-    private CampaignFixtureReportRow activeReport;
-    private bool pinned;
+    private IReadOnlyDictionary<string[], System.Func<CampaignFixtureReport>> reports;
 
     private const float RowPitch = 42f;
     private static readonly Color32 EvenRow = new(11, 24, 33, 255);
@@ -30,7 +29,7 @@ public sealed class CampaignTableView : MonoBehaviour
     private void OnDisable() => scroll.onValueChanged.RemoveListener(OnScroll);
 
     public void Show(string[] headings, float[] columnWidths, IEnumerable<(string Band, string[] Cells)> rows, int firstRow = 0,
-        IReadOnlyDictionary<string[], CampaignFixtureReport> fixtureReports = null)
+        IReadOnlyDictionary<string[], System.Func<CampaignFixtureReport>> fixtureReports = null)
     {
         CloseReport();
         reports = fixtureReports;
@@ -61,60 +60,37 @@ public sealed class CampaignTableView : MonoBehaviour
         gameObject.SetActive(false);
     }
 
-    private void OnScroll(Vector2 _)
-    {
-        CloseReport();
-        RenderVisible();
-    }
+    private void OnScroll(Vector2 _) => RenderVisible();
 
     private void Update()
     {
-        if (activeReport != null && Keyboard.current?.escapeKey.wasPressedThisFrame == true) CloseReport();
+        if (matchReport != null && matchReport.gameObject.activeSelf
+            && Keyboard.current?.escapeKey.wasPressedThisFrame == true) CloseReport();
     }
 
-    internal void Preview(CampaignFixtureReportRow row)
+    internal void OpenReport(CampaignFixtureReport report)
     {
-        if (!pinned) ShowReport(row);
-    }
-
-    internal void EndPreview(CampaignFixtureReportRow row)
-    {
-        if (!pinned && activeReport == row) CloseReport();
-    }
-
-    internal void Pin(CampaignFixtureReportRow row)
-    {
-        if (pinned && activeReport == row)
-        {
-            CloseReport();
-            return;
-        }
-        ShowReport(row);
-        pinned = activeReport == row;
-    }
-
-    private void ShowReport(CampaignFixtureReportRow row)
-    {
-        if (matchReport == null || row.Report == null) return;
-        activeReport = row;
-        reportScore.text = row.Report.Score;
-        reportHome.text = row.Report.Home;
-        reportAway.text = row.Report.Away;
-        var viewport = (RectTransform)matchReport.parent;
-        float center = viewport.InverseTransformPoint(row.transform.position).y;
-        float height = matchReport.rect.height;
-        float top = center - RowPitch;
-        if (top - height < viewport.rect.yMin) top = center + height;
-        matchReport.anchoredPosition = new Vector2(0, Mathf.Clamp(top, viewport.rect.yMin + height, viewport.rect.yMax)
-            - viewport.rect.yMax);
+        if (matchReport == null) return;
+        scroll.StopMovement();
+        scroll.enabled = false;
         matchReport.gameObject.SetActive(true);
+        reportScore.text = report.Score;
+        reportHomeTitle.text = report.HomeTitle;
+        reportAwayTitle.text = report.AwayTitle;
+        reportHome.text = report.HomeSquad;
+        reportEvents.text = report.Events;
+        reportAway.text = report.AwaySquad;
+        Canvas.ForceUpdateCanvases();
+        float contentHeight = Mathf.Max(reportHome.preferredHeight, reportEvents.preferredHeight, reportAway.preferredHeight);
+        reportScroll.content.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,
+            Mathf.Max(reportScroll.viewport.rect.height, contentHeight + 24f));
+        reportScroll.verticalNormalizedPosition = 1f;
     }
 
-    private void CloseReport()
+    public void CloseReport()
     {
         if (matchReport != null) matchReport.gameObject.SetActive(false);
-        activeReport = null;
-        pinned = false;
+        scroll.enabled = true;
     }
 
     private void RenderVisible()
@@ -136,7 +112,7 @@ public sealed class CampaignTableView : MonoBehaviour
             if (row.TryGetComponent(out CampaignFixtureReportRow trigger))
             {
                 trigger.Table = this;
-                CampaignFixtureReport report = null;
+                System.Func<CampaignFixtureReport> report = null;
                 if (inRange && !showBand) reports?.TryGetValue(entries[index].Cells, out report);
                 trigger.Report = report;
             }

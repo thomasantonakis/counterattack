@@ -876,3 +876,8 @@ also exercises the authored Schedule report and roster/formation columns.
 For the simulated starting-XI planner, run `CampaignRotationTests` in
 `Assets/Editor/FeatureTests/CampaignRotation/`. The fixture covers an eight-match
 rotation, formation role fit, league and cup priorities, and goalkeeper availability.
+
+For the click-open fixture detail and cumulative yellow suspensions, run
+`CampaignFixtureDetailTests` in `Assets/Editor/FeatureTests/CampaignFixtureDetail/`.
+The Room-to-Hub PlayMode case also checks squad history in both campaign save files
+and returning from the report to Schedule.

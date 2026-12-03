@@ -44,6 +44,10 @@ public sealed class CampaignFixture
     public bool ExtraTime { get; set; }
     public CampaignStartingLineup HomeStartingLineup { get; set; }
     public CampaignStartingLineup AwayStartingLineup { get; set; }
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public int[] HomeBench { get; set; }
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public int[] AwayBench { get; set; }
     public List<CampaignMatchEvent> Events { get; set; } = new();
     [JsonIgnore] public bool Played => HomeGoals.HasValue && AwayGoals.HasValue;
 }

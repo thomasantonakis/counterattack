@@ -2016,6 +2016,7 @@ public partial class MatchManager : MonoBehaviour
             IncrementPlayerEventCount(playerSubOnCounts, GetStableTokenKey(playerOn), value);
             if (currentHalf == 1 && !isHalfExpired) CampaignRoomMatch.RecordFirstHalfSubstitute(playerOn);
         }
+        CampaignRoomMatch.RecordSubstitution(this, playerOff, playerOn);
         MatchEventAnnouncements.Publish(MatchBannerEvent.Substitution, $"{playerOff?.playerName} → {playerOn?.playerName}");
         if (playerOff != null && playerOn != null)
             GameplayAudioEvents.PublishIncident(this, GameplayAudioEvents.IncidentKind.Substitution,

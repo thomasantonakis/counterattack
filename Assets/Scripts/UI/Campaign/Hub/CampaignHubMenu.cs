@@ -379,7 +379,7 @@ public sealed class CampaignHubMenu : MonoBehaviour
         switch (page)
         {
             case Page.Schedule:
-                var reports = new Dictionary<string[], CampaignFixtureReport>();
+                var reports = new Dictionary<string[], Func<CampaignFixtureReport>>();
                 var rows = ScheduleRows(reports, out int firstRow);
                 tableView.Show(null, new[] { .37f, .105f, .05f, .105f, .37f }, rows, firstRow, reports);
                 break;
@@ -396,7 +396,7 @@ public sealed class CampaignHubMenu : MonoBehaviour
         }
     }
 
-    private List<(string, string[])> ScheduleRows(Dictionary<string[], CampaignFixtureReport> reports, out int firstRow)
+    private List<(string, string[])> ScheduleRows(Dictionary<string[], Func<CampaignFixtureReport>> reports, out int firstRow)
     {
         var rows = new List<(string, string[])>();
         var rosters = new Dictionary<int, Dictionary<int, string>>();
@@ -441,39 +441,15 @@ public sealed class CampaignHubMenu : MonoBehaviour
                     "-", FormatScore(fixture.AwayGoals, fixture.AwayPenalties), data.FixtureTeamName(fixture, false) };
                 rows.Add((null, cells));
                 if (!fixture.Played || !fixture.HomeTeam.HasValue || !fixture.AwayTeam.HasValue) continue;
-                reports[cells] = new CampaignFixtureReport($"{cells[0]}   {cells[1]} – {cells[3]}   {cells[4]}",
-                    Describe(fixture, fixture.HomeTeam.Value, fixture.HomeStartingLineup),
-                    Describe(fixture, fixture.AwayTeam.Value, fixture.AwayStartingLineup));
+                reports[cells] = () => CampaignFixtureReport.Build(fixture, cells[0], cells[4],
+                    $"{cells[1]} – {cells[3]}", Roster(fixture.HomeTeam.Value), Roster(fixture.AwayTeam.Value));
             }
 
-            string Describe(CampaignFixture fixture, int teamIndex, CampaignStartingLineup lineup)
+            Dictionary<int, string> Roster(int teamIndex)
             {
                 if (!rosters.TryGetValue(teamIndex, out var roster))
                     rosters[teamIndex] = roster = data.Roster(teamIndex);
-                var events = (fixture.Events ?? new()).Where(entry => entry.Team == teamIndex).OrderBy(entry => entry.Minute);
-                var lines = events.GroupBy(entry => (Player: entry.PlayerLabel ?? Name(entry.Jersey), Goals: entry.Kind == CampaignMatchEventKind.Goal))
-                    .OrderByDescending(group => group.Key.Goals)
-                    .Select(group => $"{group.Key.Player}  {string.Join(", ", group.Select(Detail))}").ToArray();
-                string summary = lines.Length > 0 ? string.Join("\n", lines) : "–";
-                if (lineup == null) return summary;
-                string rotation = lineup.RotatedIn is { Length: > 0 }
-                    ? $"\nIn: {string.Join(", ", lineup.RotatedIn.Select(Name))}" : "";
-                return $"{lineup.Formation} · {lineup.ChangesFromStrongest} changes{rotation}\n{summary}";
-
-                string Name(int jersey) => roster.TryGetValue(jersey, out string name) ? name : $"#{jersey}";
-                string Detail(CampaignMatchEvent entry)
-                {
-                    string minute = entry.MinuteLabel ?? $"{entry.Minute}′";
-                    return entry.Kind switch
-                    {
-                        CampaignMatchEventKind.Goal when entry.Penalty => $"{minute} (p)",
-                        CampaignMatchEventKind.Goal when entry.AssistJersey is int assist => $"{minute} ({Name(assist)})",
-                        CampaignMatchEventKind.YellowCard => $"{minute} <color=#FFDF65>■</color> Yellow",
-                        CampaignMatchEventKind.RedCard => $"{minute} <color=#FF797D>■</color> Red",
-                        CampaignMatchEventKind.Injury => $"{minute} <color=#FF9DA5>+</color> Injury",
-                        _ => minute
-                    };
-                }
+                return roster;
             }
         }
     }

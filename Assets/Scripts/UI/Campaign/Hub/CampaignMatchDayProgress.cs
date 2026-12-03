@@ -77,6 +77,7 @@ public sealed class CampaignMatchDayProgress
             var incidents = (fixture.Events ?? new()).Where(entry => entry.Team == player.Team && entry.Jersey == player.Jersey);
             ApplyAbsences(CampaignMatchEventKind.Injury, player.Injuries);
             ApplyAbsences(CampaignMatchEventKind.RedCard, player.RedCards);
+            ApplyYellowCardSuspension(stats, player.YellowCards);
 
             void ApplyAbsences(CampaignMatchEventKind kind, int count)
             {
@@ -305,6 +306,8 @@ public sealed class CampaignMatchDayProgress
         AgeAvailability(fixture);
         fixture.HomeStartingLineup = homePlan.Selection;
         fixture.AwayStartingLineup = awayPlan.Selection;
+        fixture.HomeBench = homePlan.MatchSquad.Skip(11).Where(jersey => jersey > 0).ToArray();
+        fixture.AwayBench = awayPlan.MatchSquad.Skip(11).Where(jersey => jersey > 0).ToArray();
         fixture.Events = simulation.Events;
         foreach (var entry in fixture.Events)
             if (entry.Kind is CampaignMatchEventKind.Injury or CampaignMatchEventKind.RedCard)
@@ -325,10 +328,11 @@ public sealed class CampaignMatchDayProgress
             foreach (int jersey in side.Appearances)
             {
                 var player = entries.Where(entry => entry.Jersey == jersey).ToArray();
+                int yellow = player.Count(entry => entry.Kind == CampaignMatchEventKind.YellowCard);
                 var stats = RecordPlayer(side.Team, jersey,
                     player.Count(entry => entry.Kind == CampaignMatchEventKind.Goal),
                     entries.Count(entry => entry.AssistJersey == jersey),
-                    player.Count(entry => entry.Kind == CampaignMatchEventKind.YellowCard),
+                    yellow,
                     player.Count(entry => entry.Kind == CampaignMatchEventKind.RedCard),
                     player.Count(entry => entry.Kind == CampaignMatchEventKind.Injury),
                     side.InitialStarters.Contains(jersey), qualifying.Contains(jersey));
@@ -337,6 +341,7 @@ public sealed class CampaignMatchDayProgress
                     if (entry.Kind == CampaignMatchEventKind.Injury) stats.InjuryMatchesRemaining = entry.MatchesOut;
                     if (entry.Kind == CampaignMatchEventKind.RedCard) stats.SuspensionMatchesRemaining = entry.MatchesOut;
                 }
+                ApplyYellowCardSuspension(stats, yellow);
             }
         }
     }
@@ -414,6 +419,11 @@ public sealed class CampaignMatchDayProgress
         int difference = shooting + attack - saving - defending;
         // Room scatters a tied save from the goal line. Two of the six directions go behind the keeper.
         return difference > 0 || (difference == 0 && roll(6) < 2);
+    }
+
+    private static void ApplyYellowCardSuspension(CampaignPlayerStatistics player, int newYellows)
+    {
+        player.SuspensionMatchesRemaining += player.YellowCards / 3 - (player.YellowCards - newYellows) / 3;
     }
 
     private CampaignPlayerStatistics RecordPlayer(int team, int jersey, int goals, int assists, int yellow, int red, int injuries,

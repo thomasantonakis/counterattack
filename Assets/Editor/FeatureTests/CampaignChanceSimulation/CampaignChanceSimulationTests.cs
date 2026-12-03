@@ -132,6 +132,7 @@ public sealed class CampaignChanceSimulationTests
             .OrderByDescending(jersey => save.Rosters[1].Players[jersey].tackling).First();
         Assert.That(injuries.Select(entry => entry.Jersey), Is.EqualTo(new[] { starter, substitute }));
         Assert.That(injuries[0].SubstituteJersey, Is.EqualTo(substitute));
+        Assert.That(fixture.HomeBench, Is.EquivalentTo(bench.Append(12)));
         Assert.That(injuries[0].MatchesOut, Is.EqualTo(3));
         Assert.That(injuries[1].MatchesOut, Is.EqualTo(1));
         var penalty = fixture.Events.Single(entry => entry.Kind == CampaignMatchEventKind.Goal && entry.Minute == 55);

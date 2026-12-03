@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-public enum CampaignMatchEventKind { Goal, YellowCard, RedCard, Injury }
+public enum CampaignMatchEventKind { Goal, YellowCard, RedCard, Injury, Substitution }
 
 public sealed class CampaignMatchEvent
 {

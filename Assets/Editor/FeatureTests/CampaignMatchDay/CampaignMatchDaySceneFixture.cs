@@ -45,6 +45,7 @@ public static class CampaignMatchDaySceneFixture
         try
         {
             var slot = store.Create(setup, draft, out var saved);
+            saved.PlayerStats[0] = new() { [14] = new CampaignPlayerStatistics { InjuryMatchesRemaining = 1 } };
             typeof(CampaignSession).GetMethod("Open", BindingFlags.Static | BindingFlags.NonPublic)
                 .Invoke(null, new object[] { slot, saved });
             yield return WaitFor(() => SceneManager.GetActiveScene().name == CampaignSession.HubSceneName);
@@ -95,6 +96,10 @@ public static class CampaignMatchDaySceneFixture
             var checkpoint = Path.Combine(folder, "Working", slot.ToString("N") + ".json");
             var snapshot = JsonConvert.DeserializeObject<CampaignSave>(File.ReadAllText(checkpoint));
             Assert.That(snapshot.Calendar.MatchDays[0].Fixtures.All(item => item.Played), Is.True);
+            var workingFixture = snapshot.Calendar.MatchDays[0].Fixtures
+                .Single(item => item.HomeTeam == 0 || item.AwayTeam == 0);
+            Assert.That(humanHome ? workingFixture.HomeBench : workingFixture.AwayBench,
+                Is.EquivalentTo(new[] { 12, 13, 15, 16, 17, 18 }));
             Assert.That(store.Load(slot).CurrentMatchDay, Is.EqualTo(-1));
             hub = UnityEngine.Object.FindAnyObjectByType<CampaignHubMenu>();
             typeof(CampaignHubMenu).GetField("store", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(hub, store);
@@ -106,11 +111,19 @@ public static class CampaignMatchDaySceneFixture
                 "-", fixture.AwayGoals.Value.ToString(), saved.Calendar.Teams[fixture.AwayTeam.Value] };
             var reportRow = schedule.GetComponentsInChildren<CampaignFixtureReportRow>()
                 .Single(row => row.GetComponentsInChildren<TMP_Text>().Select(text => text.text).SequenceEqual(fixtureCells));
-            reportRow.OnPointerEnter(null);
+            Assert.That(schedule.transform.Find("Fixture Report").gameObject.activeSelf, Is.False);
+            reportRow.OnPointerClick(new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current));
             var report = schedule.transform.Find("Fixture Report");
             Assert.That(report.gameObject.activeSelf, Is.True);
             Assert.That(report.GetComponentsInChildren<TMP_Text>().Any(text => text.text.Contains(scorerName)), Is.True);
-            reportRow.OnPointerExit(null);
+            Assert.That(report.GetComponentsInChildren<TMP_Text>().Count(text => text.text.Contains("Starting XI")), Is.EqualTo(2));
+            store.Save(slot, saved);
+            var manualFixture = store.Load(slot).Calendar.MatchDays[0].Fixtures
+                .Single(item => item.HomeTeam == 0 || item.AwayTeam == 0);
+            Assert.That(manualFixture.HomeBench, Is.EqualTo(workingFixture.HomeBench));
+            Assert.That(manualFixture.AwayBench, Is.EqualTo(workingFixture.AwayBench));
+            Assert.That(manualFixture.Events.Select(entry => entry.Jersey), Is.EqualTo(workingFixture.Events.Select(entry => entry.Jersey)));
+            report.GetComponentsInChildren<Button>().Single().onClick.Invoke();
             Assert.That(report.gameObject.activeSelf, Is.False);
 
             hub.ShowPage((int)CampaignHubMenu.Page.Rosters);

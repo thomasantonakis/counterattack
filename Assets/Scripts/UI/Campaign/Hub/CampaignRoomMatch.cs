@@ -24,7 +24,16 @@ public sealed class CampaignRoomMatch
     internal static void RecordFirstHalfSubstitute(PlayerToken token) =>
         active?.firstHalfSubstitutes.Add(MatchManager.GetStableTokenKey(token));
 
-    internal static void RecordIncident(MatchManager match, PlayerToken token, CampaignMatchEventKind kind)
+    internal static void RecordSubstitution(MatchManager match, PlayerToken outgoing, PlayerToken incoming)
+    {
+        if (active == null || outgoing == null || incoming == null || outgoing.isHomeTeam != incoming.isHomeTeam) return;
+        var lineup = incoming.isHomeTeam ? active.homeLineup : active.awayLineup;
+        if (incoming.jerseyNumber < 1 || incoming.jerseyNumber > lineup.Length) return;
+        int jersey = lineup[incoming.jerseyNumber - 1];
+        if (jersey > 0) RecordIncident(match, outgoing, CampaignMatchEventKind.Substitution, jersey);
+    }
+
+    internal static void RecordIncident(MatchManager match, PlayerToken token, CampaignMatchEventKind kind, int? substitute = null)
     {
         if (active == null || token == null) return;
         bool home = token.isHomeTeam;
@@ -34,7 +43,7 @@ public sealed class CampaignRoomMatch
         {
             Kind = kind, Team = (home ? active.fixture.HomeTeam : active.fixture.AwayTeam).Value,
             Jersey = lineup[token.jerseyNumber - 1], Minute = match.GetCurrentGoalMinute(),
-            MinuteLabel = match.GetCurrentGoalMinuteLabel()
+            MinuteLabel = match.GetCurrentGoalMinuteLabel(), SubstituteJersey = substitute
         });
     }
 
@@ -173,6 +182,10 @@ public sealed class CampaignRoomMatch
         var results = new List<CampaignMatchPlayerResult>();
         AddGoals(fixture.HomeTeam.Value, homeLineup, match.homeScorers, "Home");
         AddGoals(fixture.AwayTeam.Value, awayLineup, match.awayScorers, "Away");
+        fixture.HomeStartingLineup = new CampaignStartingLineup { Jerseys = homeLineup.Take(11).Where(jersey => jersey > 0).ToArray() };
+        fixture.AwayStartingLineup = new CampaignStartingLineup { Jerseys = awayLineup.Take(11).Where(jersey => jersey > 0).ToArray() };
+        fixture.HomeBench = homeLineup.Skip(11).Where(jersey => jersey > 0).ToArray();
+        fixture.AwayBench = awayLineup.Skip(11).Where(jersey => jersey > 0).ToArray();
         fixture.Events = incidents.OrderBy(entry => entry.Minute).ToList();
         AddSide(fixture.HomeTeam.Value, homeLineup, true);
         AddSide(fixture.AwayTeam.Value, awayLineup, false);
