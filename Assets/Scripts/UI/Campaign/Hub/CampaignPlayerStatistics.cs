@@ -5,10 +5,23 @@ using System.Linq;
 public sealed class CampaignPlayerStatistics
 {
     public int Appearances { get; set; }
+    public int SubstituteAppearances { get; set; }
+    public int Consecutive { get; set; }
+    [Newtonsoft.Json.JsonIgnore]
+    public string AppearanceLabel => SubstituteAppearances == 0 ? Appearances.ToString()
+        : $"{Appearances - SubstituteAppearances}({SubstituteAppearances})";
     public int Goals { get; set; }
     public int Assists { get; set; }
     public int YellowCards { get; set; }
     public int RedCards { get; set; }
+    public int Injuries { get; set; }
+    public int InjuryMatchesRemaining { get; set; }
+    public int SuspensionMatchesRemaining { get; set; }
+    [Newtonsoft.Json.JsonIgnore]
+    public bool IsAvailable => InjuryMatchesRemaining <= 0 && SuspensionMatchesRemaining <= 0 && Consecutive < 4;
+
+    internal bool CanPlay(int jersey) => CampaignDraft.IsGoalkeeperJersey(jersey)
+        ? InjuryMatchesRemaining <= 0 && SuspensionMatchesRemaining <= 0 : IsAvailable;
 }
 
 public enum CampaignStatsColumn { Jersey, Player, Appearances, Goals, Assists, Yellow, Red }
@@ -52,6 +65,9 @@ public sealed class CampaignStatsSort
             CampaignStatsColumn.Yellow => row.Stats.YellowCards,
             _ => row.Stats.RedCards
         };
+        if (Column == CampaignStatsColumn.Appearances)
+            return Descending ? baseline.OrderByDescending(Value).ThenBy(row => row.Stats.SubstituteAppearances)
+                : baseline.OrderBy(Value).ThenByDescending(row => row.Stats.SubstituteAppearances);
         return Descending ? baseline.OrderByDescending(Value) : baseline.OrderBy(Value);
     }
 }

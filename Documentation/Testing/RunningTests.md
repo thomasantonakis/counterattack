@@ -858,3 +858,26 @@ fast-clock Inspector edit during the halftime reset and applies it after kickoff
 setup opens, then drives both confirmations and taker selection through game
 input. See the [feature checklist](../../Assets/Editor/FeatureTests/HalftimeKickoffState/TASKS.md)
 for native results and related fixtures.
+
+## Campaign chance simulation
+
+Run the EditMode fixture `CampaignChanceSimulationTests` in
+`Assets/Editor/FeatureTests/CampaignChanceSimulation/` for the ten regulation
+chances, attribution, fouls, substitutions, and persisted player availability.
+The [feature checklist](../../Assets/Editor/FeatureTests/CampaignChanceSimulation/Verification.md)
+covers the Campaign Hub match report and roster indicators.
+
+For appearance sorting, consecutive selection, league byes and D12 availability,
+run `CampaignPlayerAvailabilityTests` in
+`Assets/Editor/FeatureTests/CampaignPlayerAvailability/`.
+The PlayMode case `CampaignMatchDayPlayModeTests.HumanFixtureReturnsFromRoomWithTheCompletedMatchday`
+also exercises the authored Schedule report and roster/formation columns.
+
+For the simulated starting-XI planner, run `CampaignRotationTests` in
+`Assets/Editor/FeatureTests/CampaignRotation/`. The fixture covers an eight-match
+rotation, formation role fit, league and cup priorities, and goalkeeper availability.
+
+For the click-open fixture detail and cumulative yellow suspensions, run
+`CampaignFixtureDetailTests` in `Assets/Editor/FeatureTests/CampaignFixtureDetail/`.
+The Room-to-Hub PlayMode case also checks squad history in both campaign save files
+and returning from the report to Schedule.

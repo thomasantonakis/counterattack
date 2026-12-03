@@ -3830,7 +3830,7 @@ public partial class MovementPhaseManager : MonoBehaviour
                 bool wasBooked = selectedDefender.isBooked;
                 HexCell preCardHex = selectedDefender.IsGoalKeeper ? selectedDefender.GetCurrentHex() : null;
                 selectedDefender.ReceiveYellowCard();
-                if (!wasBooked && selectedDefender.isBooked)
+                if ((!wasBooked && selectedDefender.isBooked) || (CampaignRoomMatch.IsActive && wasBooked && selectedDefender.isSentOff))
                 {
                     MatchManager.Instance.gameData.gameLog.LogEvent(
                         selectedDefender,
@@ -3869,7 +3869,7 @@ public partial class MovementPhaseManager : MonoBehaviour
                     bool wasBooked = selectedDefender.isBooked;
                     HexCell preCardHex = selectedDefender.IsGoalKeeper ? selectedDefender.GetCurrentHex() : null;
                     selectedDefender.ReceiveYellowCard();
-                    if (!wasBooked && selectedDefender.isBooked)
+                    if ((!wasBooked && selectedDefender.isBooked) || (CampaignRoomMatch.IsActive && wasBooked && selectedDefender.isSentOff))
                     {
                         MatchManager.Instance.gameData.gameLog.LogEvent(
                             selectedDefender,

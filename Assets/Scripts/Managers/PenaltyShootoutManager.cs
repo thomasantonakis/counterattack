@@ -374,6 +374,7 @@ public partial class PenaltyShootoutManager : MonoBehaviour
     {
         HideOrderPanel();
         resolvingShot = true;
+        CampaignRoomMatch.RecordShootoutKick(currentShooter, scored);
         bool shooterWasHome = currentShooter != null && currentShooter.isHomeTeam;
         if (shooterWasHome)
         {

@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.Serialization;
+using System.Collections.Generic;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Converters;
 
@@ -28,6 +29,14 @@ public sealed class CampaignEntrant
     public int Place { get; set; }
 }
 
+public sealed class CampaignPenaltyKick
+{
+    public bool Home { get; set; }
+    public int Jersey { get; set; }
+    public bool Scored { get; set; }
+    public bool Decider { get; set; }
+}
+
 public sealed class CampaignFixture
 {
     public int? TieId { get; set; }
@@ -41,6 +50,15 @@ public sealed class CampaignFixture
     public int? HomePenalties { get; set; }
     public int? AwayPenalties { get; set; }
     public bool ExtraTime { get; set; }
+    public CampaignStartingLineup HomeStartingLineup { get; set; }
+    public CampaignStartingLineup AwayStartingLineup { get; set; }
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public int[] HomeBench { get; set; }
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public int[] AwayBench { get; set; }
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public List<CampaignPenaltyKick> ShootoutKicks { get; set; }
+    public List<CampaignMatchEvent> Events { get; set; } = new();
     [JsonIgnore] public bool Played => HomeGoals.HasValue && AwayGoals.HasValue;
 }
 

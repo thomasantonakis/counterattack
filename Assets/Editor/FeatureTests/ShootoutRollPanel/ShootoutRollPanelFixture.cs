@@ -65,6 +65,11 @@ public sealed partial class GoalkeeperBoxEntryFixture
         }
         if (branch == "keeper") yield break;
         var save = typeof(ShotManager).GetField("currentShotInteraction", Private).GetValue(shot);
+        var playerStats = match.gameData.stats.GetPlayerStats(attacker);
+        var teamStats = match.gameData.stats.GetTeamStats(attacker.isHomeTeam);
+        int playerGoals = playerStats.goals, teamGoals = teamStats.totalGoals;
+        int recordedGoals = match.homeScorers.Count + match.awayScorers.Count;
+        if (branch == "stats") shootout.isActive = true;
         var originalPosition = ball.transform.position;
         shot.StartCoroutine((IEnumerator)typeof(ShotManager).GetMethods(Private).Single(m => m.Name == "ResolveGKSavingAttempt"
             && m.GetParameters()[1].ParameterType == typeof(RollInputOverride?)).Invoke(shot,
@@ -80,6 +85,14 @@ public sealed partial class GoalkeeperBoxEntryFixture
         float movementStarted = Time.unscaledTime;
         while (ball.transform.position == originalPosition && Time.unscaledTime - movementStarted < 1f) yield return null;
         Assert.That(ball.transform.position, Is.Not.EqualTo(originalPosition), "Shot animation runs during the result countdown");
+        if (branch == "stats")
+        {
+            yield return Until(() => shootout.homeShootoutScore + shootout.awayShootoutScore == 1, "shootout kick scores");
+            Assert.That(playerStats.goals, Is.EqualTo(playerGoals));
+            Assert.That(teamStats.totalGoals, Is.EqualTo(teamGoals));
+            Assert.That(match.homeScorers.Count + match.awayScorers.Count, Is.EqualTo(recordedGoals));
+            yield break;
+        }
         shot.StopAllCoroutines();
         Invoke(shot, "ResetShotProcess");
         Assert.That(duelPanel.IsComplete && duelPanel.IsOpen, Is.True, "Normal shot reset preserves the result countdown");

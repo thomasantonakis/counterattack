@@ -16,6 +16,8 @@ public class Player
     public string Type { get; set; }
     public int SquadNumber { get; set; }
 
+    internal Player() { }
+
     // Constructor that takes a dictionary
     public Player(Dictionary<string, string> playerData)
     {

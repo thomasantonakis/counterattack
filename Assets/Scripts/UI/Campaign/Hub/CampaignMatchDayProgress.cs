@@ -8,6 +8,8 @@ public sealed class CampaignMatchDayProgress
     private readonly CampaignSave save;
     private readonly CampaignHubData data;
     private readonly Func<int, int> roll;
+    private readonly Dictionary<int, (int[] Preference, CampaignRotationPlanner Planner)> rotationPlanners = new();
+    private static readonly Dictionary<int, CampaignPlayerStatistics> NoStatistics = new();
 
     public CampaignMatchDayProgress(CampaignSave save, Func<int, int> roll)
     {
@@ -32,6 +34,9 @@ public sealed class CampaignMatchDayProgress
         if (!CanAdvance) return false;
         var next = data.MatchDays[save.CurrentMatchDay + 1];
         foreach (var fixture in next.Fixtures) Resolve(fixture);
+        if (next.Stage == CampaignStage.League)
+            foreach (int team in next.ByeTeams)
+                ResetStreaks(team, Array.Empty<int>());
         save.CurrentMatchDay++;
         FillUntilPlayer();
         return true;
@@ -59,9 +64,35 @@ public sealed class CampaignMatchDayProgress
             winner = homePenalties > awayPenalties ? fixture.HomeTeam : fixture.AwayTeam;
         }
 
+        var results = players.ToArray();
+        AgeAvailability(fixture);
+        foreach (int team in new[] { fixture.HomeTeam.Value, fixture.AwayTeam.Value })
+            ResetStreaks(team, results.Where(player => player.Team == team && player.CountsTowardStreak)
+                .Select(player => player.Jersey));
         SetScore(fixture, homeGoals, awayGoals, extraTime, winner, homePenalties, awayPenalties);
-        foreach (var player in players)
-            RecordPlayer(player.Team, player.Jersey, player.Goals, player.Assists, player.YellowCards, player.RedCards);
+        foreach (var player in results)
+        {
+            var stats = RecordPlayer(player.Team, player.Jersey, player.Goals, player.Assists,
+                player.YellowCards, player.RedCards, player.Injuries, player.Started, player.CountsTowardStreak);
+            var incidents = (fixture.Events ?? new()).Where(entry => entry.Team == player.Team && entry.Jersey == player.Jersey);
+            ApplyAbsences(CampaignMatchEventKind.Injury, player.Injuries);
+            ApplyAbsences(CampaignMatchEventKind.RedCard, player.RedCards);
+            ApplyYellowCardSuspension(stats, player.YellowCards);
+
+            void ApplyAbsences(CampaignMatchEventKind kind, int count)
+            {
+                var entries = incidents.Where(entry => entry.Kind == kind).ToArray();
+                for (int index = 0; index < count; index++)
+                {
+                    int duration = AbsenceDuration(1 + roll(12));
+                    if (index < entries.Length) entries[index].MatchesOut = duration;
+                    if (kind == CampaignMatchEventKind.Injury)
+                        stats.InjuryMatchesRemaining = Math.Max(stats.InjuryMatchesRemaining, duration);
+                    else
+                        stats.SuspensionMatchesRemaining = Math.Max(stats.SuspensionMatchesRemaining, duration);
+                }
+            }
+        }
         FillUntilPlayer();
     }
 
@@ -107,8 +138,113 @@ public sealed class CampaignMatchDayProgress
         }
     }
 
-    public int[] Lineup(int team) => team == CampaignDraft.HumanTeamIndex
+    public int[] Lineup(int team)
+    {
+        int[] lineup = PreferredLineup(team);
+        if (save.PlayerStats?.TryGetValue(team, out var stats) != true) return lineup;
+
+        var roster = Roster(team);
+        var bench = lineup.Skip(11).Where(Available).ToList();
+        for (int position = 0; position < 11; position++)
+        {
+            if (Available(lineup[position])) continue;
+            int replacement = CampaignMatchSimulation.ClosestReplacement(roster, lineup[position], bench);
+            lineup[position] = replacement;
+            bench.Remove(replacement);
+        }
+
+        for (int position = 11; position < lineup.Length; position++)
+            if (!bench.Contains(lineup[position])) lineup[position] = 0;
+        return lineup;
+
+        bool Available(int jersey) => !stats.TryGetValue(jersey, out var player) || player.CanPlay(jersey);
+    }
+
+    private int[] PreferredLineup(int team) => team == CampaignDraft.HumanTeamIndex
         ? data.EditDefaultLineup() : Enumerable.Range(1, CampaignDraft.SquadSize).ToArray();
+
+    public CampaignStartingLineup PlanSimulatedLineup(CampaignFixture fixture, int team) =>
+        PlanLineup(CurrentDay, fixture, team, RotationTarget(CurrentDay, fixture)).Selection;
+
+    private (CampaignStartingLineup Selection, int[] MatchSquad) PlanLineup(
+        CampaignMatchDay day, CampaignFixture fixture, int team, int targetChanges)
+    {
+        if (team != fixture.HomeTeam && team != fixture.AwayTeam)
+            throw new ArgumentException("The team is not in this fixture.", nameof(team));
+        var preference = PreferredLineup(team);
+        if (!rotationPlanners.TryGetValue(team, out var cached) || !cached.Preference.SequenceEqual(preference))
+        {
+            cached = (preference, new CampaignRotationPlanner(Roster(team), preference));
+            rotationPlanners[team] = cached;
+        }
+
+        Dictionary<int, CampaignPlayerStatistics> stats = null;
+        save.PlayerStats?.TryGetValue(team, out stats);
+        bool protectForCup = day.Stage == CampaignStage.League && NextKnownFixtureIsCup(team);
+        return cached.Planner.Plan(stats ?? NoStatistics, targetChanges, protectForCup);
+    }
+
+    private int RotationTarget(CampaignMatchDay day, CampaignFixture fixture)
+    {
+        if (day.Stage != CampaignStage.League) return 2;
+        var standings = new CampaignTeamTable(data).Standings(Enumerable.Range(0, data.Teams.Count), false);
+        var points = standings.ToDictionary(row => row.Team, row => row.Points);
+        return Math.Abs(points[fixture.HomeTeam.Value] - points[fixture.AwayTeam.Value]) <= 6 ? 3 : 4;
+    }
+
+    private bool NextKnownFixtureIsCup(int team)
+    {
+        foreach (var day in data.MatchDays.Skip(save.CurrentMatchDay + 1))
+        {
+            if (day.Stage == CampaignStage.League && day.ByeTeams.Contains(team)) return false;
+            if (day.Fixtures.Any(fixture => !fixture.Played &&
+                (MatchesTeam(fixture.HomeTeam, fixture.Home) || MatchesTeam(fixture.AwayTeam, fixture.Away))))
+                return day.Stage != CampaignStage.League;
+        }
+
+        return false;
+
+        bool MatchesTeam(int? resolved, CampaignEntrant entrant) =>
+            resolved.HasValue ? resolved == team : entrant?.Kind == CampaignEntrantKind.Team && entrant.Index == team;
+    }
+
+    private void AgeAvailability(CampaignFixture fixture)
+    {
+        foreach (int team in new[] { fixture.HomeTeam.Value, fixture.AwayTeam.Value })
+        {
+            if (save.PlayerStats?.TryGetValue(team, out var roster) != true) continue;
+            foreach (var stats in roster.Values)
+            {
+                if (stats.InjuryMatchesRemaining > 0) stats.InjuryMatchesRemaining--;
+                if (stats.SuspensionMatchesRemaining > 0) stats.SuspensionMatchesRemaining--;
+            }
+        }
+    }
+
+    private static int AbsenceDuration(int die) => die <= 7 ? 1 : die <= 10 ? 2 : die == 11 ? 3 : 0;
+
+    private void ResetStreaks(int team, IEnumerable<int> qualifying)
+    {
+        if (save.PlayerStats?.TryGetValue(team, out var roster) != true) return;
+        var keep = qualifying.ToHashSet();
+        foreach (var (jersey, player) in roster)
+            if (!keep.Contains(jersey)) player.Consecutive = 0;
+    }
+
+    public string NextAvailableMatchDay(int team, int matchesOut)
+    {
+        if (matchesOut <= 0) return "–";
+        foreach (var day in data.MatchDays.Skip(Math.Max(0, save.CurrentMatchDay)))
+        {
+            if (!day.Fixtures.Any(fixture => !fixture.Played &&
+                (BelongsToTeam(fixture.HomeTeam, fixture.Home) || BelongsToTeam(fixture.AwayTeam, fixture.Away)))) continue;
+            if (matchesOut-- == 0) return CampaignHubData.DayName(day);
+        }
+        return "TBD";
+
+        bool BelongsToTeam(int? resolved, CampaignEntrant entrant) =>
+            resolved.HasValue ? resolved == team : entrant?.Kind == CampaignEntrantKind.Team && entrant.Index == team;
+    }
 
     internal Dictionary<int, CampaignRosterPlayer> Roster(int team) => data.RosterCards(team);
 
@@ -139,33 +275,78 @@ public sealed class CampaignMatchDayProgress
     private void Simulate(CampaignMatchDay day, CampaignFixture fixture)
     {
         int homeTeam = fixture.HomeTeam.Value, awayTeam = fixture.AwayTeam.Value;
-        int[] home = Lineup(homeTeam).Take(11).ToArray(), away = Lineup(awayTeam).Take(11).ToArray();
-        int homeGoals = roll(6), awayGoals = roll(6);
+        int targetChanges = RotationTarget(day, fixture);
+        var homePlan = PlanLineup(day, fixture, homeTeam, targetChanges);
+        var awayPlan = PlanLineup(day, fixture, awayTeam, targetChanges);
+        var home = new CampaignMatchSimulation.Side(homeTeam, Roster(homeTeam), homePlan.MatchSquad);
+        var away = new CampaignMatchSimulation.Side(awayTeam, Roster(awayTeam), awayPlan.MatchSquad);
+        var simulation = new CampaignMatchSimulation(roll);
+        simulation.Regulation(home, away);
+        int homeGoals = Goals(homeTeam), awayGoals = Goals(awayTeam);
         int? winner = Winner(day, fixture, homeGoals, awayGoals);
         bool extraTime = IsDecidingLeg(day, fixture) && !winner.HasValue &&
             save.Setup.MatchTieBreaker == CampaignMatchTieBreaker.ExtraTimeAndPenalties;
         if (extraTime)
         {
-            homeGoals += roll(3);
-            awayGoals += roll(3);
+            simulation.ExtraTime(home, away);
+            homeGoals = Goals(homeTeam);
+            awayGoals = Goals(awayTeam);
             winner = Winner(day, fixture, homeGoals, awayGoals);
         }
 
         int? homePenalties = null, awayPenalties = null;
+        List<CampaignPenaltyKick> shootoutKicks = null;
         if (IsDecidingLeg(day, fixture) && !winner.HasValue)
         {
-            var homeRoster = Roster(homeTeam);
-            var awayRoster = Roster(awayTeam);
-            var shootout = Shootout(Shooters(home, homeRoster), homeRoster[home[0]].saving,
-                Shooters(away, awayRoster), awayRoster[away[0]].saving);
+            shootoutKicks = new List<CampaignPenaltyKick>();
+            var shootout = Shootout(home, away, shootoutKicks);
             homePenalties = shootout.Home;
             awayPenalties = shootout.Away;
             winner = homePenalties > awayPenalties ? homeTeam : awayTeam;
         }
 
+        AgeAvailability(fixture);
+        fixture.HomeStartingLineup = homePlan.Selection;
+        fixture.AwayStartingLineup = awayPlan.Selection;
+        fixture.HomeBench = homePlan.MatchSquad.Skip(11).Where(jersey => jersey > 0).ToArray();
+        fixture.AwayBench = awayPlan.MatchSquad.Skip(11).Where(jersey => jersey > 0).ToArray();
+        fixture.ShootoutKicks = shootoutKicks;
+        fixture.Events = simulation.Events;
+        foreach (var entry in fixture.Events)
+            if (entry.Kind is CampaignMatchEventKind.Injury or CampaignMatchEventKind.RedCard)
+                entry.MatchesOut = AbsenceDuration(1 + roll(12));
+        RecordSide(home);
+        RecordSide(away);
         SetScore(fixture, homeGoals, awayGoals, extraTime, winner, homePenalties, awayPenalties);
-        CreditGoals(homeTeam, home, homeGoals);
-        CreditGoals(awayTeam, away, awayGoals);
+
+        int Goals(int team) => simulation.Events.Count(entry => entry.Team == team && entry.Kind == CampaignMatchEventKind.Goal);
+
+        void RecordSide(CampaignMatchSimulation.Side side)
+        {
+            var entries = simulation.Events.Where(entry => entry.Team == side.Team).ToArray();
+            var qualifying = new HashSet<int>(side.InitialStarters);
+            qualifying.UnionWith(entries.Where(entry => entry.Minute <= 45 && entry.SubstituteJersey.HasValue)
+                .Select(entry => entry.SubstituteJersey.Value));
+            ResetStreaks(side.Team, qualifying);
+            foreach (int jersey in side.Appearances)
+            {
+                var player = entries.Where(entry => entry.Jersey == jersey).ToArray();
+                int yellow = player.Count(entry => entry.Kind == CampaignMatchEventKind.YellowCard);
+                var stats = RecordPlayer(side.Team, jersey,
+                    player.Count(entry => entry.Kind == CampaignMatchEventKind.Goal),
+                    entries.Count(entry => entry.AssistJersey == jersey),
+                    yellow,
+                    player.Count(entry => entry.Kind == CampaignMatchEventKind.RedCard),
+                    player.Count(entry => entry.Kind == CampaignMatchEventKind.Injury),
+                    side.InitialStarters.Contains(jersey), qualifying.Contains(jersey));
+                foreach (var entry in player)
+                {
+                    if (entry.Kind == CampaignMatchEventKind.Injury) stats.InjuryMatchesRemaining = entry.MatchesOut;
+                    if (entry.Kind == CampaignMatchEventKind.RedCard) stats.SuspensionMatchesRemaining = entry.MatchesOut;
+                }
+                ApplyYellowCardSuspension(stats, yellow);
+            }
+        }
     }
 
     private void SetScore(CampaignFixture fixture, int home, int away, bool extra,
@@ -199,29 +380,47 @@ public sealed class CampaignMatchDayProgress
         };
     }
 
-    private static int[] Shooters(int[] lineup, Dictionary<int, CampaignRosterPlayer> roster) => lineup.Skip(1)
-        .OrderByDescending(jersey => roster[jersey].shooting).ThenByDescending(jersey => jersey)
-        .Take(5).Select(jersey => roster[jersey].shooting).ToArray();
-
-    private (int Home, int Away) Shootout(int[] home, int homeSaving, int[] away, int awaySaving)
+    private static int[] Shooters(CampaignMatchSimulation.Side side)
     {
+        var jerseys = side.Outfield.OrderByDescending(jersey => side.Roster[jersey].shooting).Take(5).ToArray();
+        if (jerseys.Length == 0 && side.Starters[0] != 0) return new[] { side.Starters[0] };
+        return jerseys;
+    }
+
+    private (int Home, int Away) Shootout(CampaignMatchSimulation.Side home, CampaignMatchSimulation.Side away,
+        List<CampaignPenaltyKick> kicks)
+    {
+        int[] homeOrder = Shooters(home), awayOrder = Shooters(away);
         int homeScore = 0, awayScore = 0, homeKicks = 0, awayKicks = 0;
         bool homeTurn = roll(2) == 0;
         while (true)
         {
             if (homeTurn)
             {
-                if (ScoresPenalty(home[homeKicks % home.Length], awaySaving)) homeScore++;
-                homeKicks++;
+                if (Kick(home, homeOrder, homeKicks++, away.Saving)) homeScore++;
             }
             else
             {
-                if (ScoresPenalty(away[awayKicks % away.Length], homeSaving)) awayScore++;
-                awayKicks++;
+                if (Kick(away, awayOrder, awayKicks++, home.Saving)) awayScore++;
             }
             if (PenaltyShootoutManager.TryResolveScore(homeScore, awayScore, homeKicks, awayKicks, out _))
                 return (homeScore, awayScore);
+            // Bound sudden death even when neither side can convert.
+            if (homeKicks == 30 && awayKicks == 30)
+            {
+                bool homeDecider = roll(2) == 0;
+                kicks.Add(new CampaignPenaltyKick { Home = homeDecider, Scored = true, Decider = true });
+                return homeDecider ? (homeScore + 1, awayScore) : (homeScore, awayScore + 1);
+            }
             homeTurn = !homeTurn;
+        }
+
+        bool Kick(CampaignMatchSimulation.Side side, int[] order, int index, int opponentSaving)
+        {
+            int jersey = order.Length == 0 ? 0 : order[index % order.Length];
+            bool scored = jersey > 0 && ScoresPenalty(side.Roster[jersey].shooting, opponentSaving);
+            kicks.Add(new CampaignPenaltyKick { Home = homeTurn, Jersey = jersey, Scored = scored });
+            return scored;
         }
     }
 
@@ -235,37 +434,46 @@ public sealed class CampaignMatchDayProgress
         return difference > 0 || (difference == 0 && roll(6) < 2);
     }
 
-    private void CreditGoals(int team, int[] starters, int goals)
+    private static void ApplyYellowCardSuspension(CampaignPlayerStatistics player, int newYellows)
     {
-        var credits = new int[starters.Length];
-        for (int number = 0; number < goals; number++) credits[roll(starters.Length)]++;
-        for (int index = 0; index < starters.Length; index++) RecordPlayer(team, starters[index], credits[index], 0, 0, 0);
+        player.SuspensionMatchesRemaining += player.YellowCards / 3 - (player.YellowCards - newYellows) / 3;
     }
 
-    private void RecordPlayer(int team, int jersey, int goals, int assists, int yellow, int red)
+    private CampaignPlayerStatistics RecordPlayer(int team, int jersey, int goals, int assists, int yellow, int red, int injuries,
+        bool started, bool countsTowardStreak)
     {
         save.PlayerStats ??= new();
         if (!save.PlayerStats.TryGetValue(team, out var roster)) save.PlayerStats[team] = roster = new();
         if (!roster.TryGetValue(jersey, out var stats)) roster[jersey] = stats = new();
         stats.Appearances++;
+        if (!started) stats.SubstituteAppearances++;
+        if (countsTowardStreak) stats.Consecutive++;
         stats.Goals += goals;
         stats.Assists += assists;
         stats.YellowCards += yellow;
         stats.RedCards += red;
+        stats.Injuries += injuries;
+        return stats;
     }
 }
 
 public readonly struct CampaignMatchPlayerResult
 {
-    public readonly int Team, Jersey, Goals, Assists, YellowCards, RedCards;
+    public readonly int Team, Jersey, Goals, Assists, YellowCards, RedCards, Injuries;
 
-    public CampaignMatchPlayerResult(int team, int jersey, MatchManager.PlayerStats stats)
+    public readonly bool Started, CountsTowardStreak;
+
+    public CampaignMatchPlayerResult(int team, int jersey, MatchManager.PlayerStats stats,
+        bool started = true, bool firstHalfSubstitute = false)
     {
         Team = team;
         Jersey = jersey;
+        Started = started;
+        CountsTowardStreak = started || firstHalfSubstitute;
         Goals = stats?.goals ?? 0;
         Assists = stats?.assists ?? 0;
         YellowCards = stats?.yellowCards ?? 0;
         RedCards = stats?.redCards ?? 0;
+        Injuries = stats?.injuries ?? 0;
     }
 }

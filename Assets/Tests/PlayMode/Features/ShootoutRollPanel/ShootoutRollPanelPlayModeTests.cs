@@ -16,6 +16,10 @@ public sealed class ShootoutRollPanelPlayModeTests
         board = null;
     }
     public static IEnumerable<string> Cases => new[] { "1/keeper", "-1/keeper", "1/offtarget", "-1/offtarget", "1/animation", "-1/animation" };
+    [UnityTest]
+    public IEnumerator ConvertedShootoutKickLeavesMatchGoalTotalsUnchanged() =>
+        (IEnumerator)Bridge.GetMethod("RunShootoutRollPanel").Invoke(board, new object[] { 1, "stats" });
+
     [UnityTest] public IEnumerator ShootoutPanel([ValueSource(nameof(Cases))] string scenario)
     {
         var parts = scenario.Split('/');
