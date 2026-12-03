@@ -45,6 +45,16 @@ public static class CampaignMatchDaySceneFixture
         try
         {
             var slot = store.Create(setup, draft, out var saved);
+            var checkpoint = Path.Combine(folder, "Working", slot.ToString("N") + ".json");
+            var finalDay = new CampaignMatchDay
+            {
+                Stage = CampaignStage.League, Number = 4, ByeTeams = new[] { 0 },
+                Fixtures = new[] { new CampaignFixture
+                {
+                    Home = new CampaignEntrant { Index = 1 }, Away = new CampaignEntrant { Index = 2 }
+                } }
+            };
+            saved.Calendar.MatchDays = saved.Calendar.MatchDays.Append(finalDay).ToArray();
             saved.PlayerStats[0] = new() { [14] = new CampaignPlayerStatistics { InjuryMatchesRemaining = 1 } };
             typeof(CampaignSession).GetMethod("Open", BindingFlags.Static | BindingFlags.NonPublic)
                 .Invoke(null, new object[] { slot, saved });
@@ -86,6 +96,7 @@ public static class CampaignMatchDaySceneFixture
             Assert.That(day.Fixtures.All(item => item.Played), Is.True);
             Assert.That(saved.PlayerStats[0][8].Goals, Is.EqualTo(1));
             Assert.That(saved.PlayerStats[0][8].Appearances, Is.EqualTo(1));
+            AssertCheckpoint(0);
 
             var end = UnityEngine.Object.FindAnyObjectByType<EndGamePanelManager>(FindObjectsInactive.Include);
             var exit = (Button)new SerializedObject(end).FindProperty("mainMenuButton").objectReferenceValue;
@@ -93,7 +104,6 @@ public static class CampaignMatchDaySceneFixture
             yield return WaitFor(() => SceneManager.GetActiveScene().name == CampaignSession.HubSceneName);
             yield return null;
             Assert.That(CampaignRoomMatch.IsActive, Is.False);
-            var checkpoint = Path.Combine(folder, "Working", slot.ToString("N") + ".json");
             var snapshot = JsonConvert.DeserializeObject<CampaignSave>(File.ReadAllText(checkpoint));
             Assert.That(snapshot.Calendar.MatchDays[0].Fixtures.All(item => item.Played), Is.True);
             var workingFixture = snapshot.Calendar.MatchDays[0].Fixtures
@@ -140,11 +150,13 @@ public static class CampaignMatchDaySceneFixture
             var shootoutFixture = new CampaignFixture
             {
                 HomeTeam = 0, AwayTeam = 1, HomeGoals = 1, AwayGoals = 1,
-                HomePenalties = 1, AwayPenalties = 0,
+                HomePenalties = 2, AwayPenalties = 1,
                 ShootoutKicks = new()
                 {
                     new CampaignPenaltyKick { Home = true, Jersey = 1, Scored = true },
-                    new CampaignPenaltyKick { Jersey = 2 }
+                    new CampaignPenaltyKick { Jersey = 3 },
+                    new CampaignPenaltyKick { Home = true, Jersey = 2, Scored = true },
+                    new CampaignPenaltyKick { Jersey = 3, Scored = true }
                 },
                 Events = new()
                 {
@@ -155,7 +167,8 @@ public static class CampaignMatchDaySceneFixture
             var names = new System.Collections.Generic.Dictionary<int, string>
             {
                 [1] = "A scorer with a particularly long player name",
-                [2] = "An assister with a long surname"
+                [2] = "An assister with a long surname",
+                [3] = "Taker"
             };
             var shootoutReport = CampaignFixtureReport.Build(shootoutFixture, "Home", "Away", names, names);
             typeof(CampaignTableView).GetMethod("OpenReport", BindingFlags.Instance | BindingFlags.NonPublic)
@@ -167,7 +180,13 @@ public static class CampaignMatchDaySceneFixture
             homeKicks.ForceMeshUpdate();
             Assert.That(homeKicks.textInfo.characterInfo.Take(homeKicks.textInfo.characterCount)
                 .Any(character => character.elementType == TMP_TextElementType.Sprite), Is.True);
-            Assert.That(ReportLabel("Away shootout kicks").text, Does.Contain("×"));
+            var awayKicks = ReportLabel("Away shootout kicks");
+            awayKicks.ForceMeshUpdate();
+            var characters = awayKicks.textInfo.characterInfo.Take(awayKicks.textInfo.characterCount).ToArray();
+            Assert.That(characters.Single(character => character.character == '×').pointSize, Is.GreaterThan(awayKicks.fontSize));
+            var takerOrigins = characters.Where(character => character.character == 'T').Select(character => character.origin).ToArray();
+            Assert.That(takerOrigins, Has.Length.EqualTo(2));
+            Assert.That(takerOrigins[0], Is.EqualTo(takerOrigins[1]).Within(.1f));
             Assert.That(ReportLabel("Away incidents").rectTransform.anchoredPosition.y,
                 Is.LessThan(ReportLabel("Home shootout kicks").rectTransform.anchoredPosition.y));
             report.GetComponentsInChildren<Button>().Single().onClick.Invoke();
@@ -183,15 +202,29 @@ public static class CampaignMatchDaySceneFixture
             AssertSchedule(hub, saved, 1);
             hub.SimulateNextMatch();
             AssertSchedule(hub, saved, 2);
+            AssertCheckpoint(1);
+            Assert.That(store.Load(slot).CurrentMatchDay, Is.Zero);
             hub.ShowPage((int)CampaignHubMenu.Page.TeamStats);
             hub.ShowPage((int)CampaignHubMenu.Page.Schedule);
             AssertSchedule(hub, saved, 2);
             hub.AdvanceMatchDay();
             AssertSchedule(hub, saved, 2);
             hub.SimulateNextMatch();
-            yield return null;
+            AssertCheckpoint(2);
             AssertSchedule(hub, saved, 3);
+            hub.AdvanceMatchDay();
+            AssertCheckpoint(3);
+            AssertSchedule(hub, saved, 4);
 
+            void AssertCheckpoint(int index)
+            {
+                var copy = JsonConvert.DeserializeObject<CampaignSave>(File.ReadAllText(checkpoint));
+                Assert.That(copy.CurrentMatchDay, Is.EqualTo(index), "The checkpoint must be written before the action returns.");
+                Assert.That(copy.Calendar.MatchDays[index].Fixtures.All(item => item.Played), Is.True);
+                Assert.That(Newtonsoft.Json.Linq.JToken.DeepEquals(
+                    Newtonsoft.Json.Linq.JToken.FromObject(saved.Calendar.MatchDays[index]),
+                    Newtonsoft.Json.Linq.JToken.FromObject(copy.Calendar.MatchDays[index])), Is.True);
+            }
         }
         finally
         {

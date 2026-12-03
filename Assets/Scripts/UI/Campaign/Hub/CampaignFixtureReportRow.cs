@@ -67,7 +67,9 @@ public sealed class CampaignFixtureReport
     private static string FormatKick(CampaignPenaltyKick kick, bool home, IReadOnlyDictionary<int, string> players)
     {
         string shooter = kick.Decider ? "Decider" : kick.Jersey > 0 ? Name(players, kick.Jersey) : "–";
-        string mark = kick.Scored ? "<sprite name=\"Scored\" tint=1 color=#82E6AA>" : "<color=#FF797D>×</color>";
+        string mark = kick.Scored ? "<sprite name=\"Scored\" tint=1 color=#82E6AA>"
+            : "<size=135%><color=#FF797D>×</color></size>";
+        mark = $"<mspace=0.85em>{mark}</mspace>";
         return home ? $"{shooter} {mark}" : $"{mark} {shooter}";
     }
 

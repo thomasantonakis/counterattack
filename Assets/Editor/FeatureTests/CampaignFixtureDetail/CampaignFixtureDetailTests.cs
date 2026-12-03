@@ -60,11 +60,11 @@ public sealed class CampaignFixtureDetailTests
         Assert.That(report.HasShootout, Is.True);
         Assert.That(report.Home.Kicks, Is.EqualTo(new[]
         {
-            "Home first <sprite name=\"Scored\" tint=1 color=#82E6AA>", "Home second <sprite name=\"Scored\" tint=1 color=#82E6AA>"
+            "Home first <mspace=0.85em><sprite name=\"Scored\" tint=1 color=#82E6AA></mspace>", "Home second <mspace=0.85em><sprite name=\"Scored\" tint=1 color=#82E6AA></mspace>"
         }));
         Assert.That(report.Away.Kicks, Is.EqualTo(new[]
         {
-            "<sprite name=\"Scored\" tint=1 color=#82E6AA> Away first", "<color=#FF797D>×</color> Away second"
+            "<mspace=0.85em><sprite name=\"Scored\" tint=1 color=#82E6AA></mspace> Away first", "<mspace=0.85em><size=135%><color=#FF797D>×</color></size></mspace> Away second"
         }));
         fixture.ShootoutKicks.RemoveAt(2);
         Assert.That(CampaignFixtureReport.Build(fixture, "Home", "Away", players, players).Away.Kicks, Has.Length.EqualTo(1));

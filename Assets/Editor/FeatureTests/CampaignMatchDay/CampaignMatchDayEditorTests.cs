@@ -138,6 +138,11 @@ public sealed class CampaignMatchDayEditorTests
         Assert.That(restored.ShootoutKicks.Where(kick => !kick.Home).Select(kick => kick.Jersey),
             Is.EqualTo(semi.AwayStartingLineup.Jerseys.Skip(1).Take(3)));
         Assert.That(save.PlayerStats[0].Values.Sum(player => player.Goals), Is.EqualTo(2));
+        Assert.That(save.PlayerStats[1].Values.Sum(player => player.Goals), Is.EqualTo(2));
+        Assert.That(semi.Events.Count(entry => entry.Kind == CampaignMatchEventKind.Goal), Is.EqualTo(4));
+        var totals = new CampaignTeamTable(new CampaignHubData(save)).AllTeams();
+        Assert.That((totals[0].GoalsFor, totals[0].GoalsAgainst), Is.EqualTo((2, 2)));
+        Assert.That((totals[1].GoalsFor, totals[1].GoalsAgainst), Is.EqualTo((2, 2)));
         Assert.That(progress.Advance(), Is.True);
         Assert.That(final.HomeTeam, Is.Zero);
         Assert.That(final.AwayTeam, Is.EqualTo(2));
