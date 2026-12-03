@@ -170,6 +170,8 @@ public partial class MatchManager : MonoBehaviour
         public int numberOfHalfs;
         public string tiebreaker;
         public string referee;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public string refereeKit;
         public string weatherConditions;
         public string fixtureLighting = "MidAfternoon";
         public bool includeTabletopia;

@@ -8,6 +8,8 @@ using UnityEngine.UI;
 public sealed class RefereePreviewPanel : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler
 {
     private const string YellowKitId = "gk6";
+    // Default yellow authored on the offline referee preview.
+    private static readonly Color OfflineYellow = new Color32(239, 231, 124, 255);
     // Light blue, pink, green, orange, black.
     private static readonly string[] AlternativeKitIds = { "gk4", "gk5", "gk2", "gk3", "gk1" };
 
@@ -21,7 +23,7 @@ public sealed class RefereePreviewPanel : MonoBehaviour, IPointerEnterHandler, I
     [SerializeField] private DraftManager draft;
 
     private string displayedSetting;
-    private (string home, string away, string homeKeeper, string awayKeeper) displayedKits;
+    private (string home, string away, string homeKeeper, string awayKeeper, string refereeKit) displayedKits;
     private Image background;
     private TokenKitInstructionPalette defaultPalette;
     private bool initialized;
@@ -38,8 +40,8 @@ public sealed class RefereePreviewPanel : MonoBehaviour, IPointerEnterHandler, I
         var draftSettings = draft != null ? draft.currentSettings : null;
         string setting = roomSettings?.referee ?? draftSettings?.referee;
         RefreshPalette(roomSettings != null
-            ? (roomSettings.homeKit, roomSettings.awayKit, roomSettings.homeGKKit, roomSettings.awayGKKit)
-            : (draftSettings?.homeKit, draftSettings?.awayKit, draftSettings?.homeGKKit, draftSettings?.awayGKKit));
+            ? (roomSettings.homeKit, roomSettings.awayKit, roomSettings.homeGKKit, roomSettings.awayGKKit, roomSettings.refereeKit)
+            : (draftSettings?.homeKit, draftSettings?.awayKit, draftSettings?.homeGKKit, draftSettings?.awayGKKit, null));
 
         if (initialized && setting == displayedSetting) return;
         initialized = true;
@@ -61,7 +63,7 @@ public sealed class RefereePreviewPanel : MonoBehaviour, IPointerEnterHandler, I
         if (roomInspection == null) previewCard.gameObject.SetActive(hovered);
     }
 
-    private void RefreshPalette((string home, string away, string homeKeeper, string awayKeeper) kits)
+    private void RefreshPalette((string home, string away, string homeKeeper, string awayKeeper, string refereeKit) kits)
     {
         if (kits == displayedKits) return;
         displayedKits = kits;
@@ -71,22 +73,27 @@ public sealed class RefereePreviewPanel : MonoBehaviour, IPointerEnterHandler, I
             defaultPalette = new TokenKitInstructionPalette(background.color, refereeName.color);
         }
 
-        var palette = SelectPalette(kits);
+        string kit = kits.refereeKit ?? SelectKit(kits.home, kits.away, kits.homeKeeper, kits.awayKeeper, defaultPalette.Primary);
+        var preset = TokenKitCatalog.GetPresetByIdOrAlias(kit);
+        var palette = kit == YellowKitId || preset == null ? defaultPalette : TokenKitCatalog.GetInstructionPalette(preset.Style);
         background.color = palette.Primary;
         refereeName.color = palette.Secondary;
     }
 
-    private TokenKitInstructionPalette SelectPalette((string home, string away, string homeKeeper, string awayKeeper) kits)
-    {
-        var home = TokenKitCatalog.GetPresetByIdOrAlias(kits.home);
-        var away = TokenKitCatalog.GetPresetByIdOrAlias(kits.away);
-        string homeKeeper = TokenKitCatalog.GetPresetByIdOrAlias(kits.homeKeeper)?.Id;
-        string awayKeeper = TokenKitCatalog.GetPresetByIdOrAlias(kits.awayKeeper)?.Id;
-        bool IsAvailable(string id) => id != homeKeeper && id != awayKeeper;
-        if (IsAvailable(YellowKitId) && !ClashesWithYellow(home) && !ClashesWithYellow(away))
-            return defaultPalette;
+    internal static string SelectOfflineKit(string home, string away, string homeKeeper, string awayKeeper) =>
+        SelectKit(home, away, homeKeeper, awayKeeper, OfflineYellow);
 
-        TokenKitPreset leastSimilar = null;
+    private static string SelectKit(string homeId, string awayId, string homeKeeperId, string awayKeeperId, Color yellow)
+    {
+        var home = TokenKitCatalog.GetPresetByIdOrAlias(homeId);
+        var away = TokenKitCatalog.GetPresetByIdOrAlias(awayId);
+        string homeKeeper = TokenKitCatalog.GetPresetByIdOrAlias(homeKeeperId)?.Id;
+        string awayKeeper = TokenKitCatalog.GetPresetByIdOrAlias(awayKeeperId)?.Id;
+        bool IsAvailable(string id) => id != homeKeeper && id != awayKeeper;
+        if (IsAvailable(YellowKitId) && !ClashesWithYellow(home, yellow) && !ClashesWithYellow(away, yellow))
+            return YellowKitId;
+
+        string leastSimilar = null;
         float lowestClash = float.PositiveInfinity;
         foreach (string id in AlternativeKitIds)
         {
@@ -95,28 +102,26 @@ public sealed class RefereePreviewPanel : MonoBehaviour, IPointerEnterHandler, I
             if (candidate == null) continue;
             var homeClash = TokenKitCatalog.GetSimilarityBreakdown(candidate, home);
             var awayClash = TokenKitCatalog.GetSimilarityBreakdown(candidate, away);
-            if (!homeClash.IsClash && !awayClash.IsClash)
-                return TokenKitCatalog.GetInstructionPalette(candidate.Style);
+            if (!homeClash.IsClash && !awayClash.IsClash) return id;
 
             float clash = Mathf.Max(PeakSimilarity(homeClash), PeakSimilarity(awayClash));
             if (clash >= lowestClash) continue;
-            leastSimilar = candidate;
+            leastSimilar = id;
             lowestClash = clash;
         }
 
-        // Legacy saves can leave no clash-free option. Prefer the least similar unused kit.
-        return leastSimilar == null ? defaultPalette : TokenKitCatalog.GetInstructionPalette(leastSimilar.Style);
+        return leastSimilar ?? YellowKitId;
     }
 
-    private bool ClashesWithYellow(TokenKitPreset kit)
+    private static bool ClashesWithYellow(TokenKitPreset kit, Color yellow)
     {
         if (kit == null) return false;
         Color primary = kit.Style.bodyColor;
-        if (TokenKitCatalog.GetColorSimilarity(defaultPalette.Primary, primary) > TokenKitCatalog.KitComponentClashThreshold)
+        if (TokenKitCatalog.GetColorSimilarity(yellow, primary) > TokenKitCatalog.KitComponentClashThreshold)
             return true;
 
         // Compare hue as well so saturated gold and yellow kits (such as Brazil) also conflict.
-        Color.RGBToHSV(defaultPalette.Primary, out float yellowHue, out _, out _);
+        Color.RGBToHSV(yellow, out float yellowHue, out _, out _);
         Color.RGBToHSV(primary, out float hue, out float saturation, out float value);
         return saturation >= .2f && value >= .5f && Mathf.Abs(hue - yellowHue) <= .035f;
     }

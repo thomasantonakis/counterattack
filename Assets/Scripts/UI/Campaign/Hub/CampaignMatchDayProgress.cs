@@ -169,6 +169,13 @@ public sealed class CampaignMatchDayProgress
     public CampaignStartingLineup PlanSimulatedLineup(CampaignFixture fixture, int team) =>
         PlanLineup(CurrentDay, fixture, team, RotationTarget(CurrentDay, fixture)).Selection;
 
+    internal int[] PlanMatchSquad(CampaignFixture fixture, int team)
+    {
+        var squad = PlanLineup(CurrentDay, fixture, team, RotationTarget(CurrentDay, fixture)).MatchSquad;
+        Array.Resize(ref squad, CampaignDraft.SquadSize);
+        return squad;
+    }
+
     private (CampaignStartingLineup Selection, int[] MatchSquad) PlanLineup(
         CampaignMatchDay day, CampaignFixture fixture, int team, int targetChanges)
     {

@@ -15,6 +15,10 @@ public sealed partial class DraftOrderPanelController : MonoBehaviour
     private int homeScore, awayScore;
     private float resultUntil, rollUntil;
     private bool rollAutomatically;
+    private const float CpuRollSeconds = 1f;
+    private GameSettings cpuRollSettings;
+    private bool CpuOwnsRoll => stage is Stage.Home or Stage.Away
+        && CoinTossDecision.IsCpuManager(cpuRollSettings, stage == Stage.Home);
     private int displayedRollSeconds;
     private bool coinToss;
     private string coinTossChoices;
@@ -48,12 +52,13 @@ public sealed partial class DraftOrderPanelController : MonoBehaviour
     }
 
     public bool Open(GameSettings settings, bool forCoinToss = false, string tossTitle = "COIN TOSS FLIP", string choicesCopy = "kickoff or direction",
-        bool rollAutomatically = false)
+        bool rollAutomatically = false, bool automateCpuRolls = false)
     {
         if (!HasSceneBindings || settings == null || IsOpen) return false;
         HomeWon = null;
         coinToss = forCoinToss;
         this.rollAutomatically = rollAutomatically || !OnlineRoomControlled;
+        cpuRollSettings = automateCpuRolls && !OnlineRoomControlled ? settings : null;
         roomAudioDirector = roomMatch != null ? FindAnyObjectByType<GameplayAudioDirector>() : null;
         coinTossChoices = choicesCopy;
         title.text = coinToss ? tossTitle : "ROLL FOR FIRST DRAFT PICK";
@@ -86,8 +91,9 @@ public sealed partial class DraftOrderPanelController : MonoBehaviour
     {
         stage = rollingTeam;
         BeginRollWait();
-        rollUntil = Time.unscaledTime + DecisionTimingConfig.AutomaticRollSeconds;
-        UpdateRollPrompt(rollAutomatically ? Mathf.CeilToInt(DecisionTimingConfig.AutomaticRollSeconds) : -1);
+        float delay = CpuOwnsRoll ? CpuRollSeconds : DecisionTimingConfig.AutomaticRollSeconds;
+        rollUntil = Time.unscaledTime + delay;
+        UpdateRollPrompt(rollAutomatically ? Mathf.CeilToInt(delay) : -1);
     }
 
     private void UpdateRollPrompt(int seconds)
@@ -95,7 +101,8 @@ public sealed partial class DraftOrderPanelController : MonoBehaviour
         displayedRollSeconds = seconds;
         string team = stage == Stage.Home ? homeTeam.text : awayTeam.text;
         string countdown = seconds >= 0 ? $" · Auto-roll in {seconds}s" : string.Empty;
-        footer.text = $"{team} manager · Press [R] to roll{countdown}";
+        footer.text = CpuOwnsRoll ? $"{team} manager · CPU rolling"
+            : $"{team} manager · Press [R] to roll{countdown}";
     }
 
     public bool HandleKey(KeyPressData key)
@@ -104,7 +111,7 @@ public sealed partial class DraftOrderPanelController : MonoBehaviour
         bool hasOverride = RollInputOverride.TryParse(key, out var rollOverride) && !rollOverride.isJackpot;
         if (key.key != KeyCode.R && !hasOverride) return false;
         key.Consume(nameof(DraftOrderPanelController));
-        if (stage is Stage.Home or Stage.Away)
+        if (!CpuOwnsRoll && stage is Stage.Home or Stage.Away)
             Roll(hasOverride ? rollOverride : null);
         return true;
     }
@@ -165,7 +172,7 @@ public sealed partial class DraftOrderPanelController : MonoBehaviour
                 ? roomAudioDirector != null && roomAudioDirector.PlayDiceWiggle()
                 : MenuAudioPlayer.Play(GameplayAudioPool.DiceWiggle);
         }
-        if (!rollAutomatically) return;
+        if (!rollAutomatically && !CpuOwnsRoll) return;
         int seconds = Mathf.CeilToInt(rollUntil - unscaledTime);
         if (seconds <= 0) Roll();
         else if (seconds != displayedRollSeconds) UpdateRollPrompt(seconds);
