@@ -140,6 +140,10 @@ public sealed class CampaignSaveStore
     {
         var save = JsonConvert.DeserializeObject<CampaignSave>(File.ReadAllText(SlotPath(slot)), Settings);
         Validate(save);
+        if (save.Calendar?.MatchDays?.Any(day => day.Fixtures.Any(fixture =>
+                !fixture.Kickoff.HasValue || !fixture.Weather.HasValue)) == true)
+            CampaignFixtureConditions.Assign(save.Calendar, new System.Random(BitConverter.ToInt32(slot.ToByteArray(), 0)),
+                save.CurrentMatchDay);
         return save;
     }
 

@@ -432,7 +432,7 @@ public sealed class CampaignHubMenu : MonoBehaviour
             case Page.Schedule:
                 var reports = new Dictionary<string[], Func<CampaignFixtureReport>>();
                 var rows = ScheduleRows(reports, out int firstRow);
-                tableView.Show(null, new[] { .37f, .105f, .05f, .105f, .37f }, rows, firstRow, reports);
+                tableView.Show(null, new[] { .325f, .105f, .05f, .105f, .325f, .09f }, rows, firstRow, reports);
                 break;
             case Page.Standings:
                 var standingsColumns = new[] { "Pos.", "Team", "Played", "Wins", "Draws", "Losses",
@@ -480,7 +480,7 @@ public sealed class CampaignHubMenu : MonoBehaviour
             else AddFixtures(day.Fixtures);
             if (!cup)
                 foreach (int bye in day.ByeTeams)
-                    rows.Add((null, new[] { data.Teams[bye], "", "", "", "BYE" }));
+                    rows.Add((null, new[] { data.Teams[bye], "", "", "", "BYE", "" }));
         }
         return rows;
 
@@ -489,7 +489,8 @@ public sealed class CampaignHubMenu : MonoBehaviour
             foreach (var fixture in fixtures)
             {
                 string[] cells = { data.FixtureTeamName(fixture, true), FormatScore(fixture.HomeGoals, fixture.HomePenalties),
-                    "-", FormatScore(fixture.AwayGoals, fixture.AwayPenalties), data.FixtureTeamName(fixture, false) };
+                    "-", FormatScore(fixture.AwayGoals, fixture.AwayPenalties), data.FixtureTeamName(fixture, false),
+                    ConditionIcons(fixture) };
                 rows.Add((null, cells));
                 if (!fixture.Played || !fixture.HomeTeam.HasValue || !fixture.AwayTeam.HasValue) continue;
                 reports[cells] = () => CampaignFixtureReport.Build(fixture, cells[0], cells[4],
@@ -503,6 +504,19 @@ public sealed class CampaignHubMenu : MonoBehaviour
                 return roster;
             }
         }
+    }
+
+    private static string ConditionIcons(CampaignFixture fixture)
+    {
+        string clock = fixture.Kickoff switch
+        {
+            FixtureLighting.MidAfternoon => "Clock5",
+            FixtureLighting.Sunset => "Clock7",
+            FixtureLighting.LateNight => "Clock9",
+            _ => null
+        };
+        return clock == null || !fixture.Weather.HasValue ? ""
+            : $"<sprite=\"CampaignFixtureIcons\" name=\"{clock}\">  <sprite=\"CampaignFixtureIcons\" name=\"{fixture.Weather}\">";
     }
 
     private static string FormatScore(int? goals, int? penalties) =>

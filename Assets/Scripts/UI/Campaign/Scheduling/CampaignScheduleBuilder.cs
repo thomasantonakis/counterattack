@@ -83,6 +83,7 @@ public static class CampaignScheduleBuilder
                 throw new InvalidDataException("Unknown campaign format.");
         }
 
+        CampaignFixtureConditions.Assign(calendar, random);
         return calendar;
     }
 

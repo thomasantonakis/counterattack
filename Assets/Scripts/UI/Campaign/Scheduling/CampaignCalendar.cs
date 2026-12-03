@@ -37,8 +37,14 @@ public sealed class CampaignPenaltyKick
     public bool Decider { get; set; }
 }
 
+[JsonConverter(typeof(StringEnumConverter))]
+public enum CampaignWeather { Clear, Rain, Snow }
+
 public sealed class CampaignFixture
 {
+    [JsonConverter(typeof(StringEnumConverter))]
+    public FixtureLighting? Kickoff { get; set; }
+    public CampaignWeather? Weather { get; set; }
     [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
     public Guid MatchAttempt { get; set; }
     public int? TieId { get; set; }
