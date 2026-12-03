@@ -189,19 +189,18 @@ public partial class CreateNewGameManager : MonoBehaviour
             if (thumbnail != null)
             {
                 RenderKitThumbnail(thumbnail.GetComponentInChildren<RawImage>(),
-                    thumbnail.GetComponentInChildren<TMP_Text>(), presets[i].Style, 48f);
+                    thumbnail.GetComponentInChildren<TMP_Text>(), presets[i].Style);
             }
         }
     }
 
-    private void RenderKitThumbnail(RawImage face, TMP_Text number, TokenStyleDefinition style, float size)
+    private void RenderKitThumbnail(RawImage face, TMP_Text number, TokenStyleDefinition style)
     {
         face.texture = TokenFacePreviewUtility.GetOrCreateFaceTexture(style, 64);
         number.text = PreviewSampleNumber;
         TokenFacePreviewUtility.ApplyNumberStyle(number, style,
-            PreviewPlainNumberFontSize * size / 60f, PreviewVerticalNumberFontSize * size / 60f,
+            PreviewPlainNumberFontSize, PreviewVerticalNumberFontSize,
             defaultFont: awayKitItemThumbnail.GetComponentInChildren<TMP_Text>(true).font);
-        number.rectTransform.anchoredPosition *= size / 60f;
     }
 
     private void RefreshAwayKitCaption()
@@ -219,7 +218,7 @@ public partial class CreateNewGameManager : MonoBehaviour
         }
 
         awayKitCaptionFace.color = Color.white;
-        RenderKitThumbnail(awayKitCaptionFace, awayKitCaptionNumber, preset.Style, 64f);
+        RenderKitThumbnail(awayKitCaptionFace, awayKitCaptionNumber, preset.Style);
     }
 
     private bool IsAlwaysVisibleKitDropdown(TMP_Dropdown dropdown)
@@ -924,8 +923,8 @@ public partial class CreateNewGameManager : MonoBehaviour
                 ApplicationManager.HotSeatGameMode, StringComparison.OrdinalIgnoreCase);
             awayKitCaptionFace.transform.parent.gameObject.SetActive(showThumbnails);
             awayKitItemThumbnail.gameObject.SetActive(showThumbnails);
-            SetKitLabelInset(dropdown.captionText, showThumbnails ? 84f : 16f);
-            SetKitLabelInset(dropdown.itemText, showThumbnails ? 104f : 48f);
+            dropdown.captionText.enabled = !showThumbnails;
+            dropdown.itemText.enabled = !showThumbnails;
         }
 
         int defaultIndex = FindPresetIndex(defaultPresetId, presets);
@@ -941,12 +940,6 @@ public partial class CreateNewGameManager : MonoBehaviour
         {
             ConfigureInternationalOutfieldKitListHeight(dropdown);
         }
-    }
-
-    private static void SetKitLabelInset(TMP_Text label, float inset)
-    {
-        RectTransform rect = label.rectTransform;
-        rect.offsetMin = new Vector2(inset, rect.offsetMin.y);
     }
 
     private static void ConfigureInternationalOutfieldKitListHeight(TMP_Dropdown dropdown)

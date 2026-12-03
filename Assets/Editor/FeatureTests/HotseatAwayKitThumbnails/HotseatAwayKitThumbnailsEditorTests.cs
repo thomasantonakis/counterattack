@@ -39,10 +39,12 @@ public sealed class HotseatAwayKitThumbnailsEditorTests
             var populate = managerType.GetMethod("PopulateKitDropdown", InstancePrivate);
             populate.Invoke(manager, new object[] { dropdown, presets[1].Id });
             Canvas.ForceUpdateCanvases();
+            Assert.That(dropdown.captionText.enabled, Is.False);
             Assert.That(dropdown.captionText.text, Is.EqualTo(presets[1].DisplayName));
             Assert.That(captionNumber.text, Is.EqualTo("10"));
             Assert.That(caption.texture, Is.SameAs(TokenFacePreviewUtility.GetOrCreateFaceTexture(presets[1].Style, 64)));
-            Assert.That(caption.rectTransform.rect.height, Is.LessThan(((RectTransform)dropdown.transform).rect.height));
+            VerifyScaledPreview(manager, caption, captionNumber, presets[1],
+                ((RectTransform)dropdown.transform).rect.height);
 
             managerType.GetMethod("SetKitDropdownSelectionWithoutNotify", InstancePrivate)
                 .Invoke(manager, new object[] { dropdown, presets[3].Id });
@@ -60,15 +62,18 @@ public sealed class HotseatAwayKitThumbnailsEditorTests
             {
                 var row = content.GetChild(i + 1);
                 var thumbnail = row.Find("Kit Thumbnail");
-                Assert.That(row.Find("Item Label").GetComponent<TMP_Text>().text, Is.EqualTo(presets[i].DisplayName));
-                Assert.That(thumbnail.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("10"));
-                Assert.That(thumbnail.GetComponentInChildren<RawImage>().texture,
-                    Is.SameAs(TokenFacePreviewUtility.GetOrCreateFaceTexture(presets[i].Style, 64)));
+                var label = row.Find("Item Label").GetComponent<TMP_Text>();
+                Assert.That(label.enabled, Is.False);
+                Assert.That(label.text, Is.EqualTo(presets[i].DisplayName));
+                VerifyScaledPreview(manager, thumbnail.GetComponentInChildren<RawImage>(),
+                    thumbnail.GetComponentInChildren<TMP_Text>(), presets[i], ((RectTransform)row).rect.height);
             }
 
             ApplicationManager.Instance.SetSelectedRoomGameMode(ApplicationManager.SinglePlayerGameMode);
             populate.Invoke(manager, new object[] { dropdown, presets[1].Id });
             Assert.That(caption.gameObject.activeInHierarchy, Is.False);
+            Assert.That(dropdown.captionText.enabled, Is.True);
+            Assert.That(dropdown.itemText.enabled, Is.True);
             Assert.That(dropdown.template.Find("Viewport/Content/Item/Kit Thumbnail").gameObject.activeSelf, Is.False);
         }
         finally
@@ -96,5 +101,22 @@ public sealed class HotseatAwayKitThumbnailsEditorTests
             else
                 EditorSceneManager.OpenScene(previousScene);
         }
+    }
+    private static void VerifyScaledPreview(CreateNewGameManager manager, RawImage face, TMP_Text number,
+        TokenKitPreset preset, float availableHeight)
+    {
+        typeof(CreateNewGameManager).GetMethod("UpdateKitPreview", InstancePrivate)
+            .Invoke(manager, new object[] { manager.awayKitPreviewImage, manager.awayKitPreviewNumberText, preset, "10" });
+        Canvas.ForceUpdateCanvases();
+        var thumbnail = (RectTransform)face.transform.parent;
+        Assert.That(face.rectTransform.rect.size, Is.EqualTo(manager.awayKitPreviewImage.rectTransform.rect.size));
+        Assert.That(thumbnail.localScale.x, Is.EqualTo(thumbnail.localScale.y));
+        Assert.That(thumbnail.localScale.y, Is.LessThan(1f));
+        Assert.That(face.rectTransform.rect.height * thumbnail.localScale.y, Is.LessThan(availableHeight));
+        Assert.That(number.transform.parent, Is.SameAs(thumbnail));
+        Assert.That(number.text, Is.EqualTo("10"));
+        Assert.That(number.fontSize, Is.EqualTo(manager.awayKitPreviewNumberText.fontSize));
+        Assert.That(number.rectTransform.anchoredPosition, Is.EqualTo(manager.awayKitPreviewNumberText.rectTransform.anchoredPosition));
+        Assert.That(face.texture, Is.SameAs(TokenFacePreviewUtility.GetOrCreateFaceTexture(preset.Style, 64)));
     }
 }
