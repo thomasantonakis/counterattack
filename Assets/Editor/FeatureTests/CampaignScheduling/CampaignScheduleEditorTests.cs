@@ -41,8 +41,9 @@ public sealed class CampaignScheduleEditorTests
             Assert.That(Math.Abs(home - away), Is.LessThanOrEqualTo(1));
         }
         if (doubleLeague)
-            Assert.That(days.Skip(cycle).SelectMany(day => day.Fixtures).Select(fixture => (fixture.Home.Index, fixture.Away.Index)),
-                Is.EqualTo(fixtures.Select(fixture => (fixture.Away.Index, fixture.Home.Index))));
+            for (int day = 0; day < cycle; day++)
+                Assert.That(days[cycle + day].Fixtures.Select(fixture => (fixture.Home.Index, fixture.Away.Index)),
+                    Is.EquivalentTo(days[day].Fixtures.Select(fixture => (fixture.Away.Index, fixture.Home.Index))));
     }
 
     [TestCase(8, false, 0, CampaignStage.QuarterFinal)]

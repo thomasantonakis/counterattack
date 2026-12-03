@@ -231,7 +231,9 @@ public sealed class CampaignRoomMatch
                 homeGKKit = humanHome ? humanKeeper : cpuKeeper, awayGKKit = humanHome ? cpuKeeper : humanKeeper,
                 playerAssistance = setup.PlayerAssistance, tiebreaker = tieBreaker,
                 halfDuration = 45, numberOfHalfs = 2, squadSize = CampaignDraft.SquadSize,
-                ballColor = "White", weatherConditions = "Clear", referee = "Castolo - 3"
+                fixtureLighting = (fixture.Kickoff ?? FixtureLighting.MidAfternoon).ToString(),
+                weatherConditions = (fixture.Weather ?? CampaignWeather.Clear).ToString(),
+                ballColor = fixture.Weather == CampaignWeather.Snow ? "Orange" : "White", referee = "Castolo - 3"
             },
             openingSetup = RandomOpening()
         };
