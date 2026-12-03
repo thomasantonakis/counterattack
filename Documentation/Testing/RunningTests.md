@@ -899,3 +899,11 @@ eligible starter swap, the coin toss, Room launch, checkpoint resume and
 start-over, and the pause settings locks. See the
 [verification checklist](../../Assets/Editor/FeatureTests/CampaignPrematch/Verification.md)
 for recorded results and packaged checks.
+
+## Campaign season restart
+
+Run the PlayMode fixture `CampaignSeasonRestartPlayModeTests` for the final
+matchday boundary, shared confirmation overlay, and both restart paths in each
+drafted format. The World Cup case checks the completed campaign screen. The
+[verification checklist](../../Assets/Editor/FeatureTests/CampaignSeasonRestart/Verification.md)
+covers roster continuity, draft cancellation, and separate campaign saves.

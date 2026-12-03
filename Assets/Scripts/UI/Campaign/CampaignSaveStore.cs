@@ -60,6 +60,24 @@ public sealed class CampaignSaveStore
             Setup = setup,
             Rosters = draft?.Teams.Select(CaptureRoster).ToArray() ?? Array.Empty<CampaignRoster>()
         };
+        return WriteNewSlot(save);
+    }
+
+    internal Guid CreateWithSameDraft(CampaignSave completedSeason, out CampaignSave save)
+    {
+        save = new CampaignSave
+        {
+            Version = CampaignSave.CurrentVersion,
+            CreatedUtc = DateTime.UtcNow,
+            Setup = completedSeason.Setup,
+            Rosters = completedSeason.Rosters,
+            DefaultLineup = completedSeason.DefaultLineup?.ToArray()
+        };
+        return WriteNewSlot(save);
+    }
+
+    private Guid WriteNewSlot(CampaignSave save)
+    {
         save.Calendar = BuildCalendar(save, new System.Random());
         Validate(save);
         Directory.CreateDirectory(FolderPath);

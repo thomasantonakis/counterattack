@@ -36,9 +36,13 @@ public sealed class CampaignHubMenu : MonoBehaviour
     [SerializeField] private CampaignStatsTable statsTable;
     [SerializeField] private Button saveCampaign;
     [SerializeField] private Button nextMatchDay;
+    [SerializeField] private TMP_Text nextMatchDayLabel;
     [SerializeField] private TMP_Text matchDayStatus;
     [SerializeField] private TMP_Text playMatchLabel;
     [SerializeField] private MenuConfirmation resumeMatchConfirmation;
+    [SerializeField] private TMP_Text confirmationTitle;
+    [SerializeField] private TMP_Text confirmationPrimaryLabel;
+    [SerializeField] private TMP_Text confirmationAlternativeLabel;
     [SerializeField] private MenuConfirmation simulateMatchConfirmation;
     [SerializeField] private CampaignPrematchPanel prematch;
     [SerializeField] private CoinTossPanelController prematchCoinToss;
@@ -100,7 +104,16 @@ public sealed class CampaignHubMenu : MonoBehaviour
 
     public void AdvanceMatchDay()
     {
-        if (progress == null) return;
+        if (progress == null || resumeMatchConfirmation.IsOpen || simulateMatchConfirmation.IsOpen) return;
+        if (progress.CanRestartSeason)
+        {
+            confirmationTitle.text = "Start a new Season with new draft?";
+            confirmationPrimaryLabel.text = "SAME DRAFT";
+            confirmationAlternativeLabel.text = "NEW DRAFT";
+            resumeMatchConfirmation.Show(RestartWithSameDraft, RestartWithNewDraft);
+            return;
+        }
+
         try
         {
             if (!progress.Advance()) return;
@@ -111,6 +124,28 @@ public sealed class CampaignHubMenu : MonoBehaviour
         {
             matchDayStatus.text = error.Message;
         }
+    }
+
+    private void RestartWithSameDraft()
+    {
+        try
+        {
+            var newSlot = (store ??= new CampaignSaveStore()).CreateWithSameDraft(save, out var newSeason);
+            CampaignSession.Open(newSlot, newSeason);
+            resumeMatchConfirmation.Close();
+        }
+        catch (Exception error) when (CampaignSaveStore.IsSaveError(error))
+        {
+            resumeMatchConfirmation.ShowError("Could not save the new season. Try again.");
+            Debug.LogWarning(error.Message);
+        }
+    }
+
+    private void RestartWithNewDraft()
+    {
+        var (completedSlot, completedSeason) = (slot, save);
+        CampaignDraftMenu.Open(completedSeason.Setup, () => CampaignSession.Open(completedSlot, completedSeason));
+        resumeMatchConfirmation.Close();
     }
 
     public void PlayNextMatch()
@@ -124,6 +159,9 @@ public sealed class CampaignHubMenu : MonoBehaviour
 
         if (RefreshMatchCheckpoint())
         {
+            confirmationTitle.text = "Load Match or start it over?";
+            confirmationPrimaryLabel.text = "LOAD MATCH";
+            confirmationAlternativeLabel.text = "START OVER";
             resumeMatchConfirmation.Show(ResumeMatch, () =>
             {
                 resumeMatchConfirmation.Close();
@@ -228,7 +266,8 @@ public sealed class CampaignHubMenu : MonoBehaviour
     private void RefreshMatchDay()
     {
         RefreshMatchCheckpoint();
-        nextMatchDay.interactable = progress.CanAdvance;
+        nextMatchDay.interactable = progress.CanAdvance || progress.CanRestartSeason;
+        nextMatchDayLabel.text = progress.CanRestartSeason ? "Restart Season" : "Go to Next Match Day";
         var day = progress.CurrentDay;
         if (day == null)
         {

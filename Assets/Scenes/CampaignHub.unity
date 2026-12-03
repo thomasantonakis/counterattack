@@ -53839,9 +53839,13 @@ MonoBehaviour:
   statsTable: {fileID: 900000000000001230}
   saveCampaign: {fileID: 900000000000001073}
   nextMatchDay: {fileID: 559793192}
+  nextMatchDayLabel: {fileID: 1730484271}
   matchDayStatus: {fileID: 518756736}
   playMatchLabel: {fileID: 910000000000000110}
   resumeMatchConfirmation: {fileID: 910000000000000005}
+  confirmationTitle: {fileID: 910000000000000022}
+  confirmationPrimaryLabel: {fileID: 910000000000000086}
+  confirmationAlternativeLabel: {fileID: 910000000000000048}
   simulateMatchConfirmation: {fileID: 910000000000000101}
   prematch: {fileID: 581288158}
   prematchCoinToss: {fileID: 793076947}

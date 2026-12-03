@@ -5,7 +5,7 @@
 - Confirm a same-group result stays pending until the player's match finishes.
 - Verify weather roll boundaries across all five season bands and saved JSON round trips.
 - Verify the schedule's clock and weather tags resolve to the intended sprites.
-- In the packaged game, check the last Schedule column at menu scale and open a snowy fixture to confirm the pitch and orange ball. Confirm the main menu shows 0.13.4.
+- In the packaged game, check the last Schedule column at menu scale and open a snowy fixture to confirm the pitch and orange ball. Confirm the main menu matches the packaged release version.
 
 ## Verification result
 

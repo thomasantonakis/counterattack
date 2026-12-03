@@ -5,7 +5,7 @@
 - Verify the toss must resolve before Room opens. Fresh and restarted matches play the intro; loading an in-progress checkpoint continues directly.
 - Verify the match JSON uses saved kickoff and weather, compatible outfield and goalkeeper kits, and a valid referee with an unused kit.
 - Verify campaign pause Settings leave fixture lighting, weather, the ball and kit selectors locked. CPU difficulty stays fixed.
-- Verify the packaged main menu shows 0.13.5.
+- Verify the packaged main menu shows 0.14.0.
 
 ## Verification result
 
