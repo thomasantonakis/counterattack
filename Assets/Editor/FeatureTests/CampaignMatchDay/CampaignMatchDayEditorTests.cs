@@ -130,6 +130,13 @@ public sealed class CampaignMatchDayEditorTests
         Assert.That((semi.HomeGoals.Value, semi.AwayGoals.Value), Is.EqualTo((2, 2)));
         Assert.That(semi.ExtraTime, Is.True);
         Assert.That((semi.HomePenalties.Value, semi.AwayPenalties.Value), Is.EqualTo((3, 0)));
+        var restored = JsonConvert.DeserializeObject<CampaignFixture>(JsonConvert.SerializeObject(semi));
+        Assert.That(restored.ShootoutKicks.Select(kick => kick.Home), Is.EqualTo(new[] { true, false, true, false, true, false }));
+        Assert.That(restored.ShootoutKicks.Select(kick => kick.Scored), Is.EqualTo(new[] { true, false, true, false, true, false }));
+        Assert.That(restored.ShootoutKicks.Where(kick => kick.Home).Select(kick => kick.Jersey),
+            Is.EqualTo(semi.HomeStartingLineup.Jerseys.Skip(1).Take(3)));
+        Assert.That(restored.ShootoutKicks.Where(kick => !kick.Home).Select(kick => kick.Jersey),
+            Is.EqualTo(semi.AwayStartingLineup.Jerseys.Skip(1).Take(3)));
         Assert.That(save.PlayerStats[0].Values.Sum(player => player.Goals), Is.EqualTo(2));
         Assert.That(progress.Advance(), Is.True);
         Assert.That(final.HomeTeam, Is.Zero);

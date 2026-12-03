@@ -137,6 +137,41 @@ public static class CampaignMatchDaySceneFixture
             report.GetComponentsInChildren<Button>().Single().onClick.Invoke();
             Assert.That(report.gameObject.activeSelf, Is.False);
 
+            var shootoutFixture = new CampaignFixture
+            {
+                HomeTeam = 0, AwayTeam = 1, HomeGoals = 1, AwayGoals = 1,
+                HomePenalties = 1, AwayPenalties = 0,
+                ShootoutKicks = new()
+                {
+                    new CampaignPenaltyKick { Home = true, Jersey = 1, Scored = true },
+                    new CampaignPenaltyKick { Jersey = 2 }
+                },
+                Events = new()
+                {
+                    new CampaignMatchEvent { Team = 0, Jersey = 1, AssistJersey = 2, Minute = 28 },
+                    new CampaignMatchEvent { Team = 1, Jersey = 2, Kind = CampaignMatchEventKind.YellowCard, Minute = 40 }
+                }
+            };
+            var names = new System.Collections.Generic.Dictionary<int, string>
+            {
+                [1] = "A scorer with a particularly long player name",
+                [2] = "An assister with a long surname"
+            };
+            var shootoutReport = CampaignFixtureReport.Build(shootoutFixture, "Home", "Away", names, names);
+            typeof(CampaignTableView).GetMethod("OpenReport", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(schedule, new object[] { shootoutReport });
+            var wrapped = ReportLabel("Home goals");
+            wrapped.ForceMeshUpdate();
+            Assert.That(wrapped.textInfo.lineCount, Is.GreaterThan(1));
+            var homeKicks = ReportLabel("Home shootout kicks");
+            homeKicks.ForceMeshUpdate();
+            Assert.That(homeKicks.textInfo.characterInfo.Take(homeKicks.textInfo.characterCount)
+                .Any(character => character.elementType == TMP_TextElementType.Sprite), Is.True);
+            Assert.That(ReportLabel("Away shootout kicks").text, Does.Contain("×"));
+            Assert.That(ReportLabel("Away incidents").rectTransform.anchoredPosition.y,
+                Is.LessThan(ReportLabel("Home shootout kicks").rectTransform.anchoredPosition.y));
+            report.GetComponentsInChildren<Button>().Single().onClick.Invoke();
+
             hub.ShowPage((int)CampaignHubMenu.Page.Rosters);
             Assert.That(squad.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "Suspension"), Is.True);
             var columns = view.FindProperty("rosterStatistics");

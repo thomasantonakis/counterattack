@@ -20,16 +20,19 @@ public sealed class CampaignFixtureReport
 {
     public readonly string Score;
     public readonly Side Home, Away;
+    public readonly bool HasShootout;
 
     public sealed class Side
     {
         public readonly string Title, Starters, Bench, Goals, Incidents;
+        public readonly string[] Kicks;
 
-        internal Side(string title, string starters, string bench, string goals, string incidents) =>
-            (Title, Starters, Bench, Goals, Incidents) = (title, starters, bench, goals, incidents);
+        internal Side(string title, string starters, string bench, string goals, string incidents, string[] kicks) =>
+            (Title, Starters, Bench, Goals, Incidents, Kicks) = (title, starters, bench, goals, incidents, kicks);
     }
 
-    private CampaignFixtureReport(string score, Side home, Side away) => (Score, Home, Away) = (score, home, away);
+    private CampaignFixtureReport(string score, Side home, Side away, bool hasShootout) =>
+        (Score, Home, Away, HasShootout) = (score, home, away, hasShootout);
 
     private const string Yellow = "<color=#FFDF65>■</color>";
     private const string Red = "<color=#FF797D>■</color>";
@@ -45,17 +48,27 @@ public sealed class CampaignFixtureReport
         if (fixture.HomePenalties.HasValue && fixture.AwayPenalties.HasValue)
             score += $" · {fixture.HomePenalties} – {fixture.AwayPenalties} on penalties";
         return new CampaignFixtureReport(score,
-            BuildSide(home, fixture.HomeTeam, fixture.HomeStartingLineup?.Jerseys, fixture.HomeBench, homePlayers),
-            BuildSide(away, fixture.AwayTeam, fixture.AwayStartingLineup?.Jerseys, fixture.AwayBench, awayPlayers));
+            BuildSide(home, fixture.HomeTeam, true, fixture.HomeStartingLineup?.Jerseys, fixture.HomeBench, homePlayers),
+            BuildSide(away, fixture.AwayTeam, false, fixture.AwayStartingLineup?.Jerseys, fixture.AwayBench, awayPlayers),
+            fixture.HomePenalties.HasValue && fixture.AwayPenalties.HasValue);
 
-        Side BuildSide(string title, int? team, int[] starters, int[] bench, IReadOnlyDictionary<int, string> players)
+        Side BuildSide(string title, int? team, bool isHome, int[] starters, int[] bench, IReadOnlyDictionary<int, string> players)
         {
             var events = (fixture.Events ?? new()).Where(entry => entry.Team == team).OrderBy(entry => entry.Minute).ToArray();
             return new Side(title, Squad("Starting XI", starters, events, players), Squad("Bench", bench, events, players),
                 Summary(events.Where(entry => entry.Kind == CampaignMatchEventKind.Goal), players),
                 Summary(events.Where(entry => entry.Kind is CampaignMatchEventKind.YellowCard
-                    or CampaignMatchEventKind.RedCard or CampaignMatchEventKind.Injury), players));
+                    or CampaignMatchEventKind.RedCard or CampaignMatchEventKind.Injury), players),
+                (fixture.ShootoutKicks ?? new()).Where(kick => kick.Home == isHome)
+                    .Select(kick => FormatKick(kick, isHome, players)).ToArray());
         }
+    }
+
+    private static string FormatKick(CampaignPenaltyKick kick, bool home, IReadOnlyDictionary<int, string> players)
+    {
+        string shooter = kick.Decider ? "Decider" : kick.Jersey > 0 ? Name(players, kick.Jersey) : "–";
+        string mark = kick.Scored ? "<sprite name=\"Scored\" tint=1 color=#82E6AA>" : "<color=#FF797D>×</color>";
+        return home ? $"{shooter} {mark}" : $"{mark} {shooter}";
     }
 
     private static string Squad(string title, int[] jerseys, CampaignMatchEvent[] events, IReadOnlyDictionary<int, string> players)

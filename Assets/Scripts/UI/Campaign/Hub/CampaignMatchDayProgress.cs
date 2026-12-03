@@ -295,9 +295,11 @@ public sealed class CampaignMatchDayProgress
         }
 
         int? homePenalties = null, awayPenalties = null;
+        List<CampaignPenaltyKick> shootoutKicks = null;
         if (IsDecidingLeg(day, fixture) && !winner.HasValue)
         {
-            var shootout = Shootout(Shooters(home), home.Saving, Shooters(away), away.Saving);
+            shootoutKicks = new List<CampaignPenaltyKick>();
+            var shootout = Shootout(home, away, shootoutKicks);
             homePenalties = shootout.Home;
             awayPenalties = shootout.Away;
             winner = homePenalties > awayPenalties ? homeTeam : awayTeam;
@@ -308,6 +310,7 @@ public sealed class CampaignMatchDayProgress
         fixture.AwayStartingLineup = awayPlan.Selection;
         fixture.HomeBench = homePlan.MatchSquad.Skip(11).Where(jersey => jersey > 0).ToArray();
         fixture.AwayBench = awayPlan.MatchSquad.Skip(11).Where(jersey => jersey > 0).ToArray();
+        fixture.ShootoutKicks = shootoutKicks;
         fixture.Events = simulation.Events;
         foreach (var entry in fixture.Events)
             if (entry.Kind is CampaignMatchEventKind.Injury or CampaignMatchEventKind.RedCard)
@@ -379,35 +382,45 @@ public sealed class CampaignMatchDayProgress
 
     private static int[] Shooters(CampaignMatchSimulation.Side side)
     {
-        var ratings = side.Outfield.Select(jersey => side.Roster[jersey].shooting)
-            .OrderByDescending(rating => rating).Take(5).ToArray();
-        if (ratings.Length == 0 && side.Starters[0] != 0)
-            return new[] { side.Roster[side.Starters[0]].shooting };
-        return ratings;
+        var jerseys = side.Outfield.OrderByDescending(jersey => side.Roster[jersey].shooting).Take(5).ToArray();
+        if (jerseys.Length == 0 && side.Starters[0] != 0) return new[] { side.Starters[0] };
+        return jerseys;
     }
 
-    private (int Home, int Away) Shootout(int[] home, int homeSaving, int[] away, int awaySaving)
+    private (int Home, int Away) Shootout(CampaignMatchSimulation.Side home, CampaignMatchSimulation.Side away,
+        List<CampaignPenaltyKick> kicks)
     {
+        int[] homeOrder = Shooters(home), awayOrder = Shooters(away);
         int homeScore = 0, awayScore = 0, homeKicks = 0, awayKicks = 0;
         bool homeTurn = roll(2) == 0;
         while (true)
         {
             if (homeTurn)
             {
-                if (home.Length > 0 && ScoresPenalty(home[homeKicks % home.Length], awaySaving)) homeScore++;
-                homeKicks++;
+                if (Kick(home, homeOrder, homeKicks++, away.Saving)) homeScore++;
             }
             else
             {
-                if (away.Length > 0 && ScoresPenalty(away[awayKicks % away.Length], homeSaving)) awayScore++;
-                awayKicks++;
+                if (Kick(away, awayOrder, awayKicks++, home.Saving)) awayScore++;
             }
             if (PenaltyShootoutManager.TryResolveScore(homeScore, awayScore, homeKicks, awayKicks, out _))
                 return (homeScore, awayScore);
             // Bound sudden death even when neither side can convert.
             if (homeKicks == 30 && awayKicks == 30)
-                return roll(2) == 0 ? (homeScore + 1, awayScore) : (homeScore, awayScore + 1);
+            {
+                bool homeDecider = roll(2) == 0;
+                kicks.Add(new CampaignPenaltyKick { Home = homeDecider, Scored = true, Decider = true });
+                return homeDecider ? (homeScore + 1, awayScore) : (homeScore, awayScore + 1);
+            }
             homeTurn = !homeTurn;
+        }
+
+        bool Kick(CampaignMatchSimulation.Side side, int[] order, int index, int opponentSaving)
+        {
+            int jersey = order.Length == 0 ? 0 : order[index % order.Length];
+            bool scored = jersey > 0 && ScoresPenalty(side.Roster[jersey].shooting, opponentSaving);
+            kicks.Add(new CampaignPenaltyKick { Home = homeTurn, Jersey = jersey, Scored = scored });
+            return scored;
         }
     }
 

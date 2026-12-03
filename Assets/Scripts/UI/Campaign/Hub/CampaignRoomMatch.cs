@@ -24,6 +24,19 @@ public sealed class CampaignRoomMatch
     internal static void RecordFirstHalfSubstitute(PlayerToken token) =>
         active?.firstHalfSubstitutes.Add(MatchManager.GetStableTokenKey(token));
 
+    private readonly List<CampaignPenaltyKick> shootoutKicks = new();
+
+    internal static void RecordShootoutKick(PlayerToken shooter, bool scored)
+    {
+        if (active == null || shooter == null) return;
+        var lineup = shooter.isHomeTeam ? active.homeLineup : active.awayLineup;
+        if (shooter.jerseyNumber < 1 || shooter.jerseyNumber > lineup.Length) return;
+        active.shootoutKicks.Add(new CampaignPenaltyKick
+        {
+            Home = shooter.isHomeTeam, Jersey = lineup[shooter.jerseyNumber - 1], Scored = scored
+        });
+    }
+
     internal static void RecordSubstitution(MatchManager match, PlayerToken outgoing, PlayerToken incoming)
     {
         if (active == null || outgoing == null || incoming == null || outgoing.isHomeTeam != incoming.isHomeTeam) return;
@@ -187,6 +200,7 @@ public sealed class CampaignRoomMatch
         fixture.HomeBench = homeLineup.Skip(11).Where(jersey => jersey > 0).ToArray();
         fixture.AwayBench = awayLineup.Skip(11).Where(jersey => jersey > 0).ToArray();
         fixture.Events = incidents.OrderBy(entry => entry.Minute).ToList();
+        if (shootout != null && shootoutKicks.Count > 0) fixture.ShootoutKicks = shootoutKicks.ToList();
         AddSide(fixture.HomeTeam.Value, homeLineup, true);
         AddSide(fixture.AwayTeam.Value, awayLineup, false);
         progress.CompletePlayedMatch(fixture,

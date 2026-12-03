@@ -13,6 +13,7 @@ public sealed class CampaignTableView : MonoBehaviour
     [SerializeField] private TMP_Text reportScore, reportHomeTitle, reportAwayTitle;
     [SerializeField] private TMP_Text reportHome, reportAway, reportHomeBench, reportAwayBench;
     [SerializeField] private TMP_Text reportHomeGoals, reportAwayGoals, reportHomeIncidents, reportAwayIncidents;
+    [SerializeField] private TMP_Text shootoutTitle, reportHomeKicks, reportAwayKicks;
     [SerializeField] private ScrollRect reportScroll;
 
     private IReadOnlyDictionary<string[], System.Func<CampaignFixtureReport>> reports;
@@ -27,6 +28,7 @@ public sealed class CampaignTableView : MonoBehaviour
     private float[] widths;
     private int firstVisible = -1;
     private float reportWidth;
+    private CampaignFixtureReport activeReport;
 
     private void OnEnable() => scroll.onValueChanged.AddListener(OnScroll);
     private void OnDisable() => scroll.onValueChanged.RemoveListener(OnScroll);
@@ -75,6 +77,7 @@ public sealed class CampaignTableView : MonoBehaviour
     internal void OpenReport(CampaignFixtureReport report)
     {
         if (matchReport == null) return;
+        activeReport = report;
         scroll.StopMovement();
         scroll.enabled = false;
         matchReport.gameObject.SetActive(true);
@@ -101,6 +104,26 @@ public sealed class CampaignTableView : MonoBehaviour
         reportWidth = reportScroll.viewport.rect.width;
         float benchTop = inset + Mathf.Max(Fit(reportHome), Fit(reportAway)) + gap;
         float incidentTop = inset + Mathf.Max(Fit(reportHomeGoals), Fit(reportAwayGoals)) + gap;
+        if (activeReport.HasShootout)
+        {
+            string[] home = activeReport.Home.Kicks, away = activeReport.Away.Kicks;
+            shootoutTitle.text = home.Length + away.Length > 0 ? "Penalty shootout" : "Penalty shootout · kick history unavailable";
+            Move(shootoutTitle, incidentTop);
+            float kickTop = incidentTop + Fit(shootoutTitle) + 6f;
+            FormatShootoutRows(home, away);
+            Move(reportHomeKicks, kickTop);
+            Move(reportAwayKicks, kickTop);
+            incidentTop = kickTop + Mathf.Max(Fit(reportHomeKicks), Fit(reportAwayKicks)) + gap;
+        }
+        else
+        {
+            shootoutTitle.text = "";
+            reportHomeKicks.text = "";
+            reportAwayKicks.text = "";
+            Fit(shootoutTitle);
+            Fit(reportHomeKicks);
+            Fit(reportAwayKicks);
+        }
         Move(reportHomeBench, benchTop);
         Move(reportAwayBench, benchTop);
         Move(reportHomeIncidents, incidentTop);
@@ -124,8 +147,37 @@ public sealed class CampaignTableView : MonoBehaviour
         }
     }
 
+    private void FormatShootoutRows(string[] home, string[] away)
+    {
+        int count = Mathf.Max(home.Length, away.Length);
+        var homeRows = new string[count];
+        var awayRows = new string[count];
+        for (int index = 0; index < count; index++)
+        {
+            string homeKick = index < home.Length ? home[index] : "";
+            string awayKick = index < away.Length ? away[index] : "";
+            int homeLines = Lines(reportHomeKicks, homeKick);
+            int awayLines = Lines(reportAwayKicks, awayKick);
+            homeRows[index] = homeKick + new string('\n', Mathf.Max(0, awayLines - homeLines));
+            awayRows[index] = awayKick + new string('\n', Mathf.Max(0, homeLines - awayLines));
+        }
+        reportHomeKicks.text = string.Join("\n", homeRows);
+        reportAwayKicks.text = string.Join("\n", awayRows);
+
+        static int Lines(TMP_Text label, string text)
+        {
+            if (string.IsNullOrEmpty(text)) return 1;
+            float width = Mathf.Max(1f, label.rectTransform.rect.width - label.margin.x - label.margin.z);
+            float baseline = label.GetPreferredValues("A", width, float.PositiveInfinity).y;
+            float lineHeight = label.GetPreferredValues("A\nA", width, float.PositiveInfinity).y - baseline;
+            float height = label.GetPreferredValues(text, width, float.PositiveInfinity).y;
+            return Mathf.Max(1, Mathf.RoundToInt((height - baseline) / Mathf.Max(1f, lineHeight)) + 1);
+        }
+    }
+
     public void CloseReport()
     {
+        activeReport = null;
         if (matchReport != null) matchReport.gameObject.SetActive(false);
         scroll.enabled = true;
     }

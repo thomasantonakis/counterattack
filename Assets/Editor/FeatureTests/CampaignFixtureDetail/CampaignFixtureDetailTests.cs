@@ -39,6 +39,37 @@ public sealed class CampaignFixtureDetailTests
         Assert.That(detail.Away.Starters, Does.Contain("Squad data unavailable"));
     }
 
+    [Test]
+    public void ShootoutUsesRecordedOrderAndOnlyShowsAttemptsThatWereTaken()
+    {
+        var fixture = new CampaignFixture
+        {
+            HomeGoals = 1, AwayGoals = 1, HomePenalties = 2, AwayPenalties = 1,
+            ShootoutKicks = new()
+            {
+                new CampaignPenaltyKick { Jersey = 8, Scored = true },
+                new CampaignPenaltyKick { Home = true, Jersey = 7, Scored = true },
+                new CampaignPenaltyKick { Jersey = 9 },
+                new CampaignPenaltyKick { Home = true, Jersey = 11, Scored = true }
+            }
+        };
+        var players = new System.Collections.Generic.Dictionary<int, string> { [7] = "Home first", [8] = "Away first",
+            [9] = "Away second", [11] = "Home second" };
+        var report = CampaignFixtureReport.Build(fixture, "Home", "Away", players, players);
+
+        Assert.That(report.HasShootout, Is.True);
+        Assert.That(report.Home.Kicks, Is.EqualTo(new[]
+        {
+            "Home first <sprite name=\"Scored\" tint=1 color=#82E6AA>", "Home second <sprite name=\"Scored\" tint=1 color=#82E6AA>"
+        }));
+        Assert.That(report.Away.Kicks, Is.EqualTo(new[]
+        {
+            "<sprite name=\"Scored\" tint=1 color=#82E6AA> Away first", "<color=#FF797D>×</color> Away second"
+        }));
+        fixture.ShootoutKicks.RemoveAt(2);
+        Assert.That(CampaignFixtureReport.Build(fixture, "Home", "Away", players, players).Away.Kicks, Has.Length.EqualTo(1));
+    }
+
     [TestCase(1, 1, 0)]
     [TestCase(2, 1, 1)]
     [TestCase(3, 1, 0)]
