@@ -11,12 +11,16 @@ public sealed class CampaignRoomMatch
     private static CampaignRoomMatch active;
     private static bool showResults;
     public static bool IsActive => active != null;
+    internal static bool IsComplete => active?.fixture.Played == true;
 
     private readonly CampaignMatchDayProgress progress;
     private readonly CampaignFixture fixture;
     private readonly int[] homeLineup, awayLineup;
     private readonly string directory;
     private readonly CampaignSaveStore store;
+    private readonly Guid slot;
+    private readonly CampaignMatchCheckpoint checkpoint;
+    private string CheckpointPath => checkpoint.PathIn(store.FolderPath);
     private readonly HashSet<string> firstHalfSubstitutes = new();
 
     private readonly List<CampaignMatchEvent> incidents = new();
@@ -60,14 +64,29 @@ public sealed class CampaignRoomMatch
         });
     }
 
-    private CampaignRoomMatch(CampaignMatchDayProgress progress, CampaignFixture fixture, string directory, CampaignSaveStore store)
+    private CampaignRoomMatch(Guid slot, CampaignSave save, CampaignMatchDayProgress progress, CampaignFixture fixture,
+        string directory, CampaignSaveStore store, CampaignMatchCheckpoint checkpoint)
     {
+        this.slot = slot;
         this.progress = progress;
         this.fixture = fixture;
         this.directory = directory;
         this.store = store;
-        homeLineup = progress.Lineup(fixture.HomeTeam.Value);
-        awayLineup = progress.Lineup(fixture.AwayTeam.Value);
+        this.checkpoint = checkpoint ?? new CampaignMatchCheckpoint
+        {
+            CampaignId = slot,
+            MatchDay = save.CurrentMatchDay,
+            HomeTeam = fixture.HomeTeam.Value,
+            AwayTeam = fixture.AwayTeam.Value,
+            Attempt = fixture.MatchAttempt,
+            HomeLineup = progress.Lineup(fixture.HomeTeam.Value),
+            AwayLineup = progress.Lineup(fixture.AwayTeam.Value)
+        };
+        homeLineup = this.checkpoint.HomeLineup;
+        awayLineup = this.checkpoint.AwayLineup;
+        incidents.AddRange(this.checkpoint.Incidents);
+        firstHalfSubstitutes.UnionWith(this.checkpoint.FirstHalfSubstitutes);
+        shootoutKicks.AddRange(this.checkpoint.ShootoutKicks);
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -84,16 +103,67 @@ public sealed class CampaignRoomMatch
         return result;
     }
 
-    internal static void Open(CampaignSave save, CampaignMatchDayProgress progress, CampaignSaveStore store)
+    internal static bool HasCheckpoint(Guid slot, CampaignSave save, CampaignFixture fixture, CampaignSaveStore store) =>
+        ReadCheckpoint(slot, save, fixture, store, out _) != null;
+
+    private static MatchManager.GameData ReadCheckpoint(Guid slot, CampaignSave save, CampaignFixture fixture,
+        CampaignSaveStore store, out string json)
+    {
+        json = null;
+        if (fixture == null || fixture.Played) return null;
+        string path = CampaignMatchCheckpoint.PathFor(store.FolderPath, slot, save.CurrentMatchDay, fixture);
+        if (!File.Exists(path)) return null;
+        try
+        {
+            json = File.ReadAllText(path);
+            var game = JsonConvert.DeserializeObject<MatchManager.GameData>(json);
+            return game?.runtimeSnapshot != null && game.campaignMatch?.Matches(slot, save.CurrentMatchDay, fixture) == true
+                ? game : null;
+        }
+        catch (Exception error) when (CampaignSaveStore.IsSaveError(error))
+        {
+            Debug.LogWarning($"Campaign match save could not be read: {error.Message}");
+            return null;
+        }
+    }
+
+    internal static void Open(Guid slot, CampaignSave save, CampaignMatchDayProgress progress, CampaignSaveStore store,
+        bool resume = false, bool restart = false)
     {
         var fixture = progress.PendingPlayerMatch;
-        if (fixture == null) return;
+        if (fixture == null || IsActive) return;
+        string checkpointJson = null;
+        var game = resume ? ReadCheckpoint(slot, save, fixture, store, out checkpointJson) : null;
+        if (resume && game == null)
+            throw new InvalidDataException("The saved campaign match is no longer available.");
+
+        Guid previousAttempt = fixture.MatchAttempt;
+        // Older manual campaign saves can still refer to the previous attempt.
+        if (restart) fixture.MatchAttempt = Guid.NewGuid();
         string directory = Path.Combine(Application.temporaryCachePath, "CampaignMatches", Guid.NewGuid().ToString("N"));
-        var room = new CampaignRoomMatch(progress, fixture, directory, store);
-        var game = room.BuildGame(save);
-        Directory.CreateDirectory(directory);
-        string path = Path.Combine(directory, "match.json");
-        File.WriteAllText(path, JsonConvert.SerializeObject(game, Formatting.Indented));
+        CampaignRoomMatch room;
+        string path;
+        try
+        {
+            room = new CampaignRoomMatch(slot, save, progress, fixture, directory, store, game?.campaignMatch);
+            Directory.CreateDirectory(directory);
+            path = Path.Combine(directory, "match.json");
+            if (resume)
+            {
+                File.WriteAllText(path, checkpointJson);
+                if (!RoomSaveService.CreateLoadedRunCopy(path, out string runPath, out string message))
+                    throw new IOException(message);
+                path = runPath;
+            }
+            else
+                File.WriteAllText(path, JsonConvert.SerializeObject(room.BuildGame(save), Formatting.Indented));
+        }
+        catch (Exception error) when (CampaignSaveStore.IsSaveError(error))
+        {
+            fixture.MatchAttempt = previousAttempt;
+            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+            throw;
+        }
 
         ApplicationManager.EnsureInstanceExists();
         ApplicationManager.Instance.SetSelectedRoomGameMode(ApplicationManager.SinglePlayerGameMode);
@@ -102,6 +172,22 @@ public sealed class CampaignRoomMatch
         active = room;
         MenuAudioPlayer.Play(GameplayAudioPool.MenuAdvance);
         SceneManager.LoadScene("Room");
+    }
+
+    internal static bool Save(MatchManager match, out string message)
+    {
+        if (active == null || active.fixture.Played)
+        {
+            message = "This campaign match has already finished.";
+            return false;
+        }
+
+        var checkpoint = active.checkpoint;
+        checkpoint.Incidents = active.incidents.ToArray();
+        checkpoint.FirstHalfSubstitutes = active.firstHalfSubstitutes.ToArray();
+        checkpoint.ShootoutKicks = active.shootoutKicks.ToArray();
+        match.gameData.campaignMatch = checkpoint;
+        return RoomSaveService.SaveToPath(match, active.CheckpointPath, overwrite: true, out _, out message);
     }
 
     private MatchManager.GameData BuildGame(CampaignSave save)
@@ -128,6 +214,7 @@ public sealed class CampaignRoomMatch
         string now = DateTime.UtcNow.ToString("O");
         var game = new MatchManager.GameData
         {
+            campaignMatch = checkpoint,
             createdUtc = now,
             lastSavedUtc = now,
             playSessionStartedUtc = now,
@@ -179,8 +266,8 @@ public sealed class CampaignRoomMatch
         try
         {
             active.RecordResult(match, shootout);
-            if (CampaignSession.Current is { } current)
-                active.store.SaveWorkingCopy(current.Slot, current.Save);
+            if (CampaignSession.Current is { } current && current.Slot == active.slot)
+                active.store.SaveWorkingCopy(active.slot, current.Save);
         }
         catch (Exception error) when (CampaignSaveStore.IsSaveError(error))
         {
@@ -257,4 +344,32 @@ public sealed class CampaignRoomMatch
         SceneManager.LoadScene(CampaignSession.HubSceneName);
         return true;
     }
+}
+
+public sealed class CampaignMatchCheckpoint
+{
+    public Guid CampaignId;
+    public int MatchDay;
+    public int HomeTeam;
+    public int AwayTeam;
+    public Guid Attempt;
+    public int[] HomeLineup;
+    public int[] AwayLineup;
+    public CampaignMatchEvent[] Incidents = Array.Empty<CampaignMatchEvent>();
+    public string[] FirstHalfSubstitutes = Array.Empty<string>();
+    public CampaignPenaltyKick[] ShootoutKicks = Array.Empty<CampaignPenaltyKick>();
+
+    internal bool Matches(Guid slot, int day, CampaignFixture fixture) =>
+        CampaignId == slot && MatchDay == day && HomeTeam == fixture.HomeTeam && AwayTeam == fixture.AwayTeam
+        && Attempt == fixture.MatchAttempt
+        && HomeLineup?.Length == CampaignDraft.SquadSize && AwayLineup?.Length == CampaignDraft.SquadSize
+        && Incidents != null && FirstHalfSubstitutes != null && ShootoutKicks != null;
+
+    internal string PathIn(string folder) => BuildPath(folder, CampaignId, MatchDay, HomeTeam, AwayTeam, Attempt);
+
+    internal static string PathFor(string folder, Guid slot, int day, CampaignFixture fixture) =>
+        BuildPath(folder, slot, day, fixture.HomeTeam.Value, fixture.AwayTeam.Value, fixture.MatchAttempt);
+
+    private static string BuildPath(string folder, Guid slot, int day, int home, int away, Guid attempt) =>
+        Path.Combine(folder, "Matches", slot.ToString("N"), $"{day}-{home}-{away}-{attempt:N}.json");
 }

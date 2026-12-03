@@ -881,3 +881,11 @@ For the click-open fixture detail and cumulative yellow suspensions, run
 `CampaignFixtureDetailTests` in `Assets/Editor/FeatureTests/CampaignFixtureDetail/`.
 The Room-to-Hub PlayMode case also checks squad history in both campaign save files
 and returning from the report to Schedule.
+
+## Campaign match resume
+
+Use the PlayMode fixture `CampaignMatchResumePlayModeTests` to verify campaign
+match saves and restores, the two hub confirmations, and recovery from an
+earlier manual campaign checkpoint after restarting or simulating. The focused
+[verification checklist](../../Assets/Editor/FeatureTests/CampaignMatchResume/Verification.md)
+covers the packaged-game handoff.

@@ -169,6 +169,8 @@ public sealed class CampaignSaveStore
             File.Delete(SlotPath(slot));
             string working = WorkingPath(slot);
             if (File.Exists(working)) File.Delete(working);
+            string matches = Path.Combine(FolderPath, "Matches", slot.ToString("N"));
+            if (Directory.Exists(matches)) Directory.Delete(matches, recursive: true);
         }
     }
 

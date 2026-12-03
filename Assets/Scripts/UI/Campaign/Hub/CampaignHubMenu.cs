@@ -36,6 +36,9 @@ public sealed class CampaignHubMenu : MonoBehaviour
     [SerializeField] private Button saveCampaign;
     [SerializeField] private Button nextMatchDay;
     [SerializeField] private TMP_Text matchDayStatus;
+    [SerializeField] private TMP_Text playMatchLabel;
+    [SerializeField] private MenuConfirmation resumeMatchConfirmation;
+    [SerializeField] private MenuConfirmation simulateMatchConfirmation;
 
     private CampaignHubData data;
     private CampaignMatchDayProgress progress;
@@ -49,6 +52,8 @@ public sealed class CampaignHubMenu : MonoBehaviour
     private Dictionary<int, CampaignRosterPlayer> playerRoster;
     private CampaignSaveStore store;
     private float nextWorkingCopy;
+    private bool hasMatchCheckpoint;
+    private const string ResumeMatchLabel = "Load match in progress";
     private const float WorkingCopyInterval = 30f;
     private const string FormationInstructions = "Drag a player onto another slot to swap.";
 
@@ -111,15 +116,51 @@ public sealed class CampaignHubMenu : MonoBehaviour
             return;
         }
 
-        try { CampaignRoomMatch.Open(save, progress, store ??= new CampaignSaveStore()); }
+        if (resumeMatchConfirmation.IsOpen || simulateMatchConfirmation.IsOpen) return;
+        if (RefreshMatchCheckpoint())
+        {
+            resumeMatchConfirmation.Show(
+                () => OpenMatch(resume: true),
+                () => OpenMatch(restart: true));
+            return;
+        }
+
+        OpenMatch();
+    }
+
+    private void OpenMatch(bool resume = false, bool restart = false)
+    {
+        try
+        {
+            CampaignRoomMatch.Open(slot, save, progress, store ??= new CampaignSaveStore(), resume, restart);
+            if (restart) WriteWorkingCopy();
+        }
         catch (Exception error) when (CampaignSaveStore.IsSaveError(error))
         {
-            matchDayStatus.text = "Could not open the campaign match.";
+            const string message = "Could not open the campaign match.";
+            matchDayStatus.text = message;
+            resumeMatchConfirmation.ShowError(message);
             Debug.LogWarning(error.Message);
         }
     }
 
     public void SimulateNextMatch()
+    {
+        if (resumeMatchConfirmation.IsOpen || simulateMatchConfirmation.IsOpen) return;
+        if (RefreshMatchCheckpoint())
+        {
+            simulateMatchConfirmation.Show(() =>
+            {
+                simulateMatchConfirmation.Close();
+                SimulateMatch();
+            });
+            return;
+        }
+
+        SimulateMatch();
+    }
+
+    private void SimulateMatch()
     {
         if (progress?.SimulatePlayer() != true)
         {
@@ -131,8 +172,17 @@ public sealed class CampaignHubMenu : MonoBehaviour
         ShowPage((int)Page.Schedule);
     }
 
+    private bool RefreshMatchCheckpoint()
+    {
+        hasMatchCheckpoint = progress?.PendingPlayerMatch is { } fixture
+            && CampaignRoomMatch.HasCheckpoint(slot, save, fixture, store ??= new CampaignSaveStore());
+        playMatchLabel.text = hasMatchCheckpoint ? ResumeMatchLabel : PageName(Page.Play);
+        return hasMatchCheckpoint;
+    }
+
     private void RefreshMatchDay()
     {
+        RefreshMatchCheckpoint();
         nextMatchDay.interactable = progress.CanAdvance;
         var day = progress.CurrentDay;
         if (day == null)
@@ -191,7 +241,8 @@ public sealed class CampaignHubMenu : MonoBehaviour
         CancelFormationDrag();
         details.SetActive(true);
         page = (Page)index;
-        pageTitle.text = PageName(page);
+        RefreshMatchDay();
+        pageTitle.text = page == Page.Play && hasMatchCheckpoint ? ResumeMatchLabel : PageName(page);
         message.text = FormationInstructions;
         selectedSlot = -1;
         if (page == Page.Lineup)
@@ -201,7 +252,6 @@ public sealed class CampaignHubMenu : MonoBehaviour
         }
         Render();
         scroll.verticalNormalizedPosition = 1f;
-        RefreshMatchDay();
     }
 
     public void ChangeRosterTeam(int index)
@@ -224,6 +274,7 @@ public sealed class CampaignHubMenu : MonoBehaviour
 
     public void Back()
     {
+        if (resumeMatchConfirmation.IsOpen || simulateMatchConfirmation.IsOpen) return;
         if (save != null) WriteWorkingCopy();
         MenuAudioPlayer.Play(GameplayAudioPool.MenuBack);
         UnityEngine.SceneManagement.SceneManager.LoadScene("MainMenu");
@@ -371,7 +422,7 @@ public sealed class CampaignHubMenu : MonoBehaviour
             return progress.CanAdvance ? "Select Go to Next Match Day to prepare the next fixtures."
                 : "There is no human fixture waiting to be played.";
         return $"{CampaignHubData.DayName(progress.CurrentDay)}\n{data.FixtureName(fixture)}\n\n" +
-            "Select Play Next Match or Simulate Next Match on the card.";
+            $"Select {(hasMatchCheckpoint ? ResumeMatchLabel : PageName(Page.Play))} or Simulate Next Match on the card.";
     }
 
     private void RenderTable()

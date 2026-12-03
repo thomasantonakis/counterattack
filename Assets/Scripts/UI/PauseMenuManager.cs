@@ -435,7 +435,9 @@ public class PauseMenuManager : MonoBehaviour
     {
         RefreshSaveButtonAvailability();
         if (isSaveAvailable)
-            return RoomSaveService.SaveInPlace(MatchManager.Instance, out _, out message);
+            return CampaignRoomMatch.IsActive
+                ? CampaignRoomMatch.Save(MatchManager.Instance, out message)
+                : RoomSaveService.SaveInPlace(MatchManager.Instance, out _, out message);
 
         message = saveUnavailableReason;
         return false;
@@ -443,6 +445,7 @@ public class PauseMenuManager : MonoBehaviour
 
     public void SaveMatchAs()
     {
+        if (CampaignRoomMatch.IsActive) return;
         RefreshSaveButtonAvailability();
         if (!isSaveAvailable)
         {
@@ -953,10 +956,10 @@ public class PauseMenuManager : MonoBehaviour
     private void RefreshSaveButtonAvailability()
     {
         MatchManager matchManager = MatchManager.Instance;
-        isSaveAvailable = !CampaignRoomMatch.IsActive && matchManager != null
+        isSaveAvailable = !CampaignRoomMatch.IsComplete && matchManager != null
             && matchManager.CanCreateRuntimeSnapshot(out saveUnavailableReason);
-        if (CampaignRoomMatch.IsActive)
-            saveUnavailableReason = "Campaign results are recorded at full time.";
+        if (CampaignRoomMatch.IsComplete)
+            saveUnavailableReason = "This campaign match has already finished.";
         else if (matchManager == null)
         {
             saveUnavailableReason = "MatchManager is not available.";
@@ -969,7 +972,7 @@ public class PauseMenuManager : MonoBehaviour
 
         if (saveMatchAsButton != null)
         {
-            saveMatchAsButton.interactable = isSaveAvailable;
+            saveMatchAsButton.interactable = isSaveAvailable && !CampaignRoomMatch.IsActive;
         }
         RefreshPauseActionColors();
     }
@@ -1501,15 +1504,8 @@ public class PauseMenuManager : MonoBehaviour
 
     public void BackToMainMenuInGame()
     {
-        if (CampaignRoomMatch.IsActive)
-        {
-            leaveMatchConfirmation.Show(
-                () => leaveMatchConfirmation.ShowError("Finish the campaign match to record its result."), LeaveMatch);
-            return;
-        }
-
         RefreshSaveButtonAvailability();
-        if (!isSaveAvailable)
+        if (!isSaveAvailable && !CampaignRoomMatch.IsActive)
         {
             LeaveMatch();
             return;

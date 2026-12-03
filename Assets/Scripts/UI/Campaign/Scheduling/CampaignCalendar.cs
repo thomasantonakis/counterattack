@@ -39,6 +39,8 @@ public sealed class CampaignPenaltyKick
 
 public sealed class CampaignFixture
 {
+    [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
+    public Guid MatchAttempt { get; set; }
     public int? TieId { get; set; }
     public CampaignEntrant Home { get; set; }
     public CampaignEntrant Away { get; set; }

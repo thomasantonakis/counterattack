@@ -1,0 +1,240 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using Newtonsoft.Json;
+using NUnit.Framework;
+using TMPro;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+public static class CampaignMatchResumeSceneFixture
+{
+    public static IEnumerator MatchCheckpointSurvivesResumeRestartAndSimulation()
+    {
+        var setup = new CampaignSetup
+        {
+            Format = CampaignFormat.WorldCup, TeamCount = 16, InternationalTeam = "Greece", TeamName = "Greece"
+        };
+        var session = typeof(CampaignSession).GetProperty(nameof(CampaignSession.Current));
+        var previousSession = CampaignSession.Current;
+        var randomState = UnityEngine.Random.state;
+        var originalScene = SceneManager.GetActiveScene().path;
+        string folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var store = new CampaignSaveStore(folder);
+        var roomCopies = new HashSet<string>();
+        ApplicationManager.EnsureInstanceExists();
+        var app = ApplicationManager.Instance;
+        string previousName = app.LastSavedFileName;
+        bool explicitSave = app.HasExplicitSaveContext;
+        string previousMode = app.SelectedRoomGameMode;
+        bool previousFormation = app.UseRegularFormationOnNextRoomLoad;
+
+        try
+        {
+            UnityEngine.Random.InitState(29);
+            Guid slot = store.Create(setup, null, out var saved);
+            OpenHub(slot, saved);
+            yield return AtScene(CampaignSession.HubSceneName);
+            var hub = Hub(store);
+            hub.AdvanceMatchDay();
+            hub.SaveCampaign();
+
+            var day = saved.Calendar.MatchDays[saved.CurrentMatchDay];
+            var fixture = day.Fixtures.Single(match => match.HomeTeam == 0 || match.AwayTeam == 0);
+            hub.PlayNextMatch();
+            RememberRoomCopy();
+            yield return AtScene("Room");
+            yield return WaitFor(() => MatchManager.Instance?.CanCreateRuntimeSnapshot(out _) == true,
+                "The Room did not reach a stable save point.");
+            var match = MatchManager.Instance;
+            var token = match.playerTokenManager.allTokens.First(player => player.jerseyNumber == 8);
+            match.gameData.gameLog.LogEvent(token, MatchManager.ActionType.GoalScored);
+            var pause = UnityEngine.Object.FindAnyObjectByType<PauseMenuManager>(FindObjectsInactive.Include);
+            pause.PauseGame();
+            Assert.That(Field<Button>(pause, "saveMatchButton").interactable, Is.True);
+            Assert.That(Field<Button>(pause, "saveMatchAsButton").interactable, Is.False);
+            Field<Button>(pause, "saveMatchButton").onClick.Invoke();
+            string path = Directory.GetFiles(Path.Combine(folder, "Matches"), "*.json", SearchOption.AllDirectories).Single();
+            string firstCheckpoint = File.ReadAllText(path);
+
+            match.gameData.gameLog.LogEvent(token, MatchManager.ActionType.GoalScored);
+            const int goals = 2;
+            Assert.That(match.gameData.stats.homeTeamStats.totalGoals + match.gameData.stats.awayTeamStats.totalGoals,
+                Is.EqualTo(goals));
+            pause.PauseGame();
+            pause.BackToMainMenuInGame();
+            Click(Field<MenuConfirmation>(pause, "leaveMatchConfirmation"), "confirmButton");
+            yield return AtScene(CampaignSession.HubSceneName);
+
+            string checkpointJson = File.ReadAllText(path);
+            Assert.That(checkpointJson, Is.Not.EqualTo(firstCheckpoint));
+            var checkpoint = JsonConvert.DeserializeObject<MatchManager.GameData>(checkpointJson);
+            Assert.That(checkpoint.campaignMatch.CampaignId, Is.EqualTo(slot));
+            Assert.That(checkpoint.campaignMatch.MatchDay, Is.EqualTo(saved.CurrentMatchDay));
+            Assert.That(checkpoint.runtimeSnapshot, Is.Not.Null);
+            Assert.That(fixture.Played, Is.False);
+
+            hub = Hub(store);
+            hub.ShowPage((int)CampaignHubMenu.Page.Play);
+            AssertLabel(hub, "Load match in progress");
+            AssertFits(Field<TMP_Text>(hub, "playMatchLabel"));
+            hub.PlayNextMatch();
+            var resume = Field<MenuConfirmation>(hub, "resumeMatchConfirmation");
+            Assert.That(resume.IsOpen, Is.True);
+            AssertPrompt(resume, "Load Match or start it over?");
+            yield return Capture("load-match");
+            Click(resume, "backButton");
+            Assert.That(CampaignRoomMatch.IsActive, Is.False);
+            Assert.That(resume.IsOpen, Is.False);
+
+            hub.PlayNextMatch();
+            Click(resume, "confirmButton");
+            RememberRoomCopy();
+            yield return AtScene("Room");
+            yield return WaitFor(() => MatchManager.Instance?.gameData?.runtimeSnapshot != null
+                && MatchManager.Instance.gameData.stats.homeTeamStats.totalGoals
+                    + MatchManager.Instance.gameData.stats.awayTeamStats.totalGoals == goals
+                && MatchManager.Instance.CanCreateRuntimeSnapshot(out _),
+                "The saved Room did not restore its score and stable state.");
+            Assert.That(MatchManager.Instance.gameData.playSessionId, Is.Not.EqualTo(checkpoint.playSessionId));
+            Assert.That(File.ReadAllText(path), Is.EqualTo(checkpointJson));
+            ReturnWithoutSaving();
+            yield return AtScene(CampaignSession.HubSceneName);
+
+            hub = Hub(store);
+            hub.PlayNextMatch();
+            Click(Field<MenuConfirmation>(hub, "resumeMatchConfirmation"), "alternativeButton");
+            RememberRoomCopy();
+            yield return AtScene("Room");
+            yield return WaitFor(() => MatchManager.Instance?.CanCreateRuntimeSnapshot(out _) == true,
+                "The restarted Room did not reach a stable save point.");
+            Assert.That(MatchManager.Instance.gameData.runtimeSnapshot, Is.Null);
+            Assert.That(MatchManager.Instance.gameData.campaignMatch.Attempt, Is.Not.EqualTo(checkpoint.campaignMatch.Attempt));
+            ReturnWithoutSaving();
+            yield return AtScene(CampaignSession.HubSceneName);
+            hub = Hub(store);
+            hub.ShowPage((int)CampaignHubMenu.Page.Play);
+            AssertLabel(hub, "Play Next Match");
+
+            var manualCopy = store.Load(slot);
+            OpenHub(slot, manualCopy);
+            yield return null;
+            yield return AtScene(CampaignSession.HubSceneName);
+            hub = Hub(store);
+            hub.ShowPage((int)CampaignHubMenu.Page.Play);
+            AssertLabel(hub, "Load match in progress");
+            hub.SimulateNextMatch();
+            var simulate = Field<MenuConfirmation>(hub, "simulateMatchConfirmation");
+            Assert.That(simulate.IsOpen, Is.True);
+            AssertPrompt(simulate, "Discard saved progress and simulate from start?");
+            yield return Capture("simulate-match");
+            Click(simulate, "backButton");
+            var manualFixture = manualCopy.Calendar.MatchDays[manualCopy.CurrentMatchDay].Fixtures
+                .Single(item => item.HomeTeam == 0 || item.AwayTeam == 0);
+            Assert.That(manualFixture.Played, Is.False);
+            hub.SimulateNextMatch();
+            Click(simulate, "confirmButton");
+            Assert.That(manualFixture.Played, Is.True);
+            AssertLabel(hub, "Play Next Match");
+            Assert.That(File.ReadAllText(path), Is.EqualTo(checkpointJson));
+            Assert.That(store.Load(slot).Calendar.MatchDays[saved.CurrentMatchDay].Fixtures
+                .Single(item => item.HomeTeam == 0 || item.AwayTeam == 0).Played, Is.False);
+        }
+        finally
+        {
+            typeof(CampaignRoomMatch).GetMethod("Reset", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
+            session.SetValue(null, previousSession);
+            app.ClearActiveSaveContext();
+            if (explicitSave) app.SetActiveSaveFilePath(previousName);
+            else app.LastSavedFileName = previousName;
+            app.SetSelectedRoomGameMode(previousMode);
+            app.ConsumeRegularFormationRoomLaunch();
+            if (previousFormation) app.PrepareRoomLaunchWithRegularFormation();
+            UnityEngine.Random.state = randomState;
+            if (!string.IsNullOrEmpty(originalScene) && SceneManager.GetActiveScene().path != originalScene)
+                SceneManager.LoadScene(originalScene);
+            foreach (string directory in roomCopies)
+                if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
+
+        void RememberRoomCopy()
+        {
+            string directory = Path.GetDirectoryName(app.GetLastSavedFilePath());
+            if (Path.GetFileName(directory) == "PlaySessions") directory = Path.GetDirectoryName(directory);
+            Assert.That(Path.GetDirectoryName(directory), Is.EqualTo(Path.Combine(Application.temporaryCachePath, "CampaignMatches")));
+            roomCopies.Add(directory);
+        }
+    }
+
+    private static void OpenHub(Guid slot, CampaignSave save) =>
+        typeof(CampaignSession).GetMethod("Open", BindingFlags.Static | BindingFlags.NonPublic)
+            .Invoke(null, new object[] { slot, save });
+
+    private static CampaignHubMenu Hub(CampaignSaveStore store)
+    {
+        var hub = UnityEngine.Object.FindAnyObjectByType<CampaignHubMenu>();
+        typeof(CampaignHubMenu).GetField("store", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(hub, store);
+        return hub;
+    }
+
+    private static void ReturnWithoutSaving()
+    {
+        var pause = UnityEngine.Object.FindAnyObjectByType<PauseMenuManager>(FindObjectsInactive.Include);
+        pause.PauseGame();
+        pause.BackToMainMenuInGame();
+        Click(Field<MenuConfirmation>(pause, "leaveMatchConfirmation"), "alternativeButton");
+    }
+
+    private static void AssertLabel(CampaignHubMenu hub, string expected) =>
+        Assert.That(Field<TMP_Text>(hub, "playMatchLabel").text, Is.EqualTo(expected));
+
+    private static T Field<T>(UnityEngine.Object target, string name) where T : UnityEngine.Object =>
+        (T)new SerializedObject(target).FindProperty(name).objectReferenceValue;
+
+    private static void Click(MenuConfirmation prompt, string name) =>
+        Field<Button>(prompt, name).onClick.Invoke();
+
+    private static void AssertPrompt(MenuConfirmation prompt, string copy)
+    {
+        var label = prompt.GetComponentsInChildren<TMP_Text>().SingleOrDefault(text => text.text == copy);
+        Assert.That(label, Is.Not.Null);
+        AssertFits(label);
+    }
+
+    private static void AssertFits(TMP_Text label)
+    {
+        Canvas.ForceUpdateCanvases();
+        label.ForceMeshUpdate();
+        Assert.That(label.textInfo.lineCount, Is.EqualTo(1), label.text);
+        Assert.That(label.renderedWidth, Is.LessThanOrEqualTo(label.rectTransform.rect.width + 1f), label.text);
+    }
+
+    private static IEnumerator Capture(string name)
+    {
+        string directory = SessionState.GetString("CounterAttack.FrameworkResultDirectory", "");
+        Assert.That(directory, Is.Not.Empty);
+        string path = Path.GetFullPath(Path.Combine(directory, name + ".png"));
+        yield return null;
+        ScreenCapture.CaptureScreenshot(path);
+        yield return WaitFor(() => File.Exists(path) && new FileInfo(path).Length > 0, $"Expected screenshot {name}.");
+    }
+
+    private static IEnumerator AtScene(string scene)
+    {
+        yield return WaitFor(() => SceneManager.GetActiveScene().name == scene, $"Expected scene {scene}.");
+        yield return null;
+    }
+
+    private static IEnumerator WaitFor(Func<bool> ready, string message)
+    {
+        float deadline = Time.realtimeSinceStartup + 20f;
+        while (!ready() && Time.realtimeSinceStartup < deadline) yield return null;
+        Assert.That(ready(), Is.True, message);
+    }
+}
