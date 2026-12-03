@@ -120,6 +120,8 @@ public partial class MatchManager : MonoBehaviour
         public Stats stats;
         public GameLog gameLog;
         public RoomRuntimeSnapshot runtimeSnapshot;
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public CampaignMatchCheckpoint campaignMatch { get; set; }
         public MatchOpeningSetup openingSetup;
         public MatchOpeningSetup extraTimeOpeningSetup;
         public PenaltyShootoutSetup penaltyShootoutSetup;
@@ -4019,7 +4021,9 @@ public partial class MatchManager : MonoBehaviour
     {
         if (Instance == this)
         {
-            FlushLiveLogBeforeExit();
+            // Returning to the campaign already removed the temporary Room run.
+            if (gameData?.campaignMatch == null || CampaignRoomMatch.IsActive)
+                FlushLiveLogBeforeExit();
             Instance = null;
         }
     }

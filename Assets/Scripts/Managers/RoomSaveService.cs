@@ -265,6 +265,15 @@ public static class RoomSaveService
             root["penaltyShootoutSetup"] = gameData.penaltyShootoutSetup != null
                 ? JToken.FromObject(gameData.penaltyShootoutSetup) : JValue.CreateNull();
 
+            if (gameData.campaignMatch != null && CampaignRoomMatch.IsActive)
+            {
+                root["campaignMatch"] = JToken.FromObject(gameData.campaignMatch);
+                WriteCampaignCheckpoint(root, filePath);
+                savedPath = filePath;
+                message = "Campaign match saved.";
+                return true;
+            }
+
             string retainedActivePath = WriteManualSave(root, filePath, activePath);
             ApplicationManager.Instance.SetActiveSaveFilePath(retainedActivePath);
             PlayerPrefs.SetString("currentGameSettings", retainedActivePath);
@@ -541,6 +550,21 @@ public static class RoomSaveService
                 ? target : Path.Combine(Path.GetDirectoryName(path), target));
         }
         throw new InvalidDataException("The play-through's save references form a cycle. Use Save As.");
+    }
+
+    private static void WriteCampaignCheckpoint(JObject root, string destination)
+    {
+        string temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllText(temporary, root.ToString(Formatting.Indented));
+            if (File.Exists(destination)) File.Replace(temporary, destination, null);
+            else File.Move(temporary, destination);
+        }
+        finally
+        {
+            if (File.Exists(temporary)) File.Delete(temporary);
+        }
     }
 
     private static string WriteManualSave(JObject root, string filePath, string activePath)
