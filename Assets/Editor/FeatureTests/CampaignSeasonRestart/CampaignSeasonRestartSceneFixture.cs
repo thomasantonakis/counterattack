@@ -13,19 +13,34 @@ using UnityEngine.UI;
 
 public static class CampaignSeasonRestartSceneFixture
 {
-    public static IEnumerator RestartChoicesCreateSeparateSeasonSaves()
+    public static IEnumerator FinishedCampaignOffersRestartWhenItUsesDrafts(string formatName)
     {
+        var format = Enum.Parse<CampaignFormat>(formatName);
+        bool usesDraft = format != CampaignFormat.WorldCup;
         var setup = new CampaignSetup
         {
-            Format = CampaignFormat.Season, TeamCount = 4, TeamName = "Restart FC",
+            Format = format,
+            TeamCount = format switch
+            {
+                CampaignFormat.League or CampaignFormat.Season => 4,
+                CampaignFormat.WorldCup => 16,
+                _ => 8
+            },
+            TeamName = usesDraft ? "Restart FC" : "Greece",
+            InternationalTeam = usesDraft ? null : "Greece",
             LeagueSchedule = CampaignLeagueSchedule.DoubleRoundRobin,
             KnockoutSchedule = CampaignKnockoutSchedule.Knockout
         };
-        typeof(CampaignSetup).GetProperty(nameof(CampaignSetup.CupDraw))
-            .SetValue(setup, SeasonCupQualification.ForTeams(4).Draw(new System.Random(5)));
-        var draft = CampaignDraft.FromCatalog(setup, new System.Random(15));
-        FillDraft(draft, reverse: false);
-        Assert.That(draft.Confirm(), Is.True);
+        if (format == CampaignFormat.Season)
+            typeof(CampaignSetup).GetProperty(nameof(CampaignSetup.CupDraw))
+                .SetValue(setup, SeasonCupQualification.ForTeams(setup.TeamCount).Draw(new System.Random(5)));
+        CampaignDraft draft = null;
+        if (usesDraft)
+        {
+            draft = CampaignDraft.FromCatalog(setup, new System.Random(15));
+            FillDraft(draft, reverse: false);
+            Assert.That(draft.Confirm(), Is.True);
+        }
 
         var session = typeof(CampaignSession).GetProperty(nameof(CampaignSession.Current));
         var previousSession = CampaignSession.Current;
@@ -60,6 +75,16 @@ public static class CampaignSeasonRestartSceneFixture
             string originalJson = File.ReadAllText(originalPath);
 
             var next = Serialized<Button>(hub, "nextMatchDay");
+            if (!usesDraft)
+            {
+                Assert.That(next.interactable, Is.False);
+                Assert.That(Serialized<TMP_Text>(hub, "nextMatchDayLabel").text, Is.EqualTo("Go to Next Match Day"));
+                next.onClick.Invoke();
+                Assert.That(Serialized<MenuConfirmation>(hub, "resumeMatchConfirmation").IsOpen, Is.False);
+                Assert.That(Directory.GetFiles(folder, "*.json"), Has.Length.EqualTo(1));
+                yield break;
+            }
+
             Assert.That(next.interactable, Is.True);
             Assert.That(Serialized<TMP_Text>(hub, "nextMatchDayLabel").text, Is.EqualTo("Restart Season"));
             next.onClick.Invoke();

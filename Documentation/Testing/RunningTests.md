@@ -893,6 +893,7 @@ covers the packaged-game handoff.
 ## Campaign season restart
 
 Run the PlayMode fixture `CampaignSeasonRestartPlayModeTests` for the final
-matchday boundary, shared confirmation overlay, and both restart paths. The
+matchday boundary, shared confirmation overlay, and both restart paths in each
+drafted format. The World Cup case checks the completed campaign screen. The
 [verification checklist](../../Assets/Editor/FeatureTests/CampaignSeasonRestart/Verification.md)
 covers roster continuity, draft cancellation, and separate campaign saves.

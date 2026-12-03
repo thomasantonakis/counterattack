@@ -26,7 +26,7 @@ public sealed class CampaignMatchDayProgress
     public bool CanAdvance => save.CurrentMatchDay < data.MatchDays.Length - 1
         && (CurrentDay == null || CurrentDay.Fixtures.All(fixture => fixture.Played));
 
-    public bool CanRestartSeason => save.Setup.Format == CampaignFormat.Season
+    public bool CanRestartSeason => CampaignDraft.NeedsDraft(save.Setup.Format)
         && !CanAdvance && CurrentDay is { } day && day.Fixtures.All(fixture => fixture.Played);
 
     public CampaignFixture PendingPlayerMatch => CurrentDay?.Fixtures
