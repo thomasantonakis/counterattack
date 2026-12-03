@@ -892,7 +892,8 @@ covers the packaged-game handoff.
 
 ## Campaign prematch
 
-Run `CampaignPrematchEditorTests` in EditMode for kit selection and
+Run `CampaignPrematchEditorTests` in EditMode for kit selection,
+`CampaignCoinTossEditorTests` for roll ownership and CPU direction choices, and
 `CampaignPrematchPlayModeTests` in PlayMode for the authored lineup panel, an
 eligible starter swap, the coin toss, Room launch, checkpoint resume and
 start-over, and the pause settings locks. See the

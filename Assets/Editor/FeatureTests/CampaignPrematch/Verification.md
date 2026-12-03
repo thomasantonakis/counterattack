@@ -14,3 +14,13 @@ with no failures or skips (`TestResults/GameplayRegression/Runs/20261203T1709335
 The focused PlayMode run passed 1 case with no failures or skips after adjusting
 the squad heading layout (`TestResults/GameplayRegression/Runs/20261203T171224164Z/results.xml`).
 The PlayMode result directory contains the lineup and toss captures. Packaged checks remain pending.
+
+## Single-player opening coin toss
+
+The `CampaignCoinTossEditorTests` fixture passed six cases with no failures or skips.
+It covers keyboard ownership for either human team, the CPU rolling automatically,
+the CPU choosing either direction, and the human receiving kickoff when the CPU
+wins or when the human selects kickoff.
+Native XML is in `TestResults/GameplayRegression/Runs/20261203T182650671Z/results.xml`.
+The campaign launch and checkpoint PlayMode case also passed with no failures or skips.
+Its native XML is in `TestResults/GameplayRegression/Runs/20261203T182728523Z/results.xml`.

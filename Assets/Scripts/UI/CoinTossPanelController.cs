@@ -54,7 +54,8 @@ public sealed partial class CoinTossPanelController : MonoBehaviour
         string title = Purpose == CoinTossPurpose.FirstHalf ? "COIN TOSS FLIP"
             : $"COIN TOSS FLIP · {(shootout ? "PENALTY SHOOTOUT" : "EXTRA TIME")}";
         bool opened = dicePanel.Open(settings, true, title, shootout ? "first penalty or shootout end" : "kickoff or direction",
-            rollAutomatically: purpose == CoinTossPurpose.FirstHalf);
+            rollAutomatically: purpose == CoinTossPurpose.FirstHalf,
+            automateCpuRolls: purpose == CoinTossPurpose.FirstHalf);
         if (opened && dicePanel.roomMatch != null) ActiveRoomPanel = this;
         if(opened && FullOnlineRoom){lastOnlineTick=Time.unscaledTime;dicePanel.visuals.SetActive(false);}
         return opened;
@@ -114,7 +115,12 @@ public sealed partial class CoinTossPanelController : MonoBehaviour
             RefreshChoices();
         }
         if (!Decision.IsComplete && CoinTossDecision.IsCpuManager(settings, Decision.ChoosingHome))
-            Choose(Decision.CpuChoice);
+        {
+            var choice = Purpose == CoinTossPurpose.FirstHalf
+                ? (Random.Range(0, 2) == 0 ? CoinTossChoice.LeftToRight : CoinTossChoice.RightToLeft)
+                : Decision.CpuChoice;
+            Choose(choice);
+        }
     }
 
     private void RefreshChoices()
