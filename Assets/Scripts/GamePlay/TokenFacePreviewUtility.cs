@@ -56,7 +56,7 @@ public static class TokenFacePreviewUtility
         return texture;
     }
 
-    public static void ApplyNumberStyle(TMP_Text numberText, TokenStyleDefinition style, float plainFontSize, float verticalFontSize, bool preservePosition = false)
+    public static void ApplyNumberStyle(TMP_Text numberText, TokenStyleDefinition style, float plainFontSize, float verticalFontSize, bool preservePosition = false, TMP_FontAsset defaultFont = null)
     {
         if (numberText == null || style == null)
         {
@@ -66,7 +66,9 @@ public static class TokenFacePreviewUtility
         numberText.color = style.numberColor;
         numberText.alpha = 1f;
         numberText.fontStyle = FontStyles.Bold;
-        numberText.font = ResolveFontAsset(numberText, style.numberFont);
+        numberText.font = defaultFont == null
+            ? ResolveFontAsset(numberText, style.numberFont)
+            : style.numberFont == TokenNumberFont.Getafe ? GetOrCreateGetafeFontAsset() ?? defaultFont : defaultFont;
         bool usesPlainNumberSizing =
             style.family == TokenStyleFamily.Plain ||
             style.family == TokenStyleFamily.Sleeved ||
