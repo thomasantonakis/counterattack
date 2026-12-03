@@ -12,9 +12,13 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-public static class CampaignMatchResumeSceneFixture
+public static partial class CampaignMatchResumeSceneFixture
 {
-    public static IEnumerator MatchCheckpointSurvivesResumeRestartAndSimulation()
+    public static IEnumerator MatchCheckpointSurvivesResumeRestartAndSimulation() => Run(verifyPrematch: false);
+
+    public static IEnumerator EditSquadAndTossBeforeRoomThenResumeAndStartOver() => Run(verifyPrematch: true);
+
+    private static IEnumerator Run(bool verifyPrematch)
     {
         var setup = new CampaignSetup
         {
@@ -33,6 +37,7 @@ public static class CampaignMatchResumeSceneFixture
         bool explicitSave = app.HasExplicitSaveContext;
         string previousMode = app.SelectedRoomGameMode;
         bool previousFormation = app.UseRegularFormationOnNextRoomLoad;
+        bool previousIntro = app.ConsumeDraftRoomIntro();
 
         try
         {
@@ -46,12 +51,48 @@ public static class CampaignMatchResumeSceneFixture
 
             var day = saved.Calendar.MatchDays[saved.CurrentMatchDay];
             var fixture = day.Fixtures.Single(match => match.HomeTeam == 0 || match.AwayTeam == 0);
+            bool humanHome = fixture.HomeTeam == CampaignDraft.HumanTeamIndex;
+            int editedStarter = 0;
+            if (verifyPrematch)
+            {
+                saved.PlayerStats[CampaignDraft.HumanTeamIndex] = new Dictionary<int, CampaignPlayerStatistics>
+                {
+                    [3] = new CampaignPlayerStatistics { SuspensionMatchesRemaining = 1 }
+                };
+                fixture.Weather = CampaignWeather.Snow;
+                fixture.Kickoff = FixtureLighting.Sunset;
+                hub.PlayNextMatch();
+                var panel = Field<CampaignPrematchPanel>(hub, "prematch");
+                Assert.That(panel.gameObject.activeSelf, Is.True);
+                Field<Button>(panel, "cancel").onClick.Invoke();
+                Assert.That(panel.gameObject.activeSelf, Is.False);
+                Assert.That(CampaignRoomMatch.IsActive, Is.False);
+                Assert.That(fixture.MatchAttempt, Is.EqualTo(Guid.Empty));
+            }
             hub.PlayNextMatch();
+            if (verifyPrematch)
+            {
+                yield return Capture("campaign-prematch");
+                editedStarter = EditHumanLineup(hub, humanHome, fixture);
+            }
+            yield return CompletePrematch(hub, humanHome, verifyPrematch);
             RememberRoomCopy();
             yield return AtScene("Room");
+            Assert.That(RoomMatchIntro.Instance?.IsHoldingMatch, Is.True);
+            RoomMatchIntro.Instance.Skip();
             yield return WaitFor(() => MatchManager.Instance?.CanCreateRuntimeSnapshot(out _) == true,
                 "The Room did not reach a stable save point.");
             var match = MatchManager.Instance;
+            if (verifyPrematch)
+            {
+                Assert.That((humanHome ? match.gameData.campaignMatch.HomeLineup : match.gameData.campaignMatch.AwayLineup)[1],
+                    Is.EqualTo(editedStarter));
+                Assert.That(match.gameData.gameSettings.weatherConditions, Is.EqualTo("Snow"));
+                Assert.That(match.gameData.gameSettings.fixtureLighting, Is.EqualTo("Sunset"));
+                Assert.That(match.gameData.gameSettings.ballColor, Is.EqualTo("Orange"));
+                Assert.That(match.gameData.openingSetup.homeHasFirstHalfKickoff, Is.EqualTo(humanHome));
+                AssertLockedPauseSettings();
+            }
             var token = match.playerTokenManager.allTokens.First(player => player.jerseyNumber == 8);
             match.gameData.gameLog.LogEvent(token, MatchManager.ActionType.GoalScored);
             var pause = UnityEngine.Object.FindAnyObjectByType<PauseMenuManager>(FindObjectsInactive.Include);
@@ -102,6 +143,8 @@ public static class CampaignMatchResumeSceneFixture
                 && MatchManager.Instance.CanCreateRuntimeSnapshot(out _),
                 "The saved Room did not restore its score and stable state.");
             Assert.That(MatchManager.Instance.gameData.playSessionId, Is.Not.EqualTo(checkpoint.playSessionId));
+            Assert.That(RoomMatchIntro.Instance?.IsHoldingMatch, Is.False);
+            if (verifyPrematch) AssertLockedPauseSettings();
             Assert.That(File.ReadAllText(path), Is.EqualTo(checkpointJson));
             ReturnWithoutSaving();
             yield return AtScene(CampaignSession.HubSceneName);
@@ -109,12 +152,17 @@ public static class CampaignMatchResumeSceneFixture
             hub = Hub(store);
             hub.PlayNextMatch();
             Click(Field<MenuConfirmation>(hub, "resumeMatchConfirmation"), "alternativeButton");
+            Assert.That(fixture.MatchAttempt, Is.EqualTo(checkpoint.campaignMatch.Attempt));
+            yield return CompletePrematch(hub, humanHome, capture: false);
             RememberRoomCopy();
             yield return AtScene("Room");
+            Assert.That(RoomMatchIntro.Instance?.IsHoldingMatch, Is.True);
+            RoomMatchIntro.Instance.Skip();
             yield return WaitFor(() => MatchManager.Instance?.CanCreateRuntimeSnapshot(out _) == true,
                 "The restarted Room did not reach a stable save point.");
             Assert.That(MatchManager.Instance.gameData.runtimeSnapshot, Is.Null);
             Assert.That(MatchManager.Instance.gameData.campaignMatch.Attempt, Is.Not.EqualTo(checkpoint.campaignMatch.Attempt));
+            if (verifyPrematch) AssertLockedPauseSettings();
             ReturnWithoutSaving();
             yield return AtScene(CampaignSession.HubSceneName);
             hub = Hub(store);
@@ -155,6 +203,7 @@ public static class CampaignMatchResumeSceneFixture
             app.SetSelectedRoomGameMode(previousMode);
             app.ConsumeRegularFormationRoomLaunch();
             if (previousFormation) app.PrepareRoomLaunchWithRegularFormation();
+            if (previousIntro) app.PrepareDraftRoomIntro();
             UnityEngine.Random.state = randomState;
             if (!string.IsNullOrEmpty(originalScene) && SceneManager.GetActiveScene().path != originalScene)
                 SceneManager.LoadScene(originalScene);

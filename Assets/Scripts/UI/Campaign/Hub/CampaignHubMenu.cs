@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using TMPro;
@@ -39,6 +40,10 @@ public sealed class CampaignHubMenu : MonoBehaviour
     [SerializeField] private TMP_Text playMatchLabel;
     [SerializeField] private MenuConfirmation resumeMatchConfirmation;
     [SerializeField] private MenuConfirmation simulateMatchConfirmation;
+    [SerializeField] private CampaignPrematchPanel prematch;
+    [SerializeField] private CoinTossPanelController prematchCoinToss;
+
+    private CampaignRoomMatch preparedMatch;
 
     private CampaignHubData data;
     private CampaignMatchDayProgress progress;
@@ -110,39 +115,79 @@ public sealed class CampaignHubMenu : MonoBehaviour
 
     public void PlayNextMatch()
     {
-        if (progress?.PendingPlayerMatch == null)
+        if (prematch.gameObject.activeSelf || resumeMatchConfirmation.IsOpen || simulateMatchConfirmation.IsOpen) return;
+        if (progress?.PendingPlayerMatch is not { } fixture)
         {
             ShowPage((int)Page.Play);
             return;
         }
 
-        if (resumeMatchConfirmation.IsOpen || simulateMatchConfirmation.IsOpen) return;
         if (RefreshMatchCheckpoint())
         {
-            resumeMatchConfirmation.Show(
-                () => OpenMatch(resume: true),
-                () => OpenMatch(restart: true));
+            resumeMatchConfirmation.Show(ResumeMatch, () =>
+            {
+                resumeMatchConfirmation.Close();
+                ShowPrematch(fixture, restart: true);
+            });
             return;
         }
 
-        OpenMatch();
+        ShowPrematch(fixture, restart: false);
     }
 
-    private void OpenMatch(bool resume = false, bool restart = false)
+    private void ResumeMatch()
     {
-        try
-        {
-            CampaignRoomMatch.Open(slot, save, progress, store ??= new CampaignSaveStore(), resume, restart);
-            if (restart) WriteWorkingCopy();
-        }
+        try { CampaignRoomMatch.Resume(slot, save, progress, store ??= new CampaignSaveStore()); }
         catch (Exception error) when (CampaignSaveStore.IsSaveError(error))
         {
-            const string message = "Could not open the campaign match.";
-            matchDayStatus.text = message;
-            resumeMatchConfirmation.ShowError(message);
+            resumeMatchConfirmation.ShowError("Could not resume the campaign match.");
             Debug.LogWarning(error.Message);
         }
     }
+
+    private void ShowPrematch(CampaignFixture fixture, bool restart) =>
+        prematch.Show(data.FixtureTeamName(fixture, true), data.FixtureTeamName(fixture, false),
+            fixture.HomeTeam.Value, fixture.AwayTeam.Value, progress, fixture,
+            (home, away) => StartPrematch(fixture, home, away, restart));
+
+    private void StartPrematch(CampaignFixture fixture, int[] home, int[] away, bool restart)
+    {
+        if (preparedMatch != null) return;
+        try
+        {
+            preparedMatch = CampaignRoomMatch.Prepare(slot, save, progress, store ??= new CampaignSaveStore(),
+                fixture, home, away, restart, out var tossSettings);
+            prematchCoinToss.transform.SetAsLastSibling();
+            if (!prematchCoinToss.Open(tossSettings))
+                throw new System.IO.InvalidDataException("The campaign coin toss panel could not open.");
+            prematch.SetTossInProgress(true);
+            StartCoroutine(FinishPrematch(restart));
+        }
+        catch (Exception error) when (CampaignSaveStore.IsSaveError(error)) { HandlePrematchFailure(error); }
+    }
+
+    private IEnumerator FinishPrematch(bool restart)
+    {
+        yield return new WaitWhile(() => prematchCoinToss.IsOpen);
+        try
+        {
+            preparedMatch.LaunchPrepared(prematchCoinToss.Result);
+            preparedMatch = null;
+            if (restart) WriteWorkingCopy();
+        }
+        catch (Exception error) when (CampaignSaveStore.IsSaveError(error)) { HandlePrematchFailure(error); }
+    }
+
+    private void HandlePrematchFailure(Exception error)
+    {
+        preparedMatch?.DiscardPreparation();
+        preparedMatch = null;
+        prematch.SetTossInProgress(false);
+        prematch.ShowError("Could not start the match. Try again.");
+        Debug.LogWarning(error.Message);
+    }
+
+    private void OnDestroy() => preparedMatch?.DiscardPreparation();
 
     public void SimulateNextMatch()
     {

@@ -889,3 +889,12 @@ match saves and restores, the two hub confirmations, and recovery from an
 earlier manual campaign checkpoint after restarting or simulating. The focused
 [verification checklist](../../Assets/Editor/FeatureTests/CampaignMatchResume/Verification.md)
 covers the packaged-game handoff.
+
+## Campaign prematch
+
+Run `CampaignPrematchEditorTests` in EditMode for kit selection and
+`CampaignPrematchPlayModeTests` in PlayMode for the authored lineup panel, an
+eligible starter swap, the coin toss, Room launch, checkpoint resume and
+start-over, and the pause settings locks. See the
+[verification checklist](../../Assets/Editor/FeatureTests/CampaignPrematch/Verification.md)
+for recorded results and packaged checks.

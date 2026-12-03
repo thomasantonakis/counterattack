@@ -127,49 +127,102 @@ public sealed class CampaignRoomMatch
         }
     }
 
-    internal static void Open(Guid slot, CampaignSave save, CampaignMatchDayProgress progress, CampaignSaveStore store,
-        bool resume = false, bool restart = false)
+    internal static CampaignRoomMatch Prepare(Guid slot, CampaignSave save, CampaignMatchDayProgress progress,
+        CampaignSaveStore store, CampaignFixture fixture, int[] home, int[] away, bool restart, out GameSettings tossSettings)
     {
-        var fixture = progress.PendingPlayerMatch;
-        if (fixture == null || IsActive) return;
-        string checkpointJson = null;
-        var game = resume ? ReadCheckpoint(slot, save, fixture, store, out checkpointJson) : null;
-        if (resume && game == null)
-            throw new InvalidDataException("The saved campaign match is no longer available.");
-
-        Guid previousAttempt = fixture.MatchAttempt;
-        // Older manual campaign saves can still refer to the previous attempt.
-        if (restart) fixture.MatchAttempt = Guid.NewGuid();
-        string directory = Path.Combine(Application.temporaryCachePath, "CampaignMatches", Guid.NewGuid().ToString("N"));
-        CampaignRoomMatch room;
-        string path;
+        if (fixture != progress.PendingPlayerMatch || IsActive)
+            throw new InvalidDataException("This is not the active campaign fixture.");
+        var checkpoint = new CampaignMatchCheckpoint
+        {
+            CampaignId = slot, MatchDay = save.CurrentMatchDay, HomeTeam = fixture.HomeTeam.Value,
+            AwayTeam = fixture.AwayTeam.Value, Attempt = restart ? Guid.NewGuid() : fixture.MatchAttempt,
+            HomeLineup = (int[])home.Clone(), AwayLineup = (int[])away.Clone()
+        };
+        var room = new CampaignRoomMatch(slot, save, progress, fixture, NewDirectory(), store, checkpoint);
         try
         {
-            room = new CampaignRoomMatch(slot, save, progress, fixture, directory, store, game?.campaignMatch);
-            Directory.CreateDirectory(directory);
-            path = Path.Combine(directory, "match.json");
-            if (resume)
+            room.preparedGame = room.BuildGame(save);
+            room.WritePreparedGame();
+            var settings = room.preparedGame.gameSettings;
+            tossSettings = new GameSettings
             {
-                File.WriteAllText(path, checkpointJson);
-                if (!RoomSaveService.CreateLoadedRunCopy(path, out string runPath, out string message))
-                    throw new IOException(message);
-                path = runPath;
-            }
-            else
-                File.WriteAllText(path, JsonConvert.SerializeObject(room.BuildGame(save), Formatting.Indented));
+                gameMode = settings.gameMode, homeTeamName = settings.homeTeamName, awayTeamName = settings.awayTeamName,
+                homeKit = settings.homeKit, awayKit = settings.awayKit,
+                homeTeamControl = settings.homeTeamControl, awayTeamControl = settings.awayTeamControl,
+                homeRoomPersona = settings.homeRoomPersona, awayRoomPersona = settings.awayRoomPersona
+            };
+            return room;
         }
         catch (Exception error) when (CampaignSaveStore.IsSaveError(error))
         {
-            fixture.MatchAttempt = previousAttempt;
-            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+            room.DiscardPreparation();
             throw;
         }
+    }
 
+    private MatchManager.GameData preparedGame;
+    private string PreparedPath => Path.Combine(directory, "match.json");
+    private static string NewDirectory() =>
+        Path.Combine(Application.temporaryCachePath, "CampaignMatches", Guid.NewGuid().ToString("N"));
+
+    private void WritePreparedGame()
+    {
+        Directory.CreateDirectory(directory);
+        File.WriteAllText(PreparedPath, JsonConvert.SerializeObject(preparedGame, Formatting.Indented));
+    }
+
+    internal void DiscardPreparation()
+    {
+        if (active == this || !Directory.Exists(directory)) return;
+        try { Directory.Delete(directory, recursive: true); }
+        catch (Exception error) when (CampaignSaveStore.IsSaveError(error))
+        {
+            Debug.LogWarning($"Could not remove the prepared campaign match: {error.Message}");
+        }
+    }
+
+    internal void LaunchPrepared(MatchOpeningSetup opening)
+    {
+        if (opening == null || fixture != progress.PendingPlayerMatch || IsActive)
+            throw new InvalidDataException("The campaign match opening is unavailable.");
+        preparedGame.openingSetup = opening;
+        WritePreparedGame();
+        preparedGame = null;
+        fixture.MatchAttempt = checkpoint.Attempt;
+        LaunchRoom(PreparedPath, playIntro: true);
+    }
+
+    internal static void Resume(Guid slot, CampaignSave save, CampaignMatchDayProgress progress, CampaignSaveStore store)
+    {
+        var fixture = progress.PendingPlayerMatch;
+        if (fixture == null || IsActive) return;
+        var game = ReadCheckpoint(slot, save, fixture, store, out string checkpointJson);
+        if (game == null) throw new InvalidDataException("The saved campaign match is no longer available.");
+
+        var room = new CampaignRoomMatch(slot, save, progress, fixture, NewDirectory(), store, game.campaignMatch);
+        try
+        {
+            Directory.CreateDirectory(room.directory);
+            File.WriteAllText(room.PreparedPath, checkpointJson);
+            if (!RoomSaveService.CreateLoadedRunCopy(room.PreparedPath, out string runPath, out string message))
+                throw new IOException(message);
+            room.LaunchRoom(runPath, playIntro: false);
+        }
+        catch (Exception error) when (CampaignSaveStore.IsSaveError(error))
+        {
+            room.DiscardPreparation();
+            throw;
+        }
+    }
+
+    private void LaunchRoom(string path, bool playIntro)
+    {
         ApplicationManager.EnsureInstanceExists();
         ApplicationManager.Instance.SetSelectedRoomGameMode(ApplicationManager.SinglePlayerGameMode);
         ApplicationManager.Instance.SetActiveSaveFilePath(path);
         ApplicationManager.Instance.PrepareRoomLaunchWithRegularFormation();
-        active = room;
+        if (playIntro) ApplicationManager.Instance.PrepareDraftRoomIntro();
+        active = this;
         MenuAudioPlayer.Play(GameplayAudioPool.MenuAdvance);
         SceneManager.LoadScene("Room");
     }
@@ -197,16 +250,7 @@ public sealed class CampaignRoomMatch
         int homeTeam = fixture.HomeTeam.Value, awayTeam = fixture.AwayTeam.Value;
         bool humanHome = homeTeam == CampaignDraft.HumanTeamIndex;
         bool international = setup.Format == CampaignFormat.WorldCup;
-        string humanKit = humanHome ? setup.HomeKitId : setup.AwayKitId;
-        string humanKeeper = setup.GoalkeeperKitId;
-        var presets = TokenKitCatalog.GetAllPresets();
-        bool NoClash(params string[] ids) => CampaignSetupRules.FindKitClash(ids.Select(TokenKitCatalog.GetPresetByIdOrAlias).ToArray()).Length == 0;
-        var rival = international ? CampaignSetupRules.InternationalKits(names[humanHome ? awayTeam : homeTeam]) : default;
-        var cpuKits = new[] { (humanHome ? rival.Away : rival.Home)?.Id, (humanHome ? rival.Home : rival.Away)?.Id }
-            .Concat(presets.Where(kit => !CampaignSetupRules.IsGoalkeeperKit(kit)).Select(kit => kit.Id));
-        string cpuKit = cpuKits.FirstOrDefault(id => !string.IsNullOrEmpty(id) && NoClash(humanKit, humanKeeper, id));
-        string cpuKeeper = presets.Where(CampaignSetupRules.IsGoalkeeperKit)
-            .Select(kit => kit.Id).FirstOrDefault(id => NoClash(humanKit, humanKeeper, cpuKit, id));
+        var kits = CampaignMatchKits.Select(setup, names, homeTeam, awayTeam);
 
         string tieBreaker = !progress.IsDecidingLeg(progress.CurrentDay, fixture) ? "None"
             : setup.MatchTieBreaker == CampaignMatchTieBreaker.ExtraTimeAndPenalties ? "Extra Time & Penalties" : "Penalties";
@@ -227,30 +271,22 @@ public sealed class CampaignRoomMatch
                 homeRoomPersona = humanHome ? "AskHuman" : cpu, awayRoomPersona = humanHome ? cpu : "AskHuman",
                 defaultRoomPersona = cpu,
                 homeTeamControl = humanHome ? "Human" : "CPU", awayTeamControl = humanHome ? "CPU" : "Human",
-                homeKit = humanHome ? humanKit : cpuKit, awayKit = humanHome ? cpuKit : humanKit,
-                homeGKKit = humanHome ? humanKeeper : cpuKeeper, awayGKKit = humanHome ? cpuKeeper : humanKeeper,
+                homeKit = kits.Home, awayKit = kits.Away,
+                homeGKKit = kits.HomeKeeper, awayGKKit = kits.AwayKeeper, refereeKit = kits.Referee,
                 playerAssistance = setup.PlayerAssistance, tiebreaker = tieBreaker,
                 halfDuration = 45, numberOfHalfs = 2, squadSize = CampaignDraft.SquadSize,
                 fixtureLighting = (fixture.Kickoff ?? FixtureLighting.MidAfternoon).ToString(),
                 weatherConditions = (fixture.Weather ?? CampaignWeather.Clear).ToString(),
-                ballColor = fixture.Weather == CampaignWeather.Snow ? "Orange" : "White", referee = "Castolo - 3"
-            },
-            openingSetup = RandomOpening()
+                ballColor = fixture.Weather == CampaignWeather.Snow ? "Orange" : "White",
+                referee = Referees[UnityEngine.Random.Range(0, Referees.Length)]
+            }
         };
         game.rosters.home = RoomRoster(progress.Roster(homeTeam), homeLineup);
         game.rosters.away = RoomRoster(progress.Roster(awayTeam), awayLineup);
         return game;
     }
 
-    private static MatchOpeningSetup RandomOpening()
-    {
-        bool home = UnityEngine.Random.Range(0, 2) == 0;
-        return new MatchOpeningSetup
-        {
-            coinTossWinnerIsHome = home, homeHasFirstHalfKickoff = home,
-            homeAttacksLeftToRight = UnityEngine.Random.Range(0, 2) == 0
-        };
-    }
+    private static readonly string[] Referees = { "Webster - 2", "Castolo - 3", "Bakker - 4", "Read - 5" };
 
     private static Dictionary<string, MatchManager.RosterPlayer> RoomRoster(
         Dictionary<int, CampaignRosterPlayer> roster, IReadOnlyList<int> lineup) =>

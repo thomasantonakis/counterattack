@@ -1056,9 +1056,16 @@ public class PauseMenuManager : MonoBehaviour
             PopulateEditKitDropdown(editHomeGKKitDropdown, editGkKitPresets, settings.homeGKKit);
             PopulateEditKitDropdown(editAwayGKKitDropdown, editGkKitPresets, settings.awayGKKit);
 
-            if (readOnly) return;
+            bool campaign = matchManager.gameData.campaignMatch != null;
+            foreach (var dropdown in new[] { editWeatherDropdown, editFixtureLightingDropdown, editBallColorDropdown,
+                         editHomeKitDropdown, editAwayKitDropdown, editHomeGKKitDropdown, editAwayGKKitDropdown })
+                if (dropdown != null) dropdown.interactable = !readOnly && !campaign;
 
-            if (!string.Equals(settings.ballColor, normalizedBallColor, StringComparison.OrdinalIgnoreCase))
+            if (readOnly) return;
+            if (campaign)
+                ShowLogFileStatus("Weather, kickoff lighting, ball and kits are set by the campaign.", isError: false);
+
+            if (!campaign && !string.Equals(settings.ballColor, normalizedBallColor, StringComparison.OrdinalIgnoreCase))
             {
                 settings.ballColor = normalizedBallColor;
                 matchManager?.ApplyLiveGameSettingsChanges();
@@ -1080,8 +1087,7 @@ public class PauseMenuManager : MonoBehaviour
             suppressEditSettingsEvents = false;
         }
 
-        ValidateEditKitSelection(out string validationMessage);
-        if (!string.IsNullOrWhiteSpace(validationMessage))
+        if (matchManager.gameData.campaignMatch == null && !ValidateEditKitSelection(out string validationMessage))
         {
             ShowLogFileStatus(validationMessage, isError: true);
         }
@@ -1258,35 +1264,39 @@ public class PauseMenuManager : MonoBehaviour
             return;
         }
 
-        suppressEditSettingsEvents = true;
-        try
-        {
-            string selectedWeather = GetDropdownText(editWeatherDropdown);
-            string selectedBallColor = GetValidBallColorForWeather(selectedWeather, GetDropdownText(editBallColorDropdown));
-            PopulateEditDropdown(editBallColorDropdown, GetBallColorOptions(selectedWeather), selectedBallColor);
-            RefreshEditKitPresetLists(settings);
-        }
-        finally
-        {
-            suppressEditSettingsEvents = false;
-        }
-
-        if (!ValidateEditKitSelection(out string validationMessage))
+        bool campaign = matchManager.gameData.campaignMatch != null;
+        if (!campaign)
         {
             suppressEditSettingsEvents = true;
             try
             {
-                PopulateEditKitDropdown(editHomeKitDropdown, editHomeKitPresets, settings.homeKit);
-                PopulateEditKitDropdown(editAwayKitDropdown, editAwayKitPresets, settings.awayKit);
-                PopulateEditKitDropdown(editHomeGKKitDropdown, editGkKitPresets, settings.homeGKKit);
-                PopulateEditKitDropdown(editAwayGKKitDropdown, editGkKitPresets, settings.awayGKKit);
+                string selectedWeather = GetDropdownText(editWeatherDropdown);
+                string selectedBallColor = GetValidBallColorForWeather(selectedWeather, GetDropdownText(editBallColorDropdown));
+                PopulateEditDropdown(editBallColorDropdown, GetBallColorOptions(selectedWeather), selectedBallColor);
+                RefreshEditKitPresetLists(settings);
             }
             finally
             {
                 suppressEditSettingsEvents = false;
             }
-            ShowLogFileStatus(validationMessage, isError: true);
-            return;
+
+            if (!ValidateEditKitSelection(out string validationMessage))
+            {
+                suppressEditSettingsEvents = true;
+                try
+                {
+                    PopulateEditKitDropdown(editHomeKitDropdown, editHomeKitPresets, settings.homeKit);
+                    PopulateEditKitDropdown(editAwayKitDropdown, editAwayKitPresets, settings.awayKit);
+                    PopulateEditKitDropdown(editHomeGKKitDropdown, editGkKitPresets, settings.homeGKKit);
+                    PopulateEditKitDropdown(editAwayGKKitDropdown, editGkKitPresets, settings.awayGKKit);
+                }
+                finally
+                {
+                    suppressEditSettingsEvents = false;
+                }
+                ShowLogFileStatus(validationMessage, isError: true);
+                return;
+            }
         }
 
         bool tiebreakerLocked = matchManager != null && !matchManager.CanChangeTiebreaker();
@@ -1297,14 +1307,17 @@ public class PauseMenuManager : MonoBehaviour
 
         settings.playerAssistance = GetPlayerAssistanceValue(GetDropdownText(editPlayerAssistanceDropdown), settings.playerAssistance);
 
-        string appliedWeather = GetDropdownText(editWeatherDropdown);
-        settings.weatherConditions = appliedWeather;
-        settings.fixtureLighting = FixtureLightingOptions.FromIndex(editFixtureLightingDropdown != null ? editFixtureLightingDropdown.value : 0);
-        settings.ballColor = GetValidBallColorForWeather(appliedWeather, GetDropdownText(editBallColorDropdown));
-        settings.homeKit = GetSelectedEditKitDisplayName(editHomeKitDropdown, editHomeKitPresets);
-        settings.awayKit = GetSelectedEditKitDisplayName(editAwayKitDropdown, editAwayKitPresets);
-        settings.homeGKKit = GetSelectedEditKitDisplayName(editHomeGKKitDropdown, editGkKitPresets);
-        settings.awayGKKit = GetSelectedEditKitDisplayName(editAwayGKKitDropdown, editGkKitPresets);
+        if (!campaign)
+        {
+            string appliedWeather = GetDropdownText(editWeatherDropdown);
+            settings.weatherConditions = appliedWeather;
+            settings.fixtureLighting = FixtureLightingOptions.FromIndex(editFixtureLightingDropdown != null ? editFixtureLightingDropdown.value : 0);
+            settings.ballColor = GetValidBallColorForWeather(appliedWeather, GetDropdownText(editBallColorDropdown));
+            settings.homeKit = GetSelectedEditKitDisplayName(editHomeKitDropdown, editHomeKitPresets);
+            settings.awayKit = GetSelectedEditKitDisplayName(editAwayKitDropdown, editAwayKitPresets);
+            settings.homeGKKit = GetSelectedEditKitDisplayName(editHomeGKKitDropdown, editGkKitPresets);
+            settings.awayGKKit = GetSelectedEditKitDisplayName(editAwayGKKitDropdown, editGkKitPresets);
+        }
 
         matchManager?.ApplyLiveGameSettingsChanges();
         ShowLogFileStatus(
