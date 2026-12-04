@@ -28,6 +28,9 @@ public class OffsideManager : MonoBehaviour
     public IReadOnlyList<PlayerToken> OffsideTokens => offsideTokens;
     public bool HasStoredAssessment => hasStoredAssessment;
     public int OffsideLineX => offsideLineX;
+    public int WestAssistantLineX { get; private set; }
+    public int EastAssistantLineX { get; private set; }
+
     public string AssessedContext => assessedContext;
 
     public void Configure(MatchManager manager)
@@ -71,6 +74,7 @@ public class OffsideManager : MonoBehaviour
 
         List<PlayerToken> attackers = GetPlayingTokens(assessedTeamIsHome);
         List<PlayerToken> defenders = GetPlayingTokens(!assessedTeamIsHome);
+        UpdateAssistantLines(ballHex.coordinates.x, attackingDirection, attackers, defenders);
         PlayerToken secondLastDefender = GetSecondLastDefender(defenders);
         if (secondLastDefender == null || secondLastDefender.GetCurrentHex() == null)
         {
@@ -107,6 +111,55 @@ public class OffsideManager : MonoBehaviour
         hasStoredAssessment = true;
         Debug.Log($"Offside assessed ({assessedContext}): line x={offsideLineX}, tokens={FormatTokenNames(offsideTokens)}.");
         return offsideTokens;
+    }
+
+    public void RefreshAssistantLines()
+    {
+        ResolveDependencies();
+        HexCell ballHex = ball != null ? ball.GetCurrentHex() : null;
+        if (matchManager == null || ballHex == null || playerTokenManager == null)
+        {
+            return;
+        }
+
+        List<PlayerToken> home = GetPlayingTokens(true);
+        List<PlayerToken> away = GetPlayingTokens(false);
+        if (home.Any(token => token.IsMoving) || away.Any(token => token.IsMoving))
+        {
+            return;
+        }
+
+        UpdateAssistantLines(ballHex.coordinates.x, matchManager.homeTeamDirection, home, away);
+    }
+
+    private void UpdateAssistantLines(
+        int ballX,
+        MatchManager.TeamAttackingDirection attackingDirection,
+        List<PlayerToken> attackers,
+        List<PlayerToken> defenders)
+    {
+        bool attacksEast = attackingDirection == MatchManager.TeamAttackingDirection.LeftToRight;
+        WestAssistantLineX = CalculateAssistantLine(
+            (attacksEast ? attackers : defenders).Select(token => token.GetCurrentHex().coordinates.x),
+            ballX, false, WestAssistantLineX);
+        EastAssistantLineX = CalculateAssistantLine(
+            (attacksEast ? defenders : attackers).Select(token => token.GetCurrentHex().coordinates.x),
+            ballX, true, EastAssistantLineX);
+    }
+
+    public static int CalculateAssistantLine(IEnumerable<int> defendingPlayerXs, int ballX, bool east, int previousLine)
+    {
+        int[] deepest = (east ? defendingPlayerXs.OrderByDescending(x => x) : defendingPlayerXs.OrderBy(x => x))
+            .Take(2)
+            .ToArray();
+        if (deepest.Length < 2)
+        {
+            return previousLine;
+        }
+
+        return east
+            ? Mathf.Clamp(Mathf.Max(ballX, deepest[1]), 0, 18)
+            : Mathf.Clamp(Mathf.Min(ballX, deepest[1]), -18, 0);
     }
 
     private bool ShouldPreserveStoredAssessment()

@@ -73,15 +73,45 @@ public sealed class RefereePreviewPanel : MonoBehaviour, IPointerEnterHandler, I
             defaultPalette = new TokenKitInstructionPalette(background.color, refereeName.color);
         }
 
-        string kit = kits.refereeKit ?? SelectKit(kits.home, kits.away, kits.homeKeeper, kits.awayKeeper, defaultPalette.Primary);
+        string kit = ResolveRoomKit(kits.home, kits.away, kits.homeKeeper, kits.awayKeeper, kits.refereeKit);
         var preset = TokenKitCatalog.GetPresetByIdOrAlias(kit);
-        var palette = kit == YellowKitId || preset == null ? defaultPalette : TokenKitCatalog.GetInstructionPalette(preset.Style);
+        var palette = preset == null ? defaultPalette : TokenKitCatalog.GetInstructionPalette(preset.Style);
         background.color = palette.Primary;
         refereeName.color = palette.Secondary;
     }
 
     internal static string SelectOfflineKit(string home, string away, string homeKeeper, string awayKeeper) =>
         SelectKit(home, away, homeKeeper, awayKeeper, OfflineYellow);
+
+    public static string ResolveRoomKit(string homeId, string awayId, string homeKeeperId, string awayKeeperId, string preferred)
+    {
+        var home = TokenKitCatalog.GetPresetByIdOrAlias(homeId);
+        var away = TokenKitCatalog.GetPresetByIdOrAlias(awayId);
+        string homeKeeper = TokenKitCatalog.GetPresetByIdOrAlias(homeKeeperId)?.Id;
+        string awayKeeper = TokenKitCatalog.GetPresetByIdOrAlias(awayKeeperId)?.Id;
+
+        bool IsEligible(string id)
+        {
+            if (id == null || id == homeKeeper || id == awayKeeper
+                || id == home?.Id || id == away?.Id
+                || (id != YellowKitId && System.Array.IndexOf(AlternativeKitIds, id) < 0))
+            {
+                return false;
+            }
+
+            var preset = TokenKitCatalog.GetPresetByIdOrAlias(id);
+            return preset != null
+                && !TokenKitCatalog.GetSimilarityBreakdown(preset, home).IsClash
+                && !TokenKitCatalog.GetSimilarityBreakdown(preset, away).IsClash
+                && (id != YellowKitId
+                    || (!ClashesWithYellow(home, OfflineYellow) && !ClashesWithYellow(away, OfflineYellow)));
+        }
+
+        string preferredId = TokenKitCatalog.GetPresetByIdOrAlias(preferred)?.Id;
+        if (IsEligible(preferredId)) return preferredId;
+        if (IsEligible(YellowKitId)) return YellowKitId;
+        return System.Array.Find(AlternativeKitIds, IsEligible);
+    }
 
     private static string SelectKit(string homeId, string awayId, string homeKeeperId, string awayKeeperId, Color yellow)
     {
@@ -150,9 +180,10 @@ public sealed class RefereePreviewPanel : MonoBehaviour, IPointerEnterHandler, I
             TryToggleRoomPreview();
     }
 
-    public bool TryToggleRoomPreview()
+    public bool TryToggleRoomPreview(Vector2? boardPointer = null)
     {
-        if (!isActiveAndEnabled || !hovered || !hasReferee || roomInspection == null
+        if (!isActiveAndEnabled || (!hovered && !(boardPointer.HasValue
+            && MainRefereeToken.Instance?.IsHovered(boardPointer.Value) == true)) || !hasReferee || roomInspection == null
             || RoomInputOwnership.ReservePauseEscape || RulesViewer.IsOpen
             || GameInputManager.IsPresentationModalActive) return false;
 

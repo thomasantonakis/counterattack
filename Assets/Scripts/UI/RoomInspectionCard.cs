@@ -22,7 +22,7 @@ public sealed class RoomInspectionCard : MonoBehaviour
     public CameraController CameraController => cameraController;
     public PlayerToken LockedPlayer { get; private set; }
     public bool IsOpen { get; private set; }
-    public bool TryToggleHoveredReferee() => refereePanel != null && refereePanel.TryToggleRoomPreview();
+    public bool TryToggleHoveredReferee(Vector2? boardPointer = null) => refereePanel != null && refereePanel.TryToggleRoomPreview(boardPointer);
 
     private void Awake() { Instance = this; Close(); }
     private void OnDisable() { Close(); if (Instance == this) Instance = null; }

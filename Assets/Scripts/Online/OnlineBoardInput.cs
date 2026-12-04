@@ -74,7 +74,7 @@ namespace CounterAttack.Online
             if (!RoomInspectionCard.CanInspectOnline) return false;
             var card = RoomInspectionCard.Instance;
             if (card == null) return false;
-            if (card.TryToggleHoveredReferee()) return true;
+            if (card.TryToggleHoveredReferee(pointerPosition)) return true;
             if (card.IsOpen)
             {
                 card.Close();

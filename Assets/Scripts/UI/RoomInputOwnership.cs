@@ -26,7 +26,7 @@ public static class RoomInputOwnership
         if (key.key == KeyCode.Space && RoomInspectionCard.Instance != null)
         {
             var inspection = RoomInspectionCard.Instance;
-            if (!physical || !inspection.TryToggleHoveredReferee()) inspection.Toggle(hovered);
+            if (!physical || !inspection.TryToggleHoveredReferee(Input.mousePosition)) inspection.Toggle(hovered);
             key.Consume(nameof(RoomInspectionCard)); return true;
         }
         if (!physical || !CardOpen) return false;
