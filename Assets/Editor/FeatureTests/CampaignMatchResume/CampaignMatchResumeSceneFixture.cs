@@ -18,7 +18,7 @@ public static partial class CampaignMatchResumeSceneFixture
 
     public static IEnumerator EditSquadAndTossBeforeRoomThenResumeAndStartOver() => Run(verifyPrematch: true);
 
-    private static IEnumerator Run(bool verifyPrematch, bool verifyDraftJerseys = false, bool verifyFixtureTieBreaker = false)
+    private static IEnumerator Run(bool verifyPrematch, bool verifyDraftJerseys = false, bool verifyFixtureTieBreaker = false, bool verifyPrematchAvailability = false)
     {
         var setup = verifyDraftJerseys ? new CampaignSetup
         {
@@ -72,6 +72,18 @@ public static partial class CampaignMatchResumeSceneFixture
                 {
                     [3] = new CampaignPlayerStatistics { SuspensionMatchesRemaining = 1 }
                 };
+                if (verifyPrematchAvailability)
+                {
+                    saved.PlayerStats[0][4] = new CampaignPlayerStatistics { Consecutive = 3 };
+                    saved.PlayerStats[0][18] = new CampaignPlayerStatistics { Consecutive = 4 };
+                }
+                if (verifyPrematchAvailability)
+                {
+                    hub.ShowPage((int)CampaignHubMenu.Page.Lineup);
+                    AssertFormationAvailability(hub);
+                    yield return Capture("campaign-formation-availability");
+                    hub.ShowPage((int)CampaignHubMenu.Page.Play);
+                }
                 fixture.Weather = CampaignWeather.Snow;
                 fixture.Kickoff = FixtureLighting.Sunset;
                 hub.PlayNextMatch();
@@ -85,8 +97,9 @@ public static partial class CampaignMatchResumeSceneFixture
             hub.PlayNextMatch();
             if (verifyPrematch)
             {
-                yield return Capture("campaign-prematch");
                 editedStarter = EditHumanLineup(hub, humanHome, fixture);
+                if (verifyPrematchAvailability) AssertPrematchAvailability(hub, humanHome);
+                yield return Capture("campaign-prematch");
             }
             if (verifyDraftJerseys) SelectDraftJerseyStarters(hub, humanHome);
             yield return CompletePrematch(hub, humanHome, verifyPrematch);
@@ -103,6 +116,17 @@ public static partial class CampaignMatchResumeSceneFixture
             yield return WaitFor(() => MatchManager.Instance?.CanCreateRuntimeSnapshot(out _) == true,
                 "The Room did not reach a stable save point.");
             var match = MatchManager.Instance;
+            if (verifyPrematchAvailability)
+            {
+                var spawned = UnityEngine.Object.FindObjectsByType<PlayerToken>(FindObjectsInactive.Include)
+                    .Where(token => token.isHomeTeam == humanHome).Select(token => token.jerseyNumber).ToArray();
+                Assert.That(spawned, Has.No.Member(3));
+                Assert.That(spawned, Has.No.Member(18));
+                Assert.That(spawned, Has.Member(4));
+                ReturnWithoutSaving();
+                yield return AtScene(CampaignSession.HubSceneName);
+                yield break;
+            }
             if (verifyDraftJerseys)
             {
                 yield return match.goalFlowManager.MoveTeamsToHalfTimeResetFormation(humanHome);

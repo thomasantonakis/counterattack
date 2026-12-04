@@ -64,7 +64,7 @@ public sealed class CampaignHubMenu : MonoBehaviour
     private bool hasMatchCheckpoint;
     private const string ResumeMatchLabel = "Load match in progress";
     private const float WorkingCopyInterval = 30f;
-    private const string FormationInstructions = "Drag a player onto another slot to swap.";
+    private const string FormationInstructions = "Drag a player to swap slots. Dimmed players are unavailable for the next fixture.";
 
     private void Start()
     {
@@ -474,10 +474,12 @@ public sealed class CampaignHubMenu : MonoBehaviour
             bool found = roster.TryGetValue(jersey, out var card);
             lineupSlots[index].gameObject.SetActive(found);
             if (!found) continue;
-            lineupSlots[index].Render(jersey, card, selectedSlot == index);
             CampaignPlayerStatistics player = null;
             stats?.TryGetValue(jersey, out player);
             player ??= new CampaignPlayerStatistics();
+            bool formation = page == Page.Lineup;
+            lineupSlots[index].Render(jersey, card, selectedSlot == index,
+                formation && !player.CanPlay(jersey), formation && player.IsTired(jersey));
             string streak = CampaignDraft.IsGoalkeeperJersey(jersey) ? player.Consecutive.ToString() : player.Consecutive switch
             {
                 >= 4 => $"{player.Consecutive} · Exhausted",

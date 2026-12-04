@@ -900,6 +900,13 @@ start-over, and the pause settings locks. See the
 [verification checklist](../../Assets/Editor/FeatureTests/CampaignPrematch/Verification.md)
 for recorded results and packaged checks.
 
+## Campaign prematch and formation availability
+
+Run `CampaignPrematchAvailabilityPlayModeTests` for the authored attribute
+headings, dimmed unavailable players, and the tired marker in both squad views.
+The test launches the fixture and checks which players Room spawns.
+See the [verification checklist](../../Assets/Editor/FeatureTests/CampaignPrematchAvailability/Verification.md).
+
 ## Campaign locked fixture settings
 
 Run `CampaignLockedFixtureKitTests` in EditMode for the Liverpool and Arsenal

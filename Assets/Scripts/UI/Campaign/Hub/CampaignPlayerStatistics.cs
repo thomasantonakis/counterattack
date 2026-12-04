@@ -22,6 +22,8 @@ public sealed class CampaignPlayerStatistics
 
     internal bool CanPlay(int jersey) => CampaignDraft.IsGoalkeeperJersey(jersey)
         ? InjuryMatchesRemaining <= 0 && SuspensionMatchesRemaining <= 0 : IsAvailable;
+
+    internal bool IsTired(int jersey) => Consecutive == 3 && !CampaignDraft.IsGoalkeeperJersey(jersey) && CanPlay(jersey);
 }
 
 public enum CampaignStatsColumn { Jersey, Player, Appearances, Goals, Assists, Yellow, Red }

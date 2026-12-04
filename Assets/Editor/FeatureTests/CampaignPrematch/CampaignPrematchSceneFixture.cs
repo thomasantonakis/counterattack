@@ -21,7 +21,9 @@ public static partial class CampaignMatchResumeSceneFixture
             .GetField("progress", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(hub);
         var cpuTeam = (humanHome ? fixture.AwayTeam : fixture.HomeTeam).Value;
         Assert.That(cpu.Take(11).Select(Jersey), Is.EqualTo(progress.PlanSimulatedLineup(fixture, cpuTeam).Jerseys));
-        Assert.That(human.Select(Jersey), Has.No.Member(3));
+        var unavailable = human.Single(slot => Jersey(slot) == 3);
+        var unavailableName = unavailable.transform.Find("ContentWrapper/PlayerNameInSlot").GetComponent<TMP_Text>();
+        Assert.That(unavailableName.canvasRenderer.GetAlpha(), Is.LessThan(1f));
         AssertFits(Field<TMP_Text>(panel, "homeTitle"));
         AssertFits(Field<TMP_Text>(panel, "awayTitle"));
 
