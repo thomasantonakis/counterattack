@@ -35,6 +35,13 @@ public class CreateLoadRoomManager : MonoBehaviour
     [SerializeField] private TextMeshProUGUI loadBrowserStatusText;
     [SerializeField] private TextMeshProUGUI saveFolderPathText;
 
+    [Header("Campaign Load Column Widths")]
+    [SerializeField, Min(1f)] private float campaignFormatWidth = 360f;
+    [SerializeField, Min(1f)] private float campaignTeamNameWidth = 520f;
+    [SerializeField, Min(1f)] private float campaignMatchDayWidth = 192f;
+    [SerializeField, Min(1f)] private float campaignCreatedAtWidth = 256f;
+    [SerializeField, Min(1f)] private float campaignDeleteWidth = 160f;
+
     private static readonly SaveColumnDefinition[] DefaultColumns =
     {
         new("Teams", "Saved Game Name", 520f),
@@ -52,12 +59,13 @@ public class CreateLoadRoomManager : MonoBehaviour
     private string sortColumn = LastActivityAtColumn;
     private bool sortDescending = true;
 
-    private static readonly SaveColumnDefinition[] CampaignColumns =
+    private SaveColumnDefinition[] CampaignColumns => new SaveColumnDefinition[]
     {
-        new("Teams", "Team", 520f),
-        new("Score", "Format", 420f),
-        new(CreatedAtColumn, "Created at", 256f),
-        new("Delete", "Delete", 160f)
+        new("Score", "Format", campaignFormatWidth),
+        new("Teams", "Team Name", campaignTeamNameWidth),
+        new("Clock", "Match Day", campaignMatchDayWidth),
+        new(CreatedAtColumn, "Created at", campaignCreatedAtWidth),
+        new("Delete", "Delete", campaignDeleteWidth)
     };
 
     private static bool openCampaignBrowser;
@@ -370,6 +378,7 @@ public class CreateLoadRoomManager : MonoBehaviour
                 {
                     "Teams" => save.Setup.TeamName,
                     "Score" => CampaignSetupRules.FormatName(save.Setup.Format),
+                    "Clock" => CampaignHubData.ShortDayName(save.Calendar, save.CurrentMatchDay),
                     CreatedAtColumn => save.CreatedUtc.ToLocalTime().ToString("g"),
                     _ => string.Empty
                 };

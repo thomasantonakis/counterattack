@@ -35,7 +35,7 @@ public sealed class CampaignHubData
             return roster.Select((card, index) => (card, Jersey: index + 1)).ToDictionary(entry => entry.Jersey,
                 entry => new CampaignRosterPlayer
                 {
-                    name = entry.card.name, pace = entry.card.pace, dribbling = entry.card.dribbling,
+                    name = entry.card.name, isGoalkeeper = entry.card.goalkeeper, pace = entry.card.pace, dribbling = entry.card.dribbling,
                     heading = entry.card.heading, highPass = entry.card.highPass, resilience = entry.card.resilience,
                     shooting = entry.card.shooting, tackling = entry.card.tackling, aerial = entry.card.aerial,
                     saving = entry.card.saving, handling = entry.card.handling
@@ -101,6 +101,30 @@ public sealed class CampaignHubData
         CampaignStage.ThirdPlace or CampaignStage.Final => RoundName(day.Stage),
         _ => $"{RoundName(day.Stage)} · Leg {day.Leg}"
     };
+
+    internal static string ShortDayName(CampaignCalendar calendar, int currentMatchDay)
+    {
+        var days = calendar?.MatchDays;
+        if (days == null || currentMatchDay < 0 || currentMatchDay >= days.Length
+            || days[currentMatchDay] is not { } day)
+            return "—";
+
+        string round = day.Stage switch
+        {
+            CampaignStage.League or CampaignStage.GroupStage => $"MD{day.Number}",
+            CampaignStage.QualifyingRound => "Qual",
+            CampaignStage.RoundOf32 => "R32",
+            CampaignStage.RoundOf16 => "R16",
+            CampaignStage.QuarterFinal => "QF",
+            CampaignStage.Semifinal => "SF",
+            CampaignStage.ThirdPlace => "3rd Place",
+            CampaignStage.Final => "Final",
+            _ => "—"
+        };
+        return day.Leg > 0 && days.Any(other => other?.Stage == day.Stage && other.Leg == 2)
+            ? $"{round} - Leg {day.Leg}"
+            : round;
+    }
 
     internal static string RoundName(CampaignStage stage) => stage switch
     {

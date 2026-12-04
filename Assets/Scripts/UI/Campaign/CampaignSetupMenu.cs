@@ -96,7 +96,8 @@ public sealed class CampaignSetupMenu : MonoBehaviour
         var ids = new[] { config.HomeKitId, config.AwayKitId, config.ThirdKitId, config.GoalkeeperKitId };
         for (int index = 0; index < kitDropdowns.Length; index++)
         {
-            acceptedKitValues[index] = Array.FindIndex(kitOptions[index], preset => preset.Id == ids[index]) + 1;
+            string activeId = TokenKitCatalog.GetPresetByIdOrAlias(ids[index])?.Id;
+            acceptedKitValues[index] = Array.FindIndex(kitOptions[index], preset => preset.Id == activeId) + 1;
             kitDropdowns[index].SetValueWithoutNotify(acceptedKitValues[index]);
         }
         ValidatedSetup = config;

@@ -1,48 +1,5 @@
 {
-  "juve": {
-    "examples": "Juventus",
-    "pattern": "VerticalStripes",
-    "config": {
-      "bodyColor": "#1A1A18",
-      "ringColor": "#E6E6E6",
-      "leftStripeColor": "#1A1A18",
-      "leftMidStripeColor": "#E6E6E6",
-      "centerStripeColor": "#1A1A18",
-      "rightMidStripeColor": "#E6E6E6",
-      "rightStripeColor": "#1A1A18",
-      "centerStripeMode": "BreakUnderNumber",
-      "numberColor": "#1A1A18",
-      "font": "Default"
-    }
-  },
-  "juvea": {
-    "examples": "Juventus Away",
-    "pattern": "VerticalStripes",
-    "config": {
-      "bodyColor": "#E6E6E6",
-      "ringColor": "#1A1A18",
-      "leftStripeColor": "#1A1A18",
-      "leftMidStripeColor": "#E6E6E6",
-      "centerStripeColor": "#1A1A18",
-      "rightMidStripeColor": "#E6E6E6",
-      "rightStripeColor": "#1A1A18",
-      "centerStripeMode": "BreakUnderNumber",
-      "numberColor": "#1A1A18",
-      "font": "Default"
-    }
-  },
-  "021": {
-    "example": "Red",
-    "pattern": "Plain",
-    "config": {
-      "bodyColor": "#AA141F",
-      "accentColor": "#AA141F",
-      "ringColor": "#E6E6E6",
-      "numberColor": "#E6E6E6",
-      "font": "Default"
-    }
-  },
-  "022": {
+  "Everton": {
     "examples": "Blue",
     "pattern": "Plain",
     "config": {
@@ -51,9 +8,93 @@
       "ringColor": "#E6E6E6",
       "numberColor": "#E6E6E6",
       "font": "Default"
+    },
+    "aliases": [
+      "022"
+    ]
+  },
+  "Chelsea": {
+    "examples": "Chelsea Blue",
+    "pattern": "Plain",
+    "config": {
+      "bodyColor": "#0d04ba",
+      "accentColor": "#0d04ba",
+      "ringColor": "#E6E6E6",
+      "numberColor": "#E6E6E6",
+      "font": "Default"
     }
   },
-  "163": {
+  "BlackYellow": {
+    "examples": "Los Angeles FC",
+    "pattern": "Plain",
+    "config": {
+      "bodyColor": "#1A1A18",
+      "accentColor": "#1A1A18",
+      "ringColor": "#D6C414",
+      "numberColor": "#D6C414",
+      "font": "Default"
+    },
+    "aliases": [
+      "109"
+    ]
+  },
+  "BlackWhite": {
+    "examples": "DC United",
+    "pattern": "Plain",
+    "config": {
+      "bodyColor": "#1A1A18",
+      "accentColor": "#1A1A18",
+      "ringColor": "#E6E6E6",
+      "numberColor": "#E6E6E6",
+      "font": "Default"
+    },
+    "aliases": [
+      "105"
+    ]
+  },
+  "Palmeiras": {
+    "examples": "Palmeiras",
+    "pattern": "Plain",
+    "config": {
+      "bodyColor": "#1A7D3E",
+      "accentColor": "#1A7D3E",
+      "ringColor": "#E6E6E6",
+      "numberColor": "#E6E6E6",
+      "font": "Default"
+    },
+    "aliases": [
+      "173"
+    ]
+  },
+  "Rangers": {
+    "examples": "Rangers",
+    "pattern": "Plain",
+    "config": {
+      "bodyColor": "#306F9C",
+      "accentColor": "#306F9C",
+      "ringColor": "#9C2727",
+      "numberColor": "#E6E6E6",
+      "font": "Default"
+    },
+    "aliases": [
+      "064"
+    ]
+  },
+  "Fiorentina": {
+    "examples": "Fiorentina",
+    "pattern": "Plain",
+    "config": {
+      "bodyColor": "#502854",
+      "accentColor": "#502854",
+      "ringColor": "#E6E6E6",
+      "numberColor": "#E6E6E6",
+      "font": "Default"
+    },
+    "aliases": [
+      "042"
+    ]
+  },
+  "Napoli": {
     "examples": "Napoli",
     "pattern": "Plain",
     "config": {
@@ -62,215 +103,230 @@
       "ringColor": "#E6E6E6",
       "numberColor": "#E6E6E6",
       "font": "Default"
-    }
+    },
+    "aliases": [
+      "163"
+    ]
   },
-  "203": {
-    "examples": "Dortmund",
-    "pattern": "Sleeved",
+  "Squid": {
+    "example": "Squid",
+    "pattern": "Plain",
     "config": {
-      "bodyColor": "#CAB800",
-      "sleeveColor": "#1A1A18",
-      "numberColor": "#1A1A18",
+      "bodyColor": "#90bfad",
+      "accentColor": "#90bfad",
+      "ringColor": "#ad902c",
+      "numberColor": "#ad902c",
       "font": "Default"
     }
   },
-  "212": {
-    "examples": "Ajax",
-    "pattern": "singleStriped",
+  "ManU": {
+    "example": "Red Devils",
+    "pattern": "Plain",
     "config": {
-      "bodyColor": "#E6E6E6",
-      "stripeColor": "#AD1527",
-      "numberColor": "#E6E6E6",
-      "stripeWidth": 0.7,
-      "stripeRotation": 90,
-      "font": "Default"
-    }
-  },
-  "095": {
-    "example": "Celtic",
-    "pattern": "HorizontalStripes",
-    "config": {
-      "bodyColor": "#E6E6E6",
-      "ringColor": "#E6E6E6",
-      "topStripeColor": "#00863A",
-      "topMidStripeColor": "#E6E6E6",
-      "centerStripeColor": "#00863A",
-      "bottomMidStripeColor": "#E6E6E6",
-      "bottomStripeColor": "#00863A",
-      "centerStripeMode": "BreakUnderNumber",
-      "numberColor": "#1A1A18",
-      "font": "Default"
-    }
-  },
-  "087": {
-    "examples": "Blaugrana",
-    "pattern": "VerticalStripes",
-    "config": {
-      "bodyColor": "#193055",
-      "ringColor": "#193055",
-      "leftStripeColor": "#991631",
-      "leftMidStripeColor": "#193055",
-      "centerStripeColor": "#991631",
-      "rightMidStripeColor": "#193055",
-      "rightStripeColor": "#991631",
-      "centerStripeMode": "Solid",
-      "numberColor": "#E6E6E6",
-      "font": "Default"
-    }
-  },
-  "027": {
-    "examples": "Ath Bilbao",
-    "pattern": "VerticalStripes",
-    "config": {
-      "bodyColor": "#1A1A18",
-      "ringColor": "#E6E6E6",
-      "leftStripeColor": "#B0201E",
-      "leftMidStripeColor": "#E6E6E6",
-      "centerStripeColor": "#B0201E",
-      "rightMidStripeColor": "#E6E6E6",
-      "rightStripeColor": "#B0201E",
-      "centerStripeMode": "BreakUnderNumber",
-      "numberColor": "#1A1A18",
-      "font": "Default"
-    }
-  },
-  "028": {
-    "examples": "Olympiacos",
-    "pattern": "VerticalStripes",
-    "config": {
-      "bodyColor": "#B0201E",
-      "ringColor": "#B0201E",
-      "leftStripeColor": "#E6E6E6",
-      "leftMidStripeColor": "#B0201E",
-      "centerStripeColor": "#E6E6E6",
-      "rightMidStripeColor": "#B0201E",
-      "rightStripeColor": "#E6E6E6",
-      "centerStripeMode": "BreakUnderNumber",
-      "numberColor": "#E6E6E6",
-      "font": "Default"
-    }
-  },
-  "028a": {
-    "examples": "Olympiacos Away",
-    "pattern": "VerticalStripes",
-    "config": {
-      "bodyColor": "#E6E6E6",
-      "ringColor": "#E6E6E6",
-      "leftStripeColor": "#B0201E",
-      "leftMidStripeColor": "#E6E6E6",
-      "centerStripeColor": "#B0201E",
-      "rightMidStripeColor": "#E6E6E6",
-      "rightStripeColor": "#B0201E",
-      "centerStripeMode": "BreakUnderNumber",
-      "numberColor": "#B0201E",
-      "font": "Default"
-    }
-  },
-  "090": {
-    "examples": "Milan",
-    "pattern": "VerticalStripes",
-    "config": {
-      "bodyColor": "#1A1A18",
+      "bodyColor": "#AA141F",
+      "accentColor": "#AA141F",
       "ringColor": "#1A1A18",
-      "leftStripeColor": "#AD1619",
-      "leftMidStripeColor": "#1A1A18",
-      "centerStripeColor": "#AD1619",
-      "rightMidStripeColor": "#1A1A18",
-      "rightStripeColor": "#AD1619",
-      "centerStripeMode": "Solid",
       "numberColor": "#E6E6E6",
       "font": "Default"
     }
   },
-  "117": {
-    "examples": "Milan Away",
-    "pattern": "VerticalStripes",
+  "Liverpool": {
+    "example": "Red",
+    "pattern": "Plain",
     "config": {
-      "bodyColor": "#E6E6E6",
+      "bodyColor": "#AA141F",
+      "accentColor": "#AA141F",
       "ringColor": "#E6E6E6",
-      "leftStripeColor": "#AD1619",
-      "leftMidStripeColor": "#1A1A18",
-      "centerStripeColor": "#AD1619",
-      "rightMidStripeColor": "#1A1A18",
-      "rightStripeColor": "#AD1619",
-      "centerStripeMode": "Solid",
       "numberColor": "#E6E6E6",
       "font": "Default"
-    }
+    },
+    "aliases": [
+      "021"
+    ]
   },
-  "092": {
-    "examples": "Inter",
-    "pattern": "VerticalStripes",
+  "Osasuna": {
+    "examples": "Osasuna",
+    "pattern": "Plain",
     "config": {
-      "bodyColor": "#1A1A18",
+      "bodyColor": "#B51E24",
+      "accentColor": "#223A7A",
+      "ringColor": "#B51E24",
+      "numberColor": "#E6E6E6",
+      "font": "Default"
+    },
+    "aliases": [
+      "072"
+    ]
+  },
+  "Palermo": {
+    "examples": "Palermo",
+    "pattern": "Plain",
+    "config": {
+      "bodyColor": "#C77896",
+      "accentColor": "#1A1A18",
       "ringColor": "#1A1A18",
-      "leftStripeColor": "#325997",
-      "leftMidStripeColor": "#1A1A18",
-      "centerStripeColor": "#325997",
-      "rightMidStripeColor": "#1A1A18",
-      "rightStripeColor": "#325997",
-      "centerStripeMode": "BreakUnderNumber",
-      "numberColor": "#E6E6E6",
+      "numberColor": "#C77896",
       "font": "Default"
-    }
+    },
+    "aliases": [
+      "091"
+    ]
   },
-  "115": {
-    "examples": "Inter Away",
-    "pattern": "VerticalStripes",
+  "Norwich": {
+    "examples": "Norwich",
+    "pattern": "Plain",
     "config": {
-      "bodyColor": "#E6E6E6",
-      "ringColor": "#E6E6E6",
-      "leftStripeColor": "#325997",
-      "leftMidStripeColor": "#1A1A18",
-      "centerStripeColor": "#325997",
-      "rightMidStripeColor": "#1A1A18",
-      "rightStripeColor": "#325997",
-      "centerStripeMode": "BreakUnderNumber",
-      "numberColor": "#E6E6E6",
+      "bodyColor": "#D6C414",
+      "accentColor": "#D6C414",
+      "ringColor": "#0F8A43",
+      "numberColor": "#0F8A43",
       "font": "Default"
-    }
+    },
+    "aliases": [
+      "026"
+    ]
   },
-  "068": {
-    "examples": "Atleti",
-    "pattern": "VerticalStripes",
+  "Brondby": {
+    "examples": "Brondby",
+    "pattern": "Plain",
     "config": {
-      "bodyColor": "#1E4A67",
-      "ringColor": "#E6E6E6",
-      "leftStripeColor": "#E6E6E6",
-      "leftMidStripeColor": "#9F2823",
-      "centerStripeColor": "#E6E6E6",
-      "rightMidStripeColor": "#9F2823",
-      "rightStripeColor": "#E6E6E6",
-      "centerStripeMode": "BreakUnderNumber",
-      "numberColor": "#E6E6E6",
+      "bodyColor": "#D6C414",
+      "accentColor": "#D6C414",
+      "ringColor": "#355EAF",
+      "numberColor": "#355EAF",
       "font": "Default"
-    }
+    },
+    "aliases": [
+      "131"
+    ]
   },
-  "210": {
-    "examples": "River",
-    "pattern": "singleStriped",
+  "Athinaikos": {
+    "examples": "Dukla Prague",
+    "pattern": "Plain",
     "config": {
-      "bodyColor": "#E6E6E6",
-      "stripeColor": "#BB2A22",
+      "bodyColor": "#D6C414",
+      "accentColor": "#C61F2A",
+      "ringColor": "#C61F2A",
+      "numberColor": "#D6C414",
+      "font": "Default"
+    },
+    "aliases": [
+      "129"
+    ]
+  },
+  "Villarreal": {
+    "examples": "Villarreal",
+    "pattern": "Plain",
+    "config": {
+      "bodyColor": "#D8CE43",
+      "accentColor": "#D8CE43",
+      "ringColor": "#354A7A",
+      "numberColor": "#354A7A",
+      "font": "Default"
+    },
+    "aliases": [
+      "062"
+    ]
+  },
+  "Inter Miami": {
+    "examples": "Inter Miami",
+    "pattern": "Plain",
+    "config": {
+      "bodyColor": "#E39BC5",
+      "accentColor": "#E39BC5",
+      "ringColor": "#1A1A18",
       "numberColor": "#1A1A18",
-      "stripeWidth": 0.2,
-      "stripeRotation": 135,
       "font": "Default"
-    }
+    },
+    "aliases": [
+      "139"
+    ]
   },
-  "210away": {
-    "examples": "River Away",
-    "pattern": "singleStriped",
+  "Wolves": {
+    "examples": "Wolves",
+    "pattern": "Plain",
     "config": {
-      "bodyColor": "#1A1A18",
-      "stripeColor": "#BB2A22",
-      "numberColor": "#E6E6E6",
-      "stripeWidth": 0.2,
-      "stripeRotation": 135,
+      "bodyColor": "#E6610D",
+      "accentColor": "#E6610D",
+      "ringColor": "#2B2718",
+      "numberColor": "#2B2718",
       "font": "Default"
-    }
+    },
+    "aliases": [
+      "031"
+    ]
   },
-  "211": {
+  "Valencia": {
+    "examples": "Valencia",
+    "pattern": "Plain",
+    "config": {
+      "bodyColor": "#E6E6E6",
+      "accentColor": "#1A1A18",
+      "ringColor": "#fa6101",
+      "numberColor": "#fa6101",
+      "font": "Default"
+    },
+    "aliases": [
+      "075"
+    ]
+  },
+  "Real": {
+    "examples": "Real Madrid",
+    "pattern": "Plain",
+    "config": {
+      "bodyColor": "#E6E6E6",
+      "accentColor": "#E6E6E6",
+      "ringColor": "#1D285F",
+      "numberColor": "#1D285F",
+      "font": "Default"
+    },
+    "aliases": [
+      "029"
+    ]
+  },
+  "Torino": {
+    "examples": "Torino",
+    "pattern": "Plain",
+    "config": {
+      "bodyColor": "#E6E6E6",
+      "accentColor": "#73201F",
+      "ringColor": "#E6E6E6",
+      "numberColor": "#E6E6E6",
+      "font": "Default"
+    },
+    "aliases": [
+      "059"
+    ]
+  },
+  "Leipzig": {
+    "examples": "FC Koln / Leipzig",
+    "pattern": "Plain",
+    "config": {
+      "bodyColor": "#E6E6E6",
+      "accentColor": "#E6E6E6",
+      "ringColor": "#AA141F",
+      "numberColor": "#AA141F",
+      "font": "Default"
+    },
+    "aliases": [
+      "054"
+    ]
+  },
+  "Sevilla": {
+    "examples": "Seville",
+    "pattern": "Plain",
+    "config": {
+      "bodyColor": "#E6E6E6",
+      "accentColor": "#E6E6E6",
+      "ringColor": "#D92A3A",
+      "numberColor": "#1A1A18",
+      "font": "Default"
+    },
+    "aliases": [
+      "074"
+    ]
+  },
+  "Boca": {
     "examples": "Boca",
     "pattern": "singleStriped",
     "config": {
@@ -280,9 +336,63 @@
       "stripeWidth": 0.5,
       "stripeRotation": 0,
       "font": "Default"
+    },
+    "aliases": [
+      "211"
+    ]
+  },
+  "RiverAway": {
+    "examples": "River Away",
+    "pattern": "singleStriped",
+    "config": {
+      "bodyColor": "#1A1A18",
+      "stripeColor": "#BB2A22",
+      "numberColor": "#E6E6E6",
+      "stripeWidth": 0.2,
+      "stripeRotation": 135,
+      "font": "Default"
+    },
+    "aliases": [
+      "210away"
+    ]
+  },
+  "PSG": {
+    "examples": "PSG",
+    "pattern": "singleStriped",
+    "config": {
+      "bodyColor": "#1D285F",
+      "stripeColor": "#AA141F",
+      "numberColor": "#E6E6E6",
+      "stripeWidth": 0.3,
+      "stripeRotation": 90,
+      "font": "Default"
     }
   },
-  "211a": {
+  "Atletico away": {
+    "examples": "Atletico away",
+    "pattern": "singleStriped",
+    "config": {
+      "bodyColor": "#1D285F",
+      "stripeColor": "#F0CE5C",
+      "numberColor": "#1D285F",
+      "stripeWidth": 0.7,
+      "stripeRotation": 90,
+      "font": "Default"
+    }
+  },
+  "NEC": {
+    "examples": "NeC Nijmegen",
+    "pattern": "singleStriped",
+    "config": {
+      "bodyColor": "#AA141F",
+      "stripeColor": "#13884A",
+      "numberColor": "#1A1A18",
+      "stripeWidth": 0.5,
+      "stripeRotation": 0,
+      "font": "Default"
+    }
+  },
+  "Boca Away": {
     "examples": "Boca Away",
     "pattern": "singleStriped",
     "config": {
@@ -292,9 +402,54 @@
       "stripeWidth": 0.5,
       "stripeRotation": 0,
       "font": "Default"
+    },
+    "aliases": [
+      "211a"
+    ]
+  },
+  "Stuttgart": {
+    "examples": "stutgart",
+    "pattern": "singleStriped",
+    "config": {
+      "bodyColor": "#E6E6E6",
+      "stripeColor": "#AA141F",
+      "numberColor": "#1A1A18",
+      "stripeWidth": 0.5,
+      "stripeRotation": 0,
+      "font": "Default"
     }
   },
-  "211aa": {
+  "Ajax": {
+    "examples": "Ajax",
+    "pattern": "singleStriped",
+    "config": {
+      "bodyColor": "#E6E6E6",
+      "stripeColor": "#AD1527",
+      "numberColor": "#E6E6E6",
+      "stripeWidth": 0.7,
+      "stripeRotation": 90,
+      "font": "Default"
+    },
+    "aliases": [
+      "212"
+    ]
+  },
+  "River": {
+    "examples": "River",
+    "pattern": "singleStriped",
+    "config": {
+      "bodyColor": "#E6E6E6",
+      "stripeColor": "#BB2A22",
+      "numberColor": "#1A1A18",
+      "stripeWidth": 0.2,
+      "stripeRotation": 135,
+      "font": "Default"
+    },
+    "aliases": [
+      "210"
+    ]
+  },
+  "Boca 3rd": {
     "examples": "Boca Away 2",
     "pattern": "singleStriped",
     "config": {
@@ -304,124 +459,25 @@
       "stripeWidth": 0.5,
       "stripeRotation": 0,
       "font": "Default"
-    }
+    },
+    "aliases": [
+      "211aa"
+    ]
   },
-  "029": {
-    "examples": "Real Madrid",
-    "pattern": "Plain",
+  "Dortmund": {
+    "examples": "Dortmund",
+    "pattern": "Sleeved",
     "config": {
-      "bodyColor": "#E6E6E6",
-      "accentColor": "#E6E6E6",
-      "ringColor": "#1D285F",
-      "numberColor": "#1D285F",
-      "font": "Default"
-    }
-  },
-  "042": {
-    "examples": "Fiorentina",
-    "pattern": "Plain",
-    "config": {
-      "bodyColor": "#502854",
-      "accentColor": "#502854",
-      "ringColor": "#E6E6E6",
-      "numberColor": "#E6E6E6",
-      "font": "Default"
-    }
-  },
-  "054": {
-    "examples": "FC Koln / Leipzig",
-    "pattern": "Plain",
-    "config": {
-      "bodyColor": "#E6E6E6",
-      "accentColor": "#E6E6E6",
-      "ringColor": "#BD3429",
-      "numberColor": "#BD3429",
-      "font": "Default"
-    }
-  },
-  "059": {
-    "examples": "Torino",
-    "pattern": "Plain",
-    "config": {
-      "bodyColor": "#E6E6E6",
-      "accentColor": "#73201F",
-      "ringColor": "#E6E6E6",
-      "numberColor": "#E6E6E6",
-      "font": "Default"
-    }
-  },
-  "062": {
-    "examples": "Villarreal",
-    "pattern": "Plain",
-    "config": {
-      "bodyColor": "#D8CE43",
-      "accentColor": "#D8CE43",
-      "ringColor": "#354A7A",
-      "numberColor": "#354A7A",
-      "font": "Default"
-    }
-  },
-  "064": {
-    "examples": "Rangers",
-    "pattern": "Plain",
-    "config": {
-      "bodyColor": "#306F9C",
-      "accentColor": "#306F9C",
-      "ringColor": "#9C2727",
-      "numberColor": "#E6E6E6",
-      "font": "Default"
-    }
-  },
-  "091": {
-    "examples": "Palermo",
-    "pattern": "Plain",
-    "config": {
-      "bodyColor": "#C77896",
-      "accentColor": "#1A1A18",
-      "ringColor": "#1A1A18",
-      "numberColor": "#C77896",
-      "font": "Default"
-    }
-  },
-  "220": {
-    "examples": "Roma Home",
-    "pattern": "Roma",
-    "config": {
-      "bodyColor": "#62141B",
-      "topStripeColor": "#C79E40",
-      "bottomStripeColor": "#C79E40",
-      "numberColor": "#C79E40",
-      "font": "Default"
-    }
-  },
-  "221": {
-    "examples": "Roma Away",
-    "pattern": "Roma",
-    "config": {
-      "bodyColor": "#E6E6E6",
-      "topStripeColor": "#62141B",
-      "bottomStripeColor": "#C79E40",
-      "numberColor": "#62141B",
-      "font": "Default"
-    }
-  },
-  "097": {
-    "example": "Sporting",
-    "pattern": "HorizontalStripes",
-    "config": {
-      "bodyColor": "#1A1A18",
-      "ringColor": "#1A1A18",
-      "topStripeColor": "#3A8443",
-      "topMidStripeColor": "#E6E6E6",
-      "centerStripeColor": "#3A8443",
-      "bottomMidStripeColor": "#E6E6E6",
-      "bottomStripeColor": "#3A8443",
-      "centerStripeMode": "BreakUnderNumber",
+      "bodyColor": "#CAB800",
+      "sleeveColor": "#1A1A18",
       "numberColor": "#1A1A18",
       "font": "Default"
-    }
+    },
+    "aliases": [
+      "203"
+    ]
   },
-  "201": {
+  "Arsenal": {
     "examples": "Arsenal",
     "pattern": "Sleeved",
     "config": {
@@ -429,199 +485,22 @@
       "sleeveColor": "#E6E6E6",
       "numberColor": "#E6E6E6",
       "font": "Default"
-    }
+    },
+    "aliases": [
+      "201"
+    ]
   },
-  "098": {
-    "examples": "FC Porto",
-    "pattern": "VerticalStripes",
-    "config": {
-      "bodyColor": "#306F9C",
-      "ringColor": "#E6E6E6",
-      "leftStripeColor": "#306F9C",
-      "leftMidStripeColor": "#E6E6E6",
-      "centerStripeColor": "#306F9C",
-      "rightMidStripeColor": "#E6E6E6",
-      "rightStripeColor": "#306F9C",
-      "centerStripeMode": "BreakUnderNumber",
-      "numberColor": "#1A1A18",
-      "font": "Default"
-    }
-  },
-  "089": {
-    "examples": "Vitesse",
-    "pattern": "VerticalStripes",
-    "config": {
-      "bodyColor": "#D6C414",
-      "ringColor": "#D6C414",
-      "leftStripeColor": "#1A1A18",
-      "leftMidStripeColor": "#D6C414",
-      "centerStripeColor": "#1A1A18",
-      "rightMidStripeColor": "#D6C414",
-      "rightStripeColor": "#1A1A18",
-      "centerStripeMode": "BreakUnderNumber",
-      "numberColor": "#1A1A18",
-      "font": "Default"
-    }
-  },
-  "026": {
-    "examples": "Norwich",
-    "pattern": "Plain",
-    "config": {
-      "bodyColor": "#D6C414",
-      "accentColor": "#D6C414",
-      "ringColor": "#0F8A43",
-      "numberColor": "#0F8A43",
-      "font": "Default"
-    }
-  },
-  "072": {
-    "examples": "Osasuna",
-    "pattern": "Plain",
-    "config": {
-      "bodyColor": "#B51E24",
-      "accentColor": "#223A7A",
-      "ringColor": "#B51E24",
-      "numberColor": "#E6E6E6",
-      "font": "Default"
-    }
-  },
-  "074": {
-    "examples": "Seville",
-    "pattern": "Plain",
+  "Lille": {
+    "examples": "Lille",
+    "pattern": "Sleeved",
     "config": {
       "bodyColor": "#E6E6E6",
-      "accentColor": "#E6E6E6",
-      "ringColor": "#D92A3A",
-      "numberColor": "#1A1A18",
+      "sleeveColor": "#1E4A67",
+      "numberColor": "#D03C39",
       "font": "Default"
     }
   },
-  "105": {
-    "examples": "DC United",
-    "pattern": "Plain",
-    "config": {
-      "bodyColor": "#1A1A18",
-      "accentColor": "#1A1A18",
-      "ringColor": "#E6E6E6",
-      "numberColor": "#E6E6E6",
-      "font": "Default"
-    }
-  },
-  "109": {
-    "examples": "Los Angeles FC",
-    "pattern": "Plain",
-    "config": {
-      "bodyColor": "#1A1A18",
-      "accentColor": "#1A1A18",
-      "ringColor": "#D6C414",
-      "numberColor": "#D6C414",
-      "font": "Default"
-    }
-  },
-  "129": {
-    "examples": "Dukla Prague",
-    "pattern": "Plain",
-    "config": {
-      "bodyColor": "#D6C414",
-      "accentColor": "#C61F2A",
-      "ringColor": "#C61F2A",
-      "numberColor": "#D6C414",
-      "font": "Default"
-    }
-  },
-  "131": {
-    "examples": "Brondby",
-    "pattern": "Plain",
-    "config": {
-      "bodyColor": "#D6C414",
-      "accentColor": "#D6C414",
-      "ringColor": "#355EAF",
-      "numberColor": "#355EAF",
-      "font": "Default"
-    }
-  },
-  "139": {
-    "examples": "Inter Miami",
-    "pattern": "Plain",
-    "config": {
-      "bodyColor": "#E39BC5",
-      "accentColor": "#E39BC5",
-      "ringColor": "#1A1A18",
-      "numberColor": "#1A1A18",
-      "font": "Default"
-    }
-  },
-  "169": {
-    "examples": "Poland",
-    "pattern": "Plain",
-    "config": {
-      "bodyColor": "#E6E6E6",
-      "accentColor": "#E6E6E6",
-      "ringColor": "#D92A3A",
-      "numberColor": "#D92A3A",
-      "font": "Default"
-    }
-  },
-  "173": {
-    "examples": "Palmeiras",
-    "pattern": "Plain",
-    "config": {
-      "bodyColor": "#1A7D3E",
-      "accentColor": "#1A7D3E",
-      "ringColor": "#E6E6E6",
-      "numberColor": "#E6E6E6",
-      "font": "Default"
-    }
-  },
-  "037": {
-    "examples": "ADO Den Haag",
-    "pattern": "VerticalStripes",
-    "config": {
-      "bodyColor": "#13884A",
-      "ringColor": "#13884A",
-      "leftStripeColor": "#13884A",
-      "leftMidStripeColor": "#E3CB16",
-      "centerStripeColor": "#13884A",
-      "rightMidStripeColor": "#E3CB16",
-      "rightStripeColor": "#13884A",
-      "centerStripeMode": "BreakUnderNumber",
-      "numberColor": "#13884A",
-      "font": "Default"
-    }
-  },
-  "046": {
-    "examples": "Sassuolo",
-    "pattern": "VerticalStripes",
-    "config": {
-      "bodyColor": "#1A1A18",
-      "ringColor": "#1A1A18",
-      "leftStripeColor": "#159947",
-      "leftMidStripeColor": "#1A1A18",
-      "centerStripeColor": "#159947",
-      "rightMidStripeColor": "#1A1A18",
-      "rightStripeColor": "#159947",
-      "centerStripeMode": "BreakUnderNumber",
-      "numberColor": "#159947",
-      "font": "Default"
-    }
-  },
-  "048": {
-    "examples": "Bayer Leverkusen",
-    "pattern": "VerticalStripes",
-    "config": {
-      "bodyColor": "#1A1A18",
-      "ringColor": "#1A1A18",
-      "leftStripeColor": "#1A1A18",
-      "leftMidStripeColor": "#1A1A18",
-      "centerStripeColor": "#C61F2A",
-      "rightMidStripeColor": "#1A1A18",
-      "rightStripeColor": "#1A1A18",
-      "centerStripeMode": "None",
-      "numberColor": "#E6E6E6",
-      "font": "Default"
-    }
-  },
-  "049": {
+  "Werder": {
     "examples": "Werder Bremen",
     "pattern": "VerticalStripes",
     "config": {
@@ -635,41 +514,31 @@
       "centerStripeMode": "Solid",
       "numberColor": "#E6E6E6",
       "font": "Default"
-    }
+    },
+    "aliases": [
+      "049"
+    ]
   },
-  "050": {
-    "examples": "Eintracht Frankfurt",
+  "Haag": {
+    "examples": "ADO Den Haag",
     "pattern": "VerticalStripes",
     "config": {
-      "bodyColor": "#1A1A18",
-      "ringColor": "#1A1A18",
-      "leftStripeColor": "#E6E6E6",
-      "leftMidStripeColor": "#1A1A18",
-      "centerStripeColor": "#C61F2A",
-      "rightMidStripeColor": "#1A1A18",
-      "rightStripeColor": "#E6E6E6",
-      "centerStripeMode": "Solid",
-      "numberColor": "#E6E6E6",
-      "font": "Default"
-    }
-  },
-  "066": {
-    "examples": "Groningen",
-    "pattern": "VerticalStripes",
-    "config": {
-      "bodyColor": "#E6E6E6",
+      "bodyColor": "#13884A",
       "ringColor": "#13884A",
-      "leftStripeColor": "#E6E6E6",
-      "leftMidStripeColor": "#13884A",
-      "centerStripeColor": "#E6E6E6",
-      "rightMidStripeColor": "#13884A",
-      "rightStripeColor": "#E6E6E6",
+      "leftStripeColor": "#13884A",
+      "leftMidStripeColor": "#E3CB16",
+      "centerStripeColor": "#13884A",
+      "rightMidStripeColor": "#E3CB16",
+      "rightStripeColor": "#13884A",
       "centerStripeMode": "BreakUnderNumber",
-      "numberColor": "#E6E6E6",
+      "numberColor": "#13884A",
       "font": "Default"
-    }
+    },
+    "aliases": [
+      "037"
+    ]
   },
-  "069": {
+  "Betis": {
     "examples": "Betis",
     "pattern": "VerticalStripes",
     "config": {
@@ -683,41 +552,69 @@
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#E6E6E6",
       "font": "Default"
-    }
+    },
+    "aliases": [
+      "069"
+    ]
   },
-  "075": {
-    "examples": "Valencia",
+  "Barcelona": {
+    "examples": "Blaugrana",
     "pattern": "VerticalStripes",
     "config": {
-      "bodyColor": "#E6E6E6",
-      "ringColor": "#D92A3A",
-      "leftStripeColor": "#E6E6E6",
-      "leftMidStripeColor": "#E6E6E6",
-      "centerStripeColor": "#E6E6E6",
-      "rightMidStripeColor": "#E6E6E6",
-      "rightStripeColor": "#E6E6E6",
+      "bodyColor": "#193055",
+      "ringColor": "#193055",
+      "leftStripeColor": "#991631",
+      "leftMidStripeColor": "#193055",
+      "centerStripeColor": "#991631",
+      "rightMidStripeColor": "#193055",
+      "rightStripeColor": "#991631",
       "centerStripeMode": "Solid",
-      "numberColor": "#1A1A18",
+      "numberColor": "#fdb306",
       "font": "Default"
-    }
+    },
+    "aliases": [
+      "087"
+    ]
   },
-  "076": {
-    "examples": "Valladolid",
+  "Sassuolo": {
+    "examples": "Sassuolo",
     "pattern": "VerticalStripes",
     "config": {
-      "bodyColor": "#E6E6E6",
-      "ringColor": "#E6E6E6",
-      "leftStripeColor": "#5A4397",
-      "leftMidStripeColor": "#E6E6E6",
-      "centerStripeColor": "#5A4397",
-      "rightMidStripeColor": "#E6E6E6",
-      "rightStripeColor": "#5A4397",
+      "bodyColor": "#1A1A18",
+      "ringColor": "#1A1A18",
+      "leftStripeColor": "#159947",
+      "leftMidStripeColor": "#1A1A18",
+      "centerStripeColor": "#159947",
+      "rightMidStripeColor": "#1A1A18",
+      "rightStripeColor": "#159947",
       "centerStripeMode": "BreakUnderNumber",
-      "numberColor": "#5A4397",
+      "numberColor": "#159947",
       "font": "Default"
-    }
+    },
+    "aliases": [
+      "046"
+    ]
   },
-  "080": {
+  "Inter": {
+    "examples": "Inter",
+    "pattern": "VerticalStripes",
+    "config": {
+      "bodyColor": "#1A1A18",
+      "ringColor": "#1A1A18",
+      "leftStripeColor": "#325997",
+      "leftMidStripeColor": "#1A1A18",
+      "centerStripeColor": "#325997",
+      "rightMidStripeColor": "#1A1A18",
+      "rightStripeColor": "#325997",
+      "centerStripeMode": "BreakUnderNumber",
+      "numberColor": "#E6E6E6",
+      "font": "Default"
+    },
+    "aliases": [
+      "092"
+    ]
+  },
+  "Gremio": {
     "examples": "Gremio",
     "pattern": "VerticalStripes",
     "config": {
@@ -731,9 +628,161 @@
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#E6E6E6",
       "font": "Default"
+    },
+    "aliases": [
+      "080"
+    ]
+  },
+  "Milan": {
+    "examples": "Milan",
+    "pattern": "VerticalStripes",
+    "config": {
+      "bodyColor": "#1A1A18",
+      "ringColor": "#1A1A18",
+      "leftStripeColor": "#AD1619",
+      "leftMidStripeColor": "#1A1A18",
+      "centerStripeColor": "#AD1619",
+      "rightMidStripeColor": "#1A1A18",
+      "rightStripeColor": "#AD1619",
+      "centerStripeMode": "Solid",
+      "numberColor": "#E6E6E6",
+      "font": "Default"
+    },
+    "aliases": [
+      "090"
+    ]
+  },
+  "Bilbao": {
+    "examples": "Ath Bilbao",
+    "pattern": "VerticalStripes",
+    "config": {
+      "bodyColor": "#1A1A18",
+      "ringColor": "#E6E6E6",
+      "leftStripeColor": "#B0201E",
+      "leftMidStripeColor": "#E6E6E6",
+      "centerStripeColor": "#B0201E",
+      "rightMidStripeColor": "#E6E6E6",
+      "rightStripeColor": "#B0201E",
+      "centerStripeMode": "BreakUnderNumber",
+      "numberColor": "#1A1A18",
+      "font": "Default"
+    },
+    "aliases": [
+      "027"
+    ]
+  },
+  "Leverkusen": {
+    "examples": "Bayer Leverkusen",
+    "pattern": "VerticalStripes",
+    "config": {
+      "bodyColor": "#1A1A18",
+      "ringColor": "#1A1A18",
+      "leftStripeColor": "#1A1A18",
+      "leftMidStripeColor": "#1A1A18",
+      "centerStripeColor": "#C61F2A",
+      "rightMidStripeColor": "#1A1A18",
+      "rightStripeColor": "#1A1A18",
+      "centerStripeMode": "None",
+      "numberColor": "#E6E6E6",
+      "font": "Default"
+    },
+    "aliases": [
+      "048"
+    ]
+  },
+  "Eintracht": {
+    "examples": "Eintracht Frankfurt",
+    "pattern": "VerticalStripes",
+    "config": {
+      "bodyColor": "#1A1A18",
+      "ringColor": "#1A1A18",
+      "leftStripeColor": "#E6E6E6",
+      "leftMidStripeColor": "#1A1A18",
+      "centerStripeColor": "#C61F2A",
+      "rightMidStripeColor": "#1A1A18",
+      "rightStripeColor": "#E6E6E6",
+      "centerStripeMode": "Solid",
+      "numberColor": "#E6E6E6",
+      "font": "Default"
+    },
+    "aliases": [
+      "050"
+    ]
+  },
+  "Juventus": {
+    "examples": "Juventus",
+    "pattern": "VerticalStripes",
+    "config": {
+      "bodyColor": "#1A1A18",
+      "ringColor": "#E6E6E6",
+      "leftStripeColor": "#1A1A18",
+      "leftMidStripeColor": "#E6E6E6",
+      "centerStripeColor": "#1A1A18",
+      "rightMidStripeColor": "#E6E6E6",
+      "rightStripeColor": "#1A1A18",
+      "centerStripeMode": "BreakUnderNumber",
+      "numberColor": "#1A1A18",
+      "font": "Default"
+    },
+    "aliases": [
+      "juve"
+    ]
+  },
+  "Atleti": {
+    "examples": "Atleti",
+    "pattern": "VerticalStripes",
+    "config": {
+      "bodyColor": "#1E4A67",
+      "ringColor": "#E6E6E6",
+      "leftStripeColor": "#E6E6E6",
+      "leftMidStripeColor": "#9F2823",
+      "centerStripeColor": "#E6E6E6",
+      "rightMidStripeColor": "#9F2823",
+      "rightStripeColor": "#E6E6E6",
+      "centerStripeMode": "BreakUnderNumber",
+      "numberColor": "#E6E6E6",
+      "font": "Default"
+    },
+    "aliases": [
+      "068"
+    ]
+  },
+  "Porto": {
+    "examples": "FC Porto",
+    "pattern": "VerticalStripes",
+    "config": {
+      "bodyColor": "#306F9C",
+      "ringColor": "#E6E6E6",
+      "leftStripeColor": "#306F9C",
+      "leftMidStripeColor": "#E6E6E6",
+      "centerStripeColor": "#306F9C",
+      "rightMidStripeColor": "#E6E6E6",
+      "rightStripeColor": "#306F9C",
+      "centerStripeMode": "BreakUnderNumber",
+      "numberColor": "#1A1A18",
+      "font": "Default"
+    },
+    "aliases": [
+      "098"
+    ]
+  },
+  "Blaugrana": {
+    "examples": "Blaugrana",
+    "pattern": "VerticalStripes",
+    "config": {
+      "bodyColor": "#991631",
+      "ringColor": "#991631",
+      "leftStripeColor": "#193055",
+      "leftMidStripeColor": "#991631",
+      "centerStripeColor": "#193055",
+      "rightMidStripeColor": "#991631",
+      "rightStripeColor": "#193055",
+      "centerStripeMode": "Solid",
+      "numberColor": "#e6e6e6",
+      "font": "Default"
     }
   },
-  "094": {
+  "Partick": {
     "examples": "Partick Thistle",
     "pattern": "VerticalStripes",
     "config": {
@@ -747,9 +796,84 @@
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#1A1A18",
       "font": "Default"
+    },
+    "aliases": [
+      "094"
+    ]
+  },
+  "Olympiacos": {
+    "examples": "Olympiacos",
+    "pattern": "VerticalStripes",
+    "config": {
+      "bodyColor": "#B0201E",
+      "ringColor": "#B0201E",
+      "leftStripeColor": "#E6E6E6",
+      "leftMidStripeColor": "#B0201E",
+      "centerStripeColor": "#E6E6E6",
+      "rightMidStripeColor": "#B0201E",
+      "rightStripeColor": "#E6E6E6",
+      "centerStripeMode": "BreakUnderNumber",
+      "numberColor": "#E6E6E6",
+      "font": "Default"
+    },
+    "aliases": [
+      "028",
+      "R&W",
+      "Red and White Stripes"
+    ]
+  },
+  "Feyenoord": {
+    "examples": "Feyenoord",
+    "pattern": "VerticalStripes",
+    "config": {
+      "bodyColor": "#C61F2A",
+      "ringColor": "#C61F2A",
+      "leftStripeColor": "#C61F2A",
+      "leftMidStripeColor": "#C61F2A",
+      "centerStripeColor": "#C61F2A",
+      "rightMidStripeColor": "#E6E6E6",
+      "rightStripeColor": "#E6E6E6",
+      "centerStripeMode": "BreakUnderNumber",
+      "numberColor": "#1A1A18",
+      "font": "Default"
     }
   },
-  "102": {
+  "Hull": {
+    "examples": "HullCity",
+    "pattern": "VerticalStripes",
+    "config": {
+      "bodyColor": "#d37904",
+      "ringColor": "#E6E6E6",
+      "leftStripeColor": "#1A1A18",
+      "leftMidStripeColor": "#d37904",
+      "centerStripeColor": "#1A1A18",
+      "rightMidStripeColor": "#d37904",
+      "rightStripeColor": "#1A1A18",
+      "centerStripeMode": "Solid",
+      "numberColor": "#E6E6E6",
+      "font": "Default"
+    }
+  },
+  "Vitesse": {
+    "examples": "Vitesse",
+    "pattern": "VerticalStripes",
+    "config": {
+      "bodyColor": "#D6C414",
+      "ringColor": "#D6C414",
+      "leftStripeColor": "#1A1A18",
+      "leftMidStripeColor": "#D6C414",
+      "centerStripeColor": "#1A1A18",
+      "rightMidStripeColor": "#D6C414",
+      "rightStripeColor": "#1A1A18",
+      "centerStripeMode": "BreakUnderNumber",
+      "numberColor": "#1A1A18",
+      "font": "Default"
+    },
+    "aliases": [
+      "089"
+    ]
+  },
+  "Lecce": {
     "examples": "Lecce",
     "pattern": "VerticalStripes",
     "config": {
@@ -763,9 +887,158 @@
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#1A1A18",
       "font": "Default"
+    },
+    "aliases": [
+      "102"
+    ]
+  },
+  "Groningen": {
+    "examples": "Groningen",
+    "pattern": "VerticalStripes",
+    "config": {
+      "bodyColor": "#E6E6E6",
+      "ringColor": "#13884A",
+      "leftStripeColor": "#E6E6E6",
+      "leftMidStripeColor": "#13884A",
+      "centerStripeColor": "#E6E6E6",
+      "rightMidStripeColor": "#13884A",
+      "rightStripeColor": "#E6E6E6",
+      "centerStripeMode": "BreakUnderNumber",
+      "numberColor": "#E6E6E6",
+      "font": "Default"
+    },
+    "aliases": [
+      "066"
+    ]
+  },
+  "Juventus inv": {
+    "examples": "Juventus Away",
+    "pattern": "VerticalStripes",
+    "config": {
+      "bodyColor": "#E6E6E6",
+      "ringColor": "#1A1A18",
+      "leftStripeColor": "#1A1A18",
+      "leftMidStripeColor": "#E6E6E6",
+      "centerStripeColor": "#1A1A18",
+      "rightMidStripeColor": "#E6E6E6",
+      "rightStripeColor": "#1A1A18",
+      "centerStripeMode": "BreakUnderNumber",
+      "numberColor": "#1A1A18",
+      "font": "Default"
+    },
+    "aliases": [
+      "juvea"
+    ]
+  },
+  "Inter Inv": {
+    "examples": "Inter Away",
+    "pattern": "VerticalStripes",
+    "config": {
+      "bodyColor": "#E6E6E6",
+      "ringColor": "#E6E6E6",
+      "leftStripeColor": "#325997",
+      "leftMidStripeColor": "#1A1A18",
+      "centerStripeColor": "#325997",
+      "rightMidStripeColor": "#1A1A18",
+      "rightStripeColor": "#325997",
+      "centerStripeMode": "BreakUnderNumber",
+      "numberColor": "#E6E6E6",
+      "font": "Default"
+    },
+    "aliases": [
+      "115"
+    ]
+  },
+  "Valladolid": {
+    "examples": "Valladolid",
+    "pattern": "VerticalStripes",
+    "config": {
+      "bodyColor": "#E6E6E6",
+      "ringColor": "#E6E6E6",
+      "leftStripeColor": "#5A4397",
+      "leftMidStripeColor": "#E6E6E6",
+      "centerStripeColor": "#5A4397",
+      "rightMidStripeColor": "#E6E6E6",
+      "rightStripeColor": "#5A4397",
+      "centerStripeMode": "BreakUnderNumber",
+      "numberColor": "#5A4397",
+      "font": "Default"
+    },
+    "aliases": [
+      "076"
+    ]
+  },
+  "Milan Inv": {
+    "examples": "Milan Away",
+    "pattern": "VerticalStripes",
+    "config": {
+      "bodyColor": "#E6E6E6",
+      "ringColor": "#E6E6E6",
+      "leftStripeColor": "#AD1619",
+      "leftMidStripeColor": "#1A1A18",
+      "centerStripeColor": "#AD1619",
+      "rightMidStripeColor": "#1A1A18",
+      "rightStripeColor": "#AD1619",
+      "centerStripeMode": "Solid",
+      "numberColor": "#E6E6E6",
+      "font": "Default"
+    },
+    "aliases": [
+      "117"
+    ]
+  },
+  "Olympiacos Inv": {
+    "examples": "Olympiacos Away",
+    "pattern": "VerticalStripes",
+    "config": {
+      "bodyColor": "#E6E6E6",
+      "ringColor": "#E6E6E6",
+      "leftStripeColor": "#B0201E",
+      "leftMidStripeColor": "#E6E6E6",
+      "centerStripeColor": "#B0201E",
+      "rightMidStripeColor": "#E6E6E6",
+      "rightStripeColor": "#B0201E",
+      "centerStripeMode": "BreakUnderNumber",
+      "numberColor": "#B0201E",
+      "font": "Default"
+    },
+    "aliases": [
+      "028a"
+    ]
+  },
+  "Valencia Away": {
+    "examples": "Valencia Away",
+    "pattern": "VerticalStripes",
+    "config": {
+      "bodyColor": "#fa6101",
+      "ringColor": "#1A1A18",
+      "leftStripeColor": "#fa6101",
+      "leftMidStripeColor": "#E6E6E6",
+      "centerStripeColor": "#fa6101",
+      "rightMidStripeColor": "#E6E6E6",
+      "rightStripeColor": "#fa6101",
+      "centerStripeMode": "Solid",
+      "numberColor": "#1A1A18",
+      "font": "Default"
     }
   },
-  "093": {
+  "Groningen Horiz": {
+    "example": "Groningen",
+    "pattern": "HorizontalStripes",
+    "config": {
+      "bodyColor": "#00863A",
+      "ringColor": "#E6E6E6",
+      "topStripeColor": "#00863A",
+      "topMidStripeColor": "#E6E6E6",
+      "centerStripeColor": "#00863A",
+      "bottomMidStripeColor": "#E6E6E6",
+      "bottomStripeColor": "#00863A",
+      "centerStripeMode": "BreakUnderNumber",
+      "numberColor": "#00863A",
+      "font": "Default"
+    }
+  },
+  "Zwolle": {
     "example": "Zwolle",
     "pattern": "HorizontalStripes",
     "config": {
@@ -779,18 +1052,87 @@
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#E6E6E6",
       "font": "Default"
-    }
+    },
+    "aliases": [
+      "093"
+    ]
   },
-  "031": {
-    "examples": "Wolves",
-    "pattern": "Plain",
+  "Sporting": {
+    "example": "Sporting",
+    "pattern": "HorizontalStripes",
     "config": {
-      "bodyColor": "#E6610D",
-      "accentColor": "#E6610D",
-      "ringColor": "#2B2718",
-      "numberColor": "#2B2718",
+      "bodyColor": "#1A1A18",
+      "ringColor": "#1A1A18",
+      "topStripeColor": "#3A8443",
+      "topMidStripeColor": "#E6E6E6",
+      "centerStripeColor": "#3A8443",
+      "bottomMidStripeColor": "#E6E6E6",
+      "bottomStripeColor": "#3A8443",
+      "centerStripeMode": "BreakUnderNumber",
+      "numberColor": "#1A1A18",
+      "font": "Default"
+    },
+    "aliases": [
+      "097"
+    ]
+  },
+  "Celtic": {
+    "example": "Celtic",
+    "pattern": "HorizontalStripes",
+    "config": {
+      "bodyColor": "#E6E6E6",
+      "ringColor": "#E6E6E6",
+      "topStripeColor": "#00863A",
+      "topMidStripeColor": "#E6E6E6",
+      "centerStripeColor": "#00863A",
+      "bottomMidStripeColor": "#E6E6E6",
+      "bottomStripeColor": "#00863A",
+      "centerStripeMode": "BreakUnderNumber",
+      "numberColor": "#1A1A18",
+      "font": "Default"
+    },
+    "aliases": [
+      "095"
+    ]
+  },
+  "Roma away": {
+    "examples": "Roma Home",
+    "pattern": "Roma",
+    "config": {
+      "bodyColor": "#62141B",
+      "topStripeColor": "#C79E40",
+      "bottomStripeColor": "#C79E40",
+      "numberColor": "#C79E40",
+      "font": "Default"
+    },
+    "aliases": [
+      "220"
+    ]
+  },
+  "Lyon Home": {
+    "examples": "Lyon Home",
+    "pattern": "Roma",
+    "config": {
+      "bodyColor": "#E6E6E6",
+      "topStripeColor": "#060d8e",
+      "bottomStripeColor": "#9F2D33",
+      "numberColor": "#060d8e",
       "font": "Default"
     }
+  },
+  "Roma": {
+    "examples": "Roma Away",
+    "pattern": "Roma",
+    "config": {
+      "bodyColor": "#E6E6E6",
+      "topStripeColor": "#62141B",
+      "bottomStripeColor": "#C79E40",
+      "numberColor": "#62141B",
+      "font": "Default"
+    },
+    "aliases": [
+      "221"
+    ]
   },
   "arg": {
     "examples": "Argentina",
@@ -1226,24 +1568,35 @@
       "font": "Default"
     }
   },
-  "gk3": {
-    "example": "Orange",
-    "pattern": "Plain",
-    "config": {
-      "bodyColor": "#E96F46",
-      "accentColor": "#E96F46",
-      "ringColor": "#E96F46",
-      "numberColor": "#E6E6E6",
-      "font": "Default"
-    }
-  },
   "gk4": {
     "example": "LightBlue",
     "pattern": "Plain",
     "config": {
       "bodyColor": "#9ACBF0",
       "accentColor": "#9ACBF0",
-      "ringColor": "#9ACBF0",
+      "ringColor": "#E6E6E6",
+      "numberColor": "#E6E6E6",
+      "font": "Default"
+    }
+  },
+  "gk5": {
+    "example": "Pink",
+    "pattern": "Plain",
+    "config": {
+      "bodyColor": "#E759E5",
+      "accentColor": "#E759E5",
+      "ringColor": "#2B2718",
+      "numberColor": "#1A1A18",
+      "font": "Default"
+    }
+  },
+  "gk3": {
+    "example": "Orange",
+    "pattern": "Plain",
+    "config": {
+      "bodyColor": "#E96F46",
+      "accentColor": "#E96F46",
+      "ringColor": "#E6E6E6",
       "numberColor": "#E6E6E6",
       "font": "Default"
     }
@@ -1254,18 +1607,7 @@
     "config": {
       "bodyColor": "#EBFE53",
       "accentColor": "#EBFE53",
-      "ringColor": "#EBFE53",
-      "numberColor": "#1A1A18",
-      "font": "Default"
-    }
-  },
-  "gk5": {
-    "example": "Pink",
-    "pattern": "Plain",
-    "config": {
-      "bodyColor": "#E759E5",
-      "accentColor": "#E759E5",
-      "ringColor": "#E759E5",
+      "ringColor": "#2B2718",
       "numberColor": "#1A1A18",
       "font": "Default"
     }

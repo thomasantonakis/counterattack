@@ -900,6 +900,28 @@ start-over, and the pause settings locks. See the
 [verification checklist](../../Assets/Editor/FeatureTests/CampaignPrematch/Verification.md)
 for recorded results and packaged checks.
 
+## Campaign prematch and formation availability
+
+Run `CampaignPrematchAvailabilityPlayModeTests` for the authored attribute
+headings, dimmed unavailable players, and the tired marker in both squad views.
+The test launches the fixture and checks which players Room spawns.
+See the [verification checklist](../../Assets/Editor/FeatureTests/CampaignPrematchAvailability/Verification.md).
+
+## Campaign locked fixture settings
+
+Run `CampaignLockedFixtureKitTests` in EditMode for the Liverpool and Arsenal
+fixture and its contrasting fallback. Run `CampaignLockedFixtureSettingsPlayModeTests`
+to verify that the fixture tie-breaker stays locked in Room before and after resume.
+See the [verification checklist](../../Assets/Editor/FeatureTests/CampaignLockedFixtureKits/Verification.md).
+
+## Campaign Room lineups
+
+Run `CampaignRoomLineupsEditorTests` for the legacy jersey and role defaults.
+Run `CampaignRoomLineupsPlayModeTests` to launch a Season fixture with No. 12
+in goal and No. 14 in an outfield slot, verify the formation reset and
+MatchStats columns, then resume the saved fixture through Campaign.
+See the [verification checklist](../../Assets/Editor/FeatureTests/CampaignRoomLineups/Verification.md).
+
 ## Campaign season restart
 
 Run the PlayMode fixture `CampaignSeasonRestartPlayModeTests` for the final

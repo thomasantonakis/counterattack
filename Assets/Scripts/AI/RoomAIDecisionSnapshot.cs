@@ -440,6 +440,8 @@ public sealed class RoomAITokenSnapshot
     public string tokenKey;
     public string teamSide;
     public int jerseyNumber;
+    public int? campaignSlot;
+    public int FormationSlot => campaignSlot ?? jerseyNumber;
     public string playerName;
     public RoomHexCoordinates currentHex;
     public bool isPlaying;
@@ -7143,6 +7145,7 @@ public static class RoomAIDecisionSnapshotBuilder
             tokenKey = token.tokenKey,
             teamSide = token.teamSide,
             jerseyNumber = token.jerseyNumber,
+            campaignSlot = token.campaignSlot,
             playerName = token.playerName,
             currentHex = token.currentHex,
             isPlaying = token.isPlaying,

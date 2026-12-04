@@ -333,6 +333,8 @@ public class SubstitutionMenuManager : MonoBehaviour
             .GroupBy(token => token.jerseyNumber)
             .ToDictionary(group => group.Key, group => group.First());
 
+        var campaign = MatchManager.Instance.gameData.campaignMatch;
+        var eligible = campaign?.UsesDraftJerseys == true ? campaign.MatchSquad(isHomeTeam).ToHashSet() : null;
         List<RosterEntry> entries = roster
             .Select(pair => new
             {
@@ -340,7 +342,7 @@ public class SubstitutionMenuManager : MonoBehaviour
                 Jersey = int.TryParse(pair.Key, out int parsedJersey) ? parsedJersey : int.MaxValue
             })
             .Where(entry => entry.Jersey < int.MaxValue)
-            .Where(entry => entry.Jersey <= squadSize)
+            .Where(entry => entry.Jersey <= squadSize && (eligible == null || eligible.Contains(entry.Jersey)))
             .OrderBy(entry => entry.Jersey)
             .Select(entry =>
             {
@@ -357,8 +359,9 @@ public class SubstitutionMenuManager : MonoBehaviour
 
         FillRosterList(playingRows, entries.Where(IsPlayingRosterEntry)
             .OrderByDescending(entry => IsGoalkeeperRosterEntry(entry.jersey, entry.token))
-            .ThenBy(entry => entry.jersey));
-        FillRosterList(benchRows, entries.Where(entry => !IsPlayingRosterEntry(entry)).OrderBy(entry => entry.jersey));
+            .ThenBy(entry => entry.token?.FormationSlot ?? entry.jersey));
+        FillRosterList(benchRows, entries.Where(entry => !IsPlayingRosterEntry(entry))
+            .OrderBy(entry => entry.token?.FormationSlot ?? entry.jersey));
     }
 
     private int GetConfiguredSquadSize(Dictionary<string, MatchManager.RosterPlayer> roster)

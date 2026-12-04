@@ -33,20 +33,18 @@ public sealed class CampaignRoomMatch
     internal static void RecordShootoutKick(PlayerToken shooter, bool scored)
     {
         if (active == null || shooter == null) return;
-        var lineup = shooter.isHomeTeam ? active.homeLineup : active.awayLineup;
-        if (shooter.jerseyNumber < 1 || shooter.jerseyNumber > lineup.Length) return;
+        int jersey = active.DraftJersey(shooter.isHomeTeam, shooter.jerseyNumber);
+        if (jersey <= 0) return;
         active.shootoutKicks.Add(new CampaignPenaltyKick
         {
-            Home = shooter.isHomeTeam, Jersey = lineup[shooter.jerseyNumber - 1], Scored = scored
+            Home = shooter.isHomeTeam, Jersey = jersey, Scored = scored
         });
     }
 
     internal static void RecordSubstitution(MatchManager match, PlayerToken outgoing, PlayerToken incoming)
     {
         if (active == null || outgoing == null || incoming == null || outgoing.isHomeTeam != incoming.isHomeTeam) return;
-        var lineup = incoming.isHomeTeam ? active.homeLineup : active.awayLineup;
-        if (incoming.jerseyNumber < 1 || incoming.jerseyNumber > lineup.Length) return;
-        int jersey = lineup[incoming.jerseyNumber - 1];
+        int jersey = active.DraftJersey(incoming.isHomeTeam, incoming.jerseyNumber);
         if (jersey > 0) RecordIncident(match, outgoing, CampaignMatchEventKind.Substitution, jersey);
     }
 
@@ -54,12 +52,12 @@ public sealed class CampaignRoomMatch
     {
         if (active == null || token == null) return;
         bool home = token.isHomeTeam;
-        var lineup = home ? active.homeLineup : active.awayLineup;
-        if (token.jerseyNumber < 1 || token.jerseyNumber > lineup.Length) return;
+        int jersey = active.DraftJersey(home, token.jerseyNumber);
+        if (jersey <= 0) return;
         active.incidents.Add(new CampaignMatchEvent
         {
             Kind = kind, Team = (home ? active.fixture.HomeTeam : active.fixture.AwayTeam).Value,
-            Jersey = lineup[token.jerseyNumber - 1], Minute = match.GetCurrentGoalMinute(),
+            Jersey = jersey, Minute = match.GetCurrentGoalMinute(),
             MinuteLabel = match.GetCurrentGoalMinuteLabel(), SubstituteJersey = substitute
         });
     }
@@ -136,7 +134,11 @@ public sealed class CampaignRoomMatch
         {
             CampaignId = slot, MatchDay = save.CurrentMatchDay, HomeTeam = fixture.HomeTeam.Value,
             AwayTeam = fixture.AwayTeam.Value, Attempt = restart ? Guid.NewGuid() : fixture.MatchAttempt,
-            HomeLineup = (int[])home.Clone(), AwayLineup = (int[])away.Clone()
+            HomeLineup = (int[])home.Clone(), AwayLineup = (int[])away.Clone(),
+            HomeDraftOrder = fixture.HomeTeam == CampaignDraft.HumanTeamIndex
+                ? new CampaignHubData(save).EditDefaultLineup() : Enumerable.Range(1, CampaignDraft.SquadSize).ToArray(),
+            AwayDraftOrder = fixture.AwayTeam == CampaignDraft.HumanTeamIndex
+                ? new CampaignHubData(save).EditDefaultLineup() : Enumerable.Range(1, CampaignDraft.SquadSize).ToArray()
         };
         var room = new CampaignRoomMatch(slot, save, progress, fixture, NewDirectory(), store, checkpoint);
         try
@@ -281,17 +283,23 @@ public sealed class CampaignRoomMatch
                 referee = Referees[UnityEngine.Random.Range(0, Referees.Length)]
             }
         };
-        game.rosters.home = RoomRoster(progress.Roster(homeTeam), homeLineup);
-        game.rosters.away = RoomRoster(progress.Roster(awayTeam), awayLineup);
+        game.rosters.home = RoomRoster(progress.Roster(homeTeam));
+        game.rosters.away = RoomRoster(progress.Roster(awayTeam));
         return game;
     }
 
     private static readonly string[] Referees = { "Webster - 2", "Castolo - 3", "Bakker - 4", "Read - 5" };
 
-    private static Dictionary<string, MatchManager.RosterPlayer> RoomRoster(
-        Dictionary<int, CampaignRosterPlayer> roster, IReadOnlyList<int> lineup) =>
-        lineup.Select((jersey, position) => (jersey, position)).Where(item => item.jersey > 0)
-            .ToDictionary(item => (item.position + 1).ToString(), item => (MatchManager.RosterPlayer)roster[item.jersey]);
+    private static Dictionary<string, MatchManager.RosterPlayer> RoomRoster(Dictionary<int, CampaignRosterPlayer> roster) =>
+        roster.ToDictionary(item => item.Key.ToString(),
+            item => item.Value.WithGoalkeeperRole(item.Value.isGoalkeeper ?? CampaignDraft.IsGoalkeeperJersey(item.Key)));
+
+    private int DraftJersey(bool home, int roomJersey)
+    {
+        if (checkpoint.UsesDraftJerseys) return roomJersey;
+        int[] lineup = home ? homeLineup : awayLineup;
+        return roomJersey > 0 && roomJersey <= lineup.Length ? lineup[roomJersey - 1] : 0;
+    }
 
     internal static bool? IsTieLevel(int home, int away) => active == null ? null
         : active.progress.IsDecidingLeg(active.progress.CurrentDay, active.fixture)
@@ -318,8 +326,8 @@ public sealed class CampaignRoomMatch
         if (fixture.Played) return;
         var stats = match.gameData.stats;
         var results = new List<CampaignMatchPlayerResult>();
-        AddGoals(fixture.HomeTeam.Value, homeLineup, match.homeScorers, "Home");
-        AddGoals(fixture.AwayTeam.Value, awayLineup, match.awayScorers, "Away");
+        AddGoals(fixture.HomeTeam.Value, true, match.homeScorers, "Home");
+        AddGoals(fixture.AwayTeam.Value, false, match.awayScorers, "Away");
         fixture.HomeStartingLineup = new CampaignStartingLineup { Jerseys = homeLineup.Take(11).Where(jersey => jersey > 0).ToArray() };
         fixture.AwayStartingLineup = new CampaignStartingLineup { Jerseys = awayLineup.Take(11).Where(jersey => jersey > 0).ToArray() };
         fixture.HomeBench = homeLineup.Skip(11).Where(jersey => jersey > 0).ToArray();
@@ -333,7 +341,7 @@ public sealed class CampaignRoomMatch
             shootout?.awayPreShootoutGoals ?? stats.awayTeamStats.totalGoals,
             match.currentHalf > 2, shootout?.homeShootoutScore, shootout?.awayShootoutScore, results);
 
-        void AddGoals(int team, int[] lineup, IEnumerable<MatchManager.GoalEvent> goals, string side)
+        void AddGoals(int team, bool home, IEnumerable<MatchManager.GoalEvent> goals, string side)
         {
             foreach (var goal in goals)
             {
@@ -348,20 +356,20 @@ public sealed class CampaignRoomMatch
             }
 
             int OriginalJersey(string key) => key != null && key.StartsWith(side + ":", StringComparison.Ordinal)
-                && int.TryParse(key.Substring(side.Length + 1), out int position) && position > 0 && position <= lineup.Length
-                    ? lineup[position - 1] : 0;
+                && int.TryParse(key.Substring(side.Length + 1), out int roomJersey) ? DraftJersey(home, roomJersey) : 0;
         }
 
         void AddSide(int team, int[] lineup, bool home)
         {
             string side = home ? "Home" : "Away";
-            var tokens = UnityEngine.Object.FindAnyObjectByType<PlayerTokenManager>()?.allTokens;
+            var tokens = UnityEngine.Object.FindObjectsByType<PlayerToken>(FindObjectsInactive.Include);
             for (int position = 1; position <= lineup.Length; position++)
             {
                 if (lineup[position - 1] == 0) continue;
-                var token = tokens?.FirstOrDefault(player => player != null && player.jerseyNumber == position && player.isHomeTeam == home);
+                int roomJersey = checkpoint.UsesDraftJerseys ? lineup[position - 1] : position;
+                var token = tokens.FirstOrDefault(player => player.jerseyNumber == roomJersey && player.isHomeTeam == home);
                 if (position > 11 && match.GetPlayerSubOnCount(token) == 0) continue;
-                var entry = stats.playerStats.FirstOrDefault(player => player.jerseyNumber == position && player.teamSide == side);
+                var entry = stats.playerStats.FirstOrDefault(player => player.jerseyNumber == roomJersey && player.teamSide == side);
                 results.Add(new CampaignMatchPlayerResult(team, lineup[position - 1], entry?.stats, position <= 11,
                     firstHalfSubstitutes.Contains(MatchManager.GetStableTokenKey(token))));
             }
@@ -393,6 +401,15 @@ public sealed class CampaignMatchCheckpoint
     public Guid Attempt;
     public int[] HomeLineup;
     public int[] AwayLineup;
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public int[] HomeDraftOrder;
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+    public int[] AwayDraftOrder;
+
+    [JsonIgnore]
+    internal bool UsesDraftJerseys => HomeDraftOrder != null && AwayDraftOrder != null;
+
+    internal int[] MatchSquad(bool home) => home ? HomeLineup : AwayLineup;
     public CampaignMatchEvent[] Incidents = Array.Empty<CampaignMatchEvent>();
     public string[] FirstHalfSubstitutes = Array.Empty<string>();
     public CampaignPenaltyKick[] ShootoutKicks = Array.Empty<CampaignPenaltyKick>();

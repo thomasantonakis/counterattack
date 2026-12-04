@@ -1883,6 +1883,11 @@ MonoBehaviour:
   loadBrowserScrollRect: {fileID: 3001000055}
   loadBrowserStatusText: {fileID: 876301201}
   saveFolderPathText: {fileID: 1138502462}
+  campaignFormatWidth: 360
+  campaignTeamNameWidth: 520
+  campaignMatchDayWidth: 192
+  campaignCreatedAtWidth: 256
+  campaignDeleteWidth: 160
 --- !u!4 &1086801571
 Transform:
   m_ObjectHideFlags: 0
@@ -5317,15 +5322,15 @@ MonoBehaviour:
     m_SelectOnDown: {fileID: 0}
     m_SelectOnLeft: {fileID: 0}
     m_SelectOnRight: {fileID: 0}
-  m_Transition: 0
+  m_Transition: 1
   m_Colors:
-    m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
-    m_HighlightedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
-    m_PressedColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 1}
-    m_SelectedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
-    m_DisabledColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 0.5019608}
+    m_NormalColor: {r: 0, g: 0, b: 0, a: 0}
+    m_HighlightedColor: {r: 0.23, g: 0.62, b: 0.61, a: 0.45}
+    m_PressedColor: {r: 0.23, g: 0.62, b: 0.61, a: 0.65}
+    m_SelectedColor: {r: 0.23, g: 0.62, b: 0.61, a: 0.45}
+    m_DisabledColor: {r: 0, g: 0, b: 0, a: 0}
     m_ColorMultiplier: 1
-    m_FadeDuration: 0.1
+    m_FadeDuration: 0.06
   m_SpriteState:
     m_HighlightedSprite: {fileID: 0}
     m_PressedSprite: {fileID: 0}
@@ -5355,7 +5360,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 1, g: 1, b: 1, a: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1

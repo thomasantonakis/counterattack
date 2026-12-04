@@ -282,6 +282,11 @@ public partial class PlayerTokenManager : MonoBehaviour
         //     // Call token creation methods as shown earlier
         // }
 
+        bool isHome = teamType == "Home";
+        var campaign = matchManager.gameData.campaignMatch;
+        var matchSquad = campaign?.UsesDraftJerseys == true ? campaign.MatchSquad(isHome) : null;
+        var teamRoster = isHome ? homeRoster : awayRoster;
+
         for (int i = 0; i < spawnHexes.Count; i++)  // Assuming each hex in spawnHexes corresponds to a player
         {
             if (spawnHexes[i] == null)
@@ -292,18 +297,14 @@ public partial class PlayerTokenManager : MonoBehaviour
 
             Vector3 hexCenter = spawnHexes[i].GetHexCenter();
             Vector3 playerPosition = new Vector3(hexCenter.x, 0.2f, hexCenter.z);
-            string jerseyNumber = (i + 1).ToString();
-            MatchManager.RosterPlayer rosterPlayer = teamType == "Home"
-                ? homeRoster.ContainsKey(jerseyNumber) ? homeRoster[jerseyNumber] : null
-                : awayRoster.ContainsKey(jerseyNumber) ? awayRoster[jerseyNumber] : null;
-
-            if (rosterPlayer == null)
+            int jersey = matchSquad == null ? i + 1 : matchSquad[i];
+            if (!teamRoster.TryGetValue(jersey.ToString(), out var rosterPlayer) || rosterPlayer == null)
             {
-                Debug.LogWarning($"RosterPlayer not found for jersey {jerseyNumber} in {teamType} roster.");
+                Debug.LogWarning($"RosterPlayer not found for jersey {jersey} in {teamType} roster.");
                 continue;  // Skip this token if no roster data is found
             }
 
-            bool isGoalkeeper = IsGoalkeeperRosterPlayer(rosterPlayer, int.Parse(jerseyNumber));
+            bool isGoalkeeper = IsGoalkeeperRosterPlayer(rosterPlayer, jersey);
             TokenStyleDefinition resolvedTokenStyle = isGoalkeeper ? goalkeeperTokenStyle : tokenStyle;
             string resolvedKitId = isGoalkeeper ? goalkeeperKitId : kitId;
             PlayerToken token = CreateTokenObject(
@@ -311,18 +312,19 @@ public partial class PlayerTokenManager : MonoBehaviour
                 parentObject.transform,
                 teamType,
                 rosterPlayer,
-                int.Parse(jerseyNumber),
+                jersey,
                 playerPosition,
                 resolvedTokenStyle,
                 resolvedKitId,
                 isGoalkeeper);
+            if (matchSquad != null) token.CampaignSlot = i + 1;
             token.SetCurrentHex(spawnHexes[i]);  // This will dynamically set isAttacker based on the hex status
             token.MarkAsStarter();
             allTokens.Add(token);
         }
 
-        Dictionary<string, MatchManager.RosterPlayer> teamRoster = teamType == "Home" ? homeRoster : awayRoster;
-        CreateBenchTokens(kitPrefab, parentObject.transform, teamType, teamRoster, spawnHexes.Count, tokenStyle, goalkeeperTokenStyle, kitId, goalkeeperKitId);
+        CreateBenchTokens(kitPrefab, parentObject.transform, teamType, teamRoster, spawnHexes.Count,
+            tokenStyle, goalkeeperTokenStyle, kitId, goalkeeperKitId, matchSquad);
     }
 
     private void CreateBenchTokens(
@@ -334,37 +336,34 @@ public partial class PlayerTokenManager : MonoBehaviour
         TokenStyleDefinition tokenStyle,
         TokenStyleDefinition goalkeeperTokenStyle,
         string kitId,
-        string goalkeeperKitId)
+        string goalkeeperKitId,
+        int[] matchSquad = null)
     {
         bool isHomeTeam = teamType == "Home";
         int squadSize = GetConfiguredSquadSize(roster);
         int benchIndex = 0;
-        foreach (var entry in roster
-            .Select(pair => new
-            {
-                JerseyText = pair.Key,
-                Player = pair.Value,
-                ParsedJersey = int.TryParse(pair.Key, out int parsedJersey) ? parsedJersey : int.MaxValue
-            })
-            .Where(entry => entry.ParsedJersey > starterCount
-                && entry.ParsedJersey <= squadSize
-                && entry.ParsedJersey < int.MaxValue)
-            .OrderBy(entry => entry.ParsedJersey))
+        var benchJerseys = matchSquad == null
+            ? roster.Keys.Select(key => int.TryParse(key, out int jersey) ? jersey : 0)
+                .Where(jersey => jersey > starterCount && jersey <= squadSize).OrderBy(jersey => jersey)
+            : matchSquad.Skip(starterCount).Where(jersey => jersey > 0);
+        foreach (int jersey in benchJerseys)
         {
+            if (!roster.TryGetValue(jersey.ToString(), out var player)) continue;
             Vector3 benchPosition = GetBenchTokenPosition(isHomeTeam, benchIndex);
-            bool isGoalkeeper = IsGoalkeeperRosterPlayer(entry.Player, entry.ParsedJersey);
+            bool isGoalkeeper = IsGoalkeeperRosterPlayer(player, jersey);
             TokenStyleDefinition resolvedTokenStyle = isGoalkeeper ? goalkeeperTokenStyle : tokenStyle;
             string resolvedKitId = isGoalkeeper ? goalkeeperKitId : kitId;
             PlayerToken token = CreateTokenObject(
                 kitPrefab,
                 parentTransform,
                 teamType,
-                entry.Player,
-                entry.ParsedJersey,
+                player,
+                jersey,
                 benchPosition,
                 resolvedTokenStyle,
                 resolvedKitId,
                 isGoalkeeper);
+            if (matchSquad != null) token.CampaignSlot = starterCount + benchIndex + 1;
             token.isAttacker = false;
             token.MarkAsBench();
             benchTokens.Add(token);
@@ -388,11 +387,11 @@ public partial class PlayerTokenManager : MonoBehaviour
 
     private static bool IsGoalkeeperRosterPlayer(MatchManager.RosterPlayer rosterPlayer, int jerseyNumber)
     {
-        return jerseyNumber == 1
+        return rosterPlayer.isGoalkeeper ?? (jerseyNumber == 1
             || jerseyNumber == 12
             || rosterPlayer.aerial > 0
             || rosterPlayer.saving > 0
-            || rosterPlayer.handling > 0;
+            || rosterPlayer.handling > 0);
     }
 
     private Vector3 GetBenchTokenPosition(bool isHomeTeam, int benchIndex)

@@ -213,6 +213,15 @@ public partial class MatchManager : MonoBehaviour
         public int aerial; // For goalkeepers
         public int saving; // For goalkeepers
         public int handling; // For goalkeepers
+        [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+        public bool? isGoalkeeper { get; set; }
+
+        internal RosterPlayer WithGoalkeeperRole(bool goalkeeper)
+        {
+            var copy = (RosterPlayer)MemberwiseClone();
+            copy.isGoalkeeper = goalkeeper;
+            return copy;
+        }
     }
 
     [Serializable]
@@ -1786,6 +1795,7 @@ public partial class MatchManager : MonoBehaviour
         }
 
         ConvertOutfieldToGK(token);
+        if (token.CampaignSlot.HasValue) token.CampaignSlot = 1;
         RemoveForcedGoalkeeperAfterEmergencyNomination(token.isHomeTeam);
         CompleteGoalkeeperReplacement(token.isHomeTeam);
         Debug.Log($"{token.playerName} (Jersey {token.jerseyNumber}) has been nominated as emergency goalkeeper.");
@@ -1897,6 +1907,7 @@ public partial class MatchManager : MonoBehaviour
 
     public bool CanChangeTiebreaker()
     {
+        if (gameData?.campaignMatch != null) return false;
         int regulationHalfLimit = GetConfiguredNumberOfHalfs();
         return currentHalf < regulationHalfLimit
             || (currentHalf == regulationHalfLimit && !isHalfExpired);
@@ -2186,6 +2197,13 @@ public partial class MatchManager : MonoBehaviour
         {
             awaySubstitutionsUsed++;
             gameData.stats.awayTeamStats.totalSubstiutions++;
+        }
+
+        if (playerOff.CampaignSlot.HasValue)
+        {
+            int? outgoingSlot = playerOff.CampaignSlot;
+            playerOff.CampaignSlot = playerOn.CampaignSlot;
+            playerOn.CampaignSlot = IsGoalkeeperReplacementRequired(playerOff.isHomeTeam) ? 1 : outgoingSlot;
         }
 
         RecordSubstitutionEvent(playerOff, playerOn);
@@ -6203,6 +6221,7 @@ public partial class MatchManager : MonoBehaviour
             teamSide = token.isHomeTeam ? "Home" : "Away",
             jerseyNumber = token.jerseyNumber,
             playerName = token.playerName,
+            campaignSlot = token.CampaignSlot,
             currentHex = RoomHexCoordinates.FromHex(token.GetCurrentHex()),
             isPlaying = token.isPlaying,
             wasSubbedOn = token.wasSubbedOn,
@@ -6435,7 +6454,9 @@ public partial class MatchManager : MonoBehaviour
             }
 
             bool assignHomeBench = tokenSnapshot.teamSide == "Home" || token.isHomeTeam;
-            int benchIndex = assignHomeBench ? homeBenchIndex : awayBenchIndex;
+            int benchIndex = tokenSnapshot.campaignSlot is > 11
+                ? tokenSnapshot.campaignSlot.Value - 12
+                : assignHomeBench ? homeBenchIndex : awayBenchIndex;
             Vector3 inactivePosition;
             if (tokenSnapshot.isSentOff)
             {
@@ -6472,11 +6493,11 @@ public partial class MatchManager : MonoBehaviour
 
         playerTokenManager.allTokens = playerTokenManager.allTokens
             .OrderBy(token => token.isHomeTeam ? 0 : 1)
-            .ThenBy(token => token.jerseyNumber)
+            .ThenBy(token => token.FormationSlot)
             .ToList();
         playerTokenManager.benchTokens = playerTokenManager.benchTokens
             .OrderBy(token => token.isHomeTeam ? 0 : 1)
-            .ThenBy(token => token.jerseyNumber)
+            .ThenBy(token => token.FormationSlot)
             .ToList();
         RefreshHexOccupancyHighlights();
     }

@@ -13,7 +13,7 @@ public sealed class CampaignDraftEditorTests
         var dealt = draft.Teams.SelectMany(team => new[] { team.GoalkeeperAt(1), team.GoalkeeperAt(12) }).ToArray();
         Assert.That(dealt.Distinct().Count(), Is.EqualTo(8));
         Assert.That(draft.Teams.All(team => team.GoalkeeperAt(1).Saving > team.GoalkeeperAt(12).Saving), Is.True);
-        Assert.That(draft.Teams.Select(team => team.Name), Is.EqualTo(new[] { "My Club", "Team 1", "Team 2", "Team 3" }));
+        Assert.That(draft.Teams[CampaignDraft.HumanTeamIndex].Name, Is.EqualTo("My Club"));
         Assert.That(draft.Teams.All(team => team.Picks == 0), Is.True);
     }
 

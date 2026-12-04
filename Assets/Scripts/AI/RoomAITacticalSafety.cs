@@ -25,7 +25,7 @@ public static class RoomAITacticalSafety
             .DefaultIfEmpty(0f).Max();
         if (pressure <= 0f) return 0f;
         var gaps = snapshot.tokens.Where(t => t != null && t.isPlaying && !t.isSentOff
-                && t.teamSide == snapshot.expectedTeam && t.currentHex != null && t.jerseyNumber is 4 or 5
+                && t.teamSide == snapshot.expectedTeam && t.currentHex != null && t.FormationSlot is 4 or 5
                 && t.tokenKey != opening.receiverTokenKey)
             .Select(t => Math.Min(6, Math.Max(0, Distance(At(t), opening.landingHex) - Math.Max(1, t.pace) - 1)))
             .ToList();
@@ -99,7 +99,7 @@ public static class RoomAITacticalSafety
                 .DefaultIfEmpty(1f).Min();
             relayDanger = Math.Max(relayDanger, receiver.shooting / 6f / (1f + phases * phases) * cover);
         }
-        var backs = defenders.Where(t => t.jerseyNumber is 4 or 5).ToList();
+        var backs = defenders.Where(t => t.FormationSlot is 4 or 5).ToList();
         int gap = backs.Count == 2 ? Math.Abs(At(backs[0]).x - At(backs[1]).x) : 0;
         return attackerWins * (.45f + relayDanger) + gap * gap * .012f;
     }
@@ -342,11 +342,11 @@ public static class RoomAITacticalSafety
             if (!isOnside && wasOnside) facts.opponentsMadeOffside++;
             if (isOnside && Distance(facts.targetHex ?? facts.actorHex, attacker.currentHex) <= (facts.actorToken?.pace ?? 0)) facts.reachableOnsideOpponents++;
         }
-        var centreBacks = defenders.Where(t => t.jerseyNumber is 4 or 5).ToList();
+        var centreBacks = defenders.Where(t => t.FormationSlot is 4 or 5).ToList();
         facts.defensiveLineLeavesFullback = centreBacks.Count == 2
-            && after[1].jerseyNumber is 2 or 3
+            && after[1].FormationSlot is 2 or 3
             && centreBacks.All(t => sign * At(t).x > sign * At(after[1]).x)
-            && facts.actorToken?.jerseyNumber is 4 or 5
+            && facts.actorToken?.FormationSlot is 4 or 5
             && facts.targetHex != null && sign * facts.targetHex.x > sign * facts.actorHex.x;
         var outfield = defenders.Where(t => !t.isGoalKeeper).ToList();
         int Gap(bool moved)
@@ -744,7 +744,7 @@ public static class RoomAITacticalSafety
             }
             // Prevent abandoning central cover while an isolated CB holds the
             // line. Raising the unit is useful only if its resulting threats fall.
-            var backs = defenders.Where(t => t.jerseyNumber is 4 or 5).ToList();
+            var backs = defenders.Where(t => t.FormationSlot is 4 or 5).ToList();
             int lineGap = backs.Count == 2 ? Math.Abs(positions[backs[0].tokenKey].x - positions[backs[1].tokenKey].x) : 0;
             // A widening gap gets progressively more expensive. A real recovery
             // emergency can still justify it through the resulting threat drop.
@@ -847,7 +847,7 @@ public static class RoomAITacticalSafety
         }
         var line = own.Select(t => sign * At(t).x).OrderByDescending(x => x).ToList();
         if (line.Count >= 2) result += (line[0] - line[1]) * .035f;
-        var centreBacks = own.Where(t => t.jerseyNumber is 4 or 5).ToList();
+        var centreBacks = own.Where(t => t.FormationSlot is 4 or 5).ToList();
         if (centreBacks.Count == 2)
         {
             int gap = Math.Abs(At(centreBacks[0]).x - At(centreBacks[1]).x);

@@ -163,7 +163,7 @@ public sealed class CampaignMatchDayProgress
         bool Available(int jersey) => !stats.TryGetValue(jersey, out var player) || player.CanPlay(jersey);
     }
 
-    private int[] PreferredLineup(int team) => team == CampaignDraft.HumanTeamIndex
+    internal int[] PreferredLineup(int team) => team == CampaignDraft.HumanTeamIndex
         ? data.EditDefaultLineup() : Enumerable.Range(1, CampaignDraft.SquadSize).ToArray();
 
     public CampaignStartingLineup PlanSimulatedLineup(CampaignFixture fixture, int team) =>
@@ -257,6 +257,9 @@ public sealed class CampaignMatchDayProgress
     }
 
     internal Dictionary<int, CampaignRosterPlayer> Roster(int team) => data.RosterCards(team);
+
+    internal IReadOnlyDictionary<int, CampaignPlayerStatistics> PlayerStatistics(int team) =>
+        save.PlayerStats != null && save.PlayerStats.TryGetValue(team, out var stats) ? stats : NoStatistics;
 
     private bool PlaysReturnLeg(CampaignFixture fixture) => fixture.TieId.HasValue && data.MatchDays
         .Where(day => day.Leg == 2).SelectMany(day => day.Fixtures).Any(match => match.TieId == fixture.TieId);

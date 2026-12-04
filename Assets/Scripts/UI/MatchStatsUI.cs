@@ -138,6 +138,8 @@ public class MatchStatsUI : MonoBehaviour
     [SerializeField] private TMP_Text lineupNumberText;
     [SerializeField] private TMP_Text awayLineupText;
     [SerializeField] private TMP_Text[] homeLineupTexts = new TMP_Text[MaxLineupRows];
+    [SerializeField] private TMP_Text[] campaignHomeNumberTexts = new TMP_Text[MaxLineupRows];
+    [SerializeField] private TMP_Text[] campaignAwayNumberTexts = new TMP_Text[MaxLineupRows];
     [SerializeField] private TMP_Text[] lineupNumberTexts = new TMP_Text[MaxLineupRows];
     [SerializeField] private TMP_Text[] awayLineupTexts = new TMP_Text[MaxLineupRows];
     public RectTransform panel;     // Assign the MatchStatsUI panel here
@@ -591,6 +593,7 @@ public class MatchStatsUI : MonoBehaviour
         int rowCount = Mathf.Min(MaxLineupRows, Math.Max(homeLineup.Count, awayLineup.Count));
         lineupLayout?.ApplyRosterSize(rowCount);
         EnsureDesignerLineupHoverEntryCapacity();
+        bool campaignNumbers = MatchManager.Instance.gameData.campaignMatch?.UsesDraftJerseys == true;
 
         for (int index = 0; index < MaxLineupRows; index++)
         {
@@ -599,7 +602,10 @@ public class MatchStatsUI : MonoBehaviour
             bool isVisibleRow = index < rowCount;
 
             SetLineupField(homeLineupTexts, index, isVisibleRow ? BuildDesignerLineupSideText(homePlayer, true) : string.Empty);
-            SetLineupField(lineupNumberTexts, index, isVisibleRow ? BuildLineupCenterLabel(homePlayer, awayPlayer) : string.Empty);
+            SetLineupField(lineupNumberTexts, index, isVisibleRow && !campaignNumbers
+                ? BuildLineupCenterLabel(homePlayer, awayPlayer) : string.Empty);
+            SetLineupField(campaignHomeNumberTexts, index, campaignNumbers && isVisibleRow ? JerseyLabel(homePlayer) : string.Empty);
+            SetLineupField(campaignAwayNumberTexts, index, campaignNumbers && isVisibleRow ? JerseyLabel(awayPlayer) : string.Empty);
             SetLineupField(awayLineupTexts, index, isVisibleRow ? BuildDesignerLineupSideText(awayPlayer, false) : string.Empty);
 
             designerLineupHoverEntries[index] = isVisibleRow
@@ -620,6 +626,8 @@ public class MatchStatsUI : MonoBehaviour
         {
             SetLineupField(homeLineupTexts, index, string.Empty);
             SetLineupField(lineupNumberTexts, index, string.Empty);
+            SetLineupField(campaignHomeNumberTexts, index, string.Empty);
+            SetLineupField(campaignAwayNumberTexts, index, string.Empty);
             SetLineupField(awayLineupTexts, index, string.Empty);
             designerLineupHoverEntries[index] = null;
         }
@@ -2208,7 +2216,8 @@ public class MatchStatsUI : MonoBehaviour
             .GroupBy(token => token.jerseyNumber)
             .ToDictionary(group => group.Key, group => group.First());
 
-        return roster
+        var campaign = MatchManager.Instance.gameData.campaignMatch;
+        var rows = roster
             .Select(entry =>
             {
                 int jerseyNumber = int.TryParse(entry.Key, out int parsedJersey) ? parsedJersey : int.MaxValue;
@@ -2228,7 +2237,8 @@ public class MatchStatsUI : MonoBehaviour
                     jerseyNumber = jerseyNumber,
                     displayName = liveToken != null ? liveToken.playerName : entry.Value.name,
                     liveToken = liveToken,
-                    isGoalkeeper = liveToken != null ? liveToken.IsGoalKeeper : IsNaturalGoalkeeperJersey(jerseyNumber),
+                    isGoalkeeper = liveToken != null ? liveToken.IsGoalKeeper
+                        : entry.Value.isGoalkeeper ?? IsNaturalGoalkeeperJersey(jerseyNumber),
                     isBooked = liveToken != null ? liveToken.isBooked : playerStats.yellowCards > 0,
                     isSentOff = liveToken != null ? liveToken.isSentOff : playerStats.redCards > 0,
                     goals = playerStats.goals,
@@ -2241,13 +2251,25 @@ public class MatchStatsUI : MonoBehaviour
                     isSubbedOff = liveToken != null ? liveToken.wasSubbedOff : subOffs > 0,
                     isInjured = liveToken != null ? liveToken.isInjured || liveToken.requiresSubstitution : playerStats.injuries > 0,
                 };
-            })
-            .OrderBy(row => row.jerseyNumber)
+            });
+
+        if (campaign?.UsesDraftJerseys != true)
+            return rows.OrderBy(row => row.jerseyNumber).ToList();
+
+        var byJersey = rows.ToDictionary(row => row.jerseyNumber);
+        return campaign.MatchSquad(isHomeTeam)
+            .Where(jersey => jersey > 0 && byJersey.ContainsKey(jersey))
+            .Select(jersey => byJersey[jersey])
             .ToList();
     }
 
+    private static string JerseyLabel(LineupPlayerRow player) =>
+        player != null && player.jerseyNumber > 0 ? player.jerseyNumber.ToString() : string.Empty;
+
     private static string BuildLineupCenterLabel(LineupPlayerRow homePlayer, LineupPlayerRow awayPlayer)
     {
+        if (MatchManager.Instance?.gameData?.campaignMatch?.UsesDraftJerseys == true)
+            return $"{JerseyLabel(homePlayer)} / {JerseyLabel(awayPlayer)}";
         int jerseyNumber = homePlayer?.jerseyNumber ?? awayPlayer?.jerseyNumber ?? 0;
         return jerseyNumber > 0 ? jerseyNumber.ToString() : "-";
     }

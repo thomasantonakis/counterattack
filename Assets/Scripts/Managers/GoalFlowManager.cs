@@ -942,7 +942,9 @@ public class GoalFlowManager : MonoBehaviour
                 continue;
             }
             // Find the first available hex that is not occupied
-            HexCell targetHex = shuffledHexes.FirstOrDefault(h => !assignedHexes.Contains(h));
+            HexCell targetHex = recordPostGoalResetHexes && player.CampaignSlot.HasValue
+                ? targetHexes.ElementAtOrDefault(player.CampaignSlot.Value - 1)
+                : shuffledHexes.FirstOrDefault(h => !assignedHexes.Contains(h));
 
             if (targetHex == null)
             {

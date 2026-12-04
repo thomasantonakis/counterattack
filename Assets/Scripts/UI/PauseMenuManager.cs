@@ -1079,7 +1079,8 @@ public class PauseMenuManager : MonoBehaviour
 
             if (!canChangeTiebreaker)
             {
-                ShowLogFileStatus("Tiebreaker is locked after full regulation time has ended.", isError: false);
+                ShowLogFileStatus(campaign ? "The campaign fixture sets the tiebreaker."
+                    : "Tiebreaker is locked after full regulation time has ended.", isError: false);
             }
         }
         finally
@@ -1321,7 +1322,7 @@ public class PauseMenuManager : MonoBehaviour
 
         matchManager?.ApplyLiveGameSettingsChanges();
         ShowLogFileStatus(
-            tiebreakerLocked
+            tiebreakerLocked && !campaign
                 ? "Settings updated. Tiebreaker remains locked after full regulation time."
                 : "Settings updated.",
             isError: false);

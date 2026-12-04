@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
 using CounterAttack.Online;
 
 public sealed class CampaignDraft
@@ -8,6 +10,17 @@ public sealed class CampaignDraft
     public const int SquadSize = 18;
     public const int Rounds = 16;
     public const int HumanTeamIndex = 0;
+
+    private static readonly string[] OpponentNames =
+    {
+        "Spreadsheet Spartans", "SC Ontario", "Midwest Bruins FC", "AS Romans", "Aurora FC",
+        "Wasatch Woodpeckers FC", "FCD Vignareal", "AFC Sheffield", "Dynamo Giffen IF", "Priory Thistle",
+        "Jedi Knights FC", "FC Grün-Weiß Galoppa", "FC Paços de Ferreira", "Willen Hatters",
+        "Pingu Family FC", "ES Val Baugeois", "Winfield Wanderers", "Bielsismo", "Swanley Wanderers",
+        "Zenit Belgica", "Uzice United", "Athens Hounds", "Football Fortunes", "FC Caley", "Warsaw Snapshooters"
+    };
+
+    private const string ReserveOpponentName = "Squidward Tentacles";
 
     public sealed class Team
     {
@@ -75,7 +88,7 @@ public sealed class CampaignDraft
     public int CurrentTeamIndex => IsComplete ? -1 : firstRound[(picksMade / teams.Length + picksMade % teams.Length) % teams.Length];
 
     public CampaignDraft(string humanName, int teamCount, IEnumerable<Player> outfielders,
-        IEnumerable<Goalkeeper> goalkeepers, Random random)
+        IEnumerable<Goalkeeper> goalkeepers, Random random, CampaignFormat format = CampaignFormat.League)
     {
         available = outfielders.ToList();
         var goalkeeperDeck = goalkeepers.ToArray();
@@ -87,15 +100,10 @@ public sealed class CampaignDraft
         FirstRoundOrder = Array.AsReadOnly(firstRound);
         Shuffle(goalkeeperDeck, random);
         teams = new Team[teamCount];
-        int cpuNumber = 0;
+        var opponentNames = DrawOpponentNames(humanName, teamCount, format, random);
         for (int index = 0; index < teams.Length; index++)
         {
-            string teamName = humanName;
-            if (index != HumanTeamIndex)
-            {
-                do { teamName = $"Team {++cpuNumber}"; }
-                while (string.Equals(teamName, humanName, StringComparison.OrdinalIgnoreCase));
-            }
+            string teamName = index == HumanTeamIndex ? humanName : opponentNames[index - 1];
             teams[index] = new Team(teamName, goalkeeperDeck.Skip(index * 2).Take(2));
         }
         Teams = Array.AsReadOnly(teams);
@@ -118,7 +126,7 @@ public sealed class CampaignDraft
         };
         return new CampaignDraft(setup.TeamName, setup.TeamCount,
             cards.Where(card => !card.goalkeeper).Select(card => new Player(Fields(card))),
-            cards.Where(card => card.goalkeeper).Select(card => new Goalkeeper(Fields(card))), random);
+            cards.Where(card => card.goalkeeper).Select(card => new Goalkeeper(Fields(card))), random, setup.Format);
     }
 
     public bool TryHumanPick(Player player, int jersey = 0)
@@ -185,6 +193,63 @@ public sealed class CampaignDraft
     }
 
     private static bool ValidJersey(int jersey) => jersey >= 1 && jersey <= SquadSize;
+
+    private static string[] DrawOpponentNames(string humanName, int teamCount, CampaignFormat format, Random random)
+    {
+        string playerName = NormalizeClubName(humanName);
+        var candidates = OpponentNames.Where(name => !NamesClash(playerName, NormalizeClubName(name))).ToList();
+        if (teamCount == OpponentNames.Length + 1 && candidates.Count < OpponentNames.Length
+            && format is CampaignFormat.League or CampaignFormat.Season)
+            candidates.Add(ReserveOpponentName);
+
+        var names = candidates.ToArray();
+        Shuffle(names, random);
+        var drawn = names.Take(teamCount - 1).ToList();
+        // Keep larger catalogs playable if they can field more clubs than the name pool.
+        for (int number = 1; drawn.Count < teamCount - 1; number++)
+        {
+            string name = $"Team {number}";
+            if (!NamesClash(playerName, NormalizeClubName(name)))
+                drawn.Add(name);
+        }
+        return drawn.ToArray();
+    }
+
+    private static string NormalizeClubName(string name)
+    {
+        string normalized = (name ?? string.Empty).Normalize(NormalizationForm.FormD)
+            .ToLowerInvariant().Replace("ß", "ss").Replace(".", string.Empty);
+        normalized = Regex.Replace(normalized, @"\p{M}", string.Empty);
+        normalized = Regex.Replace(normalized, @"[^\p{L}\p{N}]+", " ").Trim();
+        normalized = Regex.Replace(normalized, @"^(?:afc|as|es|fc|fcd|sc) | (?:afc|fc|if|sc)$", string.Empty);
+        return normalized.Replace(" ", string.Empty);
+    }
+
+    private static bool NamesClash(string first, string second)
+    {
+        if (first == second) return true;
+        if (first.Length > second.Length) (first, second) = (second, first);
+
+        int lengthDifference = second.Length - first.Length;
+        // A short truncation such as Roma/Romans still looks like the same club.
+        if (lengthDifference == 2 && first.Length >= 4 && second.StartsWith(first, StringComparison.Ordinal))
+            return true;
+        if (lengthDifference > 1) return false;
+
+        int mismatch = 0;
+        while (mismatch < first.Length && first[mismatch] == second[mismatch])
+            mismatch++;
+
+        // Allow one insertion, deletion, substitution, or adjacent transposition.
+        if (first.Length < second.Length)
+            return first.Substring(mismatch) == second.Substring(mismatch + 1);
+        if (first.Substring(mismatch + 1) == second.Substring(mismatch + 1))
+            return true;
+        return mismatch + 1 < first.Length
+            && first[mismatch] == second[mismatch + 1]
+            && first[mismatch + 1] == second[mismatch]
+            && first.Substring(mismatch + 2) == second.Substring(mismatch + 2);
+    }
 
     private static void Shuffle<T>(T[] values, Random random)
     {
