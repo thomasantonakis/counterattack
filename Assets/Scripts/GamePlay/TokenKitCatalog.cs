@@ -76,6 +76,10 @@ public static class TokenKitCatalog
     private static readonly List<TokenKitPreset> LegacyFallbackPresets = new List<TokenKitPreset>
     {
         new TokenKitPreset(
+            "169",
+            "Poland",
+            TokenStyleDefinition.Plain(HexToColor("#E6E6E6"), HexToColor("#E6E6E6"), HexToColor("#D92A3A"), HexToColor("#D92A3A"))),
+        new TokenKitPreset(
             "blue",
             "Blue",
             TokenStyleDefinition.Plain(HexToColor("#0F4E9B"), HexToColor("#0F4E9B"), HexToColor("#F4F6FA"), HexToColor("#F4F6FA")),
@@ -675,6 +679,12 @@ public static class TokenKitCatalog
             AddAliasToken(aliases, examplesToken);
         }
 
+        JToken legacyIds = presetObject["aliases"];
+        if (legacyIds != null)
+        {
+            AddAliasToken(aliases, legacyIds);
+        }
+
         return aliases
             .Where(alias => !string.IsNullOrWhiteSpace(alias))
             .Select(alias => alias.Trim())
@@ -744,10 +754,15 @@ public static class TokenKitCatalog
 
     private static TokenKitPreset FindPreset(IEnumerable<TokenKitPreset> presets, string normalizedValue)
     {
+        var exact = presets.FirstOrDefault(preset => preset.Id.Equals(normalizedValue, StringComparison.OrdinalIgnoreCase));
+        if (exact != null)
+        {
+            return exact;
+        }
+
         foreach (TokenKitPreset preset in presets)
         {
-            if (preset.Id.Equals(normalizedValue, StringComparison.OrdinalIgnoreCase)
-                || preset.DisplayName.Equals(normalizedValue, StringComparison.OrdinalIgnoreCase))
+            if (preset.DisplayName.Equals(normalizedValue, StringComparison.OrdinalIgnoreCase))
             {
                 return preset;
             }
