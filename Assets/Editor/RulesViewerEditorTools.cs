@@ -287,7 +287,7 @@ public static class RulesViewerEditorTools
     private static TMP_InputField Input(Transform parent)
     {
         var go = Panel("Search", parent, Card); var layout = go.AddComponent<LayoutElement>(); layout.flexibleWidth = 1; layout.minWidth = 150;
-        var input = go.AddComponent<TMP_InputField>();
+        var input = go.AddComponent<DesktopTextInputField>();
         var viewport = Node("Viewport", go.transform); Stretch(viewport, 12, 5, 12, 5); viewport.AddComponent<RectMask2D>();
         TMP_Text text = Label("Text", viewport.transform, "", 21); Stretch(text.gameObject, 0,0,0,0);
         TMP_Text placeholder = Label("Placeholder", viewport.transform, "Search all rules…", 21); Stretch(placeholder.gameObject, 0,0,0,0); placeholder.color = new Color32(150,170,190,255);

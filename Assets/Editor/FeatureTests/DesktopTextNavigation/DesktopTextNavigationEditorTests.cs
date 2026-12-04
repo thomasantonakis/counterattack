@@ -1,6 +1,7 @@
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEditor.SceneManagement;
 using System.Linq;
 
@@ -99,6 +100,75 @@ public class DesktopTextNavigationEditorTests
     {
         Assert.That(field.HandleNavigation(new Event {keyCode = key, modifiers = modifiers}, true), Is.False);
         Assert.That(field.stringPosition, Is.EqualTo(8));
+    }
+
+    [TestCase(true, EventModifiers.Command)]
+    [TestCase(false, EventModifiers.Control)]
+    public void PlatformSelectAllShortcutSelectsWholeField(bool mac, EventModifiers modifier)
+    {
+        Assert.That(field.HandleDesktopShortcut(new Event { keyCode = KeyCode.A, modifiers = modifier }, mac), Is.True);
+        AssertSelection(0, field.text.Length);
+    }
+
+    [TestCase(false, KeyCode.Backspace, EventModifiers.Control, 10, "alpha \ngamma delta", 6)]
+    [TestCase(false, KeyCode.Delete, EventModifiers.Control, 0, "beta\ngamma delta", 0)]
+    [TestCase(true, KeyCode.Backspace, EventModifiers.Alt, 10, "alpha \ngamma delta", 6)]
+    [TestCase(true, KeyCode.Delete, EventModifiers.Alt, 0, " beta\ngamma delta", 0)]
+    [TestCase(true, KeyCode.Backspace, EventModifiers.Command, 15, "alpha beta\na delta", 11)]
+    [TestCase(true, KeyCode.Backspace, EventModifiers.Command, 11, "alpha beta\ngamma delta", 11)]
+    public void ModifiedDeleteUsesPlatformBoundary(bool mac, KeyCode key, EventModifiers modifier,
+        int start, string expected, int caret)
+    {
+        field.stringPosition = start;
+        int changes = 0;
+        field.onValueChanged.AddListener(_ => changes++);
+        Assert.That(field.HandleDesktopShortcut(new Event { keyCode = key, modifiers = modifier }, mac), Is.True);
+        Assert.That(field.text, Is.EqualTo(expected));
+        AssertSelection(caret, caret);
+        Assert.That(changes, Is.EqualTo(start == 11 ? 0 : 1));
+    }
+
+    [Test]
+    public void ModifiedDeletionRespectsReadOnlyAndExistingSelection()
+    {
+        field.HandleNavigation(new Event { keyCode = KeyCode.LeftArrow, modifiers = EventModifiers.Alt | EventModifiers.Shift }, true);
+        var key = new Event { keyCode = KeyCode.Backspace, modifiers = EventModifiers.Alt };
+        field.readOnly = true;
+        field.HandleDesktopShortcut(key, true);
+        Assert.That(field.text, Is.EqualTo("alpha beta\ngamma delta"));
+        AssertSelection(6, 8);
+
+        field.readOnly = false;
+        field.HandleDesktopShortcut(key, true);
+        Assert.That(field.text, Is.EqualTo("alpha ta\ngamma delta"));
+        AssertSelection(6, 6);
+    }
+
+    [Test]
+    public void DoubleClickSelectsWordAndThirdClickSelectsField()
+    {
+        var label = field.textComponent;
+        var character = label.textInfo.characterInfo[7];
+        var center = label.transform.TransformPoint((character.bottomLeft + character.topRight) * 0.5f);
+        var pointer = new PointerEventData(null)
+        {
+            button = PointerEventData.InputButton.Left,
+            position = RectTransformUtility.WorldToScreenPoint(null, center),
+            clickCount = 2
+        };
+        field.OnPointerClick(pointer);
+        AssertSelection(6, 10);
+        pointer.clickCount = 3;
+        field.OnPointerClick(pointer);
+        AssertSelection(0, field.text.Length);
+    }
+
+    private void AssertSelection(int start, int end)
+    {
+        int anchor = field.selectionStringAnchorPosition;
+        int focus = field.selectionStringFocusPosition;
+        Assert.That(Mathf.Min(anchor, focus), Is.EqualTo(start));
+        Assert.That(Mathf.Max(anchor, focus), Is.EqualTo(end));
     }
 
     [Test]
