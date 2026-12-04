@@ -25,6 +25,7 @@ public sealed class CampaignHubMenu : MonoBehaviour
     [SerializeField] private GameObject lineupPanel;
     [SerializeField] private CampaignFormationSlot[] lineupSlots;
     [SerializeField] private TMP_Text[] rosterStatistics = Array.Empty<TMP_Text>();
+    [SerializeField] private TMP_Text[] rosterStatisticHeadings = Array.Empty<TMP_Text>();
     [SerializeField] private Button rosterAppsSort;
     [SerializeField] private TMP_Text rosterAppsHeading;
     [SerializeField] private CampaignTableView tableView;
@@ -412,6 +413,9 @@ public sealed class CampaignHubMenu : MonoBehaviour
         saveLineup.gameObject.SetActive(lineupMode);
         message.gameObject.SetActive(lineupMode);
         rosterTeam.transform.parent.gameObject.SetActive(rosterMode);
+        foreach (var column in rosterStatistics) column.gameObject.SetActive(rosterMode);
+        foreach (var heading in rosterStatisticHeadings) heading.gameObject.SetActive(rosterMode);
+        if (rosterAppsSort != null) rosterAppsSort.gameObject.SetActive(rosterMode);
         competition.transform.parent.gameObject.SetActive(page == Page.Standings && competition.options.Count > 1);
         bool showStats = page == Page.PlayerStats;
         bool showBracket = page == Page.Standings && competition.options.Count > 0
@@ -467,7 +471,8 @@ public sealed class CampaignHubMenu : MonoBehaviour
 
         Dictionary<int, CampaignPlayerStatistics> stats = null;
         save.PlayerStats?.TryGetValue(teamIndex, out stats);
-        string[][] rows = new string[lineupSlots.Length][];
+        bool formation = page == Page.Lineup;
+        string[][] rows = formation ? null : new string[lineupSlots.Length][];
         for (int index = 0; index < lineupSlots.Length; index++)
         {
             int jersey = order[index];
@@ -477,9 +482,10 @@ public sealed class CampaignHubMenu : MonoBehaviour
             CampaignPlayerStatistics player = null;
             stats?.TryGetValue(jersey, out player);
             player ??= new CampaignPlayerStatistics();
-            bool formation = page == Page.Lineup;
             lineupSlots[index].Render(jersey, card, selectedSlot == index,
                 formation && !player.CanPlay(jersey), formation && player.IsTired(jersey));
+            if (formation) continue;
+
             string streak = CampaignDraft.IsGoalkeeperJersey(jersey) ? player.Consecutive.ToString() : player.Consecutive switch
             {
                 >= 4 => $"{player.Consecutive} · Exhausted",
@@ -492,6 +498,7 @@ public sealed class CampaignHubMenu : MonoBehaviour
                 progress.NextAvailableMatchDay(teamIndex, player.InjuryMatchesRemaining) };
         }
 
+        if (formation) return;
         for (int column = 0; column < rosterStatistics.Length; column++)
         {
             int index = column;

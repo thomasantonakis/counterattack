@@ -18,7 +18,7 @@ public static partial class CampaignMatchResumeSceneFixture
 
     public static IEnumerator EditSquadAndTossBeforeRoomThenResumeAndStartOver() => Run(verifyPrematch: true);
 
-    private static IEnumerator Run(bool verifyPrematch, bool verifyDraftJerseys = false, bool verifyFixtureTieBreaker = false, bool verifyPrematchAvailability = false)
+    private static IEnumerator Run(bool verifyPrematch, bool verifyDraftJerseys = false, bool verifyFixtureTieBreaker = false, bool verifyPrematchAvailability = false, bool verifyBenchOrder = false)
     {
         var setup = verifyDraftJerseys ? new CampaignSetup
         {
@@ -76,11 +76,16 @@ public static partial class CampaignMatchResumeSceneFixture
                 {
                     saved.PlayerStats[0][4] = new CampaignPlayerStatistics { Consecutive = 3 };
                     saved.PlayerStats[0][18] = new CampaignPlayerStatistics { Consecutive = 4 };
+                    if (verifyBenchOrder)
+                    {
+                        saved.DefaultLineup = Enumerable.Range(1, CampaignDraft.SquadSize).ToArray();
+                        (saved.DefaultLineup[1], saved.DefaultLineup[17]) = (saved.DefaultLineup[17], saved.DefaultLineup[1]);
+                    }
                 }
                 if (verifyPrematchAvailability)
                 {
                     hub.ShowPage((int)CampaignHubMenu.Page.Lineup);
-                    AssertFormationAvailability(hub);
+                    AssertFormationAvailability(hub, verifyBenchOrder);
                     yield return Capture("campaign-formation-availability");
                     hub.ShowPage((int)CampaignHubMenu.Page.Play);
                 }
@@ -98,7 +103,7 @@ public static partial class CampaignMatchResumeSceneFixture
             if (verifyPrematch)
             {
                 editedStarter = EditHumanLineup(hub, humanHome, fixture);
-                if (verifyPrematchAvailability) AssertPrematchAvailability(hub, humanHome);
+                if (verifyPrematchAvailability) AssertPrematchAvailability(hub, humanHome, verifyBenchOrder);
                 yield return Capture("campaign-prematch");
             }
             if (verifyDraftJerseys) SelectDraftJerseyStarters(hub, humanHome);

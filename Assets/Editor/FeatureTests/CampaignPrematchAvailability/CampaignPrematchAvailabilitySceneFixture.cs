@@ -11,17 +11,45 @@ public static partial class CampaignMatchResumeSceneFixture
     public static IEnumerator ShowsUnavailableAndTiredPlayersButSpawnsOnlyEligibleSquad() =>
         Run(verifyPrematch: true, verifyPrematchAvailability: true);
 
-    private static void AssertFormationAvailability(CampaignHubMenu hub)
+    public static IEnumerator UnavailablePlayersFollowDefaultSlotOrderAtTheEndOfTheBench() =>
+        Run(verifyPrematch: true, verifyPrematchAvailability: true, verifyBenchOrder: true);
+
+    private static void AssertFormationAvailability(CampaignHubMenu hub, bool verifyBenchOrder)
     {
         var ui = new SerializedObject(hub);
         var panel = (GameObject)ui.FindProperty("lineupPanel").objectReferenceValue;
         var headers = panel.GetComponentsInChildren<TMP_Text>()
             .Where(text => text.transform.parent.name == "Roster Column Headers").Select(text => text.text);
         Assert.That(headers, Is.SupersetOf(new[] { "PAC", "DRI", "HD/AE", "HP", "RES", "SH/SV", "TK/HN" }));
+        var columns = Elements("rosterStatistics").Concat(Elements("rosterStatisticHeadings")).ToArray();
+        Assert.That(columns, Has.Length.EqualTo(16));
+        Assert.That(columns.All(column => !column.gameObject.activeSelf), Is.True);
+        var apply = Field<UnityEngine.UI.Button>(hub, "saveLineup");
+        Assert.That(apply.gameObject.activeInHierarchy, Is.True);
+        Assert.That(((RectTransform)apply.transform).anchoredPosition, Is.EqualTo(new Vector2(698f, -493f)));
+        hub.SelectLineupSlot(5);
+        hub.SelectLineupSlot(6);
+        Assert.That(apply.interactable, Is.True);
+        apply.onClick.Invoke();
+        Assert.That(apply.interactable, Is.False);
+
+        hub.ShowPage((int)CampaignHubMenu.Page.Rosters);
+        Assert.That(columns.All(column => column.gameObject.activeInHierarchy), Is.True);
+        Assert.That(apply.gameObject.activeInHierarchy, Is.False);
+        hub.ShowPage((int)CampaignHubMenu.Page.Lineup);
+
+        System.Collections.Generic.IEnumerable<TMP_Text> Elements(string property)
+        {
+            var elements = ui.FindProperty(property);
+            return Enumerable.Range(0, elements.arraySize)
+                .Select(index => (TMP_Text)elements.GetArrayElementAtIndex(index).objectReferenceValue);
+        }
+
         var rows = ui.FindProperty("lineupSlots");
         foreach (int jersey in new[] { 3, 18 })
         {
-            var slot = (CampaignFormationSlot)rows.GetArrayElementAtIndex(jersey - 1).objectReferenceValue;
+            int index = verifyBenchOrder && jersey == 18 ? 1 : jersey - 1;
+            var slot = (CampaignFormationSlot)rows.GetArrayElementAtIndex(index).objectReferenceValue;
             var name = slot.transform.Find("ContentWrapper/PlayerNameInSlot").GetComponent<TMP_Text>();
             Assert.That(name.canvasRenderer.GetAlpha(), Is.EqualTo(.45f).Within(.01f));
         }
@@ -31,7 +59,7 @@ public static partial class CampaignMatchResumeSceneFixture
             Does.EndWith(" · Tired"));
     }
 
-    private static void AssertPrematchAvailability(CampaignHubMenu hub, bool humanHome)
+    private static void AssertPrematchAvailability(CampaignHubMenu hub, bool humanHome, bool verifyBenchOrder)
     {
         var panel = Field<CampaignPrematchPanel>(hub, "prematch");
         var ui = new SerializedObject(panel);
@@ -46,7 +74,10 @@ public static partial class CampaignMatchResumeSceneFixture
 
         var rows = ui.FindProperty(humanHome ? "homeSlots" : "awaySlots");
         var slots = Enumerable.Range(0, rows.arraySize)
-            .Select(index => (CampaignFormationSlot)rows.GetArrayElementAtIndex(index).objectReferenceValue);
+            .Select(index => (CampaignFormationSlot)rows.GetArrayElementAtIndex(index).objectReferenceValue).ToArray();
+        Assert.That(slots.Skip(11).Take(5).All(slot => (bool)canDrag.GetValue(slot)), Is.True);
+        Assert.That(slots.Skip(16).Select(slot => Label(slot, "Jersey#").text),
+            Is.EqualTo(verifyBenchOrder ? new[] { "18", "3" } : new[] { "3", "18" }));
         foreach (int jersey in new[] { 3, 18 })
         {
             var slot = slots.Single(row => Label(row, "Jersey#").text == jersey.ToString());

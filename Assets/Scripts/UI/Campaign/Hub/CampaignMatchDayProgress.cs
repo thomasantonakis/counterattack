@@ -163,7 +163,7 @@ public sealed class CampaignMatchDayProgress
         bool Available(int jersey) => !stats.TryGetValue(jersey, out var player) || player.CanPlay(jersey);
     }
 
-    private int[] PreferredLineup(int team) => team == CampaignDraft.HumanTeamIndex
+    internal int[] PreferredLineup(int team) => team == CampaignDraft.HumanTeamIndex
         ? data.EditDefaultLineup() : Enumerable.Range(1, CampaignDraft.SquadSize).ToArray();
 
     public CampaignStartingLineup PlanSimulatedLineup(CampaignFixture fixture, int team) =>

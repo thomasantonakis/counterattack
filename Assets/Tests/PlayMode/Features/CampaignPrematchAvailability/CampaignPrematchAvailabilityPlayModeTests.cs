@@ -6,12 +6,19 @@ using UnityEngine.TestTools;
 public sealed class CampaignPrematchAvailabilityPlayModeTests
 {
     [UnityTest]
-    public IEnumerator ShowsUnavailableAndTiredPlayersButSpawnsOnlyEligibleSquad()
+    public IEnumerator ShowsUnavailableAndTiredPlayersButSpawnsOnlyEligibleSquad() =>
+        Run(nameof(ShowsUnavailableAndTiredPlayersButSpawnsOnlyEligibleSquad));
+
+    [UnityTest]
+    public IEnumerator UnavailablePlayersFollowDefaultSlotOrderAtTheEndOfTheBench() =>
+        Run(nameof(UnavailablePlayersFollowDefaultSlotOrderAtTheEndOfTheBench));
+
+    private static IEnumerator Run(string method)
     {
         var fixture = AppDomain.CurrentDomain.GetAssemblies()
             .Single(assembly => assembly.GetName().Name == "Assembly-CSharp-Editor")
             .GetType("CampaignMatchResumeSceneFixture", throwOnError: true);
-        return (IEnumerator)fixture.GetMethod(nameof(ShowsUnavailableAndTiredPlayersButSpawnsOnlyEligibleSquad))
+        return (IEnumerator)fixture.GetMethod(method)
             .Invoke(null, null);
     }
 }

@@ -54764,8 +54764,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 1090, y: -18}
-  m_SizeDelta: {x: 300, y: 54}
+  m_AnchoredPosition: {x: 698, y: -493}
+  m_SizeDelta: {x: 300, y: 58}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &900000000000001126
 MonoBehaviour:
@@ -55752,6 +55752,15 @@ MonoBehaviour:
   - {fileID: 665752114}
   - {fileID: 1907483733}
   - {fileID: 2017995062}
+  rosterStatisticHeadings:
+  - {fileID: 335907592}
+  - {fileID: 2107891779}
+  - {fileID: 151067227}
+  - {fileID: 1422849728}
+  - {fileID: 1725035485}
+  - {fileID: 553293191}
+  - {fileID: 1211282460}
+  - {fileID: 1498250269}
   rosterAppsSort: {fileID: 872090566}
   rosterAppsHeading: {fileID: 335907592}
   tableView: {fileID: 1051332925}
