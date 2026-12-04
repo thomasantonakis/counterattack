@@ -31,6 +31,8 @@ public partial class HeaderManager : MonoBehaviour
     public bool isWaitingForAttackerSelection = false; // Flag to indicate waiting for attacker selection
     public bool isWaitingForHeaderAtGoal = false; // Flag to indicate waiting for attacker selection
     public bool headerAtGoalDeclared = false; // Flag to indicate waiting for attacker selection
+    public HexCell CommittedHeaderPassTarget { get; private set; }
+
     public HexCell headerAtGoalTarget = null; // Flag to indicate waiting for attacker selection
     public bool isWaitingForDefenderSelection = false; // Flag to indicate waiting for attacker selection
     public bool isWaitingForHeaderRoll = false; // Flag to indicate waiting for header roll
@@ -2139,6 +2141,7 @@ public partial class HeaderManager : MonoBehaviour
 
     private async Task MoveHeaderToTargetSelection(HexCell clickedHex)
     {
+        CommittedHeaderPassTarget = clickedHex;
         MatchManager.Instance.BeginGoalkeeperBallDelivery(GoalkeeperDeliveryKind.Header,
             MatchManager.Instance.LastTokenToTouchTheBallOnPurpose);
         int version = headedBackPassVersion;
@@ -2567,6 +2570,7 @@ public partial class HeaderManager : MonoBehaviour
         headerInterceptionSuppressedTokens.Clear();
         automaticDefensiveHeaderRecoveryLogged = false;
         isActivated = false;
+        CommittedHeaderPassTarget = null;
         interceptingDefender = null;
         interceptionDiceRoll = 0;
         defenseWonFreeHeader = false;

@@ -956,7 +956,13 @@ public class GameInputManager : MonoBehaviour
         }
         PlayerToken localToken = lineupHoverToken != null ? lineupHoverToken : hoveredToken;
         PlayerToken remoteToken = peerHoverToken != localToken ? peerHoverToken : null;
-        if (localToken == null && remoteToken == null)
+        var referee = MainRefereeToken.Instance;
+        string refereeName = null;
+        bool refereeHovered = localToken == null && !RoomInputOwnership.BlocksHover
+            && referee != null && referee.IsHovered(Input.mousePosition)
+            && RefereePreviewPanel.TryReadReferee(MatchManager.Instance?.gameData?.gameSettings?.referee,
+                out refereeName, out _, out _);
+        if (localToken == null && remoteToken == null && !refereeHovered)
         {
             HideHoverNameLabel();
             return;
@@ -969,21 +975,24 @@ public class GameInputManager : MonoBehaviour
 
         hoverNameCanvas.gameObject.SetActive(true);
         Camera activeCamera = Camera.main;
-        UpdateHoverName(hoverNameLabel, hoverNameRect, localToken, activeCamera);
+        UpdateHoverName(hoverNameLabel, hoverNameRect, localToken, activeCamera,
+            refereeHovered ? referee.TokenRenderer : null, refereeName);
         if (peerHoverNameLabel != null)
             UpdateHoverName(peerHoverNameLabel, peerHoverNameLabel.rectTransform, remoteToken, activeCamera);
     }
 
-    private void UpdateHoverName(TextMeshProUGUI label, RectTransform rect, PlayerToken token, Camera camera)
+    private void UpdateHoverName(TextMeshProUGUI label, RectTransform rect, PlayerToken token, Camera camera,
+        Renderer officialRenderer = null, string officialName = null)
     {
         Vector3 screenPoint = default;
         float tokenWidth = 0f, tokenHeight = 0f;
-        bool visible = token != null && camera != null
-            && TryGetHoverNameScreenMetrics(camera, token, out screenPoint, out tokenWidth, out tokenHeight);
+        Transform anchor = token != null ? token.transform : officialRenderer?.transform;
+        Renderer renderer = token != null ? token.GetComponent<Renderer>() : officialRenderer;
+        bool visible = TryGetHoverNameScreenMetrics(camera, anchor, renderer, out screenPoint, out tokenWidth, out tokenHeight);
         label.gameObject.SetActive(visible);
         if (!visible) return;
 
-        label.text = token.playerName;
+        label.text = token != null ? token.playerName : officialName;
         label.color = GetHoverNameLabelColor(token);
         float fontSize = Mathf.Clamp(tokenHeight * hoverNameFontToTokenHeightRatio, hoverNameMinFontSize, hoverNameMaxFontSize) * hoverNameScale;
         label.fontSize = fontSize;
@@ -1025,7 +1034,8 @@ public class GameInputManager : MonoBehaviour
 
     private static bool TryGetHoverNameScreenMetrics(
         Camera activeCamera,
-        PlayerToken token,
+        Transform anchor,
+        Renderer tokenRenderer,
         out Vector3 screenPoint,
         out float tokenScreenWidth,
         out float tokenScreenHeight)
@@ -1034,12 +1044,11 @@ public class GameInputManager : MonoBehaviour
         tokenScreenWidth = 0f;
         tokenScreenHeight = 0f;
 
-        if (activeCamera == null || token == null)
+        if (activeCamera == null || anchor == null)
         {
             return false;
         }
 
-        Renderer tokenRenderer = token.GetComponent<Renderer>();
         if (tokenRenderer != null)
         {
             Bounds bounds = tokenRenderer.bounds;
@@ -1085,7 +1094,7 @@ public class GameInputManager : MonoBehaviour
             }
         }
 
-        Vector3 fallbackPoint = activeCamera.WorldToScreenPoint(token.transform.position + Vector3.up);
+        Vector3 fallbackPoint = activeCamera.WorldToScreenPoint(anchor.position + Vector3.up);
         if (fallbackPoint.z <= 0f)
         {
             return false;

@@ -728,6 +728,24 @@ public class GoalFlowManager : MonoBehaviour
         return goalScoringTeamIsHome;
     }
 
+    public bool TryGetAssistantRefereeTargets(out int west, out int east)
+    {
+        west = 0;
+        east = 0;
+        if (instructionPhase == GoalInstructionPhase.Reset)
+        {
+            bool homeDefendsWest = (activeGoalSide > 0) == goalScoringTeamIsHome;
+            west = OffsideManager.CalculateAssistantLine(
+                plannedPostGoalResetHexes.Where(entry => entry.Key.isHomeTeam == homeDefendsWest)
+                    .Select(entry => entry.Value.coordinates.x), 0, false, 0);
+            east = OffsideManager.CalculateAssistantLine(
+                plannedPostGoalResetHexes.Where(entry => entry.Key.isHomeTeam != homeDefendsWest)
+                    .Select(entry => entry.Value.coordinates.x), 0, true, 0);
+        }
+
+        return instructionPhase != GoalInstructionPhase.None;
+    }
+
     public bool ShouldFlashInstructionColors()
     {
         return instructionPhase == GoalInstructionPhase.Celebration;
