@@ -410,7 +410,6 @@ public sealed class CampaignMatchCheckpoint
     internal bool UsesDraftJerseys => HomeDraftOrder != null && AwayDraftOrder != null;
 
     internal int[] MatchSquad(bool home) => home ? HomeLineup : AwayLineup;
-    internal int[] DraftOrder(bool home) => home ? HomeDraftOrder : AwayDraftOrder;
     public CampaignMatchEvent[] Incidents = Array.Empty<CampaignMatchEvent>();
     public string[] FirstHalfSubstitutes = Array.Empty<string>();
     public CampaignPenaltyKick[] ShootoutKicks = Array.Empty<CampaignPenaltyKick>();

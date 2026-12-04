@@ -68,16 +68,18 @@ public static partial class CampaignMatchResumeSceneFixture
             .Invoke(stats, null);
         var home = Texts("campaignHomeNumberTexts");
         var away = Texts("campaignAwayNumberTexts");
+        Assert.That(home.Concat(away).All(text =>
+            text.transform.parent.GetComponent<UnityEngine.UI.LayoutElement>().preferredWidth == 60f), Is.True);
         var human = humanHome ? home : away;
         Assert.That(human.Select(text => text.text), Is.EqualTo(new[]
         {
-            "2", "3", "8", "6", "7", "5", "9", "10", "11", "12", "14",
-            "1", "4", "13", "15", "16", "17", "18"
+            "12", "2", "3", "14", "8", "6", "7", "5", "9", "10", "11",
+            "1", "13", "4", "15", "16", "17", "18"
         }));
         Assert.That(home.Zip(away, (h, a) => h.text != a.text).Any(differ => differ), Is.True);
         var names = Texts(humanHome ? "homeLineupTexts" : "awayLineupTexts");
-        Assert.That(names[9].text, Does.Contain(shirt12.name).And.Contain("(GK)"));
-        Assert.That(names[10].text, Does.Contain(shirt14.name));
+        Assert.That(names[0].text, Does.Contain(shirt12.name).And.Contain("(GK)"));
+        Assert.That(names[3].text, Does.Contain(shirt14.name));
 
         TMP_Text[] Texts(string field) => (TMP_Text[])typeof(MatchStatsUI)
             .GetField(field, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(stats);

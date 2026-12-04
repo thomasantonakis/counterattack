@@ -2256,13 +2256,9 @@ public class MatchStatsUI : MonoBehaviour
         if (campaign?.UsesDraftJerseys != true)
             return rows.OrderBy(row => row.jerseyNumber).ToList();
 
-        var matchSquad = campaign.MatchSquad(isHomeTeam);
-        var selected = matchSquad.Where(jersey => jersey > 0).ToHashSet();
-        var starters = matchSquad.Take(11).ToHashSet();
         var byJersey = rows.ToDictionary(row => row.jerseyNumber);
-        return campaign.DraftOrder(isHomeTeam)
-            .Where(jersey => selected.Contains(jersey) && byJersey.ContainsKey(jersey))
-            .OrderBy(jersey => !starters.Contains(jersey))
+        return campaign.MatchSquad(isHomeTeam)
+            .Where(jersey => jersey > 0 && byJersey.ContainsKey(jersey))
             .Select(jersey => byJersey[jersey])
             .ToList();
     }
