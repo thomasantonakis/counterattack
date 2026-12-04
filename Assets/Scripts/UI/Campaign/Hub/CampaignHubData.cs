@@ -35,7 +35,7 @@ public sealed class CampaignHubData
             return roster.Select((card, index) => (card, Jersey: index + 1)).ToDictionary(entry => entry.Jersey,
                 entry => new CampaignRosterPlayer
                 {
-                    name = entry.card.name, pace = entry.card.pace, dribbling = entry.card.dribbling,
+                    name = entry.card.name, isGoalkeeper = entry.card.goalkeeper, pace = entry.card.pace, dribbling = entry.card.dribbling,
                     heading = entry.card.heading, highPass = entry.card.highPass, resilience = entry.card.resilience,
                     shooting = entry.card.shooting, tackling = entry.card.tackling, aerial = entry.card.aerial,
                     saving = entry.card.saving, handling = entry.card.handling

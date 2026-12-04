@@ -18,9 +18,17 @@ public static partial class CampaignMatchResumeSceneFixture
 
     public static IEnumerator EditSquadAndTossBeforeRoomThenResumeAndStartOver() => Run(verifyPrematch: true);
 
-    private static IEnumerator Run(bool verifyPrematch)
+    private static IEnumerator Run(bool verifyPrematch, bool verifyDraftJerseys = false)
     {
-        var setup = new CampaignSetup
+        var setup = verifyDraftJerseys ? new CampaignSetup
+        {
+            Format = CampaignFormat.Season, TeamCount = 4, TeamName = "Test Athletic",
+            LeagueSchedule = CampaignLeagueSchedule.DoubleRoundRobin,
+            KnockoutSchedule = CampaignKnockoutSchedule.Knockout,
+            HomeKitId = "Liverpool", AwayKitId = "Everton", ThirdKitId = "Leipzig", GoalkeeperKitId = "gk1",
+            StandingsTieBreaker = CampaignStandingsTieBreaker.OverallSeasonFirst,
+            MatchTieBreaker = CampaignMatchTieBreaker.Penalties
+        } : new CampaignSetup
         {
             Format = CampaignFormat.WorldCup, TeamCount = 16, InternationalTeam = "Greece", TeamName = "Greece"
         };
@@ -42,7 +50,12 @@ public static partial class CampaignMatchResumeSceneFixture
         try
         {
             UnityEngine.Random.InitState(29);
-            Guid slot = store.Create(setup, null, out var saved);
+            Guid slot = store.Create(setup, verifyDraftJerseys ? CreateSeasonDraft(setup) : null, out var saved);
+            if (verifyDraftJerseys)
+            {
+                saved.DefaultLineup = Enumerable.Range(1, CampaignDraft.SquadSize).ToArray();
+                (saved.DefaultLineup[4], saved.DefaultLineup[7]) = (saved.DefaultLineup[7], saved.DefaultLineup[4]);
+            }
             OpenHub(slot, saved);
             yield return AtScene(CampaignSession.HubSceneName);
             var hub = Hub(store);
@@ -75,14 +88,36 @@ public static partial class CampaignMatchResumeSceneFixture
                 yield return Capture("campaign-prematch");
                 editedStarter = EditHumanLineup(hub, humanHome, fixture);
             }
+            if (verifyDraftJerseys) SelectDraftJerseyStarters(hub, humanHome);
             yield return CompletePrematch(hub, humanHome, verifyPrematch);
             RememberRoomCopy();
             yield return AtScene("Room");
             Assert.That(RoomMatchIntro.Instance?.IsHoldingMatch, Is.True);
+            if (verifyDraftJerseys)
+            {
+                yield return WaitFor(() => MatchManager.Instance?.playerTokenManager?.allTokens.Count == 22,
+                    "The fixture did not spawn both selected starting elevens.");
+                AssertDraftJerseyLineup(saved, humanHome);
+            }
             RoomMatchIntro.Instance.Skip();
             yield return WaitFor(() => MatchManager.Instance?.CanCreateRuntimeSnapshot(out _) == true,
                 "The Room did not reach a stable save point.");
             var match = MatchManager.Instance;
+            if (verifyDraftJerseys)
+            {
+                yield return match.goalFlowManager.MoveTeamsToHalfTimeResetFormation(humanHome);
+                AssertDraftJerseyLineup(saved, humanHome);
+                var statsUi = UnityEngine.Object.FindAnyObjectByType<MatchStatsUI>(FindObjectsInactive.Include);
+                bool wasExpanded = (bool)typeof(MatchStatsUI)
+                    .GetField("isExpanded", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(statsUi);
+                if (!wasExpanded) statsUi.TogglePanel();
+                var statsPanel = Field<RectTransform>(statsUi, "panel");
+                var expanded = (Vector2)typeof(MatchStatsUI)
+                    .GetField("onScreenPos", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(statsUi);
+                yield return WaitFor(() => Vector2.Distance(statsPanel.anchoredPosition, expanded) < 0.1f, "MatchStats did not open.");
+                yield return Capture("campaign-room-lineup-numbers");
+                if (!wasExpanded) statsUi.TogglePanel();
+            }
             if (verifyPrematch)
             {
                 Assert.That((humanHome ? match.gameData.campaignMatch.HomeLineup : match.gameData.campaignMatch.AwayLineup)[1],
@@ -93,7 +128,8 @@ public static partial class CampaignMatchResumeSceneFixture
                 Assert.That(match.gameData.openingSetup.homeHasFirstHalfKickoff, Is.EqualTo(humanHome));
                 AssertLockedPauseSettings();
             }
-            var token = match.playerTokenManager.allTokens.First(player => player.jerseyNumber == 8);
+            var token = verifyDraftJerseys ? match.playerTokenManager.GetPlayingTokens(humanHome).Single(player => player.jerseyNumber == 14)
+                : match.playerTokenManager.allTokens.First(player => player.jerseyNumber == 8);
             match.gameData.gameLog.LogEvent(token, MatchManager.ActionType.GoalScored);
             var pause = UnityEngine.Object.FindAnyObjectByType<PauseMenuManager>(FindObjectsInactive.Include);
             pause.PauseGame();
@@ -146,8 +182,10 @@ public static partial class CampaignMatchResumeSceneFixture
             Assert.That(RoomMatchIntro.Instance?.IsHoldingMatch, Is.False);
             if (verifyPrematch) AssertLockedPauseSettings();
             Assert.That(File.ReadAllText(path), Is.EqualTo(checkpointJson));
+            if (verifyDraftJerseys) AssertDraftJerseyLineup(saved, humanHome);
             ReturnWithoutSaving();
             yield return AtScene(CampaignSession.HubSceneName);
+            if (verifyDraftJerseys) yield break;
 
             hub = Hub(store);
             hub.PlayNextMatch();

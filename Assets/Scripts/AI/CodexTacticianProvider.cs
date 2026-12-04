@@ -836,7 +836,7 @@ public sealed class CodexTacticianProvider : IRoomAIProvider
         }
 
         bool frontLineReady = snapshot.expectedTeam != snapshot.teamInAttack || snapshot.tokens
-            .Where(token => token.isPlaying && token.teamSide == snapshot.expectedTeam && token.jerseyNumber is 7 or 9 or 10 or 11)
+            .Where(token => token.isPlaying && token.teamSide == snapshot.expectedTeam && token.FormationSlot is 7 or 9 or 10 or 11)
             .All(token => token.currentHex?.x == 0 || token.tokenKey == snapshot.kickoffPlan?.receiverTokenKey
                 || token.tokenKey == snapshot.kickoffPlan?.takerTokenKey);
         bool formationAcceptable = currentPenalty <= 24 && frontLineReady;
@@ -962,7 +962,7 @@ public sealed class CodexTacticianProvider : IRoomAIProvider
 
         var frontLine = snapshot.tokens.Where(token => token != null && token.isPlaying
             && !token.isSentOff && !token.isGoalKeeper && token.currentHex != null
-            && token.teamSide == snapshot.expectedTeam && token.jerseyNumber is 7 or 9 or 10 or 11).ToList();
+            && token.teamSide == snapshot.expectedTeam && token.FormationSlot is 7 or 9 or 10 or 11).ToList();
         if (frontLine.Count == 0) return;
 
         var placements = evaluations.Select(evaluation =>
@@ -976,7 +976,7 @@ public sealed class CodexTacticianProvider : IRoomAIProvider
             {
                 var position = moves && facts.actorToken?.tokenKey == token.tokenKey
                     ? facts.targetHex : token.currentHex;
-                if (token.jerseyNumber is 7 or 11 && token.currentHex.z != 0
+                if (token.FormationSlot is 7 or 11 && token.currentHex.z != 0
                     && position.z * token.currentHex.z < 0)
                     flankChanges++;
                 distance += Math.Abs(position.x);
@@ -1052,7 +1052,7 @@ public sealed class CodexTacticianProvider : IRoomAIProvider
                 ? snapshot.homeTeamDirection == "LeftToRight" : snapshot.awayTeamDirection == "LeftToRight";
             int sign = leftToRight ? 1 : -1;
             foreach (var back in snapshot.tokens.Where(t => t != null && t.isPlaying && !t.isSentOff
-                         && t.teamSide == snapshot.expectedTeam && t.currentHex != null && t.jerseyNumber is 4 or 5
+                         && t.teamSide == snapshot.expectedTeam && t.currentHex != null && t.FormationSlot is 4 or 5
                          && t.tokenKey != opening.receiverTokenKey))
             {
                 var at = back.tokenKey == movedTokenKey && movedHex != null ? movedHex : back.currentHex;
@@ -1097,7 +1097,7 @@ public sealed class CodexTacticianProvider : IRoomAIProvider
             if (token.tokenKey == opening.receiverTokenKey) { target = opening.receiverSetupHex; return target != null; }
             if (token.tokenKey == opening.takerTokenKey) { target = opening.takerSetupHex; return target != null; }
         }
-        if (snapshot == null || token == null || token.jerseyNumber < 1 || token.jerseyNumber > 11)
+        if (snapshot == null || token == null || token.FormationSlot < 1 || token.FormationSlot > 11)
         {
             return false;
         }
@@ -1145,7 +1145,7 @@ public sealed class CodexTacticianProvider : IRoomAIProvider
                 && opponent.isPlaying
                 && !string.Equals(opponent.teamSide, token.teamSide, StringComparison.OrdinalIgnoreCase)
                 && !opponent.isGoalKeeper
-                && opponent.jerseyNumber is 6 or 7 or 8 or 9 or 10 or 11)
+                && opponent.FormationSlot is 6 or 7 or 8 or 9 or 10 or 11)
             .Select(opponent => opponent.pace)
             .DefaultIfEmpty(5)
             .Max();
@@ -1159,16 +1159,16 @@ public sealed class CodexTacticianProvider : IRoomAIProvider
 
         if (token == receiver)
         {
-            int receiverZ = token.jerseyNumber == 4 ? -2
-                : token.jerseyNumber == 5 ? 2
-                : token.jerseyNumber == 6 ? -1
+            int receiverZ = token.FormationSlot == 4 ? -2
+                : token.FormationSlot == 5 ? 2
+                : token.FormationSlot == 6 ? -1
                 : 1;
             return (safeReceiverX, receiverZ);
         }
 
-        bool receiverIsCentreBack = receiver?.jerseyNumber is 4 or 5;
+        bool receiverIsCentreBack = receiver?.FormationSlot is 4 or 5;
         int Side(int fallback) => token.currentHex?.z > 0 ? 1 : token.currentHex?.z < 0 ? -1 : fallback;
-        (int x, int z) target = token.jerseyNumber switch
+        (int x, int z) target = token.FormationSlot switch
         {
             1 => (-16, 0),
             2 => (safeReceiverX + 2, Side(-1) * 8),
@@ -1181,11 +1181,11 @@ public sealed class CodexTacticianProvider : IRoomAIProvider
             10 => (0, -4),
             7 => (0, Side(-1) * 9),
             11 => (0, Side(1) * 9),
-            _ => HumanLedAttackingKickoffLeftToRight[token.jerseyNumber]
+            _ => HumanLedAttackingKickoffLeftToRight[token.FormationSlot]
         };
         if (pushForMultiGoalRecovery)
         {
-            int advance = token.jerseyNumber == 1 ? 0 : 2;
+            int advance = token.FormationSlot == 1 ? 0 : 2;
             target.x = Math.Min(0, target.x + advance);
         }
         return target;
@@ -1197,16 +1197,16 @@ public sealed class CodexTacticianProvider : IRoomAIProvider
     {
         int pressHeight = CalculateKickoffPressHeight(snapshot, token.teamSide);
         int Side(int fallback) => token.currentHex?.z > 0 ? 1 : token.currentHex?.z < 0 ? -1 : fallback;
-        if (token.jerseyNumber is 6 or 8)
+        if (token.FormationSlot is 6 or 8)
         {
             // Keep the midfield within mutual support distance. Width is derived
             // from the slower midfielder's reach, not a named player's hex.
             int supportingPace = snapshot.tokens.Where(player => player.isPlaying && player.teamSide == token.teamSide
-                    && player.jerseyNumber is 6 or 8).Select(player => player.pace).DefaultIfEmpty(4).Min();
+                    && player.FormationSlot is 6 or 8).Select(player => player.pace).DefaultIfEmpty(4).Min();
             int width = Math.Max(1, Math.Min(2, supportingPace / 2));
-            return (pressHeight / 2, Side(token.jerseyNumber == 6 ? -1 : 1) * width);
+            return (pressHeight / 2, Side(token.FormationSlot == 6 ? -1 : 1) * width);
         }
-        return token.jerseyNumber switch
+        return token.FormationSlot switch
         {
             1 => (16, 0),
             2 => (pressHeight - 1, Side(1) * 8),
@@ -1217,7 +1217,7 @@ public sealed class CodexTacticianProvider : IRoomAIProvider
             9 => (0, 5),
             10 => (0, -5),
             11 => (0, Side(-1) * 8),
-            _ => HumanLedDefendingKickoffRightToLeft[token.jerseyNumber]
+            _ => HumanLedDefendingKickoffRightToLeft[token.FormationSlot]
         };
     }
 
@@ -1227,7 +1227,7 @@ public sealed class CodexTacticianProvider : IRoomAIProvider
             .Where(candidate => candidate != null
                 && candidate.isPlaying
                 && string.Equals(candidate.teamSide, teamSide, StringComparison.OrdinalIgnoreCase)
-                && candidate.jerseyNumber is 6 or 7 or 8 or 9 or 10 or 11)
+                && candidate.FormationSlot is 6 or 7 or 8 or 9 or 10 or 11)
             .ToList();
         float averagePace = pressers.Count == 0 ? 4f : (float)pressers.Average(candidate => candidate.pace);
         float averageTackling = pressers.Count == 0 ? 3f : (float)pressers.Average(candidate => candidate.tackling);
@@ -1244,13 +1244,13 @@ public sealed class CodexTacticianProvider : IRoomAIProvider
                 && !candidate.isSentOff && !candidate.isGoalKeeper && candidate.currentHex != null
                 && string.Equals(candidate.teamSide, teamSide, StringComparison.OrdinalIgnoreCase)
                 ).ToList();
-        var central = eligible.Where(candidate => candidate.jerseyNumber is 6 or 8).ToList();
+        var central = eligible.Where(candidate => candidate.FormationSlot is 6 or 8).ToList();
         return (central.Count > 0 ? central : eligible)
             .OrderBy(candidate => (candidate.shooting * 3)
                 + (candidate.dribbling * 2)
                 + candidate.highPass
                 + candidate.pace)
-            .ThenBy(candidate => candidate.jerseyNumber)
+            .ThenBy(candidate => candidate.FormationSlot)
             .FirstOrDefault();
     }
 
@@ -1322,10 +1322,10 @@ public sealed class CodexTacticianProvider : IRoomAIProvider
                 && candidate.isPlaying
                 && candidate != kicker
                 && string.Equals(candidate.teamSide, teamSide, StringComparison.OrdinalIgnoreCase)
-                && candidate.jerseyNumber is 4 or 5 or 6 or 8)
+                && candidate.FormationSlot is 4 or 5 or 6 or 8)
             .OrderByDescending(candidate => candidate.highPass)
             .ThenByDescending(candidate => candidate.pace)
-            .ThenBy(candidate => candidate.jerseyNumber)
+            .ThenBy(candidate => candidate.FormationSlot)
             .FirstOrDefault();
     }
 
@@ -1379,7 +1379,7 @@ public sealed class CodexTacticianProvider : IRoomAIProvider
                 evaluation.tier = RoomAITacticalTier.SafeProgression;
                 evaluation.reasons.Insert(0, "+500 selects the less attack-useful central midfielder as kickoff taker");
             }
-            else if (explanation.actorToken.jerseyNumber is 4 or 5 or 6 or 8)
+            else if (explanation.actorToken.FormationSlot is 4 or 5 or 6 or 8)
             {
                 evaluation.score -= 180;
                 evaluation.reasons.Insert(0, "-180 preserves the designated central receiver; kickoff taker cannot collect the ball");
@@ -1421,7 +1421,7 @@ public sealed class CodexTacticianProvider : IRoomAIProvider
 
         RoomAITokenSnapshot numberTen = snapshot.tokens.FirstOrDefault(token => token != null
             && token.isPlaying
-            && token.jerseyNumber == 10
+            && token.FormationSlot == 10
             && string.Equals(token.teamSide, snapshot.teamInAttack, StringComparison.OrdinalIgnoreCase));
         if (numberTen == null || numberTen.dribbling < 5)
         {
@@ -1931,7 +1931,7 @@ public sealed class CodexTacticianProvider : IRoomAIProvider
             bool openingForwardPlacement = IsEarlyDefendingKickoffSetup(snapshot)
                 && evaluation.candidate.manager == nameof(KickoffManager)
                 && evaluation.candidate.actionType == RoomActionType.SetupMove
-                && facts.actorToken is { isGoalKeeper: false, jerseyNumber: 7 or 9 or 10 or 11 };
+                && facts.actorToken is { isGoalKeeper: false, FormationSlot: 7 or 9 or 10 or 11 };
             // Opening setup can reposition the whole defensive unit. A forward
             // starting behind the backs must still reach the opening press line;
             // the live ball's temporary anchor-gap penalty would strand them.

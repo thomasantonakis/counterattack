@@ -234,7 +234,7 @@ public sealed class CampaignSaveStore
                 var keeper = team.GoalkeeperAt(jersey);
                 players.Add(jersey, new CampaignRosterPlayer
                 {
-                    name = keeper.Name, Country = keeper.Country, Type = keeper.Type,
+                    name = keeper.Name, Country = keeper.Country, Type = keeper.Type, isGoalkeeper = true,
                     pace = keeper.Pace, dribbling = keeper.Dribbling, highPass = keeper.HighPass,
                     resilience = keeper.Resilience, aerial = keeper.Aerial, saving = keeper.Saving,
                     handling = keeper.Handling
@@ -245,7 +245,7 @@ public sealed class CampaignSaveStore
                 var player = team.OutfielderAt(jersey);
                 players.Add(jersey, new CampaignRosterPlayer
                 {
-                    name = player.Name, Country = player.Country, Type = player.Type,
+                    name = player.Name, Country = player.Country, Type = player.Type, isGoalkeeper = false,
                     pace = player.Pace, dribbling = player.Dribbling, highPass = player.HighPass,
                     resilience = player.Resilience, heading = player.Heading, shooting = player.Shooting,
                     tackling = player.Tackling

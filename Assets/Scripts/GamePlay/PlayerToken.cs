@@ -35,6 +35,8 @@ public class PlayerToken : MonoBehaviour
     private static Ball ball;
     public string playerName;
     public int jerseyNumber;
+    internal int? CampaignSlot { get; set; }
+    internal int FormationSlot => CampaignSlot ?? jerseyNumber;
     public int pace;
     public int dribbling;
     public int highPass;
@@ -255,6 +257,7 @@ public class PlayerToken : MonoBehaviour
         isHomeTeam = snapshot.teamSide == "Home";
         playerName = snapshot.playerName;
         jerseyNumber = snapshot.jerseyNumber;
+        CampaignSlot = snapshot.campaignSlot ?? CampaignSlot;
         isAttacker = snapshot.isAttacker;
         isBooked = snapshot.isBooked;
         isInjured = snapshot.isInjured;
@@ -330,15 +333,14 @@ public class PlayerToken : MonoBehaviour
         heading = rosterPlayer.heading;
         shooting = rosterPlayer.shooting;
 
-        tackling = (jersey == 1 || jersey == 12) ? rosterPlayer.saving : rosterPlayer.tackling;
+        _isGk = rosterPlayer.isGoalkeeper ?? (jersey == 1 || jersey == 12);
+        tackling = _isGk ? rosterPlayer.saving : rosterPlayer.tackling;
 
         // Goalkeeper-specific attributes
         aerial = rosterPlayer.aerial;
         saving = rosterPlayer.saving;
         handling = rosterPlayer.handling;
         
-        // Mark as goalkeeper if jersey 1 or 12 (goalkeeper positions)
-        _isGk = (jersey == 1 || jersey == 12);
         
         // Debug.Log($"Initialized attributes for {playerName} (Jersey {jerseyNumber}): Pace: {pace}, Dribbling: {dribbling}, HighPass: {highPass}, Resilience: {resilience}"
         //   + $", Heading: {heading}, Shooting: {shooting}, Tackling: {tackling}, Aerial: {aerial}, Saving: {saving}, Handling: {handling}");

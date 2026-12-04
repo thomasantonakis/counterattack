@@ -134,12 +134,12 @@ public static class RoomAITacticalProfileBuilder
             return RoomAIFormationRole.Unknown;
         }
 
-        if (token.isGoalKeeper || token.jerseyNumber == 1)
+        if (token.isGoalKeeper || token.FormationSlot == 1)
         {
             return RoomAIFormationRole.Goalkeeper;
         }
 
-        return token.jerseyNumber switch
+        return token.FormationSlot switch
         {
             2 or 3 => RoomAIFormationRole.Fullback,
             4 or 5 => RoomAIFormationRole.CentreBack,
@@ -544,7 +544,7 @@ public static class RoomAITacticalProfileBuilder
             int attributeComparison = selector(right).CompareTo(selector(left));
             return attributeComparison != 0
                 ? attributeComparison
-                : left.jerseyNumber.CompareTo(right.jerseyNumber);
+                : left.FormationSlot.CompareTo(right.FormationSlot);
         });
     }
 
@@ -577,7 +577,7 @@ public static class RoomAITacticalProfileBuilder
                 || (primary(player) == primary(best) && secondary(player) > secondary(best))
                 || (primary(player) == primary(best)
                     && secondary(player) == secondary(best)
-                    && player.jerseyNumber < best.jerseyNumber))
+                    && player.FormationSlot < best.FormationSlot))
             {
                 best = player;
             }
@@ -680,7 +680,7 @@ public static class RoomAITacticalProfileBuilder
             int attributeComparison = selector(right).CompareTo(selector(left));
             return attributeComparison != 0
                 ? attributeComparison
-                : left.jerseyNumber.CompareTo(right.jerseyNumber);
+                : left.FormationSlot.CompareTo(right.FormationSlot);
         });
         if (result.Count > count)
         {

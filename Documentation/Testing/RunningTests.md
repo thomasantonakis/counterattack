@@ -900,6 +900,14 @@ start-over, and the pause settings locks. See the
 [verification checklist](../../Assets/Editor/FeatureTests/CampaignPrematch/Verification.md)
 for recorded results and packaged checks.
 
+## Campaign Room lineups
+
+Run `CampaignRoomLineupsEditorTests` for the legacy jersey and role defaults.
+Run `CampaignRoomLineupsPlayModeTests` to launch a Season fixture with No. 12
+in goal and No. 14 in an outfield slot, verify the formation reset and
+MatchStats columns, then resume the saved fixture through Campaign.
+See the [verification checklist](../../Assets/Editor/FeatureTests/CampaignRoomLineups/Verification.md).
+
 ## Campaign season restart
 
 Run the PlayMode fixture `CampaignSeasonRestartPlayModeTests` for the final

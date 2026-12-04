@@ -910,6 +910,8 @@ public class RoomClockSnapshot
 [Serializable]
 public class RoomTokenSnapshot
 {
+    [Newtonsoft.Json.JsonProperty(NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+    public int? campaignSlot { get; set; }
     public string tokenKey;
     public string teamSide;
     public int jerseyNumber;
