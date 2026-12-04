@@ -54,8 +54,9 @@ public class CreateLoadRoomManager : MonoBehaviour
 
     private static readonly SaveColumnDefinition[] CampaignColumns =
     {
-        new("Teams", "Team", 520f),
-        new("Score", "Format", 420f),
+        new("Score", "Format", 360f),
+        new("Teams", "Team Name", 520f),
+        new("Clock", "Match Day", 192f),
         new(CreatedAtColumn, "Created at", 256f),
         new("Delete", "Delete", 160f)
     };
@@ -370,6 +371,7 @@ public class CreateLoadRoomManager : MonoBehaviour
                 {
                     "Teams" => save.Setup.TeamName,
                     "Score" => CampaignSetupRules.FormatName(save.Setup.Format),
+                    "Clock" => CampaignHubData.ShortDayName(save.Calendar, save.CurrentMatchDay),
                     CreatedAtColumn => save.CreatedUtc.ToLocalTime().ToString("g"),
                     _ => string.Empty
                 };

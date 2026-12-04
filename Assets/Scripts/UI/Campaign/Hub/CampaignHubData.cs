@@ -102,6 +102,30 @@ public sealed class CampaignHubData
         _ => $"{RoundName(day.Stage)} · Leg {day.Leg}"
     };
 
+    internal static string ShortDayName(CampaignCalendar calendar, int currentMatchDay)
+    {
+        var days = calendar?.MatchDays;
+        if (days == null || currentMatchDay < 0 || currentMatchDay >= days.Length
+            || days[currentMatchDay] is not { } day)
+            return "—";
+
+        string round = day.Stage switch
+        {
+            CampaignStage.League or CampaignStage.GroupStage => $"MD{day.Number}",
+            CampaignStage.QualifyingRound => "Qual",
+            CampaignStage.RoundOf32 => "R32",
+            CampaignStage.RoundOf16 => "R16",
+            CampaignStage.QuarterFinal => "QF",
+            CampaignStage.Semifinal => "SF",
+            CampaignStage.ThirdPlace => "3rd Place",
+            CampaignStage.Final => "Final",
+            _ => "—"
+        };
+        return day.Leg > 0 && days.Any(other => other?.Stage == day.Stage && other.Leg == 2)
+            ? $"{round} - Leg {day.Leg}"
+            : round;
+    }
+
     internal static string RoundName(CampaignStage stage) => stage switch
     {
         CampaignStage.QualifyingRound => "Qualifying Round",
