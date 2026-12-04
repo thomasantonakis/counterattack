@@ -7,6 +7,8 @@ using Random = System.Random;
 
 internal static class CampaignMatchKits
 {
+    // Locked fixture kits need more separation between outfield body colors.
+    private const float OutfieldBodyClashThreshold = 70f;
     private static readonly IReadOnlyDictionary<string, string[]> OpponentKitIds =
         new Dictionary<string, string[]>(StringComparer.Ordinal)
     {
@@ -63,7 +65,7 @@ internal static class CampaignMatchKits
             .SelectMany(h => awayKits.Concat(outfield).Distinct(), (h, a) => (Home: h, Away: a));
         foreach (var pair in orderedPairs.Concat(alternatives))
         {
-            if (pair.Home == null || pair.Away == null || !Compatible(pair.Home, pair.Away)) continue;
+            if (pair.Home == null || pair.Away == null || !CompatibleOutfield(pair.Home, pair.Away)) continue;
             foreach (var firstKeeper in firstKeeperOptions.Where(keeper => Compatible(keeper, pair.Home, pair.Away)))
             {
                 var secondKeeper = secondKeeperOptions.FirstOrDefault(keeper =>
@@ -135,6 +137,13 @@ internal static class CampaignMatchKits
         int minimum = Mathf.Min(color.r, Mathf.Min(color.g, color.b));
         int maximum = Mathf.Max(color.r, Mathf.Max(color.g, color.b));
         return minimum >= 230 && maximum - minimum <= 4;
+    }
+
+    private static bool CompatibleOutfield(TokenKitPreset first, TokenKitPreset second)
+    {
+        if (first.Id == second.Id) return false;
+        var similarity = TokenKitCatalog.GetSimilarityBreakdown(first, second);
+        return !similarity.IsClash && similarity.BodyColorSimilarity < OutfieldBodyClashThreshold;
     }
 
     private static bool Compatible(TokenKitPreset kit, params TokenKitPreset[] others) =>

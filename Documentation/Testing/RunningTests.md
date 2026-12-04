@@ -900,6 +900,13 @@ start-over, and the pause settings locks. See the
 [verification checklist](../../Assets/Editor/FeatureTests/CampaignPrematch/Verification.md)
 for recorded results and packaged checks.
 
+## Campaign locked fixture settings
+
+Run `CampaignLockedFixtureKitTests` in EditMode for the Liverpool and Arsenal
+fixture and its contrasting fallback. Run `CampaignLockedFixtureSettingsPlayModeTests`
+to verify that the fixture tie-breaker stays locked in Room before and after resume.
+See the [verification checklist](../../Assets/Editor/FeatureTests/CampaignLockedFixtureKits/Verification.md).
+
 ## Campaign Room lineups
 
 Run `CampaignRoomLineupsEditorTests` for the legacy jersey and role defaults.

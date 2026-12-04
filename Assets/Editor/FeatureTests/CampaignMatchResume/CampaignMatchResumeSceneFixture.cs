@@ -18,7 +18,7 @@ public static partial class CampaignMatchResumeSceneFixture
 
     public static IEnumerator EditSquadAndTossBeforeRoomThenResumeAndStartOver() => Run(verifyPrematch: true);
 
-    private static IEnumerator Run(bool verifyPrematch, bool verifyDraftJerseys = false)
+    private static IEnumerator Run(bool verifyPrematch, bool verifyDraftJerseys = false, bool verifyFixtureTieBreaker = false)
     {
         var setup = verifyDraftJerseys ? new CampaignSetup
         {
@@ -128,6 +128,7 @@ public static partial class CampaignMatchResumeSceneFixture
                 Assert.That(match.gameData.openingSetup.homeHasFirstHalfKickoff, Is.EqualTo(humanHome));
                 AssertLockedPauseSettings();
             }
+            if (verifyFixtureTieBreaker) AssertFixtureTieBreakerLocked();
             var token = verifyDraftJerseys ? match.playerTokenManager.GetPlayingTokens(humanHome).Single(player => player.jerseyNumber == 14)
                 : match.playerTokenManager.allTokens.First(player => player.jerseyNumber == 8);
             match.gameData.gameLog.LogEvent(token, MatchManager.ActionType.GoalScored);
@@ -183,9 +184,10 @@ public static partial class CampaignMatchResumeSceneFixture
             if (verifyPrematch) AssertLockedPauseSettings();
             Assert.That(File.ReadAllText(path), Is.EqualTo(checkpointJson));
             if (verifyDraftJerseys) AssertDraftJerseyLineup(saved, humanHome);
+            if (verifyFixtureTieBreaker) AssertFixtureTieBreakerLocked();
             ReturnWithoutSaving();
             yield return AtScene(CampaignSession.HubSceneName);
-            if (verifyDraftJerseys) yield break;
+            if (verifyDraftJerseys || verifyFixtureTieBreaker) yield break;
 
             hub = Hub(store);
             hub.PlayNextMatch();

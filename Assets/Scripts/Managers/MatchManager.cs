@@ -1907,6 +1907,7 @@ public partial class MatchManager : MonoBehaviour
 
     public bool CanChangeTiebreaker()
     {
+        if (gameData?.campaignMatch != null) return false;
         int regulationHalfLimit = GetConfiguredNumberOfHalfs();
         return currentHalf < regulationHalfLimit
             || (currentHalf == regulationHalfLimit && !isHalfExpired);
