@@ -1883,6 +1883,11 @@ MonoBehaviour:
   loadBrowserScrollRect: {fileID: 3001000055}
   loadBrowserStatusText: {fileID: 876301201}
   saveFolderPathText: {fileID: 1138502462}
+  campaignFormatWidth: 360
+  campaignTeamNameWidth: 520
+  campaignMatchDayWidth: 192
+  campaignCreatedAtWidth: 256
+  campaignDeleteWidth: 160
 --- !u!4 &1086801571
 Transform:
   m_ObjectHideFlags: 0
