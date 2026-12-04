@@ -69,7 +69,7 @@ public static partial class CampaignMatchResumeSceneFixture
         var home = Texts("campaignHomeNumberTexts");
         var away = Texts("campaignAwayNumberTexts");
         Assert.That(home.Concat(away).All(text =>
-            text.transform.parent.GetComponent<UnityEngine.UI.LayoutElement>().preferredWidth == 60f), Is.True);
+            Mathf.Approximately(((RectTransform)text.transform.parent).rect.width, 80f)), Is.True);
         var human = humanHome ? home : away;
         Assert.That(human.Select(text => text.text), Is.EqualTo(new[]
         {
