@@ -16,6 +16,7 @@ internal sealed class EntitlementTestingWindow : EditorWindow
         var mock = manager.DevelopmentProvider;
         EditorGUILayout.LabelField("Provider", manager.ProviderName);
         EditorGUILayout.LabelField("Status", manager.Status.ToString());
+        OfflineContentAccess.Enabled = EditorGUILayout.ToggleLeft("Enforce DLC in offline setup", OfflineContentAccess.Enabled);
         if (!string.IsNullOrEmpty(manager.LastError))
             EditorGUILayout.HelpBox(manager.LastError, MessageType.Warning);
 

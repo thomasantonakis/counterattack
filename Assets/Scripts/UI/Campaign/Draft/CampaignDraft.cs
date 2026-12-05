@@ -114,7 +114,7 @@ public sealed class CampaignDraft
 
     public static CampaignDraft FromCatalog(CampaignSetup setup, Random random)
     {
-        var cards = OnlineDraftCatalog.Load();
+        var cards = OfflineContentAccess.LoadCampaignDraftPool();
         Dictionary<string, string> Fields(OnlineDraftCard card) => new Dictionary<string, string>
         {
             ["Name"] = card.name, ["Nationality"] = card.country, ["Type"] = card.type,

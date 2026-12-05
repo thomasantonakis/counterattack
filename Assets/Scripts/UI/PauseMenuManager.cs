@@ -1336,6 +1336,16 @@ public class PauseMenuManager : MonoBehaviour
         TokenKitPreset homeGk = GetSelectedEditKitPreset(editHomeGKKitDropdown, editGkKitPresets);
         TokenKitPreset awayGk = GetSelectedEditKitPreset(editAwayGKKitDropdown, editGkKitPresets);
 
+        var settings = MatchManager.Instance?.gameData?.gameSettings;
+        if (OfflineContentAccess.Enabled && settings != null && CounterAttack.Online.OnlineRoomSession.Current == null)
+        {
+            validationMessage = OfflineContentAccess.KitChangeError(home, settings.homeKit);
+            if (validationMessage.Length == 0) validationMessage = OfflineContentAccess.KitChangeError(away, settings.awayKit);
+            if (validationMessage.Length == 0) validationMessage = OfflineContentAccess.KitChangeError(homeGk, settings.homeGKKit);
+            if (validationMessage.Length == 0) validationMessage = OfflineContentAccess.KitChangeError(awayGk, settings.awayGKKit);
+            if (validationMessage.Length > 0) return false;
+        }
+
         validationMessage = BuildFirstKitClashMessage(home, away, homeGk, awayGk);
         return string.IsNullOrWhiteSpace(validationMessage);
     }

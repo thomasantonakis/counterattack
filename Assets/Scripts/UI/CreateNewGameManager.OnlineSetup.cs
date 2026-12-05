@@ -73,7 +73,8 @@ public partial class CreateNewGameManager
         settings.numberOfHalfs = int.Parse(numberOfHalvesDropdown.options[numberOfHalvesDropdown.value].text);
         if(finalizeForLocalSave)RefreshTiebreakerOptions();
         settings.tiebreaker = tiebreakerDropdown.options[tiebreakerDropdown.value].text;
-        settings.matchType = matchTypeDropdown.options[matchTypeDropdown.value].text;
+        settings.matchType = EnforceOfflineEntitlements && IsInternationalMatchSelected()
+            ? MatchTypeInternational : matchTypeDropdown.options[matchTypeDropdown.value].text;
         settings.squadSize = squadSizeDropdown.options[squadSizeDropdown.value].text;
         settings.draft = draftDropdown.options[draftDropdown.value].text;
         settings.gkDraft = gkDraftDropdown.options[gkDraftDropdown.value].text;
