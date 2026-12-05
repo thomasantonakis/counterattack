@@ -12,6 +12,12 @@
     "content_type": "player_cards"
   },
   {
+    "entitlement_id": "kits_expansion",
+    "display_name": "Kits Expansion",
+    "description": "Additional striped, sleeved and patterned club and generic kits.",
+    "content_type": "kits"
+  },
+  {
     "entitlement_id": "international_teams",
     "display_name": "International Teams",
     "description": "National squads and their home and away kits for international matches and the World Cup campaign.",

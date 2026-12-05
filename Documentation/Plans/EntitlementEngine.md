@@ -1,6 +1,6 @@
 # Phase 2 entitlement engine
 
-The DLC catalog defines packages. The existing card and kit metadata identifies package membership, and the Phase 1 inspector derives each international team from a complete squad and its home and away kits. The catalog has 18 complete national squads and 18 home/away kit pairs. World Cup selects its field dynamically. The other 78 kits still need a commercial classification. Queries for those kits return **Unknown**. The tools-only kit matrix input is outside runtime catalog loading.
+The DLC catalog defines packages. The existing card and kit metadata identifies package membership, and the Phase 1 inspector derives each international team from a complete squad and its home and away kits. The catalog has 18 complete national squads and 18 home/away kit pairs. World Cup selects its field dynamically. All 114 active kits are classified. The 78 non-national presets comprise 30 base kits and 48 kits in `kits_expansion`. The tools-only kit matrix input is outside runtime catalog loading.
 
 ## Architecture and API
 
@@ -45,7 +45,7 @@ var countryStatus = entitlements.GetInternationalTeamOwnership("Argentina");
 
 ## Phase 3 integration points
 
-Game Setup can query card and kit ownership for available selections. Campaign can combine international team ownership and its existing tournament requirements. Save loading needs an explicit compatibility policy before any gating is introduced. Platform builds need a real provider and validated base authorization before any commercial enforcement ships. The 78 pending kit assignments need owner review before filtering kits.
+Game Setup can query card and kit ownership for available selections. Campaign can combine international team ownership and its existing tournament requirements. Save loading needs an explicit compatibility policy before any gating is introduced. Platform builds need a real provider and validated base authorization before any commercial enforcement ships. Decide how temporary service outages should affect access before turning on enforcement. `Unknown` represents an ownership check without a current answer. Only a verified ownership response can confirm revocation.
 
 Future online policy can take the local player's confirmed ownership from this service, verified remote ownership from a separate session input, and calculate temporary session permissions in a separate layer. Session permissions should never alter the local provider or ownership snapshot. There is no remote ownership data or permission exchange in this phase.
 

@@ -36,13 +36,17 @@ public sealed class DlcContentClassificationTests
         Assert.That(teams.Length, Is.EqualTo(18));
         Assert.That(kits.Count, Is.EqualTo(114));
         Assert.That(kits.Count(kit => kit.EntitlementId == "international_teams"), Is.EqualTo(36));
-        // Blank kit assignments produce the owner review list without excluding any preset.
         var inspection = ContentEntitlementCatalog.Inspect(catalog, cards, kits);
         Assert.That(inspection.InternationalTeams.Keys, Is.EquivalentTo(teams));
         Assert.That(inspection.InternationalTeams.Values.Distinct(), Is.EqualTo(new[] { "international_teams" }));
-        Assert.That(inspection.Issues,
-            Is.EquivalentTo(kits.Where(kit => string.IsNullOrEmpty(kit.EntitlementId))
-                .Select(kit => $"Kit {kit.Id} is missing entitlement_id.")));
+        Assert.That(inspection.Issues, Is.Empty);
+
+        var nonNational = kits.Where(kit => kit.EntitlementId != "international_teams").ToArray();
+        var baseKits = nonNational.Where(kit => kit.Id.StartsWith("gk", System.StringComparison.Ordinal)
+            || kit.Style.family == TokenStyleFamily.Plain).ToArray();
+        Assert.That(baseKits, Has.Length.EqualTo(30));
+        Assert.That(baseKits.All(kit => kit.EntitlementId == "base"), Is.True);
+        Assert.That(nonNational.Except(baseKits).Count(kit => kit.EntitlementId == "kits_expansion"), Is.EqualTo(48));
     }
 
     [Test]

@@ -13,6 +13,7 @@ public sealed class EntitlementEngineTests
 {
     private const string International = "international_teams";
     private const string ExtraPlayers = "players_expansion";
+    private const string KitsExpansion = "kits_expansion";
     private const string BaseGame = EntitlementManager.BaseGame;
 
     private static IReadOnlyDictionary<string, ContentEntitlement> Catalog()
@@ -62,7 +63,7 @@ public sealed class EntitlementEngineTests
 
         Assert.That(observed.Count, Is.EqualTo(4));
         Assert.That(observed[0], Is.EquivalentTo(catalog.Keys));
-        Assert.That(observed[1], Is.EquivalentTo(new[] { BaseGame, International }));
+        Assert.That(observed[1], Is.EquivalentTo(new[] { BaseGame, International, KitsExpansion }));
         Assert.That(observed[3], Is.EqualTo(baseOnly));
         Assert.That(baseOnly, Is.EqualTo(new[] { BaseGame }));
         Assert.That(((ICollection<string>)baseOnly).IsReadOnly, Is.True);
@@ -135,8 +136,7 @@ public sealed class EntitlementEngineTests
         manager.InitializeAsync().GetAwaiter().GetResult();
 
         LogAssert.Expect(LogType.Warning, "[Entitlements] Missing entitlement_id.");
-        Assert.That(manager.GetKitOwnership(TokenKitCatalog.GetAllPresets().First(kit =>
-            string.IsNullOrEmpty(kit.EntitlementId))), Is.EqualTo(EntitlementOwnership.Unknown));
+        Assert.That(manager.GetKitOwnership(new TokenKitPreset("unclassified", "Unclassified", null)), Is.EqualTo(EntitlementOwnership.Unknown));
         Assert.That(manager.GetPlayerOwnership(null), Is.EqualTo(EntitlementOwnership.Unknown));
         LogAssert.Expect(LogType.Warning, "[Entitlements] Unknown entitlement_id 'nonexistent'.");
         Assert.That(manager.IsOwned("nonexistent"), Is.False);
@@ -192,6 +192,27 @@ public sealed class EntitlementEngineTests
         incompleteManager.InitializeAsync().GetAwaiter().GetResult();
         Assert.That(incompleteManager.GetDraftCardOwnership(card), Is.EqualTo(EntitlementOwnership.Owned));
         Assert.That(incompleteManager.GetInternationalTeamOwnership("Argentina"), Is.EqualTo(EntitlementOwnership.Unknown));
+    }
+
+    [Test]
+    public void KitPackGrantAndRefundLeaveBaseKitsOwned()
+    {
+        var catalog = Catalog();
+        var mock = new MockEntitlementProvider(catalog.Keys);
+        var manager = new EntitlementManager(mock, catalog);
+        var kits = TokenKitCatalog.GetAllPresets();
+        var baseKit = kits.Single(kit => kit.Id == "gk1");
+        var expansionKit = kits.First(kit => kit.EntitlementId == KitsExpansion);
+        manager.InitializeAsync().GetAwaiter().GetResult();
+
+        Assert.That(manager.GetKitOwnership(baseKit), Is.EqualTo(EntitlementOwnership.Owned));
+        Assert.That(manager.GetKitOwnership(expansionKit), Is.EqualTo(EntitlementOwnership.NotOwned));
+        mock.SetOwned(KitsExpansion, true);
+        Assert.That(manager.GetKitOwnership(expansionKit), Is.EqualTo(EntitlementOwnership.Owned));
+        Assert.That(manager.GetOwnership(International), Is.EqualTo(EntitlementOwnership.NotOwned));
+        mock.SetOwned(KitsExpansion, false);
+        Assert.That(manager.GetKitOwnership(expansionKit), Is.EqualTo(EntitlementOwnership.NotOwned));
+        Assert.That(manager.GetKitOwnership(baseKit), Is.EqualTo(EntitlementOwnership.Owned));
     }
 
     [Test]

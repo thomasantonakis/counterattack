@@ -6,10 +6,10 @@ Phase 1 adds one commercial package reference per player card and kit. The packa
 
 | Entitlement | Display name | Content type | Outfielders | Goalkeepers | Active kit presets |
 | --- | --- | --- | ---: | ---: | ---: |
-| base | Counter Attack | base | 96 | 14 | 0 confirmed |
+| base | Counter Attack | base | 96 | 14 | 30 |
 | players_expansion | Extra Player Cards | player_cards | 85 | 2 | 0 |
 | international_teams | International Teams | international_teams | 288 | 36 | 36 |
-| Blank, owner review pending | | | 0 | 0 | 78 |
+| kits_expansion | Kits Expansion | kits | 0 | 0 | 48 |
 | **Total** | | | **469** | **52** | **114** |
 
 The appended column is **`entitlement_id`** in both **`Assets/Resources/outfield_players.csv`** and **`Assets/Resources/goalkeepers.csv`**. The existing `Type` values provide the classification. `TableTopia` is the default card pool, `Not TableTopia` is the existing optional extra pool, and `World Cup` identifies international-roster cards. A card's nationality alone does not classify it.
@@ -58,12 +58,18 @@ The existing data supplies **18 country-specific home/away kit pairs**. Every ro
 | Spain | `esp` | `espa` |
 | USA | `usa` | `usaa` |
 
-## Manual commercial classification
+## Kit classification
 
-The following preset IDs have an empty `entitlement_id` and remain selectable under the current kit rules. The owner needs to designate which belong to `base` or to a future kit package. The six generic goalkeeper kits merit an explicit decision because the World Cup and regular modes both use them.
+All 114 active kit presets have an entitlement. The 36 national presets keep `international_teams`, regardless of their pattern. Of the 78 other presets, six `gk*` kits and 24 plain outfield kits belong to `base`. The 48 other presets belong to `kits_expansion`.
 
-- Club, generic and utility-style kits (72). `Everton`, `Chelsea`, `BlackYellow`, `BlackWhite`, `Palmeiras`, `Rangers`, `Fiorentina`, `Napoli`, `Squid`, `ManU`, `Liverpool`, `Osasuna`, `Palermo`, `Norwich`, `Brondby`, `Athinaikos`, `Villarreal`, `Inter Miami`, `Wolves`, `Valencia`, `Real`, `Torino`, `Leipzig`, `Sevilla`, `Boca`, `RiverAway`, `PSG`, `Atletico away`, `NEC`, `Boca Away`, `Stuttgart`, `Ajax`, `River`, `Boca 3rd`, `Dortmund`, `Arsenal`, `Lille`, `Werder`, `Haag`, `Betis`, `Barcelona`, `Sassuolo`, `Inter`, `Gremio`, `Milan`, `Bilbao`, `Leverkusen`, `Eintracht`, `Juventus`, `Atleti`, `Porto`, `Blaugrana`, `Partick`, `Olympiacos`, `Feyenoord`, `Hull`, `Vitesse`, `Lecce`, `Groningen`, `Juventus inv`, `Inter Inv`, `Valladolid`, `Milan Inv`, `Olympiacos Inv`, `Valencia Away`, `Groningen H`, `Zwolle`, `Sporting`, `Celtic`, `Roma away`, `Lyon Home`, `Roma`.
-- Generic goalkeeper kits (6). `gk1`, `gk2`, `gk4`, `gk5`, `gk3`, `gk6`.
+| Expansion pattern | Kits |
+| --- | ---: |
+| Vertical stripes | 28 |
+| Single stripe | 10 |
+| Horizontal stripes | 4 |
+| Sleeved | 3 |
+| Roma | 3 |
+| **Total** | **48** |
 
 ## Load paths and future availability
 
