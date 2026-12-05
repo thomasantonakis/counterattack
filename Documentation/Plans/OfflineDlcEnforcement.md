@@ -33,3 +33,9 @@ Match Setup uses the authored status and dropdown controls. Locked options remai
 - Unity 6000.5.3f1 compiled with zero C# errors. EditMode fixture `OfflineDlcEnforcementTests` passed 6 cases with zero failures and zero skips. Native results: `TestResults/GameplayRegression/Runs/20261205T122551438Z/results.xml`.
 - The fixture covers the offline versus online setup boundary, live grant/revoke and unknown states, World Cup entry, base and expansion draft pools, existing kit changes, and a disposable World Cup save after revocation.
 - Resume remains outside the new-slot checks. No save schema or EOS change was introduced. Packaged and live paired smoke checks remain pending.
+
+## Manual verification follow-up
+
+- The owner verified that entitlement checkboxes update live and apply the expected restrictions.
+- The owner elected to skip the live EOS match for this phase. Packaged smoke testing and a full active-match finish after revocation remain unverified.
+- During offline setup, the owner reported a two-row Regular kit list. The picker reused the height assigned for International's two kit choices. The follow-up restores the authored Regular scroll window and adds a round-trip test.

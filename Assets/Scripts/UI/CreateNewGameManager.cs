@@ -99,6 +99,7 @@ public partial class CreateNewGameManager : MonoBehaviour
     internal const float PreviewPlainNumberFontSize = 48f;
     internal const float PreviewVerticalNumberFontSize = 48f;
 
+    private readonly Dictionary<RectTransform, float> authoredKitTemplateHeights = new();
     private IReadOnlyList<TokenKitPreset> availableKitPresets;
     private IReadOnlyList<TokenKitPreset> availableGKKitPresets;
     private IReadOnlyList<TokenKitPreset> homeAvailableKitPresets;
@@ -937,26 +938,33 @@ public partial class CreateNewGameManager : MonoBehaviour
             RefreshAwayKitCaption();
         }
 
-        if (IsAlwaysVisibleKitDropdown(dropdown) || GetRequestedCreateLoadGameMode() == ApplicationManager.OnlineGameMode)
-        {
-            ConfigureInternationalOutfieldKitListHeight(dropdown);
-        }
+        ConfigureKitTemplateHeight(dropdown);
     }
 
-    private static void ConfigureInternationalOutfieldKitListHeight(TMP_Dropdown dropdown)
+    private void ConfigureKitTemplateHeight(TMP_Dropdown dropdown)
     {
-        if (dropdown == null || dropdown.template == null || dropdown.options.Count == 0)
+        var template = dropdown.template;
+        if (template == null || dropdown.options.Count == 0) return;
+
+        if (!authoredKitTemplateHeights.TryGetValue(template, out float authoredHeight))
         {
+            authoredHeight = template.rect.height;
+            if (authoredHeight > 0f) authoredKitTemplateHeights.Add(template, authoredHeight);
+        }
+
+        bool fitOptions = IsAlwaysVisibleKitDropdown(dropdown)
+            || GetRequestedCreateLoadGameMode() == ApplicationManager.OnlineGameMode;
+        if (!fitOptions)
+        {
+            // The same template also displays the two national kits. Restore the regular scroll window.
+            if (authoredHeight > 0f && !Mathf.Approximately(template.rect.height, authoredHeight))
+                template.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, authoredHeight);
             return;
         }
 
-        RectTransform item = dropdown.template.Find("Viewport/Content/Item") as RectTransform;
-        if (item == null)
-        {
-            return;
-        }
+        var item = template.Find("Viewport/Content/Item") as RectTransform;
+        if (item == null) return;
 
-        RectTransform template = dropdown.template as RectTransform;
         float itemHeight = item.rect.height > 0f ? item.rect.height : item.sizeDelta.y;
         if (itemHeight > 0f)
             template.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, itemHeight * Mathf.Min(8, dropdown.options.Count) + 8f);
