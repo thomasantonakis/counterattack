@@ -10,6 +10,7 @@ namespace CounterAttack.Online
     [Serializable] public sealed class OnlineDraftCard
     {
         public string id,name,country,type;
+        [JsonIgnore] public string EntitlementId { get; internal set; }
         public bool goalkeeper;
         public int pace,dribbling,heading,highPass,resilience,shooting,tackling,saving,handling,aerial,squadNumber;
     }
@@ -49,6 +50,7 @@ namespace CounterAttack.Online
                     int Number(string key)=>int.TryParse(Text(key),out int number)?number:0;
                     if(string.IsNullOrWhiteSpace(Text("Name")))continue;
                     result.Add(new OnlineDraftCard{id=(keeper?"g":"o")+row.ToString("D4"),name=Text("Name"),country=Text("Nationality"),type=Text("Type"),goalkeeper=keeper,
+                        EntitlementId=Text("entitlement_id"),
                         pace=Number("Pace"),dribbling=Number("Dribbling"),heading=Number("Heading"),highPass=Number("High Pass"),resilience=Number("Resilience"),
                         shooting=Number("Shooting"),tackling=Number("Tackling"),saving=Number("Saving"),handling=Number("Handling"),aerial=Number("Aerial"),squadNumber=Number("sqno")});
                 }

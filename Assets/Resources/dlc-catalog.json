@@ -1,0 +1,20 @@
+[
+  {
+    "entitlement_id": "base",
+    "display_name": "Counter Attack",
+    "description": "Content included with the base game.",
+    "content_type": "base"
+  },
+  {
+    "entitlement_id": "players_expansion",
+    "display_name": "Extra Player Cards",
+    "description": "Additional outfield and goalkeeper cards for the regular draft.",
+    "content_type": "player_cards"
+  },
+  {
+    "entitlement_id": "international_teams",
+    "display_name": "International Teams",
+    "description": "National squads and their home and away kits for international matches and the World Cup campaign.",
+    "content_type": "international_teams"
+  }
+]

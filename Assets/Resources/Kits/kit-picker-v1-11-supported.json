@@ -1,5 +1,6 @@
 {
   "Everton": {
+    "entitlement_id": "",
     "examples": "Blue",
     "pattern": "Plain",
     "config": {
@@ -11,6 +12,7 @@
     }
   },
   "Chelsea": {
+    "entitlement_id": "",
     "examples": "Chelsea Blue",
     "pattern": "Plain",
     "config": {
@@ -22,6 +24,7 @@
     }
   },
   "BlackYellow": {
+    "entitlement_id": "",
     "examples": "Los Angeles FC",
     "pattern": "Plain",
     "config": {
@@ -33,6 +36,7 @@
     }
   },
   "BlackWhite": {
+    "entitlement_id": "",
     "examples": "DC United",
     "pattern": "Plain",
     "config": {
@@ -44,6 +48,7 @@
     }
   },
   "Palmeiras": {
+    "entitlement_id": "",
     "examples": "Palmeiras",
     "pattern": "Plain",
     "config": {
@@ -55,6 +60,7 @@
     }
   },
   "Rangers": {
+    "entitlement_id": "",
     "examples": "Rangers",
     "pattern": "Plain",
     "config": {
@@ -66,6 +72,7 @@
     }
   },
   "Fiorentina": {
+    "entitlement_id": "",
     "examples": "Fiorentina",
     "pattern": "Plain",
     "config": {
@@ -77,6 +84,7 @@
     }
   },
   "Napoli": {
+    "entitlement_id": "",
     "examples": "Napoli",
     "pattern": "Plain",
     "config": {
@@ -88,6 +96,7 @@
     }
   },
   "Squid": {
+    "entitlement_id": "",
     "example": "Squid",
     "pattern": "Plain",
     "config": {
@@ -99,6 +108,7 @@
     }
   },
   "ManU": {
+    "entitlement_id": "",
     "example": "Red Devils",
     "pattern": "Plain",
     "config": {
@@ -110,6 +120,7 @@
     }
   },
   "Liverpool": {
+    "entitlement_id": "",
     "example": "Red",
     "pattern": "Plain",
     "config": {
@@ -121,6 +132,7 @@
     }
   },
   "Osasuna": {
+    "entitlement_id": "",
     "examples": "Osasuna",
     "pattern": "Plain",
     "config": {
@@ -132,6 +144,7 @@
     }
   },
   "Palermo": {
+    "entitlement_id": "",
     "examples": "Palermo",
     "pattern": "Plain",
     "config": {
@@ -143,6 +156,7 @@
     }
   },
   "Norwich": {
+    "entitlement_id": "",
     "examples": "Norwich",
     "pattern": "Plain",
     "config": {
@@ -154,6 +168,7 @@
     }
   },
   "Brondby": {
+    "entitlement_id": "",
     "examples": "Brondby",
     "pattern": "Plain",
     "config": {
@@ -165,6 +180,7 @@
     }
   },
   "Athinaikos": {
+    "entitlement_id": "",
     "examples": "Dukla Prague",
     "pattern": "Plain",
     "config": {
@@ -176,6 +192,7 @@
     }
   },
   "Villarreal": {
+    "entitlement_id": "",
     "examples": "Villarreal",
     "pattern": "Plain",
     "config": {
@@ -187,6 +204,7 @@
     }
   },
   "Inter Miami": {
+    "entitlement_id": "",
     "examples": "Inter Miami",
     "pattern": "Plain",
     "config": {
@@ -198,6 +216,7 @@
     }
   },
   "Wolves": {
+    "entitlement_id": "",
     "examples": "Wolves",
     "pattern": "Plain",
     "config": {
@@ -209,6 +228,7 @@
     }
   },
   "Valencia": {
+    "entitlement_id": "",
     "examples": "Valencia",
     "pattern": "Plain",
     "config": {
@@ -220,6 +240,7 @@
     }
   },
   "Real": {
+    "entitlement_id": "",
     "examples": "Real Madrid",
     "pattern": "Plain",
     "config": {
@@ -231,6 +252,7 @@
     }
   },
   "Torino": {
+    "entitlement_id": "",
     "examples": "Torino",
     "pattern": "Plain",
     "config": {
@@ -242,6 +264,7 @@
     }
   },
   "Leipzig": {
+    "entitlement_id": "",
     "examples": "FC Koln / Leipzig",
     "pattern": "Plain",
     "config": {
@@ -253,6 +276,7 @@
     }
   },
   "Sevilla": {
+    "entitlement_id": "",
     "examples": "Seville",
     "pattern": "Plain",
     "config": {
@@ -264,6 +288,7 @@
     }
   },
   "Boca": {
+    "entitlement_id": "",
     "examples": "Boca",
     "pattern": "singleStriped",
     "config": {
@@ -276,6 +301,7 @@
     }
   },
   "RiverAway": {
+    "entitlement_id": "",
     "examples": "River Away",
     "pattern": "singleStriped",
     "config": {
@@ -288,6 +314,7 @@
     }
   },
   "PSG": {
+    "entitlement_id": "",
     "examples": "PSG",
     "pattern": "singleStriped",
     "config": {
@@ -300,6 +327,7 @@
     }
   },
   "Atletico away": {
+    "entitlement_id": "",
     "examples": "Atletico away",
     "pattern": "singleStriped",
     "config": {
@@ -312,6 +340,7 @@
     }
   },
   "NEC": {
+    "entitlement_id": "",
     "examples": "NeC Nijmegen",
     "pattern": "singleStriped",
     "config": {
@@ -324,6 +353,7 @@
     }
   },
   "Boca Away": {
+    "entitlement_id": "",
     "examples": "Boca Away",
     "pattern": "singleStriped",
     "config": {
@@ -336,6 +366,7 @@
     }
   },
   "Stuttgart": {
+    "entitlement_id": "",
     "examples": "stutgart",
     "pattern": "singleStriped",
     "config": {
@@ -348,6 +379,7 @@
     }
   },
   "Ajax": {
+    "entitlement_id": "",
     "examples": "Ajax",
     "pattern": "singleStriped",
     "config": {
@@ -360,6 +392,7 @@
     }
   },
   "River": {
+    "entitlement_id": "",
     "examples": "River",
     "pattern": "singleStriped",
     "config": {
@@ -372,6 +405,7 @@
     }
   },
   "Boca 3rd": {
+    "entitlement_id": "",
     "examples": "Boca Away 2",
     "pattern": "singleStriped",
     "config": {
@@ -384,6 +418,7 @@
     }
   },
   "Dortmund": {
+    "entitlement_id": "",
     "examples": "Dortmund",
     "pattern": "Sleeved",
     "config": {
@@ -394,6 +429,7 @@
     }
   },
   "Arsenal": {
+    "entitlement_id": "",
     "examples": "Arsenal",
     "pattern": "Sleeved",
     "config": {
@@ -404,6 +440,7 @@
     }
   },
   "Lille": {
+    "entitlement_id": "",
     "examples": "Lille",
     "pattern": "Sleeved",
     "config": {
@@ -414,6 +451,7 @@
     }
   },
   "Werder": {
+    "entitlement_id": "",
     "examples": "Werder Bremen",
     "pattern": "VerticalStripes",
     "config": {
@@ -430,6 +468,7 @@
     }
   },
   "Haag": {
+    "entitlement_id": "",
     "examples": "ADO Den Haag",
     "pattern": "VerticalStripes",
     "config": {
@@ -446,6 +485,7 @@
     }
   },
   "Betis": {
+    "entitlement_id": "",
     "examples": "Betis",
     "pattern": "VerticalStripes",
     "config": {
@@ -462,6 +502,7 @@
     }
   },
   "Barcelona": {
+    "entitlement_id": "",
     "examples": "Blaugrana",
     "pattern": "VerticalStripes",
     "config": {
@@ -478,6 +519,7 @@
     }
   },
   "Sassuolo": {
+    "entitlement_id": "",
     "examples": "Sassuolo",
     "pattern": "VerticalStripes",
     "config": {
@@ -494,6 +536,7 @@
     }
   },
   "Inter": {
+    "entitlement_id": "",
     "examples": "Inter",
     "pattern": "VerticalStripes",
     "config": {
@@ -510,6 +553,7 @@
     }
   },
   "Gremio": {
+    "entitlement_id": "",
     "examples": "Gremio",
     "pattern": "VerticalStripes",
     "config": {
@@ -526,6 +570,7 @@
     }
   },
   "Milan": {
+    "entitlement_id": "",
     "examples": "Milan",
     "pattern": "VerticalStripes",
     "config": {
@@ -542,6 +587,7 @@
     }
   },
   "Bilbao": {
+    "entitlement_id": "",
     "examples": "Ath Bilbao",
     "pattern": "VerticalStripes",
     "config": {
@@ -558,6 +604,7 @@
     }
   },
   "Leverkusen": {
+    "entitlement_id": "",
     "examples": "Bayer Leverkusen",
     "pattern": "VerticalStripes",
     "config": {
@@ -574,6 +621,7 @@
     }
   },
   "Eintracht": {
+    "entitlement_id": "",
     "examples": "Eintracht Frankfurt",
     "pattern": "VerticalStripes",
     "config": {
@@ -590,6 +638,7 @@
     }
   },
   "Juventus": {
+    "entitlement_id": "",
     "examples": "Juventus",
     "pattern": "VerticalStripes",
     "config": {
@@ -606,6 +655,7 @@
     }
   },
   "Atleti": {
+    "entitlement_id": "",
     "examples": "Atleti",
     "pattern": "VerticalStripes",
     "config": {
@@ -622,6 +672,7 @@
     }
   },
   "Porto": {
+    "entitlement_id": "",
     "examples": "FC Porto",
     "pattern": "VerticalStripes",
     "config": {
@@ -638,6 +689,7 @@
     }
   },
   "Blaugrana": {
+    "entitlement_id": "",
     "examples": "Blaugrana",
     "pattern": "VerticalStripes",
     "config": {
@@ -654,6 +706,7 @@
     }
   },
   "Partick": {
+    "entitlement_id": "",
     "examples": "Partick Thistle",
     "pattern": "VerticalStripes",
     "config": {
@@ -670,6 +723,7 @@
     }
   },
   "Olympiacos": {
+    "entitlement_id": "",
     "examples": "Olympiacos",
     "pattern": "VerticalStripes",
     "config": {
@@ -686,6 +740,7 @@
     }
   },
   "Feyenoord": {
+    "entitlement_id": "",
     "examples": "Feyenoord",
     "pattern": "VerticalStripes",
     "config": {
@@ -702,6 +757,7 @@
     }
   },
   "Hull": {
+    "entitlement_id": "",
     "examples": "HullCity",
     "pattern": "VerticalStripes",
     "config": {
@@ -718,6 +774,7 @@
     }
   },
   "Vitesse": {
+    "entitlement_id": "",
     "examples": "Vitesse",
     "pattern": "VerticalStripes",
     "config": {
@@ -734,6 +791,7 @@
     }
   },
   "Lecce": {
+    "entitlement_id": "",
     "examples": "Lecce",
     "pattern": "VerticalStripes",
     "config": {
@@ -750,6 +808,7 @@
     }
   },
   "Groningen": {
+    "entitlement_id": "",
     "examples": "Groningen",
     "pattern": "VerticalStripes",
     "config": {
@@ -766,6 +825,7 @@
     }
   },
   "Juventus inv": {
+    "entitlement_id": "",
     "examples": "Juventus Away",
     "pattern": "VerticalStripes",
     "config": {
@@ -782,6 +842,7 @@
     }
   },
   "Inter Inv": {
+    "entitlement_id": "",
     "examples": "Inter Away",
     "pattern": "VerticalStripes",
     "config": {
@@ -798,6 +859,7 @@
     }
   },
   "Valladolid": {
+    "entitlement_id": "",
     "examples": "Valladolid",
     "pattern": "VerticalStripes",
     "config": {
@@ -814,6 +876,7 @@
     }
   },
   "Milan Inv": {
+    "entitlement_id": "",
     "examples": "Milan Away",
     "pattern": "VerticalStripes",
     "config": {
@@ -830,6 +893,7 @@
     }
   },
   "Olympiacos Inv": {
+    "entitlement_id": "",
     "examples": "Olympiacos Away",
     "pattern": "VerticalStripes",
     "config": {
@@ -846,6 +910,7 @@
     }
   },
   "Valencia Away": {
+    "entitlement_id": "",
     "examples": "Valencia Away",
     "pattern": "VerticalStripes",
     "config": {
@@ -862,6 +927,7 @@
     }
   },
   "Groningen H": {
+    "entitlement_id": "",
     "example": "Groningen",
     "pattern": "HorizontalStripes",
     "config": {
@@ -878,6 +944,7 @@
     }
   },
   "Zwolle": {
+    "entitlement_id": "",
     "example": "Zwolle",
     "pattern": "HorizontalStripes",
     "config": {
@@ -894,6 +961,7 @@
     }
   },
   "Sporting": {
+    "entitlement_id": "",
     "example": "Sporting",
     "pattern": "HorizontalStripes",
     "config": {
@@ -910,6 +978,7 @@
     }
   },
   "Celtic": {
+    "entitlement_id": "",
     "example": "Celtic",
     "pattern": "HorizontalStripes",
     "config": {
@@ -926,6 +995,7 @@
     }
   },
   "Roma away": {
+    "entitlement_id": "",
     "examples": "Roma Home",
     "pattern": "Roma",
     "config": {
@@ -937,6 +1007,7 @@
     }
   },
   "Lyon Home": {
+    "entitlement_id": "",
     "examples": "Lyon Home",
     "pattern": "Roma",
     "config": {
@@ -948,6 +1019,7 @@
     }
   },
   "Roma": {
+    "entitlement_id": "",
     "examples": "Roma Away",
     "pattern": "Roma",
     "config": {
@@ -959,6 +1031,7 @@
     }
   },
   "arg": {
+    "entitlement_id": "international_teams",
     "examples": "Argentina",
     "pattern": "VerticalStripes",
     "config": {
@@ -975,6 +1048,7 @@
     }
   },
   "args": {
+    "entitlement_id": "international_teams",
     "examples": "Argentina Away",
     "pattern": "Sleeved",
     "config": {
@@ -985,6 +1059,7 @@
     }
   },
   "bel": {
+    "entitlement_id": "international_teams",
     "examples": "Belgium",
     "pattern": "Plain",
     "config": {
@@ -996,6 +1071,7 @@
     }
   },
   "belaway": {
+    "entitlement_id": "international_teams",
     "examples": "Belgium Away",
     "pattern": "Roma",
     "config": {
@@ -1007,6 +1083,7 @@
     }
   },
   "bra": {
+    "entitlement_id": "international_teams",
     "examples": "Brazil",
     "pattern": "Plain",
     "config": {
@@ -1018,6 +1095,7 @@
     }
   },
   "braw": {
+    "entitlement_id": "international_teams",
     "examples": "Brazil Away",
     "pattern": "Plain",
     "config": {
@@ -1029,6 +1107,7 @@
     }
   },
   "eng": {
+    "entitlement_id": "international_teams",
     "examples": "England",
     "pattern": "Plain",
     "config": {
@@ -1040,6 +1119,7 @@
     }
   },
   "engaway": {
+    "entitlement_id": "international_teams",
     "examples": "England Away",
     "pattern": "Plain",
     "config": {
@@ -1051,6 +1131,7 @@
     }
   },
   "fra": {
+    "entitlement_id": "international_teams",
     "examples": "France",
     "pattern": "Roma",
     "config": {
@@ -1062,6 +1143,7 @@
     }
   },
   "fraaway": {
+    "entitlement_id": "international_teams",
     "examples": "France Away",
     "pattern": "Roma",
     "config": {
@@ -1073,6 +1155,7 @@
     }
   },
   "ger": {
+    "entitlement_id": "international_teams",
     "examples": "Germany",
     "pattern": "Roma",
     "config": {
@@ -1084,6 +1167,7 @@
     }
   },
   "geraway": {
+    "entitlement_id": "international_teams",
     "examples": "Germany Away",
     "pattern": "Plain",
     "config": {
@@ -1095,6 +1179,7 @@
     }
   },
   "gre": {
+    "entitlement_id": "international_teams",
     "examples": "Greece",
     "pattern": "singleStriped",
     "config": {
@@ -1107,6 +1192,7 @@
     }
   },
   "grea": {
+    "entitlement_id": "international_teams",
     "examples": "Greece Away",
     "pattern": "singleStriped",
     "config": {
@@ -1119,6 +1205,7 @@
     }
   },
   "ireland": {
+    "entitlement_id": "international_teams",
     "examples": "Ireland",
     "pattern": "Plain",
     "config": {
@@ -1130,6 +1217,7 @@
     }
   },
   "irelandaway": {
+    "entitlement_id": "international_teams",
     "examples": "Ireland Away",
     "pattern": "Plain",
     "config": {
@@ -1141,6 +1229,7 @@
     }
   },
   "ita": {
+    "entitlement_id": "international_teams",
     "examples": "Italy",
     "pattern": "Plain",
     "config": {
@@ -1152,6 +1241,7 @@
     }
   },
   "itaa": {
+    "entitlement_id": "international_teams",
     "examples": "Italy Away",
     "pattern": "Plain",
     "config": {
@@ -1163,6 +1253,7 @@
     }
   },
   "civ": {
+    "entitlement_id": "international_teams",
     "examples": "Ivory Coast",
     "pattern": "Plain",
     "config": {
@@ -1174,6 +1265,7 @@
     }
   },
   "civa": {
+    "entitlement_id": "international_teams",
     "examples": "Ivory Coast Away",
     "pattern": "Plain",
     "config": {
@@ -1185,6 +1277,7 @@
     }
   },
   "japan": {
+    "entitlement_id": "international_teams",
     "examples": "Japan",
     "pattern": "Plain",
     "config": {
@@ -1196,6 +1289,7 @@
     }
   },
   "japana": {
+    "entitlement_id": "international_teams",
     "examples": "Japan Away",
     "pattern": "Plain",
     "config": {
@@ -1207,6 +1301,7 @@
     }
   },
   "mex": {
+    "entitlement_id": "international_teams",
     "examples": "Mexico",
     "pattern": "Roma",
     "config": {
@@ -1218,6 +1313,7 @@
     }
   },
   "Mexaway": {
+    "entitlement_id": "international_teams",
     "examples": "Mexico Away",
     "pattern": "Roma",
     "config": {
@@ -1229,6 +1325,7 @@
     }
   },
   "ned": {
+    "entitlement_id": "international_teams",
     "examples": "Netherlands",
     "pattern": "Plain",
     "config": {
@@ -1240,6 +1337,7 @@
     }
   },
   "nedaway2": {
+    "entitlement_id": "international_teams",
     "examples": "Netherlands Away",
     "pattern": "Roma",
     "config": {
@@ -1251,6 +1349,7 @@
     }
   },
   "nigeria": {
+    "entitlement_id": "international_teams",
     "examples": "Nigeria",
     "pattern": "singleStriped",
     "config": {
@@ -1263,6 +1362,7 @@
     }
   },
   "nigeriaaway": {
+    "entitlement_id": "international_teams",
     "examples": "Nigeria Away",
     "pattern": "Sleeved",
     "config": {
@@ -1273,6 +1373,7 @@
     }
   },
   "por": {
+    "entitlement_id": "international_teams",
     "examples": "Portugal",
     "pattern": "Plain",
     "config": {
@@ -1284,6 +1385,7 @@
     }
   },
   "poraway": {
+    "entitlement_id": "international_teams",
     "examples": "Portugal Away",
     "pattern": "Plain",
     "config": {
@@ -1295,6 +1397,7 @@
     }
   },
   "sco": {
+    "entitlement_id": "international_teams",
     "examples": "Scotland",
     "pattern": "Plain",
     "config": {
@@ -1306,6 +1409,7 @@
     }
   },
   "scoa": {
+    "entitlement_id": "international_teams",
     "examples": "Scotland Away",
     "pattern": "Plain",
     "config": {
@@ -1317,6 +1421,7 @@
     }
   },
   "esp": {
+    "entitlement_id": "international_teams",
     "examples": "Spain",
     "pattern": "Plain",
     "config": {
@@ -1328,6 +1433,7 @@
     }
   },
   "espa": {
+    "entitlement_id": "international_teams",
     "examples": "Spain Away",
     "pattern": "Plain",
     "config": {
@@ -1339,6 +1445,7 @@
     }
   },
   "usa": {
+    "entitlement_id": "international_teams",
     "example": "USA",
     "pattern": "HorizontalStripes",
     "config": {
@@ -1355,6 +1462,7 @@
     }
   },
   "usaa": {
+    "entitlement_id": "international_teams",
     "example": "USA Away",
     "pattern": "HorizontalStripes",
     "config": {
@@ -1371,6 +1479,7 @@
     }
   },
   "gk1": {
+    "entitlement_id": "",
     "example": "Black",
     "pattern": "Plain",
     "config": {
@@ -1382,6 +1491,7 @@
     }
   },
   "gk2": {
+    "entitlement_id": "",
     "example": "Green",
     "pattern": "Plain",
     "config": {
@@ -1393,6 +1503,7 @@
     }
   },
   "gk4": {
+    "entitlement_id": "",
     "example": "LightBlue",
     "pattern": "Plain",
     "config": {
@@ -1404,6 +1515,7 @@
     }
   },
   "gk5": {
+    "entitlement_id": "",
     "example": "Pink",
     "pattern": "Plain",
     "config": {
@@ -1415,6 +1527,7 @@
     }
   },
   "gk3": {
+    "entitlement_id": "",
     "example": "Orange",
     "pattern": "Plain",
     "config": {
@@ -1426,6 +1539,7 @@
     }
   },
   "gk6": {
+    "entitlement_id": "",
     "example": "Yellow",
     "pattern": "Plain",
     "config": {
