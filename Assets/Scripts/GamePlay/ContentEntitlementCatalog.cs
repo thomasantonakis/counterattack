@@ -41,6 +41,9 @@ public static class ContentEntitlementCatalog
                     continue;
                 }
 
+                if (!Regex.IsMatch(definition.Id, @"^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$"))
+                    issues.Add($"Invalid DLC entitlement identifier '{definition.Id}'.");
+
                 if (!entries.TryAdd(definition.Id, definition))
                     issues.Add($"Duplicate DLC entitlement '{definition.Id}'.");
 
@@ -126,22 +129,31 @@ public static class ContentEntitlementCatalog
         return (issues, internationalTeams);
     }
 
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-    private static void ReportBundledConfigurationIssues()
+    internal static IReadOnlyDictionary<string, ContentEntitlement> LoadBundled(ICollection<string> issues)
     {
-        var issues = new List<string>();
         var catalog = Read(Resources.Load<TextAsset>(Resource)?.text, issues);
+        if (!catalog.TryGetValue(EntitlementManager.BaseGame, out var baseGame) || baseGame.ContentType != "base")
+            issues.Add("The DLC catalog requires a base entry with content type 'base'.");
+
+        // An ambiguous or malformed product definition cannot confirm commercial ownership.
+        return issues.Count == 0 ? catalog : new Dictionary<string, ContentEntitlement>();
+    }
+
+    internal static IReadOnlyDictionary<string, string> InspectBundled(
+        IReadOnlyDictionary<string, ContentEntitlement> catalog, ICollection<string> issues)
+    {
+        if (catalog.Count == 0) return new Dictionary<string, string>();
         try
         {
-            issues.AddRange(Inspect(catalog, OnlineDraftCatalog.Load(), TokenKitCatalog.GetAllPresets()).Issues);
+            var inspection = Inspect(catalog, OnlineDraftCatalog.Load(), TokenKitCatalog.GetAllPresets());
+            foreach (string issue in inspection.Issues) issues.Add(issue);
+            return inspection.InternationalTeams;
         }
         catch (InvalidOperationException exception)
         {
             issues.Add(exception.Message);
+            return new Dictionary<string, string>();
         }
-
-        if (issues.Count > 0)
-            Debug.LogWarning("[Content entitlements]\n" + string.Join("\n", issues));
     }
 
     // Preserve the pre-DLC compatibility hash. The bundled CSV column is appended
