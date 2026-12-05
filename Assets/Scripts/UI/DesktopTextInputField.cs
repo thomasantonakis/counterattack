@@ -2,7 +2,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
-/// <summary>Desktop navigation conventions missing from TMP's built-in key handler.</summary>
+/// <summary>Desktop editing shortcuts and multi-click selection for game text fields.</summary>
 public class DesktopTextInputField : TMP_InputField
 {
     private readonly Event processingEvent = new Event();
@@ -17,6 +17,7 @@ public class DesktopTextInputField : TMP_InputField
             ? EventSystem.current.currentInputModule.input : null;
         bool composing = !string.IsNullOrEmpty(currentInput != null
             ? currentInput.compositionString : Input.compositionString);
+        bool mac = SystemInfo.operatingSystemFamily == OperatingSystemFamily.MacOSX;
         bool consumed = false;
         while (Event.PopEvent(processingEvent))
         {
@@ -26,10 +27,8 @@ public class DesktopTextInputField : TMP_InputField
                 if (wasComposing && !composing && processingEvent.character == 0
                     && processingEvent.modifiers == EventModifiers.None) continue;
 
-                if (!composing && HandleNavigation(processingEvent,
-                    SystemInfo.operatingSystemFamily == OperatingSystemFamily.MacOSX)) continue;
-
-                if (KeyPressed(processingEvent) == EditState.Finish)
+                bool handled = !composing && HandleDesktopShortcut(processingEvent, mac);
+                if (!handled && KeyPressed(processingEvent) == EditState.Finish)
                 {
                     if (!wasCanceled) SendOnSubmit();
                     DeactivateInputField();
@@ -56,12 +55,78 @@ public class DesktopTextInputField : TMP_InputField
         }
     }
 
+    public override void OnPointerClick(PointerEventData eventData)
+    {
+        base.OnPointerClick(eventData);
+        if (eventData.button != PointerEventData.InputButton.Left || !IsActive() || !IsInteractable()
+            || textComponent == null || string.IsNullOrEmpty(text)) return;
+
+        if (eventData.clickCount == 3)
+        {
+            SelectAll();
+        }
+        else if (eventData.clickCount == 2)
+        {
+            var info = textComponent.textInfo;
+            int index = TMP_TextUtilities.FindIntersectingWord(textComponent, eventData.position, eventData.pressEventCamera);
+            if (index < 0) return;
+
+            var word = info.wordInfo[index];
+            var last = info.characterInfo[word.lastCharacterIndex];
+            caretPositionInternal = word.firstCharacterIndex;
+            caretSelectPositionInternal = word.lastCharacterIndex + 1;
+            stringPositionInternal = info.characterInfo[word.firstCharacterIndex].index;
+            stringSelectPositionInternal = last.index + last.stringLength;
+            m_isSelectAll = false;
+        }
+        else return;
+
+        ForceLabelUpdate();
+    }
+
+    public bool HandleDesktopShortcut(Event key, bool mac)
+    {
+        bool primaryModifier = mac ? key.command : key.control;
+        if (primaryModifier && !key.shift && !key.alt && (!mac || !key.control) && key.keyCode == KeyCode.A)
+        {
+            SelectAll();
+            return true;
+        }
+
+        bool backward = key.keyCode == KeyCode.Backspace;
+        bool deleting = backward || key.keyCode == KeyCode.Delete;
+        bool deleteWord = mac ? key.alt && !key.command && !key.control : key.control && !key.alt;
+        bool deleteToLineStart = mac && key.command && !key.alt && !key.control && backward;
+        if (deleting && (deleteWord || deleteToLineStart))
+        {
+            if (readOnly) return true;
+            if (stringPositionInternal == stringSelectPositionInternal)
+            {
+                var movement = new Event
+                {
+                    keyCode = backward ? KeyCode.LeftArrow : KeyCode.RightArrow,
+                    modifiers = EventModifiers.Shift | (key.modifiers &
+                        (EventModifiers.Command | EventModifiers.Control | EventModifiers.Alt))
+                };
+                HandleNavigation(movement, mac);
+                // At a boundary, there's no range to remove. A plain Delete could
+                // otherwise remove the newline when deleting to the line start.
+                if (stringPositionInternal == stringSelectPositionInternal) return true;
+            }
+
+            KeyPressed(key);
+            return true;
+        }
+
+        return HandleNavigation(key, mac);
+    }
+
     /// <summary>Returns false for keys which should use normal TMP editing.</summary>
     public bool HandleNavigation(Event key, bool mac)
     {
         bool shift = key.shift;
         bool command = mac && key.command;
-        bool word = mac ? key.alt || key.control : key.control;
+        bool word = mac ? key.alt || key.control : key.control && !key.alt;
         bool left = key.keyCode == KeyCode.LeftArrow;
         bool right = key.keyCode == KeyCode.RightArrow;
         bool home = key.keyCode == KeyCode.Home;
@@ -106,38 +171,30 @@ public class DesktopTextInputField : TMP_InputField
         }
         if (word && (left || right))
         {
-            if (mac)
+            int position = stringSelectPositionInternal;
+            if (stringPositionInternal != position && !shift)
+                position = left ? Mathf.Min(stringPositionInternal, position) : Mathf.Max(stringPositionInternal, position);
+            else if (left)
             {
-                int position = stringSelectPositionInternal;
-                if (stringPositionInternal != stringSelectPositionInternal && !shift)
-                    position = left ? Mathf.Min(stringPositionInternal, position)
-                        : Mathf.Max(stringPositionInternal, position);
-                else if (left)
-                {
-                    while (position > 0 && !IsWordCharacter(text[position - 1])) position--;
-                    while (position > 0 && IsWordCharacter(text[position - 1])) position--;
-                }
-                else
-                {
-                    while (position < text.Length && !IsWordCharacter(text[position])) position++;
-                    while (position < text.Length && IsWordCharacter(text[position])) position++;
-                }
-                int anchor = stringPositionInternal;
-                int caretAnchor = caretPositionInternal;
-                stringPosition = position;
-                if (shift)
-                {
-                    stringPositionInternal = anchor;
-                    caretPositionInternal = caretAnchor;
-                }
-                return true;
+                while (position > 0 && !IsWordCharacter(text[position - 1])) position--;
+                while (position > 0 && IsWordCharacter(text[position - 1])) position--;
             }
-            // TMP uses Command for word movement on Apple, Control elsewhere.
-            var normalized = new Event(key);
-            normalized.modifiers = (shift ? EventModifiers.Shift : EventModifiers.None)
-                | (SystemInfo.operatingSystemFamily == OperatingSystemFamily.MacOSX
-                    ? EventModifiers.Command : EventModifiers.Control);
-            KeyPressed(normalized);
+            else
+            {
+                if (mac)
+                    while (position < text.Length && !IsWordCharacter(text[position])) position++;
+                while (position < text.Length && IsWordCharacter(text[position])) position++;
+                if (!mac)
+                    while (position < text.Length && !IsWordCharacter(text[position])) position++;
+            }
+            int anchor = stringPositionInternal;
+            int caretAnchor = caretPositionInternal;
+            stringPosition = position;
+            if (shift)
+            {
+                stringPositionInternal = anchor;
+                caretPositionInternal = caretAnchor;
+            }
             return true;
         }
         return false;

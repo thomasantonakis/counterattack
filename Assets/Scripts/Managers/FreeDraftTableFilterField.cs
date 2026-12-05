@@ -145,7 +145,7 @@ public class FreeDraftTableFilterField : MonoBehaviour, IPointerEnterHandler, IP
         inputField = GetComponent<TMP_InputField>();
         if (inputField == null)
         {
-            inputField = gameObject.AddComponent<TMP_InputField>();
+            inputField = gameObject.AddComponent<DesktopTextInputField>();
         }
 
         if (inputText == null)
