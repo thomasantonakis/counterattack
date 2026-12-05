@@ -5,7 +5,9 @@ using System.Reflection;
 using Newtonsoft.Json;
 using CounterAttack.Online;
 using NUnit.Framework;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 public sealed class OnlineSessionEntitlementTests
@@ -34,6 +36,61 @@ public sealed class OnlineSessionEntitlementTests
     {
         Assert.That(OnlineSessionPermissions.Evaluate(policy, EntitlementOwnership.Owned,
             EntitlementOwnership.Unknown, hostSelection), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void AuthoredHostPoolControlsFollowSharedGrantsAndClearAfterRefund()
+    {
+        Open();
+        bool createdApp = ApplicationManager.Instance == null;
+        ApplicationManager.EnsureInstanceExists();
+        var app = ApplicationManager.Instance;
+        string originalMode = app.SelectedRoomGameMode;
+        Scene scene = default;
+        try
+        {
+            app.SetSelectedRoomGameMode(ApplicationManager.OnlineGameMode);
+            scene = EditorSceneManager.OpenPreviewScene("Assets/Scenes/CreateNewGameScene.unity");
+            var ui = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<CreateNewGameManager>(true)).Single();
+            foreach (string method in new[] { "SetDropDownOptions", "ConfigurePlayerAssistanceDropdown", "InitializeInternationalTeamSelectionUi", "InitializeKitSelectionUi" })
+                typeof(CreateNewGameManager).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic).Invoke(ui, null);
+            ui.halfDurationSlider.minValue = 15;
+            ui.halfDurationSlider.maxValue = 60;
+            ui.GetComponent<OnlineSetupView>().Configure(host.Client);
+            var paid = new[] { ui.includeNonTabletopiaToggle, ui.includeNonTabletopiaGKToggle,
+                ui.includeInternationalsToggle, ui.includeInternationalsGKToggle };
+            Assert.That(paid.All(toggle => !toggle.interactable && !toggle.isOn), Is.True);
+            Assert.That(ui.includeTabletopiaToggle.interactable && ui.includeTabletopiaGKToggle.interactable, Is.True);
+
+            guestMock.SetOwned(Extra, true);
+            Tick();
+            Assert.That(paid.Take(2).All(toggle => toggle.interactable), Is.True);
+            Assert.That(paid.Skip(2).All(toggle => !toggle.interactable), Is.True);
+            hostMock.SetOwned(International, true);
+            Tick();
+            Assert.That(paid.All(toggle => toggle.interactable), Is.True);
+            foreach (var toggle in paid) toggle.isOn = true;
+            Pump();
+            Assert.That(paid.All(toggle => toggle.isOn), Is.True);
+            ui.includeTabletopiaToggle.isOn = false;
+            ui.includeTabletopiaGKToggle.isOn = false;
+            Pump();
+
+            guestMock.SetOwned(Extra, false);
+            hostMock.SetOwned(International, false);
+            Tick();
+            Assert.That(paid.All(toggle => !toggle.interactable && !toggle.isOn), Is.True);
+            var guestSettings = guest.Client.ViewSettings();
+            Assert.That(guestSettings.includeTabletopia && guestSettings.includeTabletopiaGK, Is.True);
+            Assert.That(guestSettings.includeNonTabletopia || guestSettings.includeNonTabletopiaGK ||
+                guestSettings.includeInternationals || guestSettings.includeInternationalsGK, Is.False);
+        }
+        finally
+        {
+            if (scene.IsValid()) EditorSceneManager.ClosePreviewScene(scene);
+            app.SetSelectedRoomGameMode(originalMode);
+            if (createdApp) UnityEngine.Object.DestroyImmediate(app.gameObject);
+        }
     }
 
     [TestCase(false, false)]

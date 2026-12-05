@@ -33,6 +33,7 @@ namespace CounterAttack.Online
             if(!string.IsNullOrEmpty(error))throw new ArgumentException(error,nameof(initial));
             connectionRevision=protocol.ConnectionRevision;
         }
+        internal Func<GameSettings, bool> RestrictDraftSources { get; set; }
         internal Func<GameSettings, OnlineTeam?, string> ValidateEntitlements { get; set; }
         internal string EntitlementAgreement { get; set; }
         internal long EntitlementStartSequence { get; set; }
@@ -41,6 +42,8 @@ namespace CounterAttack.Online
         {
             if (started) return;
             homeReady = awayReady = false;
+            if (RestrictDraftSources?.Invoke(settings) == true)
+                configurationRevision = checked(configurationRevision + 1);
             revision = checked(revision + 1);
         }
 
@@ -101,6 +104,7 @@ namespace CounterAttack.Online
             if(next!=null)
             {
                 next=OnlineSetupRules.Normalize(next);
+                RestrictDraftSources?.Invoke(next);
                 if(!string.IsNullOrEmpty(OnlineSetupRules.Validate(next,allowUnnamedTeams:request.intent!=OnlineSetupIntent.Confirm)))return Reply(OnlineCommandStatus.IllegalAction);
                 if (ValidateEntitlements?.Invoke(next, next.matchType == settings.matchType ? actor : null) != null)
                     return Reply(OnlineCommandStatus.IllegalAction);

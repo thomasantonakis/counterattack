@@ -55,6 +55,7 @@ The bundled catalog classifies all 469 outfield cards, 52 goalkeeper cards and 1
 - Catalog entries can specify `multiplayer_policy`. Base authorization always requires both seats. `players_expansion` and `international_teams` use `EitherParticipantOwns`. `kits_expansion` uses `IndividualOwnership`. `BothParticipantsOwn` and `HostOwns` are available for future package policies. A shared card pool includes only cards permitted for both seats. For either-participant sharing, a confirmed owner grants access, two confirmed nonowners deny access, and any remaining combination stays unknown.
 - The one International Teams entitlement covers all 18 squads, 288 outfield cards, 36 goalkeepers and 36 national kits. Either seat may choose any of the 18 teams through the existing International setup. National kit selections follow the same shared grant. Generic kits are validated for the selecting seat, and the existing kit resolver and renderer use the published kit IDs on both machines. World Cup remains a local campaign governed by the same product.
 - The Editor-only EOS enforcement toggle applies to the pairing if either seat enables it. With enforcement disabled, all bundled content remains available. Base authorization is checked in both modes. Unknown ownership with valid base authorization permits a standard match when its selected content and eligible draft capacity allow it.
+- In Regular setup, Tabletopia is the base source. Extra Player Cards enables both Non Tabletopia controls. International Teams enables both Internationals controls. The host clears unavailable sources in the synchronized setup. When a cleared source was the last one for outfielders or goalkeepers, it restores Tabletopia for that group.
 
 ### Packet flow and lifecycle
 
@@ -74,12 +75,12 @@ EOS authenticates peer identity. Ownership reports remain self-reported developm
 
 Use **Tools → Counter Attack → Entitlements** on each Editor. Start Play Mode manually on each machine with distinct EOS identities, then configure the grants in that instance's window. Enable **Enforce DLC in EOS setup (both seats)** on either Editor. The existing checkbox, refresh and outage controls update only that Editor's provider. A normal packaged build has no mock controls. Use the same commit, catalog and EOS environment on both machines.
 
-- [ ] Start with two base-only managers. Host and join by code, confirm both seats, enter Regular Draft and verify paid cards are absent. Try International and a generic expansion kit and verify setup refuses the selections.
-- [ ] Grant Extra Player Cards on the host only, then guest only, then both. Enable the extra outfield and goalkeeper sources and verify both seats see the same legally offered cards. Check that the nonowner sees the session sharing message.
+- [ ] Start with two base-only managers. Host and join by code, confirm both seats, verify that both Non Tabletopia and both Internationals checkboxes are cleared and disabled. Enter Regular Draft and verify paid cards are absent. Try International and a generic expansion kit and verify setup refuses the selections.
+- [ ] Grant Extra Player Cards on the host only, then guest only, then both. Verify both Non Tabletopia controls become available to the host. Enable the extra outfield and goalkeeper sources and verify both seats see the same legally offered cards. Check that the nonowner sees the session sharing message.
 - [ ] Grant Kits Expansion to only one seat. Select a compatible expansion kit and verify that both seats render it. Attempt a different paid kit from the nonowner seat and verify the host refuses the change.
 - [ ] Grant International Teams on the host only, then guest only, then both. Verify the 18 teams can be selected in either seat and each country offers its two kits. Finish setup and compare both national lineups and kits in Room.
 - [ ] Simulate unavailable ownership on one seat and Refresh. Check that a confirmed shared owner still grants access, unavailable DLC is identified separately from locked DLC, and a valid Regular match remains available.
-- [ ] Buy and refund International Teams during setup. Check that confirmations reset and a refunded International selection cannot start. Revoke the grant after Draft starts, reconnect the same original EOS peer, and finish the match. Return to setup and verify the revoked content is blocked.
+- [ ] Buy and refund International Teams during setup. Check that confirmations reset and a refunded International selection cannot start. In Regular setup, revoke the last grant while its paid sources are selected. Verify both managers see those selections cleared and Tabletopia restored wherever it is the only remaining eligible source. Revoke the grant after Draft starts, reconnect the same original EOS peer, and finish the match. Return to setup and verify the revoked content is blocked.
 - [ ] Leave and join a different opponent. Verify no permissions carry over. Enter local setup and verify local ownership governs access. Exercise saved online checkpoint resume with the original managers.
 - [ ] On matching normal packages, verify Regular and International setup, Draft and Room with enforcement off. Verify an older build cannot join. Check the packaged main menu displays the release version.
 
@@ -91,7 +92,7 @@ Unity 6000.5.3f1 compiled cleanly through the running Editor. Channel tests exer
 
 | EditMode filter | Passed | Failed | Skipped | Native XML run |
 | --- | ---: | ---: | ---: | --- |
-| `OnlineSessionEntitlementTests` | 34 | 0 | 0 | `20261205T130633793Z` |
+| `OnlineSessionEntitlementTests` | 35 | 0 | 0 | `20261205T142919821Z` |
 | `DlcContentClassificationTests` | 5 | 0 | 0 | `20261205T130711774Z` |
 | `EntitlementEngineTests` | 9 | 0 | 0 | `20261205T130722209Z` |
 | `OfflineDlcEnforcementTests` | 6 | 0 | 0 | `20261205T130734686Z` |

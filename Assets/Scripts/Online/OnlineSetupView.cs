@@ -74,7 +74,17 @@ namespace CounterAttack.Online
         {
             var state=client.Capture();bool editing=state?.phase=="setup",home=client.Team==OnlineTeam.Home,shared=editing && client.IsHost;
             foreach(var field in Dropdowns())Interactable(field,shared);
-            foreach(var field in Pools())Interactable(field,shared && state?.settings.matchType!="International");
+            bool regularPools = shared && state?.settings.matchType != "International";
+            var entitlements = client.Entitlements;
+            var permissions = entitlements?.Current;
+            bool extra = entitlements == null || entitlements.Agreed && permissions.CanIncludeExtraPlayers;
+            bool international = entitlements == null || entitlements.Agreed && permissions.InternationalAvailable;
+            Interactable(setup.includeTabletopiaToggle, regularPools);
+            Interactable(setup.includeTabletopiaGKToggle, regularPools);
+            Interactable(setup.includeNonTabletopiaToggle, regularPools && extra);
+            Interactable(setup.includeNonTabletopiaGKToggle, regularPools && extra);
+            Interactable(setup.includeInternationalsToggle, regularPools && international);
+            Interactable(setup.includeInternationalsGKToggle, regularPools && international);
             Interactable(setup.halfDurationSlider,shared);Interactable(setup.playerAssistanceSlider,shared);
             Interactable(setup.gameModeDropdown,false);Interactable(setup.homeTeamControlDropdown,false);Interactable(setup.awayTeamControlDropdown,false);
             Interactable(setup.homeTeamInputField,editing && home);Interactable(setup.awayTeamInputField,editing && !home);
@@ -93,7 +103,6 @@ namespace CounterAttack.Online
             var label=setup.createGameButton?.GetComponentInChildren<TMP_Text>(true);
             if(label!=null)label.text=client.IsHost && client.BothReady && !client.Dirty?"Start Draft":client.LocalReady && !client.Dirty?"Waiting for other manager":"Confirm selections";
             if(status==null)return;
-            var permissions = client.Entitlements?.Current;
             string sharedStatus = editing && permissions?.Enforce == true && client.Entitlements.Agreed
                 ? SharedContentStatus(permissions) : null;
             status.text=editing && duplicateNationalTeam?"Choose a different national team.":editing && !valid?error:state?.phase=="draft-ready"?"Both managers agreed. Preparing Draft...":!client.Connected?"Waiting for the other manager.":client.Pending?"Sending your selection..."

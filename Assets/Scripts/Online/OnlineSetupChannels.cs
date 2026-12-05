@@ -323,6 +323,7 @@ namespace CounterAttack.Online
         public override void EnableEntitlements(OnlineSessionEntitlements entitlements, OnlineDraftCard[] catalog)
         {
             base.EnableEntitlements(entitlements, catalog);
+            Authority.RestrictDraftSources = settings => entitlements.Current?.RestrictDraftSources(settings) == true;
             Authority.ValidateEntitlements = (settings, team) => Client.EntitlementError(settings, team);
         }
 

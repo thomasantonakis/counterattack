@@ -82,6 +82,24 @@ namespace CounterAttack.Online
 
         public bool CanSelect(string id, OnlineTeam team) => !Enforce || Ownership(id, team) == EntitlementOwnership.Owned;
         public bool InternationalAvailable => CanSelect(OfflineContentAccess.InternationalTeams, hostTeam);
+        internal bool CanIncludeExtraPlayers => CanSelect(OfflineContentAccess.ExtraPlayers, hostTeam);
+
+        internal bool RestrictDraftSources(GameSettings settings)
+        {
+            if (settings.matchType == "International") return false;
+            bool extraRemoved = !CanIncludeExtraPlayers && (settings.includeNonTabletopia || settings.includeNonTabletopiaGK);
+            bool internationalRemoved = !InternationalAvailable && (settings.includeInternationals || settings.includeInternationalsGK);
+            if (!extraRemoved && !internationalRemoved) return false;
+
+            bool outfieldRemoved = extraRemoved && settings.includeNonTabletopia || internationalRemoved && settings.includeInternationals;
+            bool goalkeeperRemoved = extraRemoved && settings.includeNonTabletopiaGK || internationalRemoved && settings.includeInternationalsGK;
+            if (extraRemoved) settings.includeNonTabletopia = settings.includeNonTabletopiaGK = false;
+            if (internationalRemoved) settings.includeInternationals = settings.includeInternationalsGK = false;
+            if (outfieldRemoved && !settings.includeNonTabletopia && !settings.includeInternationals) settings.includeTabletopia = true;
+            if (goalkeeperRemoved && !settings.includeNonTabletopiaGK && !settings.includeInternationalsGK) settings.includeTabletopiaGK = true;
+            return true;
+        }
+
         public OnlineDraftCard[] EligibleCards(IEnumerable<OnlineDraftCard> cards) =>
             cards.Where(card => CanSelect(card.EntitlementId, hostTeam) && CanSelect(card.EntitlementId, Other(hostTeam))).ToArray();
 
