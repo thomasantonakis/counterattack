@@ -94,8 +94,15 @@ public sealed class DlcContentClassificationTests
     [Test]
     public void CampaignDraftRetainsMetadataAndTournamentStillDrawsSixteenCountries()
     {
-        var draft = CampaignDraft.FromCatalog(new CampaignSetup { TeamName = "Test FC", TeamCount = 4 },
-            new System.Random(5));
+        bool originalEnforcement = OfflineContentAccess.Enabled;
+        CampaignDraft draft;
+        try
+        {
+            OfflineContentAccess.Enabled = false;
+            draft = CampaignDraft.FromCatalog(new CampaignSetup { TeamName = "Test FC", TeamCount = 4 },
+                new System.Random(5));
+        }
+        finally { OfflineContentAccess.Enabled = originalEnforcement; }
         Assert.That(draft.Available.Count, Is.EqualTo(469));
         Assert.That(draft.Available.Any(card => card.EntitlementId == "players_expansion"), Is.True);
         Assert.That(draft.Teams.All(team => !string.IsNullOrEmpty(team.GoalkeeperAt(1).EntitlementId)), Is.True);

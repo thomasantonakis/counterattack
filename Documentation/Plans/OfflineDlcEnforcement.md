@@ -10,7 +10,7 @@ Implement the approved offline entitlement rules behind an opt-in Unity Editor t
 - New offline setups exclude unowned or unknown card pools. Paid kits and national teams remain visible with a locked or temporarily unavailable label.
 - Purchases refresh open setup screens. At Start, evaluate current ownership again. Active matches may finish after revocation.
 - Existing saves may continue locally with their recorded content, including future fixtures in the same World Cup. Resume never grants ownership or enables additional paid selections.
-- Phase 4 owns online permissions.
+- Phase 4 owns online permissions. [EOS session permission design and verification](EntitlementEngine.md#phase-4-eos-session-permissions).
 
 ## Work status
 

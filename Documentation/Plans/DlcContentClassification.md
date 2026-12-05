@@ -16,7 +16,7 @@ The appended column is **`entitlement_id`** in both **`Assets/Resources/outfield
 
 The active kit definitions are JSON in **`Assets/Resources/Kits/kit-picker-v1-11-supported.json`**. No kit or jersey definition CSV is tracked. The similarly named JSON under `Tools/` is a separate input for the kit matrix generator with a different kit inventory. Runtime setup uses the Resources asset.
 
-The catalog at [Assets/Resources/dlc-catalog.json](../../Assets/Resources/dlc-catalog.json) defines the entitlement ID, display name, description and content type. Team associations are derived from card and kit records. A future kit pack can add a catalog entry with content type `kits` and reference its ID on each kit it includes.
+The catalog at [Assets/Resources/dlc-catalog.json](../../Assets/Resources/dlc-catalog.json) defines the entitlement ID, display name, description, content type and optional multiplayer sharing policy. Team associations are derived from card and kit records. A future kit pack can add a catalog entry with content type `kits` and reference its ID on each kit it includes.
 
 Example active kit entry:
 
@@ -77,11 +77,11 @@ All 114 active kit presets have an entitlement. The 36 national presets keep `in
 - `OnlineDraftCatalog` reads the same CSVs into local `OnlineDraftCard` records. Online setup uses the same World Cup country discovery and `OnlineDraftAuthority` builds national rosters. Campaign setup and the regular campaign draft use this catalog for capacity and cards, while `CampaignHubData` builds World Cup national rosters from it.
 - `TokenKitCatalog` loads active `TokenKitPreset` records. Match setup, online setup, campaign and the pause menu consume those presets. Rendering resolves existing kit IDs and aliases. Each national kit already resolves by country name or by country name plus “Away.”
 - World Cup setup gets selectable countries from the existing international list. `CampaignScheduleBuilder` requires the managed country and at least 16 eligible countries, then draws 15 opponents and runs four groups of four into the knockout stage. Existing fixtures also use generic goalkeeper kits and their current clash checks.
-- A future ownership check can use the derived country-to-entitlement result from `ContentEntitlementCatalog.Inspect`. It validates 16 outfielders, two goalkeepers and unique home/away kits on one international package per country. Use the same records to compute permission to manage a squad or to populate offline and online card checkboxes and kit selections. Check the opponent pool separately for complete usable rosters and kits. Owner approval is needed on whether unowned but installed countries can serve as opponents.
+- A future ownership check can use the derived country-to-entitlement result from `ContentEntitlementCatalog.Inspect`. It validates 16 outfielders, two goalkeepers and unique home/away kits on one international package per country. Phase 3 uses the single package for local International and World Cup creation. Phase 4 uses the same package for both online seats. Country and opponent availability come from the complete set of 18 squads. [Entitlement policies](EntitlementEngine.md).
 - Do not gate reopening a legacy campaign on a newly calculated tournament draw. Test saved tournaments and reconcile the future opponent policy with their persisted schedules before adding restrictions.
 
 ## Validation and compatibility
 
 The diagnostic reports missing and unknown IDs, duplicate catalog IDs, incomplete or mixed national rosters, missing or ambiguous national kits and unmatched international kits. It logs warnings and supplies a team mapping for later availability work. Missing IDs stay distinct from confirmed base-game content.
 
-Card metadata is read from the bundled data and excluded from serialized card payloads. Save IDs, card order, kit IDs and saved roster formats are preserved. The online compatibility digest excludes the appended CSV field and the standalone JSON metadata lines while continuing to hash existing fields. The EOS integration uses the same compatibility and transport contracts.
+Card metadata is read from the bundled data and excluded from serialized card payloads. Save IDs, card order, kit IDs and saved roster formats are preserved. Phases 1–3 excluded entitlement metadata from the existing online digest. Phase 4 hashes the full runtime catalog, including entitlement assignments and sharing policy, and advances the EOS setup wire version. Existing card payloads still omit entitlement metadata.

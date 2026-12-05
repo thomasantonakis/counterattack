@@ -17,6 +17,9 @@ internal sealed class EntitlementTestingWindow : EditorWindow
         EditorGUILayout.LabelField("Provider", manager.ProviderName);
         EditorGUILayout.LabelField("Status", manager.Status.ToString());
         OfflineContentAccess.Enabled = EditorGUILayout.ToggleLeft("Enforce DLC in offline setup", OfflineContentAccess.Enabled);
+        CounterAttack.Online.OnlineEntitlementDevelopment.Enforce = EditorGUILayout.ToggleLeft(
+            "Enforce DLC in EOS setup (both seats)", CounterAttack.Online.OnlineEntitlementDevelopment.Enforce);
+        EditorGUILayout.HelpBox("Each Editor reports its own mock ownership. Set the other manager's grants in their Editor.", MessageType.Info);
         if (!string.IsNullOrEmpty(manager.LastError))
             EditorGUILayout.HelpBox(manager.LastError, MessageType.Warning);
 

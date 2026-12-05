@@ -59,6 +59,7 @@ namespace CounterAttack.Online
         private void Render()
         {
             if(client==null)return;var state=client.Capture();
+            setup.ApplyOnlineEntitlementLabels(client.Entitlements?.Current, client.Entitlements == null ? null : client.Team);
             if(state!=null && state.revision!=renderedRevision)
             {
                 applying=true;
@@ -82,15 +83,37 @@ namespace CounterAttack.Online
             Interactable(setup.homeInternationalTeamDropdown,editing && home);Interactable(setup.awayInternationalTeamDropdown,editing && !home);
             if(state?.settings.matchType=="International"){Interactable(setup.draftDropdown,false);Interactable(setup.gkDraftDropdown,false);}
             bool valid=setup.ValidateOnlineSetupSelection(out var error);
+            if (editing && valid && client.Entitlements != null)
+            {
+                var proposed = client.ViewSettings();
+                error = client.EntitlementError(proposed);
+                valid = error == null;
+            }
             Interactable(setup.createGameButton,client.CanConfirm && valid);
             var label=setup.createGameButton?.GetComponentInChildren<TMP_Text>(true);
             if(label!=null)label.text=client.IsHost && client.BothReady && !client.Dirty?"Start Draft":client.LocalReady && !client.Dirty?"Waiting for other manager":"Confirm selections";
             if(status==null)return;
+            var permissions = client.Entitlements?.Current;
+            string sharedStatus = editing && permissions?.Enforce == true && client.Entitlements.Agreed
+                ? SharedContentStatus(permissions) : null;
             status.text=editing && duplicateNationalTeam?"Choose a different national team.":editing && !valid?error:state?.phase=="draft-ready"?"Both managers agreed. Preparing Draft...":!client.Connected?"Waiting for the other manager.":client.Pending?"Sending your selection..."
                 :client.LastReply is OnlineCommandStatus.IllegalAction or OnlineCommandStatus.StaleRevision?"Selections changed. Review and confirm again."
                 :client.BothReady?client.IsHost?"Both managers agreed. You can start Draft.":"Both managers agreed. Waiting for the host to start Draft."
-                :client.LocalReady && !client.Dirty?"Your selections are confirmed. Waiting for the other manager.":"Review your team name and kits, then confirm your selections.";
+                :client.LocalReady && !client.Dirty?"Your selections are confirmed. Waiting for the other manager.":sharedStatus ?? "Review your team name and kits, then confirm your selections.";
         }
+        private string SharedContentStatus(OnlineSessionPermissions permissions)
+        {
+            if (permissions.InternationalAvailable && permissions.PersonalOwnership(OfflineContentAccess.InternationalTeams, client.Team) != EntitlementOwnership.Owned)
+                return "International Teams is available for this match through the other manager.";
+            if (permissions.CanSelect(OfflineContentAccess.ExtraPlayers, client.Team)
+                && permissions.PersonalOwnership(OfflineContentAccess.ExtraPlayers, client.Team) != EntitlementOwnership.Owned)
+                return "Extra Player Cards are available for this match through the other manager.";
+            if (permissions.Ownership(OfflineContentAccess.ExtraPlayers, client.Team) == EntitlementOwnership.Unknown
+                || permissions.Ownership(OfflineContentAccess.InternationalTeams, client.Team) == EntitlementOwnership.Unknown)
+                return "Some expansions have unavailable ownership information.";
+            return null;
+        }
+
         public void Unbind()
         {
             foreach(var action in release)action();release.Clear();

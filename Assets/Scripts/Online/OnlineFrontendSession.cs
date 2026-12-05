@@ -342,6 +342,7 @@ namespace CounterAttack.Online
             try{StopRoom();}catch(Exception error){failure??=error;}
             try{(probe as IDisposable)?.Dispose();}catch(Exception error){failure??=error;}
             probe=null;native=null;channel?.TransportLost();
+            channel?.Entitlements?.ResetSetup();
             Busy=false;running=null;
             if(failure!=null && !stop)
             {
@@ -374,6 +375,11 @@ namespace CounterAttack.Online
         {
             native=session;peer=remote;socket=socketId;lobbyId=lobby;
             var compatibility=OnlineFrontendSessionPolicy.Compatibility();string match="online-"+lobby;
+            string localAccount = session.UserId.ToString(), remoteAccount = remote.ToString();
+            var entitlements = new OnlineSessionEntitlements(EntitlementManager.Instance, () => OnlineEntitlementDevelopment.Enforce,
+                match, Hosting ? localAccount : remoteAccount, Hosting ? remoteAccount : localAccount,
+                OnlineFrontendSessionPolicy.HostTeam, Hosting);
+            var draftCatalog = OnlineDraftCatalog.Load();
             if(Hosting)
             {
                 var protocol=OnlineFrontendSessionPolicy.CreateMatchProtocol(match,session.UserId.ToString(),remote.ToString(),compatibility);
@@ -385,10 +391,12 @@ namespace CounterAttack.Online
                         throw new InvalidOperationException("Only the original managers can resume this match.");
                     hostChannel.EnableResume(OnlineRoomLaunchData.ResumeBootstrap(resumeRun));
                 }
-                else hostChannel.EnableDraft(s=>new OnlineDraftAuthority(protocol,s,OnlineDraftCatalog.Load(),rollClock:()=>Time.realtimeSinceStartupAsDouble));
+                else hostChannel.EnableDraft(s => new OnlineDraftAuthority(protocol, s,
+                    entitlements.Frozen.EligibleCards(draftCatalog), rollClock: () => Time.realtimeSinceStartupAsDouble));
                 channel=hostChannel;
             }
             else channel=new OnlineSetupGuestChannel(match,remote.ToString(),compatibility,OnlineFrontendSessionPolicy.HostTeam,()=>Time.realtimeSinceStartupAsDouble);
+            channel.EnableEntitlements(entitlements, draftCatalog);
             channel.Outgoing+=Queue;
             channel.Client.DraftAgreed+=OnAgreed;
             ClientAvailable?.Invoke(channel.Client);
@@ -684,6 +692,7 @@ namespace CounterAttack.Online
         private void OnDestroy()
         {
             if(disposed)return;disposed=true;
+            channel?.Entitlements?.ResetSetup();
             spectatorRoom?.Dispose();
             spectatorRoom = null;
             try{StopRoom();}catch(Exception error){Debug.LogWarning("Online Room cleanup: "+error.Message);}

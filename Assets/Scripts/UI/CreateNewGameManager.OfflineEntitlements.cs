@@ -50,7 +50,8 @@ public partial class CreateNewGameManager
         dropdown.RefreshShownValue();
     }
 
-    private string InternationalMatchTypeLabel => CountryLabel(MatchTypeInternational);
+    private string InternationalMatchTypeLabel => OnlineEntitlementLabel(
+        CountryLabel(MatchTypeInternational), OfflineContentAccess.InternationalTeams, onlineLocalTeam);
 
     private string CountryLabel(string name) =>
         EnforceOfflineEntitlements ? OfflineContentAccess.Label(name, OfflineContentAccess.InternationalTeams) : name;
@@ -60,12 +61,13 @@ public partial class CreateNewGameManager
         var presets = GetPresetListForDropdown(dropdown);
         if (dropdown == null || dropdown.options.Count != presets.Count) return;
         for (int i = 0; i < presets.Count; i++)
-            dropdown.options[i].text = KitOptionLabel(presets[i]);
+            dropdown.options[i].text = KitOptionLabel(presets[i], dropdown);
         dropdown.RefreshShownValue();
     }
 
-    private string KitOptionLabel(TokenKitPreset kit) =>
-        EnforceOfflineEntitlements ? OfflineContentAccess.Label(kit.DisplayName, kit.EntitlementId) : kit.DisplayName;
+    private string KitOptionLabel(TokenKitPreset kit, TMP_Dropdown dropdown = null) =>
+        EnforceOfflineEntitlements ? OfflineContentAccess.Label(kit.DisplayName, kit.EntitlementId)
+            : OnlineEntitlementLabel(kit.DisplayName, kit.EntitlementId, OnlineKitSeat(dropdown));
 
     private void ApplyOfflineCardAvailability()
     {

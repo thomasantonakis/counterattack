@@ -11,6 +11,7 @@ public sealed class ContentEntitlement
     [JsonProperty("entitlement_id")] public string Id { get; private set; }
     [JsonProperty("display_name")] public string DisplayName { get; private set; }
     [JsonProperty("description")] public string Description { get; private set; }
+    [JsonProperty("multiplayer_policy")] public string MultiplayerPolicy { get; private set; }
     [JsonProperty("content_type")] public string ContentType { get; private set; }
 }
 
@@ -51,6 +52,9 @@ public static class ContentEntitlementCatalog
                     || string.IsNullOrWhiteSpace(definition.Description)
                     || string.IsNullOrWhiteSpace(definition.ContentType))
                     issues.Add($"DLC entitlement '{definition.Id}' requires a display name, description and content type.");
+                if (definition.MultiplayerPolicy != null
+                    && !Enum.GetNames(typeof(OnlineSharingPolicy)).Contains(definition.MultiplayerPolicy))
+                    issues.Add($"DLC entitlement '{definition.Id}' has an invalid multiplayer policy.");
             }
         }
         catch (JsonException exception)

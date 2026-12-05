@@ -3,24 +3,28 @@
     "entitlement_id": "base",
     "display_name": "Counter Attack",
     "description": "Content included with the base game.",
-    "content_type": "base"
+    "content_type": "base",
+    "multiplayer_policy": "BothParticipantsOwn"
   },
   {
     "entitlement_id": "players_expansion",
     "display_name": "Extra Player Cards",
     "description": "Additional outfield and goalkeeper cards for the regular draft.",
-    "content_type": "player_cards"
+    "content_type": "player_cards",
+    "multiplayer_policy": "EitherParticipantOwns"
   },
   {
     "entitlement_id": "kits_expansion",
     "display_name": "Kits Expansion",
     "description": "Additional striped, sleeved and patterned club and generic kits.",
-    "content_type": "kits"
+    "content_type": "kits",
+    "multiplayer_policy": "IndividualOwnership"
   },
   {
     "entitlement_id": "international_teams",
     "display_name": "International Teams",
     "description": "National squads and their home and away kits for international matches and the World Cup campaign.",
-    "content_type": "international_teams"
+    "content_type": "international_teams",
+    "multiplayer_policy": "EitherParticipantOwns"
   }
 ]

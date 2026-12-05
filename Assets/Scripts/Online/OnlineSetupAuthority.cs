@@ -12,8 +12,8 @@ namespace CounterAttack.Online
     }
     [Serializable] public sealed class OnlineSetupState
     {
-        public string matchId,phase;public long revision,configurationRevision,connectionRevision;public OnlineTeam hostTeam;public bool connected,homeReady,awayReady;
-        public long homeSequence,awaySequence;public GameSettings settings;
+        public string matchId,phase,entitlementAgreement;public long revision,configurationRevision,connectionRevision;public OnlineTeam hostTeam;public bool connected,homeReady,awayReady;
+        public long homeSequence,awaySequence,entitlementStartSequence;public GameSettings settings;
     }
     // Separate setup lane: reuses authenticated identity and connection lifetime,
     // without changing a gameplay decision or trusting client team/account claims.
@@ -33,6 +33,17 @@ namespace CounterAttack.Online
             if(!string.IsNullOrEmpty(error))throw new ArgumentException(error,nameof(initial));
             connectionRevision=protocol.ConnectionRevision;
         }
+        internal Func<GameSettings, OnlineTeam?, string> ValidateEntitlements { get; set; }
+        internal string EntitlementAgreement { get; set; }
+        internal long EntitlementStartSequence { get; set; }
+
+        internal void EntitlementsChanged()
+        {
+            if (started) return;
+            homeReady = awayReady = false;
+            revision = checked(revision + 1);
+        }
+
         private void ObserveConnections()
         {
             if(connectionRevision==protocol.ConnectionRevision)return;
@@ -43,7 +54,7 @@ namespace CounterAttack.Online
         public OnlineSetupState Capture()
         {
             ObserveConnections();return new OnlineSetupState{matchId=protocol.MatchId,revision=revision,configurationRevision=configurationRevision,connectionRevision=protocol.ConnectionRevision,hostTeam=protocol.HostTeam,
-                phase=started?"draft-ready":"setup",connected=protocol.BothConnected,homeReady=homeReady,awayReady=awayReady,
+                phase=started?"draft-ready":"setup",entitlementAgreement=started?EntitlementAgreement:null,entitlementStartSequence=started?EntitlementStartSequence:0,connected=protocol.BothConnected,homeReady=homeReady,awayReady=awayReady,
                 homeSequence=sequence[OnlineTeam.Home],awaySequence=sequence[OnlineTeam.Away],settings=OnlineSetupRules.Copy(settings)};
         }
         public OnlineCommandReply Submit(string connection,OnlineSetupRequest request)
@@ -91,6 +102,8 @@ namespace CounterAttack.Online
             {
                 next=OnlineSetupRules.Normalize(next);
                 if(!string.IsNullOrEmpty(OnlineSetupRules.Validate(next,allowUnnamedTeams:request.intent!=OnlineSetupIntent.Confirm)))return Reply(OnlineCommandStatus.IllegalAction);
+                if (ValidateEntitlements?.Invoke(next, next.matchType == settings.matchType ? actor : null) != null)
+                    return Reply(OnlineCommandStatus.IllegalAction);
                 if(JsonConvert.SerializeObject(next)!=JsonConvert.SerializeObject(settings))
                 {settings=next;homeReady=awayReady=false;configurationRevision=checked(configurationRevision+1);}
                 if(request.intent==OnlineSetupIntent.Confirm){if(actor==OnlineTeam.Home)homeReady=true;else awayReady=true;}
@@ -98,11 +111,12 @@ namespace CounterAttack.Online
             else switch(request.intent)
             {
                 case OnlineSetupIntent.Ready:
+                    if (ValidateEntitlements?.Invoke(settings, actor) != null) return Reply(OnlineCommandStatus.NotReady);
                     if(!string.IsNullOrEmpty(OnlineSetupRules.Validate(settings)))return Reply(OnlineCommandStatus.NotReady);
                     if(actor==OnlineTeam.Home)homeReady=true;else awayReady=true;break;
                 case OnlineSetupIntent.Unready:if(actor==OnlineTeam.Home)homeReady=false;else awayReady=false;break;
                 case OnlineSetupIntent.Start:
-                    if(!homeReady || !awayReady || !string.IsNullOrEmpty(OnlineSetupRules.Validate(settings)))return Reply(OnlineCommandStatus.NotReady);
+                    if(!homeReady || !awayReady || ValidateEntitlements?.Invoke(settings, null) != null || !string.IsNullOrEmpty(OnlineSetupRules.Validate(settings)))return Reply(OnlineCommandStatus.NotReady);
                     started=true;break;
                 case OnlineSetupIntent.BackToSetup:started=false;homeReady=awayReady=false;break;
             }

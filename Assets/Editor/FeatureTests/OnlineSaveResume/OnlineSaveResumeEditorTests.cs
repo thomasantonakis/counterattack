@@ -130,6 +130,24 @@ public sealed class OnlineSaveResumeEditorTests
     }
 
     [Test]
+    public void PhaseFourKeepsThePreviousCheckpointCatalogReadable()
+    {
+        const string previousCatalog = "catalog-5C047A22D8C881A6ABB390537D114BB8522467AA584A98A19260D6FC279ADD8E";
+        var compatibility = OnlineFrontendSessionPolicy.CheckpointCompatibility();
+        var checkpoint = Checkpoint();
+        checkpoint.protocol = "session-wire-v9";
+        checkpoint.rules = compatibility.Rules;
+        checkpoint.catalog = previousCatalog;
+        var previousStore = new OnlineCheckpointStore(directory,
+            new OnlineCompatibility(checkpoint.protocol, checkpoint.rules, previousCatalog));
+        var slot = previousStore.Save(checkpoint);
+
+        var current = new OnlineCheckpointStore(directory, compatibility);
+        Assert.That(current.Load(slot).matchId, Is.EqualTo(checkpoint.matchId));
+        Assert.That(OnlineFrontendSessionPolicy.Compatibility().Catalog, Is.Not.EqualTo(previousCatalog));
+    }
+
+    [Test]
     public void ResumeBootstrapRequiresTheAuthenticatedPeerAndMatchingAcknowledgement()
     {
         var compatibility = new OnlineCompatibility(OnlineSessionWire.Version, "rules", "catalog");

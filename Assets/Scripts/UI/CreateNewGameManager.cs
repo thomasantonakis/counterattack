@@ -913,7 +913,7 @@ public partial class CreateNewGameManager : MonoBehaviour
         List<TMP_Dropdown.OptionData> options = new List<TMP_Dropdown.OptionData>();
         foreach (TokenKitPreset preset in presets)
         {
-            options.Add(new TMP_Dropdown.OptionData(KitOptionLabel(preset)));
+            options.Add(new TMP_Dropdown.OptionData(KitOptionLabel(preset, dropdown)));
         }
 
         dropdown.ClearOptions();
@@ -2008,7 +2008,8 @@ public partial class CreateNewGameManager : MonoBehaviour
 
         foreach (TokenKitPreset preset in availableKitPresets ?? Array.Empty<TokenKitPreset>())
         {
-            if (preset != null && string.Equals(KitOptionLabel(preset), displayName, StringComparison.Ordinal))
+            if (preset != null && (string.Equals(KitOptionLabel(preset), displayName, StringComparison.Ordinal)
+                || string.Equals(OnlineEntitlementLabel(preset.DisplayName, preset.EntitlementId, onlineLocalTeam), displayName, StringComparison.Ordinal)))
             {
                 return preset;
             }
@@ -2016,7 +2017,8 @@ public partial class CreateNewGameManager : MonoBehaviour
 
         foreach (TokenKitPreset preset in availableGKKitPresets ?? Array.Empty<TokenKitPreset>())
         {
-            if (preset != null && string.Equals(KitOptionLabel(preset), displayName, StringComparison.Ordinal))
+            if (preset != null && (string.Equals(KitOptionLabel(preset), displayName, StringComparison.Ordinal)
+                || string.Equals(OnlineEntitlementLabel(preset.DisplayName, preset.EntitlementId, onlineLocalTeam), displayName, StringComparison.Ordinal)))
             {
                 return preset;
             }

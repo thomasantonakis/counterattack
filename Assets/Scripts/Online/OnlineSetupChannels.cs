@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
+using Newtonsoft.Json;
 namespace CounterAttack.Online
 {
     // Identity here is supplied by the authenticated transport, never by packet data.
@@ -12,6 +14,53 @@ namespace CounterAttack.Online
         public bool PeerLeft {get;private set;}
         public bool PeerResumeFailed {get;private set;}
         public abstract OnlineSetupClient Client {get;}
+        public OnlineSessionEntitlements Entitlements { get; private set; }
+        protected OnlineDraftCard[] EntitlementCatalog { get; private set; }
+        private double nextOwnershipCheck;
+        protected virtual bool SamplingOwnership => ResumeData == null;
+
+        public virtual void EnableEntitlements(OnlineSessionEntitlements entitlements, OnlineDraftCard[] catalog)
+        {
+            Entitlements = entitlements;
+            EntitlementCatalog = catalog;
+            Client.Entitlements = entitlements;
+            Client.EntitlementCatalog = catalog;
+        }
+
+        protected void RefreshOwnership()
+        {
+            var report = Entitlements?.RefreshLocal();
+            if (report == null) return;
+            Send(new OnlineSessionMessage { kind = "ownership", ownership = report });
+            SendOwnershipAcknowledgement();
+            OwnershipChanged();
+        }
+
+        private void SendOwnershipAcknowledgement()
+        {
+            if (Entitlements.Current != null)
+                Send(new OnlineSessionMessage { kind = "ownership-ack", entitlementAgreement = Entitlements.Current.Agreement });
+        }
+
+        private bool ReceiveOwnership(OnlineSessionMessage message)
+        {
+            // The guest can receive the report before the first connected setup snapshot.
+            // Receive has already checked the authenticated sender, match and nonce.
+            if (Entitlements == null || Entitlements.Frozen != null) return false;
+            if (message.kind == "ownership-ack")
+            {
+                if (!Entitlements.Acknowledge(message.entitlementAgreement)) return false;
+                Client.NotifyEntitlementsChanged();
+                return true;
+            }
+            if (!Entitlements.AcceptReportedOwnership(message.ownership)) return false;
+            SendOwnershipAcknowledgement();
+            OwnershipChanged();
+            return true;
+        }
+
+        protected virtual void OwnershipChanged() => Client.NotifyEntitlementsChanged();
+
         public OnlineDraftClient Draft {get;protected set;}
         public MatchManager.GameData ResumeData {get;protected set;}
         public OnlineRoundTripStatistics Latency {get;}
@@ -87,23 +136,35 @@ namespace CounterAttack.Online
                 }
                 else if(message.kind=="draft-drag")accepted=Ready && Draft?.ReceiveDrag(message.draftDrag)==true;
                 else if(message.kind=="pointer")accepted=ReceivePointer(message);
+                else if (message.kind is "ownership" or "ownership-ack") accepted = ReceiveOwnership(message);
                 else accepted=Dispatch(message);
             }
             if(accepted)LastReceived=clock();return accepted;
         }
         public virtual void Tick()
         {
-            if(!Ready || clock()<nextHeartbeat)return;
+            if (!Ready) return;
+            if (SamplingOwnership && Entitlements != null && Entitlements.Frozen == null && clock() >= nextOwnershipCheck)
+            {
+                nextOwnershipCheck = clock() + 0.25;
+                RefreshOwnership();
+            }
+            if(clock()<nextHeartbeat)return;
             nextHeartbeat=clock()+1;long sequence=checked(++ping);Latency.Sent(sequence);
             Send(new OnlineSessionMessage{kind="heartbeat",status="ping",sequence=sequence});
         }
         public void Leave(bool resumeFailed=false)
-        {if(ValidNonce(Nonce))Send(new OnlineSessionMessage{kind="leave",status=resumeFailed?"resume-failed":null});TransportLost();}
+        {
+            if (ValidNonce(Nonce)) Send(new OnlineSessionMessage { kind = "leave", status = resumeFailed ? "resume-failed" : null });
+            Entitlements?.ResetSetup();
+            TransportLost();
+        }
         internal void MarkPeerLeft(bool resumeFailed=false)
         {
             if(PeerLeft)return;
             PeerLeft=true;
             PeerResumeFailed=resumeFailed;
+            Entitlements?.ResetSetup();
             TransportLost();
         }
         public void TransportLost(){peerPointer=null;Client.SetTransportAvailable(false);Draft?.SetTransportAvailable(false);Lost();}
@@ -125,7 +186,12 @@ namespace CounterAttack.Online
         private Func<GameSettings,OnlineDraftAuthority> draftFactory;
         private MatchManager.GameData resumeBootstrap;
         private string resumeToken;
+        private OnlineSetupRequest pendingStart;
+        private string pendingStartAgreement;
+        private double startDeadline;
+        private bool resumeSent;
         public bool ResumeAcknowledged {get;private set;}
+        protected override bool SamplingOwnership => !ResumeAcknowledged;
         public override bool Ready=>protocol.BothConnected && Fault==null;
         public OnlineSetupHostChannel(OnlineMatchProtocol protocol,string localConnection,string peerAccount,GameSettings settings,Func<double> clock)
             :base(protocol.MatchId,peerAccount,protocol.Compatibility,clock)
@@ -137,6 +203,9 @@ namespace CounterAttack.Online
         }
         public void Begin()
         {
+            CancelStart();
+            if (Entitlements?.Frozen == null) Entitlements?.ResetSetup();
+            resumeSent = false;
             if(remoteConnection!=null)protocol.Disconnect(remoteConnection);
             remoteConnection=null;Nonce=Guid.NewGuid().ToString("N");wire=new();Fault=null;Latency.ResetConnection();RestartLiveness();
             ResetPeerPointer();
@@ -152,6 +221,10 @@ namespace CounterAttack.Online
         public override void Tick()
         {
             base.Tick();
+            if (pendingStart != null && clock() >= startDeadline) CancelStart();
+            if (resumeBootstrap != null && Ready && !resumeSent &&
+                (Entitlements == null || Entitlements.Agreed && Entitlements.Current.BaseAuthorized))
+                SendResume();
             if(DraftAuthority==null)return;
             if(DraftAuthority.AdvanceRollResult() || DraftAuthority.AdvanceAutomaticRoll())PublishDraft();
         }
@@ -183,16 +256,41 @@ namespace CounterAttack.Online
             string connection="frontend-peer-"+Nonce;
             if(!protocol.BindAuthenticatedAccount(remoteAccount,connection,compatibility))return false;
             remoteConnection=connection;
+            RefreshOwnership();
             if (resumeBootstrap != null)
             {
-                Send(new OnlineSessionMessage {kind="setup-state",state=Authority.Capture()});
-                Send(new OnlineSessionMessage {kind="resume-bootstrap",resumeData=resumeBootstrap,resumeToken=resumeToken});
+                if (Entitlements == null) SendResume();
                 return true;
             }
             var state=Authority.Capture();Send(new OnlineSessionMessage{kind="setup-state",state=state});Client.Apply(state);PublishDraft();return true;
         }
+        private void SendResume()
+        {
+            resumeSent = true;
+            Send(new OnlineSessionMessage { kind = "setup-state", state = Authority.Capture() });
+            Send(new OnlineSessionMessage { kind = "resume-bootstrap", resumeData = resumeBootstrap, resumeToken = resumeToken });
+        }
+
+        protected override void OwnershipChanged()
+        {
+            CancelStart();
+            if (resumeBootstrap != null)
+            {
+                if (!ResumeAcknowledged) resumeSent = false;
+            }
+            else
+            {
+                Authority.EntitlementsChanged();
+                var state = Authority.Capture();
+                Send(new OnlineSessionMessage { kind = "setup-state", state = state });
+                Client.Apply(state);
+            }
+            base.OwnershipChanged();
+        }
+
         protected override void Lost()
         {
+            CancelStart();
             if(remoteConnection!=null)protocol.Disconnect(remoteConnection);
             Client.Apply(Authority.Capture());
             if(DraftAuthority!=null)Draft.Apply(DraftAuthority.Capture());
@@ -200,6 +298,16 @@ namespace CounterAttack.Online
         private void Local(OnlineSetupRequest request)
         {
             if (resumeBootstrap != null) return;
+            if (Entitlements != null && request.intent == OnlineSetupIntent.Start)
+            {
+                ProposeStart(request);
+                return;
+            }
+            CommitLocal(request);
+        }
+
+        private void CommitLocal(OnlineSetupRequest request)
+        {
             var reply=SubmitSetup(localConnection,request);var state=Authority.Capture();
             Client.Receive(request.sequence,reply.Status,state);
             if(RetireDraft(request,reply))return;
@@ -212,6 +320,63 @@ namespace CounterAttack.Online
                 return new OnlineCommandReply(OnlineCommandStatus.NotReady,Authority.Capture().revision);
             return Authority.Submit(connection,request);
         }
+        public override void EnableEntitlements(OnlineSessionEntitlements entitlements, OnlineDraftCard[] catalog)
+        {
+            base.EnableEntitlements(entitlements, catalog);
+            Authority.ValidateEntitlements = (settings, team) => Client.EntitlementError(settings, team);
+        }
+
+        private void ProposeStart(OnlineSetupRequest request)
+        {
+            RefreshOwnership();
+            var state = Authority.Capture();
+            if (request.revision != state.revision || !state.homeReady || !state.awayReady
+                || Client.EntitlementError(state.settings) != null)
+            {
+                Client.Receive(request.sequence, OnlineCommandStatus.NotReady, state);
+                return;
+            }
+            pendingStart = request;
+            pendingStartAgreement = Entitlements.Current.Agreement;
+            startDeadline = clock() + 10;
+            Send(new OnlineSessionMessage { kind = "entitlement-start", sequence = request.sequence,
+                entitlementAgreement = pendingStartAgreement, state = state });
+        }
+
+        private void CancelStart()
+        {
+            if (pendingStart == null) return;
+            var request = pendingStart;
+            pendingStart = null;
+            Client.Receive(request.sequence, OnlineCommandStatus.NotReady, Authority.Capture());
+        }
+
+        private bool AcknowledgeStart(OnlineSessionMessage message)
+        {
+            if (!Ready || pendingStart == null || message.sequence != pendingStart.sequence) return false;
+            RefreshOwnership();
+            if (pendingStart == null) return false;
+            var state = Authority.Capture();
+            if (message.entitlementAgreement != pendingStartAgreement || pendingStart.revision != state.revision
+                || Client.EntitlementError(state.settings) != null)
+            {
+                CancelStart();
+                return false;
+            }
+            var request = pendingStart;
+            pendingStart = null;
+            var permissions = Entitlements.Current;
+            Authority.EntitlementAgreement = permissions.Agreement;
+            Authority.EntitlementStartSequence = request.sequence;
+            var reply = SubmitSetup(localConnection, request);
+            if (reply.Status == OnlineCommandStatus.Accepted) Entitlements.Freeze(permissions);
+            state = Authority.Capture();
+            Send(new OnlineSessionMessage { kind = "setup-state", state = state });
+            Client.Receive(request.sequence, reply.Status, state);
+            PublishDraft();
+            return true;
+        }
+
         private bool RetireDraft(OnlineSetupRequest request,OnlineCommandReply reply)
         {
             if(request.intent!=OnlineSetupIntent.BackToSetup || reply.Status!=OnlineCommandStatus.Accepted)return false;
@@ -219,15 +384,17 @@ namespace CounterAttack.Online
             Draft.SetTransportAvailable(false);
             Draft=null;
             DraftAuthority=null;
+            Entitlements?.ResetSetup();
             // Give the next draft a fresh packet namespace, including in-flight drag frames.
             Begin();
             return true;
         }
         protected override bool Dispatch(OnlineSessionMessage message)
         {
+            if (message.kind == "entitlement-start-ack") return AcknowledgeStart(message);
             if (resumeBootstrap != null)
             {
-                if (!Ready || message.kind != "resume-ack" || message.resumeToken != resumeToken || ResumeAcknowledged)
+                if (!Ready || !resumeSent || message.kind != "resume-ack" || message.resumeToken != resumeToken || ResumeAcknowledged)
                     return false;
                 ResumeAcknowledged = true;
                 return true;
@@ -238,6 +405,7 @@ namespace CounterAttack.Online
                 Send(new OnlineSessionMessage{kind="draft-reply",sequence=message.draftRequest.sequence,status=draftReply.Status.ToString(),draftState=snapshot});Draft.Apply(snapshot);return true;
             }
             if(!Ready || message.kind!="setup-request" || message.request==null || message.request.matchId!=matchId)return false;
+            RefreshOwnership();
             var reply=SubmitSetup(remoteConnection,message.request);var state=Authority.Capture();
             // Queue acknowledgement before a local view can react with another edit.
             Send(new OnlineSessionMessage{kind="setup-reply",sequence=message.request.sequence,status=reply.Status.ToString(),state=state});
@@ -252,6 +420,12 @@ namespace CounterAttack.Online
         private readonly HashSet<string> retired=new(StringComparer.Ordinal);
         private readonly Queue<string> order=new();
         private string resumeToken;
+        // Keep the accepted proposal across a same-match transport reconnect.
+        // Subsequent ownership notifications cannot retroactively revoke that reservation.
+        private OnlineSessionPermissions reservedPermissions;
+        private OnlineSetupState reservedSetup;
+        private long reservedSequence;
+        private HashSet<string> eligibleDraftIds;
         public OnlineSetupGuestChannel(string matchId,string hostAccount,OnlineCompatibility compatibility,OnlineTeam expectedHost,Func<double> clock)
             :base(matchId,hostAccount,compatibility,clock)
         {
@@ -262,18 +436,76 @@ namespace CounterAttack.Online
         {
             if(!ValidNonce(message.nonce) || retired.Contains(message.nonce) || message.state==null || message.state.hostTeam!=expectedHost)return false;
             if(!Compatible(message)){Fault="Both games must use the same version and player catalog.";return false;}
-            if(!Client.Apply(message.state))return false;
+            bool newConnection = Nonce != message.nonce;
+            if (!Client.CanApply(message.state) || !AcceptSetup(message.state)) return false;
+            if (newConnection) Client.SetTransportAvailable(false);
+            if (newConnection && message.state.phase == "setup")
+            {
+                Entitlements?.ResetSetup();
+                reservedSetup = null;
+                reservedPermissions = null;
+                eligibleDraftIds = null;
+            }
+            Client.Apply(message.state);
             RetireDraftInSetup();
             if (Nonce != message.nonce) { Latency.ResetConnection(); ResetPeerPointer(); }
             if(Nonce!=null && Nonce!=message.nonce)
             {retired.Add(Nonce);order.Enqueue(Nonce);while(order.Count>64)retired.Remove(order.Dequeue());wire=new();}
-            Nonce=message.nonce;Fault=null;RestartLiveness();Send(Hello());return true;
+            Nonce=message.nonce;Fault=null;RestartLiveness();Send(Hello());RefreshOwnership();return true;
         }
+        private bool AcceptSetup(OnlineSetupState state)
+        {
+            if (Entitlements == null || state?.phase != "draft-ready") return true;
+            if (!Client.CanApply(state) || reservedSetup == null || state.entitlementStartSequence != reservedSequence
+                || state.entitlementAgreement != reservedPermissions.Agreement
+                || JsonConvert.SerializeObject(reservedSetup.settings) != JsonConvert.SerializeObject(state.settings))
+                return false;
+            if (Entitlements.Frozen == null)
+            {
+                Entitlements.Freeze(reservedPermissions);
+                eligibleDraftIds = new HashSet<string>(reservedPermissions.EligibleCards(EntitlementCatalog)
+                    .Where(card => state.settings.matchType == "International"
+                        ? card.type == "World Cup" && (card.country == state.settings.homeTeamName || card.country == state.settings.awayTeamName)
+                        : OnlineDraftAuthority.AllowsSource(state.settings, card)).Select(card => card.id), StringComparer.Ordinal);
+            }
+            return true;
+        }
+
+        private bool RespondToStart(OnlineSessionMessage message)
+        {
+            if (!Ready || Entitlements == null || Entitlements.Frozen != null || message.sequence <= 0) return false;
+            RefreshOwnership();
+            var state = Client.Capture();
+            bool accepted = state?.phase == "setup" && state.homeReady && state.awayReady
+                && message.state?.revision == state.revision && message.entitlementAgreement == Entitlements.Current?.Agreement
+                && Client.EntitlementError(state.settings) == null && !Client.Pending && !Client.Dirty;
+            if (accepted)
+            {
+                reservedSequence = message.sequence;
+                reservedPermissions = Entitlements.Current;
+                reservedSetup = state;
+            }
+            Send(new OnlineSessionMessage { kind = "entitlement-start-ack", sequence = message.sequence,
+                entitlementAgreement = accepted ? message.entitlementAgreement : null });
+            return true;
+        }
+
+        private bool ValidateDraftEntitlements(OnlineDraftState draft)
+        {
+            if (Entitlements == null || Entitlements.Frozen?.Enforce == false) return true;
+            return eligibleDraftIds != null && draft?.settings != null
+                && Entitlements.Frozen.Validate(draft.settings) == null
+                && new[] { draft.cards, draft.home, draft.away }.All(cards => cards != null &&
+                    cards.All(card => card == null || eligibleDraftIds.Contains(card.id)))
+                && (draft.available == null || draft.available.All(eligibleDraftIds.Contains));
+        }
+
         protected override bool Dispatch(OnlineSessionMessage message)
         {
+            if (message.kind == "entitlement-start") return RespondToStart(message);
             if (message.kind == "resume-bootstrap")
             {
-                if (!Ready || !ValidNonce(message.resumeToken) || !OnlineRoomLaunchData.IsResumeBootstrap(message.resumeData)
+                if (!Ready || Entitlements != null && (!Entitlements.Agreed || !Entitlements.Current.BaseAuthorized) || !ValidNonce(message.resumeToken) || !OnlineRoomLaunchData.IsResumeBootstrap(message.resumeData)
                     || resumeToken != null && resumeToken != message.resumeToken)
                     return false;
                 resumeToken = message.resumeToken;
@@ -281,10 +513,11 @@ namespace CounterAttack.Online
                 Send(new OnlineSessionMessage {kind="resume-ack",resumeToken=message.resumeToken});
                 return true;
             }
-            if (ResumeData != null) return false;
+            if (ResumeData != null)
+                return message.kind == "setup-state" && message.state?.phase == "setup" && Client.Apply(message.state);
             if(message.kind is "draft-state" or "draft-reply")
             {
-                if(Client.Capture()?.phase!="draft-ready" || message.draftState?.hostTeam!=expectedHost)return false;
+                if(Client.Capture()?.phase!="draft-ready" || message.draftState?.hostTeam!=expectedHost || !ValidateDraftEntitlements(message.draftState))return false;
                 if(Draft==null)
                 {
                     var candidate=new OnlineDraftClient(matchId,Client.Team);if(!candidate.Apply(message.draftState))return false;
@@ -298,10 +531,10 @@ namespace CounterAttack.Online
                 if(message.kind=="draft-state")return Draft.Apply(message.draftState);
                 return Enum.TryParse<OnlineCommandStatus>(message.status,out var draftStatus) && Draft.Receive(message.sequence,draftStatus,message.draftState);
             }
-            if(message.kind=="setup-state" && Client.Apply(message.state))
+            if(message.kind=="setup-state" && AcceptSetup(message.state) && Client.Apply(message.state))
             {RetireDraftInSetup();return true;}
             if(message.kind=="setup-reply" && Enum.TryParse<OnlineCommandStatus>(message.status,out var status)
-                && Client.Receive(message.sequence,status,message.state))
+                && AcceptSetup(message.state) && Client.Receive(message.sequence,status,message.state))
             {RetireDraftInSetup();return true;}
             return false;
         }
