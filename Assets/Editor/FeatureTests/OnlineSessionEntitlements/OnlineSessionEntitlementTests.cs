@@ -42,20 +42,8 @@ public sealed class OnlineSessionEntitlementTests
     public void AuthoredHostPoolControlsFollowSharedGrantsAndClearAfterRefund()
     {
         Open();
-        bool createdApp = ApplicationManager.Instance == null;
-        ApplicationManager.EnsureInstanceExists();
-        var app = ApplicationManager.Instance;
-        string originalMode = app.SelectedRoomGameMode;
-        Scene scene = default;
-        try
+        WithAuthoredSetup(ui =>
         {
-            app.SetSelectedRoomGameMode(ApplicationManager.OnlineGameMode);
-            scene = EditorSceneManager.OpenPreviewScene("Assets/Scenes/CreateNewGameScene.unity");
-            var ui = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<CreateNewGameManager>(true)).Single();
-            foreach (string method in new[] { "SetDropDownOptions", "ConfigurePlayerAssistanceDropdown", "InitializeInternationalTeamSelectionUi", "InitializeKitSelectionUi" })
-                typeof(CreateNewGameManager).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic).Invoke(ui, null);
-            ui.halfDurationSlider.minValue = 15;
-            ui.halfDurationSlider.maxValue = 60;
             ui.GetComponent<OnlineSetupView>().Configure(host.Client);
             var paid = new[] { ui.includeNonTabletopiaToggle, ui.includeNonTabletopiaGKToggle,
                 ui.includeInternationalsToggle, ui.includeInternationalsGKToggle };
@@ -84,6 +72,64 @@ public sealed class OnlineSessionEntitlementTests
             Assert.That(guestSettings.includeTabletopia && guestSettings.includeTabletopiaGK, Is.True);
             Assert.That(guestSettings.includeNonTabletopia || guestSettings.includeNonTabletopiaGK ||
                 guestSettings.includeInternationals || guestSettings.includeInternationalsGK, Is.False);
+        });
+    }
+
+    [Test]
+    public void GuestKitSelectedDuringGrantAgreementAppearsOnHostSetup()
+    {
+        Open();
+        WithAuthoredSetup(ui =>
+        {
+            var view = ui.GetComponent<OnlineSetupView>();
+            view.Configure(guest.Client);
+            var original = guest.Client.ViewSettings();
+            var compatible = TokenKitCatalog.GetAllPresets().First(kit =>
+            {
+                if (kit.EntitlementId != Kits) return false;
+                var proposed = OnlineSetupRules.Copy(original);
+                proposed.awayKit = kit.Id;
+                return string.IsNullOrEmpty(OnlineSetupRules.Validate(proposed));
+            });
+            int index = ui.awayKitDropdown.options.FindIndex(option => option.text == compatible.DisplayName + OfflineContentAccess.LockedSuffix);
+            Assert.That(index, Is.GreaterThanOrEqualTo(0));
+            var label = ui.awayKitDropdown.captionText.GetTextInfo(ui.awayKitDropdown.options[index].text);
+            Assert.That(label.characterInfo.Take(label.characterCount).Count(character =>
+                character.elementType == TMPro.TMP_TextElementType.Sprite), Is.EqualTo(1));
+            guestMock.SetOwned(Kits, true);
+            now += 1;
+            guest.Tick();
+            Assert.That(guest.Entitlements.Agreed, Is.False);
+            ui.awayKitDropdown.value = index;
+            Assert.That(guest.Client.Dirty, Is.True);
+            Assert.That(guest.Client.Pending, Is.False);
+            Pump();
+
+            Assert.That(host.Client.Capture().settings.awayKit, Is.EqualTo(compatible.Id));
+            view.Configure(host.Client);
+            Assert.That(ui.CaptureOnlineSetupDraft().awayKit, Is.EqualTo(compatible.Id));
+            Assert.That(ui.awayKitDropdown.captionText.text, Is.EqualTo(compatible.DisplayName));
+            Assert.That(ui.homeKitDropdown.captionText.richText && ui.homeKitDropdown.itemText.richText, Is.True);
+        });
+    }
+
+    private static void WithAuthoredSetup(Action<CreateNewGameManager> test)
+    {
+        bool createdApp = ApplicationManager.Instance == null;
+        ApplicationManager.EnsureInstanceExists();
+        var app = ApplicationManager.Instance;
+        string originalMode = app.SelectedRoomGameMode;
+        Scene scene = default;
+        try
+        {
+            app.SetSelectedRoomGameMode(ApplicationManager.OnlineGameMode);
+            scene = EditorSceneManager.OpenPreviewScene("Assets/Scenes/CreateNewGameScene.unity");
+            var ui = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<CreateNewGameManager>(true)).Single();
+            foreach (string method in new[] { "SetDropDownOptions", "ConfigurePlayerAssistanceDropdown", "InitializeInternationalTeamSelectionUi", "InitializeKitSelectionUi" })
+                typeof(CreateNewGameManager).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic).Invoke(ui, null);
+            ui.halfDurationSlider.minValue = 15;
+            ui.halfDurationSlider.maxValue = 60;
+            test(ui);
         }
         finally
         {

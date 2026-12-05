@@ -38,7 +38,7 @@ public partial class CreateNewGameManager
         if (ownership == EntitlementOwnership.NotOwned) return name + OfflineContentAccess.LockedSuffix;
         if (ownership == EntitlementOwnership.Unknown) return name + OfflineContentAccess.UnavailableSuffix;
         return onlinePermissions.PersonalOwnership(entitlementId, team.Value) == EntitlementOwnership.Owned
-            ? name : name + " (Shared)";
+            ? name : name + OfflineContentAccess.SharedSuffix;
     }
 
     private OnlineTeam? OnlineKitSeat(TMP_Dropdown dropdown)

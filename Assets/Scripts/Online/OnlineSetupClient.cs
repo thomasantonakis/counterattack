@@ -21,7 +21,18 @@ namespace CounterAttack.Online
         public bool CanConfirm=>state?.phase=="setup" && Connected && !Pending && (!LocalReady || Dirty || IsHost && BothReady);
         public OnlineSessionEntitlements Entitlements { get; internal set; }
         internal OnlineDraftCard[] EntitlementCatalog { get; set; }
-        internal void NotifyEntitlementsChanged() => Changed?.Invoke();
+        private string lastEntitlementAgreement;
+
+        internal void NotifyEntitlementsChanged()
+        {
+            if (Entitlements?.Agreed == true && Entitlements.Current.Agreement != lastEntitlementAgreement)
+            {
+                lastEntitlementAgreement = Entitlements.Current.Agreement;
+                rejectedEditVersion = -1;
+            }
+            Changed?.Invoke();
+            FlushUnready();
+        }
 
         public string EntitlementError(GameSettings settings) => EntitlementError(settings, null);
 
@@ -99,6 +110,7 @@ namespace CounterAttack.Online
         private void FlushUnready()
         {
             if(state?.phase!="setup" || !Connected || Pending || !Dirty || rejectedEditVersion==editVersion)return;
+            if (Entitlements != null && !Entitlements.Agreed) return;
             var candidate=OnlineSetupRules.Normalize(OnlineSetupRules.MergeOwnedSelection(state.settings,draft,Team,IsHost));
             if(string.IsNullOrEmpty(OnlineSetupRules.Validate(candidate,allowUnnamedTeams:true)))Send(OnlineSetupIntent.Edit);
             else if(LocalReady)Send(OnlineSetupIntent.Unready);

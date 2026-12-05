@@ -25,8 +25,18 @@ namespace CounterAttack.Online
             client.Changed+=Render;release.Add(()=>client.Changed-=Render);
             foreach(var field in new[]{setup.homeTeamInputField,setup.awayTeamInputField})
                 if(field!=null){UnityAction<string> listener=_=>Edited();field.onValueChanged.AddListener(listener);release.Add(()=>field.onValueChanged.RemoveListener(listener));}
-            foreach(var field in Dropdowns())
-                if(field!=null){UnityAction<int> listener=_=>Edited();field.onValueChanged.AddListener(listener);release.Add(()=>field.onValueChanged.RemoveListener(listener));}
+            foreach (var field in Dropdowns())
+                if (field != null)
+                {
+                    bool isKit = field == setup.homeKitDropdown || field == setup.awayKitDropdown
+                        || field == setup.homeGKKitDropdown || field == setup.awayGKKitDropdown;
+                    UnityAction<int> listener = selected =>
+                    {
+                        if (!isKit || field.value == selected) Edited();
+                    };
+                    field.onValueChanged.AddListener(listener);
+                    release.Add(() => field.onValueChanged.RemoveListener(listener));
+                }
             foreach(var field in new[]{setup.halfDurationSlider,setup.playerAssistanceSlider})
                 if(field!=null){UnityAction<float> listener=_=>Edited();field.onValueChanged.AddListener(listener);release.Add(()=>field.onValueChanged.RemoveListener(listener));}
             foreach(var field in Pools())

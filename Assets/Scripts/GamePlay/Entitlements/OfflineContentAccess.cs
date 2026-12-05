@@ -6,8 +6,9 @@ public static class OfflineContentAccess
 {
     public const string InternationalTeams = "international_teams";
     public const string ExtraPlayers = "players_expansion";
-    public const string LockedSuffix = " (Locked)";
-    public const string UnavailableSuffix = " (Ownership unavailable)";
+    public const string LockedSuffix = " <sprite=\"EntitlementIcons\" name=\"Locked\">";
+    public const string UnavailableSuffix = " <sprite=\"EntitlementIcons\" name=\"Unavailable\">";
+    public const string SharedSuffix = " <sprite=\"EntitlementIcons\" name=\"Shared\">";
 
     public static bool Enabled
     {

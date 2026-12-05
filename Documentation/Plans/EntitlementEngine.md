@@ -56,6 +56,7 @@ The bundled catalog classifies all 469 outfield cards, 52 goalkeeper cards and 1
 - The one International Teams entitlement covers all 18 squads, 288 outfield cards, 36 goalkeepers and 36 national kits. Either seat may choose any of the 18 teams through the existing International setup. National kit selections follow the same shared grant. Generic kits are validated for the selecting seat, and the existing kit resolver and renderer use the published kit IDs on both machines. World Cup remains a local campaign governed by the same product.
 - The Editor-only EOS enforcement toggle applies to the pairing if either seat enables it. With enforcement disabled, all bundled content remains available. Base authorization is checked in both modes. Unknown ownership with valid base authorization permits a standard match when its selected content and eligible draft capacity allow it.
 - In Regular setup, Tabletopia is the base source. Extra Player Cards enables both Non Tabletopia controls. International Teams enables both Internationals controls. The host clears unavailable sources in the synchronized setup. When a cleared source was the last one for outfielders or goalkeepers, it restores Tabletopia for that group.
+- Setup uses a lock for unowned content, a chain link for content shared by the opponent, and an hourglass for unavailable ownership. Kit edits wait for entitlement agreement. Each seat's Regular kit picker preserves the opponent's selected goalkeeper kit and uses the existing clash feedback when a selection is incompatible.
 
 ### Packet flow and lifecycle
 
@@ -92,14 +93,17 @@ Unity 6000.5.3f1 compiled cleanly through the running Editor. Channel tests exer
 
 | EditMode filter | Passed | Failed | Skipped | Native XML run |
 | --- | ---: | ---: | ---: | --- |
-| `OnlineSessionEntitlementTests` | 35 | 0 | 0 | `20261205T142919821Z` |
+| `OnlineSessionEntitlementTests` | 35 | 1 | 0 | `20261205T144106942Z` |
+| `GuestKitSelectedDuringGrantAgreementAppearsOnHostSetup` | 1 | 0 | 0 | `20261205T144314491Z` |
 | `DlcContentClassificationTests` | 5 | 0 | 0 | `20261205T130711774Z` |
 | `EntitlementEngineTests` | 9 | 0 | 0 | `20261205T130722209Z` |
-| `OfflineDlcEnforcementTests` | 6 | 0 | 0 | `20261205T130734686Z` |
+| `OfflineDlcEnforcementTests` | 6 | 0 | 0 | `20261205T144153187Z` |
 | `PhaseFourKeepsThePreviousCheckpointCatalogReadable` | 1 | 0 | 0 | `20261205T130747079Z` |
 | `ResumeBootstrapRequiresTheAuthenticatedPeerAndMatchingAcknowledgement` | 1 | 0 | 0 | `20261205T130757584Z` |
 | `OnlineSetupViewEditorTests` | 36 | 0 | 0 | `20261205T135750199Z` |
 | `OnlineSetupChannelEditorTests` | 26 | 0 | 0 | `20261205T135630812Z` |
+
+The initial guest kit case checked the inactive TMP template’s sprite counter. The focused rerun verifies the parsed sprite element and the host’s updated kit.
 
 Native XML and per-case progress are retained under `TestResults/GameplayRegression/Runs/`.
 

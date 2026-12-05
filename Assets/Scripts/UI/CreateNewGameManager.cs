@@ -1175,7 +1175,21 @@ public partial class CreateNewGameManager : MonoBehaviour
                 return false;
             }
 
-            RepairGoalkeeperKitSelections(changedDropdown);
+            if (onlineSetupConfirmation != null)
+            {
+                // A setup edit carries only this seat's two kit choices.
+                bool homeChanged = changedDropdown == homeKitDropdown;
+                var ownKeeper = homeChanged ? homeGkPreset : awayGkPreset;
+                var otherKeeper = homeChanged ? awayGkPreset : homeGkPreset;
+                if (!IsGoalkeeperKitCompatible(ownKeeper, homePreset, awayPreset, otherKeeper))
+                {
+                    var replacement = FindCompatibleGoalkeeperKit(homePreset, awayPreset, otherKeeper);
+                    if (replacement != null)
+                        SetKitDropdownSelectionWithoutNotify(homeChanged ? homeGKKitDropdown : awayGKKitDropdown, replacement.Id);
+                }
+            }
+            else
+                RepairGoalkeeperKitSelections(changedDropdown);
             return FinishAcceptedKitSelection();
         }
 
@@ -1188,7 +1202,7 @@ public partial class CreateNewGameManager : MonoBehaviour
                 return false;
             }
 
-            RepairGoalkeeperKitSelections(changedDropdown);
+            if (onlineSetupConfirmation == null) RepairGoalkeeperKitSelections(changedDropdown);
             return FinishAcceptedKitSelection();
         }
 
@@ -1201,7 +1215,7 @@ public partial class CreateNewGameManager : MonoBehaviour
                 return false;
             }
 
-            RepairGoalkeeperKitSelections(changedDropdown);
+            if (onlineSetupConfirmation == null) RepairGoalkeeperKitSelections(changedDropdown);
             return FinishAcceptedKitSelection();
         }
 

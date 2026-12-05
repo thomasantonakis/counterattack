@@ -61,10 +61,10 @@ public sealed class OfflineDlcEnforcementTests
     {
         WithSetup(ApplicationManager.HotSeatGameMode, setup =>
         {
-            Assert.That(setup.matchTypeDropdown.options[1].text, Is.EqualTo("International (Locked)"));
+            Assert.That(setup.matchTypeDropdown.options[1].text, Is.EqualTo("International" + OfflineContentAccess.LockedSuffix));
             Assert.That(setup.homeInternationalTeamDropdown.options, Has.Count.EqualTo(18));
-            Assert.That(setup.homeInternationalTeamDropdown.options.All(option => option.text.EndsWith(" (Locked)")), Is.True);
-            Assert.That(setup.homeKitDropdown.options.Any(option => option.text.EndsWith(" (Locked)")), Is.True);
+            Assert.That(setup.homeInternationalTeamDropdown.options.All(option => option.text.EndsWith(OfflineContentAccess.LockedSuffix)), Is.True);
+            Assert.That(setup.homeKitDropdown.options.Any(option => option.text.EndsWith(OfflineContentAccess.LockedSuffix)), Is.True);
             Assert.That(setup.includeNonTabletopiaToggle.interactable || setup.includeNonTabletopiaGKToggle.interactable, Is.False);
             Assert.That(setup.includeInternationalsToggle.interactable || setup.includeInternationalsGKToggle.interactable, Is.False);
 
@@ -89,7 +89,7 @@ public sealed class OfflineDlcEnforcementTests
             Assert.That((string)Invoke(setup, "OfflineSelectionError"), Does.Contain("requires DLC ownership"));
             mock.SimulateUnavailable = true;
             manager.RefreshEntitlementsAsync().GetAwaiter().GetResult();
-            Assert.That(setup.matchTypeDropdown.options[1].text, Does.Contain("Ownership unavailable"));
+            Assert.That(setup.matchTypeDropdown.options[1].text, Does.EndWith(OfflineContentAccess.UnavailableSuffix));
             Assert.That((string)Invoke(setup, "OfflineSelectionError"), Does.Contain("temporarily unavailable"));
         });
     }
@@ -100,7 +100,7 @@ public sealed class OfflineDlcEnforcementTests
         WithSetup(ApplicationManager.OnlineGameMode, setup =>
         {
             Assert.That(setup.matchTypeDropdown.options[1].text, Is.EqualTo("International"));
-            Assert.That(setup.homeInternationalTeamDropdown.options.All(option => !option.text.EndsWith(" (Locked)")), Is.True);
+            Assert.That(setup.homeInternationalTeamDropdown.options.All(option => !option.text.EndsWith(OfflineContentAccess.LockedSuffix)), Is.True);
             Assert.That(setup.homeKitDropdown.options.Any(option => option.text == "Argentina"), Is.True);
             Assert.That((string)Invoke(setup, "OfflineSelectionError"), Is.Empty);
         });
