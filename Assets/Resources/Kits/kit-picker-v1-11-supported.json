@@ -8,10 +8,7 @@
       "ringColor": "#E6E6E6",
       "numberColor": "#E6E6E6",
       "font": "Default"
-    },
-    "aliases": [
-      "022"
-    ]
+    }
   },
   "Chelsea": {
     "examples": "Chelsea Blue",
@@ -33,10 +30,7 @@
       "ringColor": "#D6C414",
       "numberColor": "#D6C414",
       "font": "Default"
-    },
-    "aliases": [
-      "109"
-    ]
+    }
   },
   "BlackWhite": {
     "examples": "DC United",
@@ -47,10 +41,7 @@
       "ringColor": "#E6E6E6",
       "numberColor": "#E6E6E6",
       "font": "Default"
-    },
-    "aliases": [
-      "105"
-    ]
+    }
   },
   "Palmeiras": {
     "examples": "Palmeiras",
@@ -61,10 +52,7 @@
       "ringColor": "#E6E6E6",
       "numberColor": "#E6E6E6",
       "font": "Default"
-    },
-    "aliases": [
-      "173"
-    ]
+    }
   },
   "Rangers": {
     "examples": "Rangers",
@@ -75,10 +63,7 @@
       "ringColor": "#9C2727",
       "numberColor": "#E6E6E6",
       "font": "Default"
-    },
-    "aliases": [
-      "064"
-    ]
+    }
   },
   "Fiorentina": {
     "examples": "Fiorentina",
@@ -89,10 +74,7 @@
       "ringColor": "#E6E6E6",
       "numberColor": "#E6E6E6",
       "font": "Default"
-    },
-    "aliases": [
-      "042"
-    ]
+    }
   },
   "Napoli": {
     "examples": "Napoli",
@@ -103,10 +85,7 @@
       "ringColor": "#E6E6E6",
       "numberColor": "#E6E6E6",
       "font": "Default"
-    },
-    "aliases": [
-      "163"
-    ]
+    }
   },
   "Squid": {
     "example": "Squid",
@@ -139,10 +118,7 @@
       "ringColor": "#E6E6E6",
       "numberColor": "#E6E6E6",
       "font": "Default"
-    },
-    "aliases": [
-      "021"
-    ]
+    }
   },
   "Osasuna": {
     "examples": "Osasuna",
@@ -153,10 +129,7 @@
       "ringColor": "#B51E24",
       "numberColor": "#E6E6E6",
       "font": "Default"
-    },
-    "aliases": [
-      "072"
-    ]
+    }
   },
   "Palermo": {
     "examples": "Palermo",
@@ -167,10 +140,7 @@
       "ringColor": "#1A1A18",
       "numberColor": "#C77896",
       "font": "Default"
-    },
-    "aliases": [
-      "091"
-    ]
+    }
   },
   "Norwich": {
     "examples": "Norwich",
@@ -181,10 +151,7 @@
       "ringColor": "#0F8A43",
       "numberColor": "#0F8A43",
       "font": "Default"
-    },
-    "aliases": [
-      "026"
-    ]
+    }
   },
   "Brondby": {
     "examples": "Brondby",
@@ -195,10 +162,7 @@
       "ringColor": "#355EAF",
       "numberColor": "#355EAF",
       "font": "Default"
-    },
-    "aliases": [
-      "131"
-    ]
+    }
   },
   "Athinaikos": {
     "examples": "Dukla Prague",
@@ -209,10 +173,7 @@
       "ringColor": "#C61F2A",
       "numberColor": "#D6C414",
       "font": "Default"
-    },
-    "aliases": [
-      "129"
-    ]
+    }
   },
   "Villarreal": {
     "examples": "Villarreal",
@@ -223,10 +184,7 @@
       "ringColor": "#354A7A",
       "numberColor": "#354A7A",
       "font": "Default"
-    },
-    "aliases": [
-      "062"
-    ]
+    }
   },
   "Inter Miami": {
     "examples": "Inter Miami",
@@ -237,10 +195,7 @@
       "ringColor": "#1A1A18",
       "numberColor": "#1A1A18",
       "font": "Default"
-    },
-    "aliases": [
-      "139"
-    ]
+    }
   },
   "Wolves": {
     "examples": "Wolves",
@@ -251,10 +206,7 @@
       "ringColor": "#2B2718",
       "numberColor": "#2B2718",
       "font": "Default"
-    },
-    "aliases": [
-      "031"
-    ]
+    }
   },
   "Valencia": {
     "examples": "Valencia",
@@ -265,10 +217,7 @@
       "ringColor": "#fa6101",
       "numberColor": "#fa6101",
       "font": "Default"
-    },
-    "aliases": [
-      "075"
-    ]
+    }
   },
   "Real": {
     "examples": "Real Madrid",
@@ -279,10 +228,7 @@
       "ringColor": "#1D285F",
       "numberColor": "#1D285F",
       "font": "Default"
-    },
-    "aliases": [
-      "029"
-    ]
+    }
   },
   "Torino": {
     "examples": "Torino",
@@ -293,10 +239,7 @@
       "ringColor": "#E6E6E6",
       "numberColor": "#E6E6E6",
       "font": "Default"
-    },
-    "aliases": [
-      "059"
-    ]
+    }
   },
   "Leipzig": {
     "examples": "FC Koln / Leipzig",
@@ -307,10 +250,7 @@
       "ringColor": "#AA141F",
       "numberColor": "#AA141F",
       "font": "Default"
-    },
-    "aliases": [
-      "054"
-    ]
+    }
   },
   "Sevilla": {
     "examples": "Seville",
@@ -321,10 +261,7 @@
       "ringColor": "#D92A3A",
       "numberColor": "#1A1A18",
       "font": "Default"
-    },
-    "aliases": [
-      "074"
-    ]
+    }
   },
   "Boca": {
     "examples": "Boca",
@@ -336,10 +273,7 @@
       "stripeWidth": 0.5,
       "stripeRotation": 0,
       "font": "Default"
-    },
-    "aliases": [
-      "211"
-    ]
+    }
   },
   "RiverAway": {
     "examples": "River Away",
@@ -351,10 +285,7 @@
       "stripeWidth": 0.2,
       "stripeRotation": 135,
       "font": "Default"
-    },
-    "aliases": [
-      "210away"
-    ]
+    }
   },
   "PSG": {
     "examples": "PSG",
@@ -402,10 +333,7 @@
       "stripeWidth": 0.5,
       "stripeRotation": 0,
       "font": "Default"
-    },
-    "aliases": [
-      "211a"
-    ]
+    }
   },
   "Stuttgart": {
     "examples": "stutgart",
@@ -429,10 +357,7 @@
       "stripeWidth": 0.7,
       "stripeRotation": 90,
       "font": "Default"
-    },
-    "aliases": [
-      "212"
-    ]
+    }
   },
   "River": {
     "examples": "River",
@@ -444,10 +369,7 @@
       "stripeWidth": 0.2,
       "stripeRotation": 135,
       "font": "Default"
-    },
-    "aliases": [
-      "210"
-    ]
+    }
   },
   "Boca 3rd": {
     "examples": "Boca Away 2",
@@ -459,10 +381,7 @@
       "stripeWidth": 0.5,
       "stripeRotation": 0,
       "font": "Default"
-    },
-    "aliases": [
-      "211aa"
-    ]
+    }
   },
   "Dortmund": {
     "examples": "Dortmund",
@@ -472,10 +391,7 @@
       "sleeveColor": "#1A1A18",
       "numberColor": "#1A1A18",
       "font": "Default"
-    },
-    "aliases": [
-      "203"
-    ]
+    }
   },
   "Arsenal": {
     "examples": "Arsenal",
@@ -485,10 +401,7 @@
       "sleeveColor": "#E6E6E6",
       "numberColor": "#E6E6E6",
       "font": "Default"
-    },
-    "aliases": [
-      "201"
-    ]
+    }
   },
   "Lille": {
     "examples": "Lille",
@@ -514,10 +427,7 @@
       "centerStripeMode": "Solid",
       "numberColor": "#E6E6E6",
       "font": "Default"
-    },
-    "aliases": [
-      "049"
-    ]
+    }
   },
   "Haag": {
     "examples": "ADO Den Haag",
@@ -533,10 +443,7 @@
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#13884A",
       "font": "Default"
-    },
-    "aliases": [
-      "037"
-    ]
+    }
   },
   "Betis": {
     "examples": "Betis",
@@ -552,10 +459,7 @@
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#E6E6E6",
       "font": "Default"
-    },
-    "aliases": [
-      "069"
-    ]
+    }
   },
   "Barcelona": {
     "examples": "Blaugrana",
@@ -571,10 +475,7 @@
       "centerStripeMode": "Solid",
       "numberColor": "#fdb306",
       "font": "Default"
-    },
-    "aliases": [
-      "087"
-    ]
+    }
   },
   "Sassuolo": {
     "examples": "Sassuolo",
@@ -590,10 +491,7 @@
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#159947",
       "font": "Default"
-    },
-    "aliases": [
-      "046"
-    ]
+    }
   },
   "Inter": {
     "examples": "Inter",
@@ -609,10 +507,7 @@
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#E6E6E6",
       "font": "Default"
-    },
-    "aliases": [
-      "092"
-    ]
+    }
   },
   "Gremio": {
     "examples": "Gremio",
@@ -628,10 +523,7 @@
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#E6E6E6",
       "font": "Default"
-    },
-    "aliases": [
-      "080"
-    ]
+    }
   },
   "Milan": {
     "examples": "Milan",
@@ -647,10 +539,7 @@
       "centerStripeMode": "Solid",
       "numberColor": "#E6E6E6",
       "font": "Default"
-    },
-    "aliases": [
-      "090"
-    ]
+    }
   },
   "Bilbao": {
     "examples": "Ath Bilbao",
@@ -666,10 +555,7 @@
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#1A1A18",
       "font": "Default"
-    },
-    "aliases": [
-      "027"
-    ]
+    }
   },
   "Leverkusen": {
     "examples": "Bayer Leverkusen",
@@ -685,10 +571,7 @@
       "centerStripeMode": "None",
       "numberColor": "#E6E6E6",
       "font": "Default"
-    },
-    "aliases": [
-      "048"
-    ]
+    }
   },
   "Eintracht": {
     "examples": "Eintracht Frankfurt",
@@ -704,10 +587,7 @@
       "centerStripeMode": "Solid",
       "numberColor": "#E6E6E6",
       "font": "Default"
-    },
-    "aliases": [
-      "050"
-    ]
+    }
   },
   "Juventus": {
     "examples": "Juventus",
@@ -723,10 +603,7 @@
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#1A1A18",
       "font": "Default"
-    },
-    "aliases": [
-      "juve"
-    ]
+    }
   },
   "Atleti": {
     "examples": "Atleti",
@@ -742,10 +619,7 @@
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#E6E6E6",
       "font": "Default"
-    },
-    "aliases": [
-      "068"
-    ]
+    }
   },
   "Porto": {
     "examples": "FC Porto",
@@ -761,10 +635,7 @@
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#1A1A18",
       "font": "Default"
-    },
-    "aliases": [
-      "098"
-    ]
+    }
   },
   "Blaugrana": {
     "examples": "Blaugrana",
@@ -796,10 +667,7 @@
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#1A1A18",
       "font": "Default"
-    },
-    "aliases": [
-      "094"
-    ]
+    }
   },
   "Olympiacos": {
     "examples": "Olympiacos",
@@ -815,12 +683,7 @@
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#E6E6E6",
       "font": "Default"
-    },
-    "aliases": [
-      "028",
-      "R&W",
-      "Red and White Stripes"
-    ]
+    }
   },
   "Feyenoord": {
     "examples": "Feyenoord",
@@ -868,10 +731,7 @@
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#1A1A18",
       "font": "Default"
-    },
-    "aliases": [
-      "089"
-    ]
+    }
   },
   "Lecce": {
     "examples": "Lecce",
@@ -887,10 +747,7 @@
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#1A1A18",
       "font": "Default"
-    },
-    "aliases": [
-      "102"
-    ]
+    }
   },
   "Groningen": {
     "examples": "Groningen",
@@ -906,10 +763,7 @@
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#E6E6E6",
       "font": "Default"
-    },
-    "aliases": [
-      "066"
-    ]
+    }
   },
   "Juventus inv": {
     "examples": "Juventus Away",
@@ -925,10 +779,7 @@
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#1A1A18",
       "font": "Default"
-    },
-    "aliases": [
-      "juvea"
-    ]
+    }
   },
   "Inter Inv": {
     "examples": "Inter Away",
@@ -944,10 +795,7 @@
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#E6E6E6",
       "font": "Default"
-    },
-    "aliases": [
-      "115"
-    ]
+    }
   },
   "Valladolid": {
     "examples": "Valladolid",
@@ -963,10 +811,7 @@
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#5A4397",
       "font": "Default"
-    },
-    "aliases": [
-      "076"
-    ]
+    }
   },
   "Milan Inv": {
     "examples": "Milan Away",
@@ -982,10 +827,7 @@
       "centerStripeMode": "Solid",
       "numberColor": "#E6E6E6",
       "font": "Default"
-    },
-    "aliases": [
-      "117"
-    ]
+    }
   },
   "Olympiacos Inv": {
     "examples": "Olympiacos Away",
@@ -1001,10 +843,7 @@
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#B0201E",
       "font": "Default"
-    },
-    "aliases": [
-      "028a"
-    ]
+    }
   },
   "Valencia Away": {
     "examples": "Valencia Away",
@@ -1022,7 +861,7 @@
       "font": "Default"
     }
   },
-  "Groningen Horiz": {
+  "Groningen H": {
     "example": "Groningen",
     "pattern": "HorizontalStripes",
     "config": {
@@ -1052,10 +891,7 @@
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#E6E6E6",
       "font": "Default"
-    },
-    "aliases": [
-      "093"
-    ]
+    }
   },
   "Sporting": {
     "example": "Sporting",
@@ -1071,10 +907,7 @@
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#1A1A18",
       "font": "Default"
-    },
-    "aliases": [
-      "097"
-    ]
+    }
   },
   "Celtic": {
     "example": "Celtic",
@@ -1090,10 +923,7 @@
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#1A1A18",
       "font": "Default"
-    },
-    "aliases": [
-      "095"
-    ]
+    }
   },
   "Roma away": {
     "examples": "Roma Home",
@@ -1104,10 +934,7 @@
       "bottomStripeColor": "#C79E40",
       "numberColor": "#C79E40",
       "font": "Default"
-    },
-    "aliases": [
-      "220"
-    ]
+    }
   },
   "Lyon Home": {
     "examples": "Lyon Home",
@@ -1129,10 +956,7 @@
       "bottomStripeColor": "#C79E40",
       "numberColor": "#62141B",
       "font": "Default"
-    },
-    "aliases": [
-      "221"
-    ]
+    }
   },
   "arg": {
     "examples": "Argentina",

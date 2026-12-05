@@ -964,6 +964,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 863881141}
     m_Modifications:
+    - target: {fileID: 106411961151172127, guid: 4983b4eb1659b4f0699151739a18b8a7, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 112163466416750607, guid: 4983b4eb1659b4f0699151739a18b8a7, type: 3}
       propertyPath: m_AnchorMax.y
       value: 0
@@ -1180,6 +1184,10 @@ PrefabInstance:
       propertyPath: m_AnchoredPosition.y
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 2487685653279575991, guid: 4983b4eb1659b4f0699151739a18b8a7, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 2591001266624132840, guid: 4983b4eb1659b4f0699151739a18b8a7, type: 3}
       propertyPath: m_SizeDelta.y
       value: 0
@@ -1335,6 +1343,10 @@ PrefabInstance:
     - target: {fileID: 3845718043134366377, guid: 4983b4eb1659b4f0699151739a18b8a7, type: 3}
       propertyPath: m_AnchoredPosition.y
       value: -101.73
+      objectReference: {fileID: 0}
+    - target: {fileID: 4413704404906992428, guid: 4983b4eb1659b4f0699151739a18b8a7, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4514782274468201526, guid: 4983b4eb1659b4f0699151739a18b8a7, type: 3}
       propertyPath: m_AnchorMax.y
@@ -1984,7 +1996,7 @@ MonoBehaviour:
   m_spriteAsset: {fileID: 0}
   m_tintAllSprites: 0
   m_StyleSheet: {fileID: 0}
-  m_TextStyleHashCode: 0
+  m_TextStyleHashCode: -1183493901
   m_overrideHtmlColors: 0
   m_faceColor:
     serializedVersion: 2
