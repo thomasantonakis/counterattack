@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Newtonsoft.Json;
 namespace CounterAttack.Online
 {
@@ -18,6 +19,36 @@ namespace CounterAttack.Online
         public bool CanReturnToSetup=>Phase=="draft-ready" && Connected && !Pending;
         public OnlineCommandStatus? LastReply {get;private set;}
         public bool CanConfirm=>state?.phase=="setup" && Connected && !Pending && (!LocalReady || Dirty || IsHost && BothReady);
+        public OnlineSessionEntitlements Entitlements { get; internal set; }
+        internal OnlineDraftCard[] EntitlementCatalog { get; set; }
+        private string lastEntitlementAgreement;
+
+        internal void NotifyEntitlementsChanged()
+        {
+            if (Entitlements?.Agreed == true && Entitlements.Current.Agreement != lastEntitlementAgreement)
+            {
+                lastEntitlementAgreement = Entitlements.Current.Agreement;
+                rejectedEditVersion = -1;
+            }
+            Changed?.Invoke();
+            FlushUnready();
+        }
+
+        public string EntitlementError(GameSettings settings) => EntitlementError(settings, null);
+
+        internal string EntitlementError(GameSettings settings, OnlineTeam? onlyTeam)
+        {
+            if (Entitlements == null) return null;
+            var permissions = Entitlements.Frozen ?? (Entitlements.Agreed ? Entitlements.Current : null);
+            if (permissions == null) return "Checking ownership with the other manager.";
+            string error = permissions.Validate(settings, onlyTeam);
+            if (error != null || onlyTeam.HasValue || !permissions.Enforce || settings.matchType == "International") return error;
+            var eligible = permissions.EligibleCards(EntitlementCatalog).Where(card => OnlineDraftAuthority.AllowsSource(settings, card)).ToArray();
+            int keepers = eligible.Count(card => card.goalkeeper);
+            return OnlineDraftAuthority.HasEnoughCards(settings, eligible.Length - keepers, keepers)
+                ? null : "The selected eligible sources do not contain enough cards. Select more sources.";
+        }
+
         private readonly string matchId;
         private OnlineSetupState state;
         private GameSettings draft;
@@ -37,7 +68,7 @@ namespace CounterAttack.Online
         internal (string home, string away) PointerKits =>
             (Team == OnlineTeam.Home && draft != null ? draft.homeKit : state?.settings.homeKit,
              Team == OnlineTeam.Away && draft != null ? draft.awayKit : state?.settings.awayKit);
-        private bool CanApply(OnlineSetupState snapshot)
+        internal bool CanApply(OnlineSetupState snapshot)
         {
             if(snapshot==null || snapshot.matchId!=matchId || snapshot.revision<0 || snapshot.configurationRevision<0
                 || snapshot.configurationRevision>snapshot.revision || snapshot.connectionRevision<0 || snapshot.homeSequence<0 || snapshot.awaySequence<0
@@ -79,6 +110,7 @@ namespace CounterAttack.Online
         private void FlushUnready()
         {
             if(state?.phase!="setup" || !Connected || Pending || !Dirty || rejectedEditVersion==editVersion)return;
+            if (Entitlements != null && !Entitlements.Agreed) return;
             var candidate=OnlineSetupRules.Normalize(OnlineSetupRules.MergeOwnedSelection(state.settings,draft,Team,IsHost));
             if(string.IsNullOrEmpty(OnlineSetupRules.Validate(candidate,allowUnnamedTeams:true)))Send(OnlineSetupIntent.Edit);
             else if(LocalReady)Send(OnlineSetupIntent.Unready);
@@ -87,7 +119,7 @@ namespace CounterAttack.Online
         {
             if(!CanConfirm || proposed==null || Requested==null)return false;
             var candidate=OnlineSetupRules.Normalize(OnlineSetupRules.MergeOwnedSelection(state.settings,proposed,Team,IsHost));
-            if(!string.IsNullOrEmpty(OnlineSetupRules.Validate(candidate)))return false;
+            if(!string.IsNullOrEmpty(OnlineSetupRules.Validate(candidate)) || EntitlementError(candidate) != null)return false;
             if(IsHost && BothReady && !Dirty && JsonConvert.SerializeObject(candidate)==JsonConvert.SerializeObject(state.settings))
             {Send(OnlineSetupIntent.Start);return true;}
             draft=OnlineSetupRules.Copy(proposed);editVersion=checked(editVersion+1);Send(OnlineSetupIntent.Confirm);return true;

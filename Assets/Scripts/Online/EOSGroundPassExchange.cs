@@ -251,7 +251,7 @@ namespace CounterAttack.Online
                 var manual = ManualHost(authority, protocol, pause);
                 if (board.usesNativeRoom)
                 {
-                    var compatibility = OnlineFrontendSessionPolicy.Compatibility();
+                    var compatibility = OnlineFrontendSessionPolicy.CheckpointCompatibility();
                     board.nativePause.BindCheckpointHost(protocol, pause, authority, guestAccount,
                         new OnlineCheckpointStore(), compatibility);
                 }

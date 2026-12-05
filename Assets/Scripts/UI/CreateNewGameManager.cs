@@ -99,6 +99,7 @@ public partial class CreateNewGameManager : MonoBehaviour
     internal const float PreviewPlainNumberFontSize = 48f;
     internal const float PreviewVerticalNumberFontSize = 48f;
 
+    private readonly Dictionary<RectTransform, float> authoredKitTemplateHeights = new();
     private IReadOnlyList<TokenKitPreset> availableKitPresets;
     private IReadOnlyList<TokenKitPreset> availableGKKitPresets;
     private IReadOnlyList<TokenKitPreset> homeAvailableKitPresets;
@@ -276,6 +277,7 @@ public partial class CreateNewGameManager : MonoBehaviour
         InitializeKitSelectionUi();
         OnMatchTypeChanged();
         TryRestoreExistingSettingsFromDraftReturn();
+        BindOfflineEntitlements();
     }
 
     private void ConfigureTeamControlDropdowns()
@@ -542,7 +544,7 @@ public partial class CreateNewGameManager : MonoBehaviour
         List<string> tiebreakerOptions = new List<string> { "Extra Time & Penalties", "Penalties", "Extra Time", "None"};  // Define options
         tiebreakerDropdown.ClearOptions();  // Clear any existing options
         tiebreakerDropdown.AddOptions(tiebreakerOptions);  // Add the default options
-        List<string> matchTypeOptions = new List<string> { "Regular", "International"};  // Define options
+        List<string> matchTypeOptions = new List<string> { "Regular", InternationalMatchTypeLabel };  // Define options
         matchTypeDropdown.ClearOptions();  // Clear any existing options
         matchTypeDropdown.AddOptions(matchTypeOptions);  // Add the default options
         SetRegularDraftDropdownOptions();
@@ -842,7 +844,7 @@ public partial class CreateNewGameManager : MonoBehaviour
         }
 
         dropdown.ClearOptions();
-        dropdown.AddOptions(internationalTeamNames);
+        dropdown.AddOptions(internationalTeamNames.Select(CountryLabel).ToList());
         int selectedIndex = internationalTeamNames.FindIndex(team => string.Equals(team, defaultTeam, StringComparison.OrdinalIgnoreCase));
         dropdown.SetValueWithoutNotify(selectedIndex >= 0 ? selectedIndex : 0);
         dropdown.RefreshShownValue();
@@ -911,7 +913,7 @@ public partial class CreateNewGameManager : MonoBehaviour
         List<TMP_Dropdown.OptionData> options = new List<TMP_Dropdown.OptionData>();
         foreach (TokenKitPreset preset in presets)
         {
-            options.Add(new TMP_Dropdown.OptionData(preset.DisplayName));
+            options.Add(new TMP_Dropdown.OptionData(KitOptionLabel(preset, dropdown)));
         }
 
         dropdown.ClearOptions();
@@ -936,26 +938,33 @@ public partial class CreateNewGameManager : MonoBehaviour
             RefreshAwayKitCaption();
         }
 
-        if (IsAlwaysVisibleKitDropdown(dropdown) || GetRequestedCreateLoadGameMode() == ApplicationManager.OnlineGameMode)
-        {
-            ConfigureInternationalOutfieldKitListHeight(dropdown);
-        }
+        ConfigureKitTemplateHeight(dropdown);
     }
 
-    private static void ConfigureInternationalOutfieldKitListHeight(TMP_Dropdown dropdown)
+    private void ConfigureKitTemplateHeight(TMP_Dropdown dropdown)
     {
-        if (dropdown == null || dropdown.template == null || dropdown.options.Count == 0)
+        var template = dropdown.template;
+        if (template == null || dropdown.options.Count == 0) return;
+
+        if (!authoredKitTemplateHeights.TryGetValue(template, out float authoredHeight))
         {
+            authoredHeight = template.rect.height;
+            if (authoredHeight > 0f) authoredKitTemplateHeights.Add(template, authoredHeight);
+        }
+
+        bool fitOptions = IsAlwaysVisibleKitDropdown(dropdown)
+            || GetRequestedCreateLoadGameMode() == ApplicationManager.OnlineGameMode;
+        if (!fitOptions)
+        {
+            // The same template also displays the two national kits. Restore the regular scroll window.
+            if (authoredHeight > 0f && !Mathf.Approximately(template.rect.height, authoredHeight))
+                template.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, authoredHeight);
             return;
         }
 
-        RectTransform item = dropdown.template.Find("Viewport/Content/Item") as RectTransform;
-        if (item == null)
-        {
-            return;
-        }
+        var item = template.Find("Viewport/Content/Item") as RectTransform;
+        if (item == null) return;
 
-        RectTransform template = dropdown.template as RectTransform;
         float itemHeight = item.rect.height > 0f ? item.rect.height : item.sizeDelta.y;
         if (itemHeight > 0f)
             template.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, itemHeight * Mathf.Min(8, dropdown.options.Count) + 8f);
@@ -1137,6 +1146,17 @@ public partial class CreateNewGameManager : MonoBehaviour
         TokenKitPreset homeGkPreset = GetSelectedKitPreset(homeGKKitDropdown);
         TokenKitPreset awayGkPreset = GetSelectedKitPreset(awayGKKitDropdown);
 
+        if (EnforceOfflineEntitlements)
+        {
+            string error = OfflineContentAccess.KitError(GetSelectedKitPreset(changedDropdown));
+            if (error.Length > 0)
+            {
+                UpdateKitValidation(error);
+                SetCreateGameButtonEnabled(false);
+                return false;
+            }
+        }
+
         if (changedDropdown == homeKitDropdown || changedDropdown == awayKitDropdown)
         {
             if (IsInternationalMatchSelected())
@@ -1155,7 +1175,21 @@ public partial class CreateNewGameManager : MonoBehaviour
                 return false;
             }
 
-            RepairGoalkeeperKitSelections(changedDropdown);
+            if (onlineSetupConfirmation != null)
+            {
+                // A setup edit carries only this seat's two kit choices.
+                bool homeChanged = changedDropdown == homeKitDropdown;
+                var ownKeeper = homeChanged ? homeGkPreset : awayGkPreset;
+                var otherKeeper = homeChanged ? awayGkPreset : homeGkPreset;
+                if (!IsGoalkeeperKitCompatible(ownKeeper, homePreset, awayPreset, otherKeeper))
+                {
+                    var replacement = FindCompatibleGoalkeeperKit(homePreset, awayPreset, otherKeeper);
+                    if (replacement != null)
+                        SetKitDropdownSelectionWithoutNotify(homeChanged ? homeGKKitDropdown : awayGKKitDropdown, replacement.Id);
+                }
+            }
+            else
+                RepairGoalkeeperKitSelections(changedDropdown);
             return FinishAcceptedKitSelection();
         }
 
@@ -1168,7 +1202,7 @@ public partial class CreateNewGameManager : MonoBehaviour
                 return false;
             }
 
-            RepairGoalkeeperKitSelections(changedDropdown);
+            if (onlineSetupConfirmation == null) RepairGoalkeeperKitSelections(changedDropdown);
             return FinishAcceptedKitSelection();
         }
 
@@ -1181,7 +1215,7 @@ public partial class CreateNewGameManager : MonoBehaviour
                 return false;
             }
 
-            RepairGoalkeeperKitSelections(changedDropdown);
+            if (onlineSetupConfirmation == null) RepairGoalkeeperKitSelections(changedDropdown);
             return FinishAcceptedKitSelection();
         }
 
@@ -1591,7 +1625,8 @@ public partial class CreateNewGameManager : MonoBehaviour
     {
         UpdateKitSimilarityScore(similarity);
 
-        string validationMessage = GetKitValidationMessage(similarity);
+        string validationMessage = OfflineSelectionError();
+        if (validationMessage.Length == 0) validationMessage = GetKitValidationMessage(similarity);
         if (!string.IsNullOrWhiteSpace(validationMessage))
         {
             UpdateKitValidation(validationMessage);
@@ -1864,7 +1899,8 @@ public partial class CreateNewGameManager : MonoBehaviour
             && matchTypeDropdown.options.Count > 0
             && matchTypeDropdown.value >= 0
             && matchTypeDropdown.value < matchTypeDropdown.options.Count
-            && string.Equals(matchTypeDropdown.options[matchTypeDropdown.value].text, MatchTypeInternational, StringComparison.OrdinalIgnoreCase);
+            && string.Equals(matchTypeDropdown.options[matchTypeDropdown.value].text,
+                InternationalMatchTypeLabel, StringComparison.OrdinalIgnoreCase);
     }
 
     private string GetSelectedInternationalTeamName(TMP_Dropdown dropdown)
@@ -1875,7 +1911,7 @@ public partial class CreateNewGameManager : MonoBehaviour
         }
 
         int index = Mathf.Clamp(dropdown.value, 0, dropdown.options.Count - 1);
-        return dropdown.options[index].text;
+        return index < internationalTeamNames.Count ? internationalTeamNames[index] : dropdown.options[index].text;
     }
 
     private string GetHomeTeamNameForSettings()
@@ -1986,7 +2022,8 @@ public partial class CreateNewGameManager : MonoBehaviour
 
         foreach (TokenKitPreset preset in availableKitPresets ?? Array.Empty<TokenKitPreset>())
         {
-            if (preset != null && string.Equals(preset.DisplayName, displayName, StringComparison.Ordinal))
+            if (preset != null && (string.Equals(KitOptionLabel(preset), displayName, StringComparison.Ordinal)
+                || string.Equals(OnlineEntitlementLabel(preset.DisplayName, preset.EntitlementId, onlineLocalTeam), displayName, StringComparison.Ordinal)))
             {
                 return preset;
             }
@@ -1994,7 +2031,8 @@ public partial class CreateNewGameManager : MonoBehaviour
 
         foreach (TokenKitPreset preset in availableGKKitPresets ?? Array.Empty<TokenKitPreset>())
         {
-            if (preset != null && string.Equals(preset.DisplayName, displayName, StringComparison.Ordinal))
+            if (preset != null && (string.Equals(KitOptionLabel(preset), displayName, StringComparison.Ordinal)
+                || string.Equals(OnlineEntitlementLabel(preset.DisplayName, preset.EntitlementId, onlineLocalTeam), displayName, StringComparison.Ordinal)))
             {
                 return preset;
             }
@@ -2303,7 +2341,7 @@ public partial class CreateNewGameManager : MonoBehaviour
         SelectDropdownOption(numberOfHalvesDropdown, settings.numberOfHalfs.ToString(), "2");
         RefreshTiebreakerOptions();
         SelectDropdownOption(tiebreakerDropdown, settings.tiebreaker, TieBreakerNone);
-        SelectDropdownOption(matchTypeDropdown, settings.matchType, "Regular");
+        SelectDropdownOption(matchTypeDropdown, IsInternationalSettings(settings) ? InternationalMatchTypeLabel : settings.matchType, "Regular");
 
         if (preserveName != homeTeamInputField) SetInputFieldTextWithoutNotify(homeTeamInputField, settings.homeTeamName);
         if (preserveName != awayTeamInputField) SetInputFieldTextWithoutNotify(awayTeamInputField, settings.awayTeamName);
@@ -2311,8 +2349,8 @@ public partial class CreateNewGameManager : MonoBehaviour
 
         if (IsInternationalSettings(settings))
         {
-            SelectDropdownOption(homeInternationalTeamDropdown, settings.homeTeamName);
-            SelectDropdownOption(awayInternationalTeamDropdown, settings.awayTeamName);
+            SelectDropdownOption(homeInternationalTeamDropdown, CountryLabel(settings.homeTeamName));
+            SelectDropdownOption(awayInternationalTeamDropdown, CountryLabel(settings.awayTeamName));
         }
 
         suppressRegularMatchSelectionSnapshot = true;
@@ -2328,8 +2366,8 @@ public partial class CreateNewGameManager : MonoBehaviour
 
         if (IsInternationalMatchSelected())
         {
-            SelectDropdownOption(homeInternationalTeamDropdown, settings.homeTeamName);
-            SelectDropdownOption(awayInternationalTeamDropdown, settings.awayTeamName);
+            SelectDropdownOption(homeInternationalTeamDropdown, CountryLabel(settings.homeTeamName));
+            SelectDropdownOption(awayInternationalTeamDropdown, CountryLabel(settings.awayTeamName));
             SyncInternationalTeamInputFields();
             SetInternationalDraftDropdownOptions();
         }
@@ -2349,6 +2387,7 @@ public partial class CreateNewGameManager : MonoBehaviour
             : settings.ballColor;
         SelectDropdownOption(ballColorDropdown, restoredBallColor, "White");
 
+        if (EnforceOfflineEntitlements) ApplyOfflineCardAvailability();
         ApplySavedKitSelections(settings);
     }
 
@@ -2680,6 +2719,7 @@ public partial class CreateNewGameManager : MonoBehaviour
             includeTabletopiaGKToggle.interactable = true;
             includeNonTabletopiaGKToggle.interactable = true;
             includeInternationalsGKToggle.interactable = true;
+            if (EnforceOfflineEntitlements) ApplyOfflineCardAvailability();
 
             Debug.Log("Match type is Regular or other. Reset checkboxes.");
         }
@@ -2691,6 +2731,14 @@ public partial class CreateNewGameManager : MonoBehaviour
         if(CounterAttack.Online.OnlineRoomSession.Current!=null)
         {
             Debug.LogWarning("Online setup must be connected to its session before confirmation");return;
+        }
+
+        string ownershipError = OfflineSelectionError();
+        if (ownershipError.Length > 0)
+        {
+            UpdateKitValidation(ownershipError);
+            SetCreateGameButtonEnabled(false);
+            return;
         }
 
         if (!TryGetValidatedTeamNames(out string homeTeamName, out string awayTeamName, out string teamValidationMessage))
@@ -2709,6 +2757,7 @@ public partial class CreateNewGameManager : MonoBehaviour
             return;
         }
 
+        if (EnforceOfflineEntitlements) ApplyOfflineCardAvailability();
         GameSettings settings=CaptureSettingsFromUi(homeTeamName,awayTeamName,true);
 
         string path = ResolveGameSettingsSavePath(settings, out bool updatedExistingSave);

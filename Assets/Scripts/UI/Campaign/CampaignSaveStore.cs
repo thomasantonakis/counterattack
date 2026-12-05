@@ -78,6 +78,21 @@ public sealed class CampaignSaveStore
 
     private Guid WriteNewSlot(CampaignSave save)
     {
+        string error = OfflineContentAccess.CampaignCreationError(save.Setup);
+        if (error.Length > 0) throw new InvalidDataException(error);
+        if (OfflineContentAccess.Enabled)
+        {
+            var allowed = OfflineContentAccess.LoadCampaignDraftPool()
+                .Select(card => (card.name, card.country, card.type, card.goalkeeper)).ToHashSet();
+            if (save.Rosters.SelectMany(roster => roster.Players).Any(entry =>
+            {
+                var player = entry.Value;
+                bool goalkeeper = player.isGoalkeeper ?? CampaignDraft.IsGoalkeeperJersey(entry.Key);
+                return !allowed.Contains((player.name, player.Country, player.Type, goalkeeper));
+            }))
+                throw new InvalidDataException("A roster contains unavailable DLC cards. Return to setup and draft an eligible roster.");
+        }
+
         save.Calendar = BuildCalendar(save, new System.Random());
         Validate(save);
         Directory.CreateDirectory(FolderPath);

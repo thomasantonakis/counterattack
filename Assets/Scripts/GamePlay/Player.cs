@@ -14,6 +14,8 @@ public class Player
     public int Shooting { get; set; }
     public int Tackling { get; set; }
     public string Type { get; set; }
+    [Newtonsoft.Json.JsonIgnore]
+    public string EntitlementId { get; }
     public int SquadNumber { get; set; }
 
     internal Player() { }
@@ -24,6 +26,7 @@ public class Player
         Name = playerData["Name"];
         Country = playerData["Nationality"];
         Type = playerData["Type"];
+        EntitlementId = playerData.TryGetValue("entitlement_id", out string entitlementId) ? entitlementId : null;
         SquadNumber = playerData.TryGetValue("sqno", out string squadNumberValue)
             && int.TryParse(squadNumberValue, out int parsedSquadNumber)
                 ? parsedSquadNumber

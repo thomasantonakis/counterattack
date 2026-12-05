@@ -8,6 +8,7 @@ public sealed class TokenKitPreset
 {
     public string Id { get; }
     public string DisplayName { get; }
+    public string EntitlementId { get; internal set; }
     public TokenStyleDefinition Style { get; }
     public IReadOnlyList<string> LegacyAliases { get; }
 
@@ -526,7 +527,10 @@ public static class TokenKitCatalog
 
                 string displayName = BuildDisplayName(property.Name, presetObject);
                 List<string> aliases = ExtractAliases(presetObject);
-                presets.Add(new TokenKitPreset(property.Name, displayName, style, aliases.ToArray()));
+                presets.Add(new TokenKitPreset(property.Name, displayName, style, aliases.ToArray())
+                {
+                    EntitlementId = (presetObject["entitlement_id"] as JValue)?.Value as string
+                });
             }
 
             Debug.Log($"[TokenKitCatalog] Parsed {presets.Count} kit preset(s) from Resources path '{resourcePath}'.");
@@ -808,7 +812,10 @@ public static class TokenKitCatalog
                 }
             }
 
-            presets[i] = new TokenKitPreset(preset.Id, preset.DisplayName, preset.Style, mergedAliases.ToArray());
+            presets[i] = new TokenKitPreset(preset.Id, preset.DisplayName, preset.Style, mergedAliases.ToArray())
+            {
+                EntitlementId = preset.EntitlementId
+            };
             return;
         }
     }

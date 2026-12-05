@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
@@ -18,9 +19,22 @@ public class MainMenuManager : MonoBehaviour
 
     private void Start()
     {
+        OfflineContentAccess.Subscribe(RefreshWorldCupAccess);
         if (!returnToCampaign) return;
         returnToCampaign = false;
         ShowCampaignMenu(true);
+    }
+
+    private void OnDestroy() => OfflineContentAccess.Unsubscribe(RefreshWorldCupAccess);
+
+    private void RefreshWorldCupAccess()
+    {
+        if (campaignOptions == null || !campaignOptions.activeSelf) return;
+        var button = campaignOptions.transform.Find("WorldCupButton")?.GetComponent<Button>();
+        if (button == null) return;
+        button.interactable = OfflineContentAccess.CanSelect(OfflineContentAccess.InternationalTeams);
+        var label = button.GetComponentInChildren<TMP_Text>(true);
+        if (label != null) label.text = OfflineContentAccess.Label("World Cup", OfflineContentAccess.InternationalTeams);
     }
 
     public void OpenCampaignSetup(int format)
@@ -71,6 +85,7 @@ public class MainMenuManager : MonoBehaviour
         mainMenuOptions.SetActive(!showCampaign);
         campaignHeader.SetActive(showCampaign);
         campaignOptions.SetActive(showCampaign);
+        if (showCampaign) RefreshWorldCupAccess();
         if (EventSystem.current != null)
             EventSystem.current.SetSelectedGameObject((showCampaign ? campaignBackButton : campaignButton).gameObject);
     }

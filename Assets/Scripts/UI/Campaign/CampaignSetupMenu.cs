@@ -59,6 +59,7 @@ public sealed class CampaignSetupMenu : MonoBehaviour
 
     public static void Open(CampaignFormat format)
     {
+        if (format == CampaignFormat.WorldCup && !OfflineContentAccess.CanSelect(OfflineContentAccess.InternationalTeams)) return;
         requestedFormat = format;
         returnedSetup = null;
         MenuAudioPlayer.Play(GameplayAudioPool.MenuAdvance);
@@ -79,6 +80,39 @@ public sealed class CampaignSetupMenu : MonoBehaviour
         returnedSetup = null;
         Initialize(requestedFormat, CampaignSetupRules.AvailableTeamCapacity());
         if (config != null) RestoreSetup(config);
+        OfflineContentAccess.Subscribe(RefreshOfflineAccess);
+    }
+
+    private void OnDestroy() => OfflineContentAccess.Unsubscribe(RefreshOfflineAccess);
+
+    private void RefreshOfflineAccess()
+    {
+        if (kitOptions == null) return;
+        int previousCount = SelectedTeamCount;
+        capacity = CampaignSetupRules.AvailableTeamCapacity();
+        teamCounts = CampaignSetupRules.TeamCounts(format, capacity);
+        SetOptions(teamCount, teamCounts.Length == 0 ? new[] { "Unavailable" }
+            : teamCounts.Select(count => count.ToString()).ToArray(), Math.Max(0, Array.IndexOf(teamCounts, previousCount)));
+        teamCount.interactable = teamCounts.Length > 1;
+        for (int i = 0; i < kitDropdowns.Length; i++)
+        {
+            for (int index = 0; index < kitOptions[i].Length; index++)
+            {
+                var kit = kitOptions[i][index];
+                kitDropdowns[i].options[index + 1].text = OfflineContentAccess.Label(kit.DisplayName, kit.EntitlementId);
+            }
+            kitDropdowns[i].RefreshShownValue();
+        }
+        if (IsWorldCup)
+        {
+            for (int i = 0; i < internationalTeams.Length; i++)
+                internationalTeam.options[i].text = OfflineContentAccess.Label(internationalTeams[i], OfflineContentAccess.InternationalTeams);
+            internationalTeam.RefreshShownValue();
+        }
+
+        ValidatedSetup = null;
+        UpdateCompetitionRows();
+        status.text = CapacityStatus();
     }
 
     private void RestoreSetup(CampaignSetup config)
@@ -145,7 +179,7 @@ public sealed class CampaignSetupMenu : MonoBehaviour
         Array.Clear(acceptedKitValues, 0, acceptedKitValues.Length);
         for (int index = 0; index < kitDropdowns.Length; index++)
             SetOptions(kitDropdowns[index], new[] { "Select a kit" }
-                .Concat(kitOptions[index].Select(kit => kit.DisplayName)).ToArray());
+                .Concat(kitOptions[index].Select(kit => OfflineContentAccess.Label(kit.DisplayName, kit.EntitlementId))).ToArray());
 
         SetRowVisible(homeKit, !worldCup);
         SetRowVisible(awayKit, !worldCup);
@@ -155,7 +189,7 @@ public sealed class CampaignSetupMenu : MonoBehaviour
         {
             internationalTeams = CreateNewGameManager.LoadInternationalTeamNames();
             int defaultNation = Math.Max(0, Array.IndexOf(internationalTeams, "France"));
-            SetOptions(internationalTeam, internationalTeams, defaultNation);
+            SetOptions(internationalTeam, internationalTeams.Select(name => OfflineContentAccess.Label(name, OfflineContentAccess.InternationalTeams)).ToArray(), defaultNation);
             OnInternationalTeamChanged(defaultNation);
         }
         else
@@ -180,9 +214,11 @@ public sealed class CampaignSetupMenu : MonoBehaviour
     public void OnKitChanged(int index)
     {
         var kits = SelectedKits();
-        string conflict = IsWorldCup
-            ? CampaignSetupRules.FindWorldCupGoalkeeperClash(kits[0], kits[1], kits[3])
-            : CampaignSetupRules.FindKitClash(kits);
+        string conflict = OfflineContentAccess.KitError(SelectedKit(index));
+        if (conflict.Length == 0)
+            conflict = IsWorldCup
+                ? CampaignSetupRules.FindWorldCupGoalkeeperClash(kits[0], kits[1], kits[3])
+                : CampaignSetupRules.FindKitClash(kits);
         if (conflict.Length != 0)
         {
             kitDropdowns[index].SetValueWithoutNotify(acceptedKitValues[index]);
@@ -301,15 +337,25 @@ public sealed class CampaignSetupMenu : MonoBehaviour
             : $"Cup round of {entry.MainRoundSize}\n{entry.DirectEntryCount} random byes, {entry.QualifyingMatchCount} qualifying matches.";
     }
 
-    private string CapacityStatus() => teamCounts.Length == 0
-        ? CampaignSetupRules.CapacityError(format, capacity)
-        : CampaignScheduleBuilder.SeasonCalendarError(new CampaignSetup
+    private string CapacityStatus()
+    {
+        if (IsWorldCup)
         {
-            Format = format,
-            TeamCount = SelectedTeamCount,
-            LeagueSchedule = (CampaignLeagueSchedule)leagueSchedule.value,
-            KnockoutSchedule = (CampaignKnockoutSchedule)knockoutSchedule.value
-        });
+            string error = OfflineContentAccess.SelectionError(OfflineContentAccess.InternationalTeams, "World Cup");
+            if (error.Length > 0) return error;
+        }
+        string kitError = SelectedKits().Select(OfflineContentAccess.KitError).FirstOrDefault(error => error.Length > 0);
+        if (kitError != null) return kitError;
+        return teamCounts.Length == 0
+            ? CampaignSetupRules.CapacityError(format, capacity)
+            : CampaignScheduleBuilder.SeasonCalendarError(new CampaignSetup
+            {
+                Format = format,
+                TeamCount = SelectedTeamCount,
+                LeagueSchedule = (CampaignLeagueSchedule)leagueSchedule.value,
+                KnockoutSchedule = (CampaignKnockoutSchedule)knockoutSchedule.value
+            });
+    }
 
     private TokenKitPreset SelectedKit(int index)
     {

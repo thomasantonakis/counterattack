@@ -47,7 +47,7 @@ namespace CounterAttack.Online
         private readonly Action<string, string, bool> publish;
 
         public OnlineCheckpointStore() : this(
-            Path.Combine(Application.persistentDataPath, "OnlineSaves"), OnlineFrontendSessionPolicy.Compatibility())
+            Path.Combine(Application.persistentDataPath, "OnlineSaves"), OnlineFrontendSessionPolicy.CheckpointCompatibility())
         {
         }
 
