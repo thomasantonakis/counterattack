@@ -97,8 +97,12 @@ Unity 6000.5.3f1 compiled cleanly through the running Editor. Channel tests exer
 | `OfflineDlcEnforcementTests` | 6 | 0 | 0 | `20261205T130734686Z` |
 | `PhaseFourKeepsThePreviousCheckpointCatalogReadable` | 1 | 0 | 0 | `20261205T130747079Z` |
 | `ResumeBootstrapRequiresTheAuthenticatedPeerAndMatchingAcknowledgement` | 1 | 0 | 0 | `20261205T130757584Z` |
+| `OnlineSetupViewEditorTests` | 36 | 0 | 0 | `20261205T135750199Z` |
+| `OnlineSetupChannelEditorTests` | 26 | 0 | 0 | `20261205T135630812Z` |
 
 Native XML and per-case progress are retained under `TestResults/GameplayRegression/Runs/`.
+
+The single-Mac live probe `EOSPrivateLobbyEditorTests.DeviceIdentityCanCreateAndDestroyPrivateLobby` failed in the PlayEveryWare macOS native SDK loader before EOS Connect login. Native result run `20261205T135846211Z`. The two-manager EOS check remains pending.
 
 ## Files
 
