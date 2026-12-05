@@ -27,9 +27,9 @@ namespace CounterAttack.Online
             Client.EntitlementCatalog = catalog;
         }
 
-        protected void RefreshOwnership()
+        protected void RefreshOwnership(bool refreshProvider = false)
         {
-            var report = Entitlements?.RefreshLocal();
+            var report = Entitlements?.RefreshLocal(refreshProvider);
             if (report == null) return;
             Send(new OnlineSessionMessage { kind = "ownership", ownership = report });
             SendOwnershipAcknowledgement();
@@ -256,7 +256,7 @@ namespace CounterAttack.Online
             string connection="frontend-peer-"+Nonce;
             if(!protocol.BindAuthenticatedAccount(remoteAccount,connection,compatibility))return false;
             remoteConnection=connection;
-            RefreshOwnership();
+            RefreshOwnership(refreshProvider: true);
             if (resumeBootstrap != null)
             {
                 if (Entitlements == null) SendResume();
@@ -329,7 +329,7 @@ namespace CounterAttack.Online
 
         private void ProposeStart(OnlineSetupRequest request)
         {
-            RefreshOwnership();
+            RefreshOwnership(refreshProvider: true);
             var state = Authority.Capture();
             if (request.revision != state.revision || !state.homeReady || !state.awayReady
                 || Client.EntitlementError(state.settings) != null)
@@ -355,7 +355,7 @@ namespace CounterAttack.Online
         private bool AcknowledgeStart(OnlineSessionMessage message)
         {
             if (!Ready || pendingStart == null || message.sequence != pendingStart.sequence) return false;
-            RefreshOwnership();
+            RefreshOwnership(refreshProvider: true);
             if (pendingStart == null) return false;
             var state = Authority.Capture();
             if (message.entitlementAgreement != pendingStartAgreement || pendingStart.revision != state.revision
@@ -452,7 +452,7 @@ namespace CounterAttack.Online
             if (Nonce != message.nonce) { Latency.ResetConnection(); ResetPeerPointer(); }
             if(Nonce!=null && Nonce!=message.nonce)
             {retired.Add(Nonce);order.Enqueue(Nonce);while(order.Count>64)retired.Remove(order.Dequeue());wire=new();}
-            Nonce=message.nonce;Fault=null;RestartLiveness();Send(Hello());RefreshOwnership();return true;
+            Nonce=message.nonce;Fault=null;RestartLiveness();Send(Hello());RefreshOwnership(refreshProvider: true);return true;
         }
         private bool AcceptSetup(OnlineSetupState state)
         {
@@ -475,7 +475,7 @@ namespace CounterAttack.Online
         private bool RespondToStart(OnlineSessionMessage message)
         {
             if (!Ready || Entitlements == null || Entitlements.Frozen != null || message.sequence <= 0) return false;
-            RefreshOwnership();
+            RefreshOwnership(refreshProvider: true);
             var state = Client.Capture();
             bool accepted = state?.phase == "setup" && state.homeReady && state.awayReady
                 && message.state?.revision == state.revision && message.entitlementAgreement == Entitlements.Current?.Agreement

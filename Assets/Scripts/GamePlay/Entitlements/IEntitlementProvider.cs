@@ -17,3 +17,9 @@ public interface IEntitlementProvider
     EntitlementOwnership GetOwnership(string entitlementId);
     IReadOnlyCollection<string> GetOwnedEntitlements();
 }
+
+// Providers that establish a commercial base-game license expose its current state.
+public interface IBaseGameAuthorizationProvider
+{
+    EntitlementOwnership BaseGameOwnership { get; }
+}

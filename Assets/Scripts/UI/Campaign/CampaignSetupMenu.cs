@@ -270,6 +270,7 @@ public sealed class CampaignSetupMenu : MonoBehaviour
             ThirdKitId = kits[2]?.Id,
             GoalkeeperKitId = kits[3]?.Id
         };
+        EntitlementManager.Instance.RefreshCommercialOwnership();
         string error = CampaignSetupRules.Validate(setup, capacity);
         if (error.Length != 0)
         {

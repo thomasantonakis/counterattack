@@ -78,6 +78,7 @@ public sealed class CampaignSaveStore
 
     private Guid WriteNewSlot(CampaignSave save)
     {
+        EntitlementManager.Instance.RefreshCommercialOwnership();
         string error = OfflineContentAccess.CampaignCreationError(save.Setup);
         if (error.Length > 0) throw new InvalidDataException(error);
         if (OfflineContentAccess.Enabled)

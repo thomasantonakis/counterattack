@@ -118,3 +118,7 @@ The single-Mac live probe `EOSPrivateLobbyEditorTests.DeviceIdentityCanCreateAnd
 - `Assets/Scripts/Online/OnlineSessionEntitlements.cs` defines the ownership input, policy calculation and session lifetime. The existing setup channel, authority, client, frontend and view apply it.
 - `Assets/Editor/FeatureTests/OnlineSessionEntitlements/` contains the Phase 4 fixture and checklist.
 - Unity metadata accompanies new scripts and folders.
+
+## Phase 5A Steamworks
+
+Steam ownership integration is separate from the DLC catalog and EOS match authority. Normal friend builds keep existing bundled-content access. See the [Phase 5 architecture and Steamworks/Epic handoff](SteamworksIntegration.md) for the provider, build modes, local checks and remaining portal steps.

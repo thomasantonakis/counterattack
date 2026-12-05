@@ -1,3 +1,4 @@
+using CounterAttack.SteamIntegration;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -113,7 +114,11 @@ namespace CounterAttack.Online
 
         internal string Validate(GameSettings settings, OnlineTeam? onlyTeam = null)
         {
-            if (!BaseAuthorized) return "Both managers need base-game authorization.";
+            var authorization = Ownership(EntitlementManager.BaseGame, hostTeam);
+            if (authorization != EntitlementOwnership.Owned)
+                return authorization == EntitlementOwnership.Unknown
+                    ? "Base-game authorization is temporarily unavailable."
+                    : "Both managers need base-game authorization.";
             if (!Enforce) return null;
             if (settings.matchType == "International" &&
                 SelectionError(OfflineContentAccess.InternationalTeams, "International Teams", hostTeam) is string internationalError)
@@ -172,9 +177,10 @@ namespace CounterAttack.Online
             this.hosting = hosting;
         }
 
-        public OnlineOwnershipReport RefreshLocal()
+        public OnlineOwnershipReport RefreshLocal(bool refreshProvider = false)
         {
             if (Frozen != null) return null;
+            if (refreshProvider) manager.RefreshCommercialOwnership();
             var report = new OnlineOwnershipReport
             {
                 policyVersion = PolicyVersion,
@@ -252,8 +258,12 @@ namespace CounterAttack.Online
             internal ReportedOwnership(OnlineOwnershipReport report) => this.report = report;
             public EntitlementOwnership GetOwnership(string id)
             {
-                if (id == EntitlementManager.BaseGame)
-                    return report.baseAuthorized.Value ? EntitlementOwnership.Owned : EntitlementOwnership.NotOwned;
+                if (id == EntitlementManager.BaseGame && report.baseAuthorized.Value)
+                    return EntitlementOwnership.Owned;
+                // The existing wire carries an affirmative authorization bit and provider readiness.
+                // With no affirmative authorization, a pending or failed read cannot establish denial.
+                if (id == EntitlementManager.BaseGame && report.availability == EntitlementAvailability.Ready)
+                    return EntitlementOwnership.NotOwned;
                 if (report.availability != EntitlementAvailability.Ready) return EntitlementOwnership.Unknown;
                 return report.owned.Contains(id, StringComparer.Ordinal) ? EntitlementOwnership.Owned : EntitlementOwnership.NotOwned;
             }
@@ -269,7 +279,7 @@ namespace CounterAttack.Online
 #if UNITY_EDITOR
                 return UnityEditor.SessionState.GetBool("CounterAttack.OnlineDlcEnforcement", false);
 #else
-                return false;
+                return EntitlementDistribution.IsSteam;
 #endif
             }
 #if UNITY_EDITOR

@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using CounterAttack.Online;
+using CounterAttack.SteamIntegration;
 
 public static class OfflineContentAccess
 {
@@ -17,7 +18,7 @@ public static class OfflineContentAccess
 #if UNITY_EDITOR
             return UnityEditor.SessionState.GetBool("CounterAttack.OfflineDlcEnforcement", false);
 #else
-            return false;
+            return EntitlementDistribution.IsSteam;
 #endif
         }
 #if UNITY_EDITOR
@@ -30,24 +31,28 @@ public static class OfflineContentAccess
 #endif
     }
 
+#if UNITY_EDITOR
     private static event Action TestModeChanged;
+#endif
 
     public static void Subscribe(Action changed)
     {
-#if UNITY_EDITOR
+        if (EntitlementDistribution.Mode == EntitlementBuildMode.NonCommercial) return;
         var manager = EntitlementManager.Instance;
         manager.OwnershipChanged += changed;
         manager.StatusChanged += changed;
+#if UNITY_EDITOR
         TestModeChanged += changed;
 #endif
     }
 
     public static void Unsubscribe(Action changed)
     {
-#if UNITY_EDITOR
+        if (EntitlementDistribution.Mode == EntitlementBuildMode.NonCommercial) return;
         var manager = EntitlementManager.Instance;
         manager.OwnershipChanged -= changed;
         manager.StatusChanged -= changed;
+#if UNITY_EDITOR
         TestModeChanged -= changed;
 #endif
     }
@@ -94,6 +99,8 @@ public static class OfflineContentAccess
     internal static string CampaignCreationError(CampaignSetup setup)
     {
         if (!Enabled) return string.Empty;
+        string baseError = EntitlementManager.Instance.BaseGameAccessError();
+        if (baseError.Length > 0) return baseError;
         if (setup.Format == CampaignFormat.WorldCup)
         {
             string error = SelectionError(InternationalTeams, "World Cup");
