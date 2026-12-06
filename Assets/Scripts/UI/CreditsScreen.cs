@@ -56,9 +56,26 @@ public sealed class CreditsScreen : MonoBehaviour
 
         // Start the hold after the credits have had a frame to render.
         yield return null;
-        yield return new WaitForSecondsRealtime(OutroSeconds);
+        float deadline = Time.realtimeSinceStartup + OutroSeconds;
+        while (Time.realtimeSinceStartup < deadline && !DismissPressed())
+            yield return null;
+
         canQuit = true;
         Application.Quit();
+    }
+
+    private static bool DismissPressed()
+    {
+        if (Input.GetKeyDown(KeyCode.Escape))
+            return true;
+
+        for (KeyCode button = KeyCode.Mouse0; button <= KeyCode.Mouse6; button++)
+        {
+            if (Input.GetKeyDown(button))
+                return true;
+        }
+
+        return false;
     }
 
     public void BackToMainMenu()
