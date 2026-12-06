@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
+using TMPro;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.UI;
@@ -199,6 +200,137 @@ public sealed class OfflineDlcEnforcementTests
         Assert.That(OfflineContentAccess.KitChangeError(replacement, kit.Id), Does.Contain("requires DLC ownership"));
         mock.SetOwned("kits_expansion", true);
         Assert.That(OfflineContentAccess.KitChangeError(replacement, kit.Id), Is.Empty);
+    }
+
+    [Test]
+    public void BaseGameCanCreateAndAdvanceAClubCampaign()
+    {
+        var setup = new CampaignSetup
+        {
+            Format = CampaignFormat.League, TeamName = "Test FC", TeamCount = 4,
+            LeagueSchedule = CampaignLeagueSchedule.SingleRoundRobin,
+            StandingsTieBreaker = CampaignStandingsTieBreaker.AmongTyingTeamsFirst,
+            PlayerAssistance = 2,
+            HomeKitId = "Liverpool", AwayKitId = "Palmeiras", ThirdKitId = "Chelsea", GoalkeeperKitId = "gk1"
+        };
+        Assert.That(CampaignSetupRules.Validate(setup, CampaignSetupRules.AvailableTeamCapacity()), Is.Empty);
+        setup.ThirdKitId = "Atleti";
+        Assert.That(CampaignSetupRules.Validate(setup, CampaignSetupRules.AvailableTeamCapacity()), Does.Contain("requires DLC ownership"));
+        setup.ThirdKitId = "Chelsea";
+
+        var draft = CampaignDraft.FromCatalog(setup, new System.Random(5));
+        while (!draft.IsComplete)
+        {
+            int team = draft.CurrentTeamIndex;
+            var card = draft.Available[0];
+            Assert.That(team == 0 ? draft.TryHumanPick(card) : draft.TryCpuPick(team, card), Is.True);
+        }
+        Assert.That(draft.Confirm(), Is.True);
+
+        var directory = Path.Combine(Path.GetTempPath(), "ca-offline-dlc-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store = new CampaignSaveStore(directory);
+            Guid slot = store.Create(setup, draft, out _);
+            var progress = new CampaignMatchDayProgress(store.Load(slot), _ => 0);
+            Assert.That(progress.Advance(), Is.True);
+            Assert.That(progress.PendingPlayerMatch, Is.Not.Null);
+        }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [TestCase(0, 1)]
+    [TestCase(1, 0)]
+    public void FixtureUsesOwnedHumanKitsAndRendersCpuDlcKit(int home, int away)
+    {
+        var setup = new CampaignSetup { Format = CampaignFormat.League, HomeKitId = "Lyon Home", GoalkeeperKitId = "gk1" };
+        var matchKits = typeof(CampaignRoomMatch).Assembly.GetType("CampaignMatchKits", true);
+        var select = matchKits.GetMethod("SelectWithRandom", BindingFlags.Static | BindingFlags.NonPublic);
+        var kits = ((string Home, string Away, string HomeKeeper, string AwayKeeper, string Referee))
+            select.Invoke(null, new object[] { setup, new[] { "Test FC", "AFC Sheffield" }, home, away, new System.Random(5) });
+
+        string humanKit = home == 0 ? kits.Home : kits.Away;
+        string cpuKit = home == 0 ? kits.Away : kits.Home;
+        Assert.That(OfflineContentAccess.KitError(TokenKitCatalog.GetPresetByIdOrAlias(humanKit)), Is.Empty);
+        Assert.That(OfflineContentAccess.KitError(TokenKitCatalog.GetPresetByIdOrAlias(home == 0 ? kits.HomeKeeper : kits.AwayKeeper)), Is.Empty);
+        Assert.That(cpuKit, Is.EqualTo("Atleti"));
+        var opponent = TokenKitCatalog.GetPresetByIdOrAlias(cpuKit);
+        Assert.That(manager.GetKitOwnership(opponent), Is.EqualTo(EntitlementOwnership.NotOwned));
+        var root = new GameObject("Campaign kit render test");
+        root.SetActive(false);
+        try
+        {
+            var match = root.AddComponent<MatchManager>();
+            match.gameData = new MatchManager.GameData
+            {
+                gameSettings = new MatchManager.GameSettings { homeKit = kits.Home, awayKit = kits.Away }
+            };
+            var body = new GameObject("CPU token", typeof(MeshRenderer));
+            body.transform.SetParent(root.transform, false);
+            var decal = new GameObject("TopDecal", typeof(MeshRenderer));
+            decal.transform.SetParent(body.transform, false);
+            var token = body.AddComponent<PlayerToken>();
+            token.isHomeTeam = home != 0;
+            Invoke(match, "ApplyCurrentKitStyleToToken", token);
+            var colors = new MaterialPropertyBlock();
+            body.GetComponent<MeshRenderer>().GetPropertyBlock(colors);
+            Assert.That((Color32)colors.GetColor("_BaseColor"), Is.EqualTo((Color32)opponent.Style.bodyColor));
+            Assert.That(decal.GetComponent<MeshRenderer>().sharedMaterial?.name,
+                Is.EqualTo($"TokenDecal_{opponent.Style.GetCacheKey()}"));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    [TestCase("editHomeKitDropdown", "homeKit", "Atleti")]
+    [TestCase("editAwayKitDropdown", "awayKit", "Atleti")]
+    public void PauseKitDropdownMarksAndRejectsAnUnownedReplacement(string dropdownField, string settingsField, string kitId)
+    {
+        var previousMatch = MatchManager.Instance;
+        var root = new GameObject("Pause kit test");
+        root.SetActive(false);
+        try
+        {
+            var match = root.AddComponent<MatchManager>();
+            var menu = root.AddComponent<PauseMenuManager>();
+            foreach (string field in new[] { "editHomeKitDropdown", "editAwayKitDropdown", "editHomeGKKitDropdown", "editAwayGKKitDropdown" })
+            {
+                var control = new GameObject(field, typeof(RectTransform));
+                control.transform.SetParent(root.transform, false);
+                typeof(PauseMenuManager).GetField(field).SetValue(menu, control.AddComponent<TMP_Dropdown>());
+            }
+
+            var settings = new MatchManager.GameSettings
+            {
+                homeKit = "Liverpool", awayKit = "Everton", homeGKKit = "gk1", awayGKKit = "gk2",
+                weatherConditions = "Clear", ballColor = "White"
+            };
+            MatchManager.Instance = match;
+            match.gameData = new MatchManager.GameData { gameSettings = settings };
+            Invoke(menu, "RefreshEditSettingsControls", false);
+            var dropdown = (TMP_Dropdown)typeof(PauseMenuManager).GetField(dropdownField).GetValue(menu);
+            var replacement = TokenKitCatalog.GetPresetByIdOrAlias(kitId);
+            Assert.That(manager.GetKitOwnership(replacement), Is.EqualTo(EntitlementOwnership.NotOwned));
+            int locked = dropdown.options.FindIndex(option => option.text == replacement.DisplayName + OfflineContentAccess.LockedSuffix);
+            Assert.That(locked, Is.GreaterThanOrEqualTo(0));
+            int current = dropdown.value;
+            var fieldInfo = typeof(MatchManager.GameSettings).GetField(settingsField);
+            object previousKit = fieldInfo.GetValue(settings);
+            dropdown.SetValueWithoutNotify(locked);
+            Invoke(menu, "OnEditSettingsDropdownChanged", locked);
+            Assert.That(fieldInfo.GetValue(settings), Is.EqualTo(previousKit));
+            Assert.That(dropdown.value, Is.EqualTo(current));
+        }
+        finally
+        {
+            MatchManager.Instance = previousMatch;
+            UnityEngine.Object.DestroyImmediate(root);
+        }
     }
 
     private static void WithSetup(string mode, Action<CreateNewGameManager> verify)

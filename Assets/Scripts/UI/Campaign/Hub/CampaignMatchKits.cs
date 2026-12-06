@@ -52,6 +52,7 @@ internal static class CampaignMatchKits
     {
         var catalog = TokenKitCatalog.GetAllPresets();
         var outfield = catalog.Where(AllowedOutfield).ToArray();
+        var humanOutfield = outfield.Where(kit => OfflineContentAccess.CanSelect(kit.EntitlementId)).ToArray();
         var keepers = catalog.Where(kit => CampaignSetupRules.IsGoalkeeperKit(kit) && !PlainWhite(kit)).ToArray();
         bool humanAway = away == CampaignDraft.HumanTeamIndex;
         var firstKeeperOptions = KeeperOptions(humanAway ? away : home);
@@ -61,8 +62,8 @@ internal static class CampaignMatchKits
         var orderedPairs = PairOrder.Select(pair => (Home: homeKits.ElementAtOrDefault(pair.Home), Away: awayKits.ElementAtOrDefault(pair.Away)));
         // Some historical saves have fewer than three configured kits. The catalog also
         // provides alternatives if an otherwise valid shirt pair leaves no keeper combination.
-        var alternatives = homeKits.Concat(outfield).Distinct()
-            .SelectMany(h => awayKits.Concat(outfield).Distinct(), (h, a) => (Home: h, Away: a));
+        var alternatives = homeKits.Concat(OutfieldOptions(home)).Distinct()
+            .SelectMany(h => awayKits.Concat(OutfieldOptions(away)).Distinct(), (h, a) => (Home: h, Away: a));
         foreach (var pair in orderedPairs.Concat(alternatives))
         {
             if (pair.Home == null || pair.Away == null || !CompatibleOutfield(pair.Home, pair.Away)) continue;
@@ -89,7 +90,9 @@ internal static class CampaignMatchKits
                 preferred = new[] { national.Home, national.Away };
             }
             else if (team == CampaignDraft.HumanTeamIndex)
-                preferred = new[] { setup.HomeKitId, setup.AwayKitId, setup.ThirdKitId }.Select(TokenKitCatalog.GetPresetByIdOrAlias);
+                preferred = new[] { setup.HomeKitId, setup.AwayKitId, setup.ThirdKitId }
+                    .Select(TokenKitCatalog.GetPresetByIdOrAlias)
+                    .Where(kit => kit != null && OfflineContentAccess.CanSelect(kit.EntitlementId));
             else if (OpponentKitIds.TryGetValue(teams[team], out var kitIds))
             {
                 // Explicit opponent preferences include Real's white shirt.
@@ -100,10 +103,14 @@ internal static class CampaignMatchKits
             return FillTeamKits(preferred.Where(AllowedOutfield), team);
         }
 
+        TokenKitPreset[] OutfieldOptions(int team) =>
+            team == CampaignDraft.HumanTeamIndex ? humanOutfield : outfield;
+
         TokenKitPreset[] FillTeamKits(IEnumerable<TokenKitPreset> preferred, int team)
         {
-            int start = outfield.Length == 0 ? 0 : team % outfield.Length;
-            return preferred.Concat(outfield.Skip(start)).Concat(outfield.Take(start))
+            var fallback = OutfieldOptions(team);
+            int start = fallback.Length == 0 ? 0 : team % fallback.Length;
+            return preferred.Concat(fallback.Skip(start)).Concat(fallback.Take(start))
                 .Distinct().Take(3).ToArray();
         }
 
@@ -112,7 +119,10 @@ internal static class CampaignMatchKits
             if (team == CampaignDraft.HumanTeamIndex)
             {
                 var preferred = TokenKitCatalog.GetPresetByIdOrAlias(setup.GoalkeeperKitId);
-                return keepers.Contains(preferred) ? new[] { preferred }.Concat(keepers).Distinct() : keepers;
+                var ownedKeepers = keepers.Where(kit => OfflineContentAccess.CanSelect(kit.EntitlementId)).ToArray();
+                return ownedKeepers.Contains(preferred)
+                    ? new[] { preferred }.Concat(ownedKeepers).Distinct()
+                    : ownedKeepers;
             }
 
             var shuffled = (TokenKitPreset[])keepers.Clone();
