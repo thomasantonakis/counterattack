@@ -1090,7 +1090,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 673718826286343968, guid: 6e4d2f8b8840c497a911557a28175bb7, type: 3}
       propertyPath: m_text
-      value: Include Tabletopia
+      value: Include Base Player Cards
       objectReference: {fileID: 0}
     - target: {fileID: 2219132410948663191, guid: 6e4d2f8b8840c497a911557a28175bb7, type: 3}
       propertyPath: m_AnchorMax.y
@@ -1392,7 +1392,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 673718826286343968, guid: 6e4d2f8b8840c497a911557a28175bb7, type: 3}
       propertyPath: m_text
-      value: Include Non Tabletopia
+      value: Include Extra Player Cards
       objectReference: {fileID: 0}
     - target: {fileID: 2219132410948663191, guid: 6e4d2f8b8840c497a911557a28175bb7, type: 3}
       propertyPath: m_AnchorMax.y
@@ -7505,7 +7505,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 673718826286343968, guid: 6e4d2f8b8840c497a911557a28175bb7, type: 3}
       propertyPath: m_text
-      value: Include Internationals
+      value: Include International Cards
       objectReference: {fileID: 0}
     - target: {fileID: 2219132410948663191, guid: 6e4d2f8b8840c497a911557a28175bb7, type: 3}
       propertyPath: m_AnchorMax.y
