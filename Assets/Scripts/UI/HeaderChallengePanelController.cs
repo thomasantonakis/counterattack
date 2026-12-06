@@ -110,6 +110,7 @@ public sealed class HeaderChallengePanelController : MonoBehaviour
         guidance.text = "";
         scatter.SetActive(false);
         direction.die.Clear(); distance.die.Clear();
+        direction.compass?.Hide();
         direction.result.text = distance.result.text = "Pending";
         visuals.SetActive(true);
         IsOpen = true;
@@ -258,8 +259,10 @@ public sealed class HeaderChallengePanelController : MonoBehaviour
     public void BeginScatter(LooseBallManager manager, bool isDirection)
     {
         if (!Owns(manager)) return;
-        (isDirection ? direction : distance).die.Begin(false);
-        (isDirection ? direction : distance).result.text = "Rolling";
+        var fields = isDirection ? direction : distance;
+        fields.die.Begin(false);
+        if (isDirection) fields.compass?.Begin();
+        fields.result.text = isDirection && fields.compass != null ? "" : "Rolling";
         footer.text = isDirection ? "[R] direction roll" : "[R] distance roll";
     }
     public IEnumerator ResolveScatter(LooseBallManager manager, GameplayDiceRollResult roll, string result, bool isDirection)
@@ -267,7 +270,13 @@ public sealed class HeaderChallengePanelController : MonoBehaviour
         if (!Owns(manager)) yield break;
         var fields = isDirection ? direction : distance;
         fields.die.Resolve(roll.roll, false);
-        fields.result.text = $"Roll {roll.roll} · {result}";
+        if (isDirection && fields.compass != null)
+        {
+            fields.compass.Resolve(roll.roll);
+            fields.result.text = "";
+        }
+        else
+            fields.result.text = $"Roll {roll.roll} · {result}";
         if (!isDirection) yield return WaitForDismissal();
     }
     public bool BeginRecovery(LooseBallManager manager, PlayerToken token, bool useSaving = false, int modifier = 0)
