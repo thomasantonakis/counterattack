@@ -4193,7 +4193,7 @@ public partial class ShotManager : MonoBehaviour
             looseBallManager.directionRoll = 240885;
             looseBallManager.isWaitingForDirectionRoll = true;
             SingleRollResolutionPresentation.LooseBall(looseBallManager,
-                () => looseBallManager.isWaitingForDirectionRoll, gkToken, true);
+                () => looseBallManager.isWaitingForDirectionRoll, gkToken, true, showCompass: false);
             Debug.Log($"Penalty shootout save tie. Loose ball starts from {saveHex?.coordinates}. Press [R] for direction.");
             while (looseBallManager.isWaitingForDirectionRoll)
             {
