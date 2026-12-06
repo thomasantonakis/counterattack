@@ -44,10 +44,9 @@ public static class CampaignSetupRules
         _ => format.ToString()
     };
 
-    // The bundled draft catalog currently includes all packs for every player.
     public static int AvailableTeamCapacity()
     {
-        var cards = OnlineDraftCatalog.Load();
+        var cards = OfflineContentAccess.LoadCampaignDraftPool();
         int goalkeepers = cards.Count(card => card.goalkeeper);
         return TeamCapacity(cards.Length - goalkeepers, goalkeepers);
     }
@@ -137,6 +136,9 @@ public static class CampaignSetupRules
 
     public static string Validate(CampaignSetup setup, int capacity)
     {
+        string ownershipError = OfflineContentAccess.CampaignCreationError(setup);
+        if (ownershipError.Length > 0) return ownershipError;
+
         var allowedCounts = TeamCounts(setup.Format, capacity);
         if (!allowedCounts.Contains(setup.TeamCount))
             return allowedCounts.Length == 0

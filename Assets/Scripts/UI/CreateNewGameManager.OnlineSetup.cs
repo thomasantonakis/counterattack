@@ -1,12 +1,52 @@
 using System;
 using System.Collections.Generic;
+using CounterAttack.Online;
+using TMPro;
 using UnityEngine;
 public partial class CreateNewGameManager
 {
     private Action<GameSettings> onlineSetupConfirmation;
     public void BindOnlineSetupConfirmation(Action<GameSettings> submit)
         =>onlineSetupConfirmation=submit??throw new ArgumentNullException(nameof(submit));
-    public void UnbindOnlineSetupConfirmation()=>onlineSetupConfirmation=null;
+    public void UnbindOnlineSetupConfirmation()
+    {
+        onlineSetupConfirmation = null;
+        ApplyOnlineEntitlementLabels(null, null);
+    }
+
+    private OnlineSessionPermissions onlinePermissions;
+    private OnlineTeam? onlineLocalTeam;
+
+    internal void ApplyOnlineEntitlementLabels(OnlineSessionPermissions permissions, OnlineTeam? team)
+    {
+        if (ReferenceEquals(permissions, onlinePermissions) && team == onlineLocalTeam) return;
+        onlinePermissions = permissions;
+        onlineLocalTeam = team;
+        if (matchTypeDropdown != null && matchTypeDropdown.options.Count > 1)
+        {
+            matchTypeDropdown.options[1].text = InternationalMatchTypeLabel;
+            matchTypeDropdown.RefreshShownValue();
+        }
+        foreach (var dropdown in new[] { homeKitDropdown, awayKitDropdown, homeGKKitDropdown, awayGKKitDropdown })
+            RefreshKitLabels(dropdown);
+    }
+
+    private string OnlineEntitlementLabel(string name, string entitlementId, OnlineTeam? team)
+    {
+        if (team == null || onlinePermissions == null || !onlinePermissions.Enforce) return name;
+        var ownership = onlinePermissions.Ownership(entitlementId, team.Value);
+        if (ownership == EntitlementOwnership.NotOwned) return name + OfflineContentAccess.LockedSuffix;
+        if (ownership == EntitlementOwnership.Unknown) return name + OfflineContentAccess.UnavailableSuffix;
+        return onlinePermissions.PersonalOwnership(entitlementId, team.Value) == EntitlementOwnership.Owned
+            ? name : name + OfflineContentAccess.SharedSuffix;
+    }
+
+    private OnlineTeam? OnlineKitSeat(TMP_Dropdown dropdown)
+    {
+        if (dropdown == null) return null;
+        var seat = dropdown == homeKitDropdown || dropdown == homeGKKitDropdown ? OnlineTeam.Home : OnlineTeam.Away;
+        return onlineLocalTeam == seat ? seat : null;
+    }
     public GameSettings CaptureOnlineSetupDraft()=>CaptureSettingsFromUi(GetHomeTeamNameForSettings(),GetAwayTeamNameForSettings(),false);
     internal (string home, string away) CaptureOnlinePointerKits() =>
         (GetSelectedKitPresetId(homeKitDropdown), GetSelectedKitPresetId(awayKitDropdown));
@@ -73,7 +113,8 @@ public partial class CreateNewGameManager
         settings.numberOfHalfs = int.Parse(numberOfHalvesDropdown.options[numberOfHalvesDropdown.value].text);
         if(finalizeForLocalSave)RefreshTiebreakerOptions();
         settings.tiebreaker = tiebreakerDropdown.options[tiebreakerDropdown.value].text;
-        settings.matchType = matchTypeDropdown.options[matchTypeDropdown.value].text;
+        settings.matchType = IsInternationalMatchSelected()
+            ? MatchTypeInternational : matchTypeDropdown.options[matchTypeDropdown.value].text;
         settings.squadSize = squadSizeDropdown.options[squadSizeDropdown.value].text;
         settings.draft = draftDropdown.options[draftDropdown.value].text;
         settings.gkDraft = gkDraftDropdown.options[gkDraftDropdown.value].text;

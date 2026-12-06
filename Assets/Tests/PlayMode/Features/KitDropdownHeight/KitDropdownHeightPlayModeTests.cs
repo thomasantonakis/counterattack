@@ -12,6 +12,6 @@ public sealed class KitDropdownHeightPlayModeTests
     [SetUp] public void SetUp() => fixture = Activator.CreateInstance(Bridge);
     [UnityTearDown] public IEnumerator Cleanup() => (IEnumerator)Bridge.GetMethod("Cleanup").Invoke(fixture, null);
     [UnityTest] public IEnumerator BothSetupModesKeepTheSameAuthoredScrollWindow(
-        [Values("Single Player", "Hot Seat")] string mode, [Values("home", "away", "homegk", "awaygk", "international")] string kind) =>
+        [Values("Single Player", "Hot Seat")] string mode, [Values("home", "away", "homegk", "awaygk", "international", "round-trip")] string kind) =>
         (IEnumerator)Bridge.GetMethod("Verify").Invoke(fixture, new object[] { mode, kind });
 }

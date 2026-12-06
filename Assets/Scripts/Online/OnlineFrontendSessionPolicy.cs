@@ -57,18 +57,31 @@ namespace CounterAttack.Online
             if (matches > 1)
                 throw new InvalidOperationException("That code matches multiple lobbies. Ask the host to create a new lobby.");
         }
-        public static OnlineCompatibility Compatibility()
+        public static OnlineCompatibility Compatibility() => BuildCompatibility(includeEntitlements: true);
+
+        // Existing Room checkpoints validate the gameplay catalog. Setup entitlement
+        // metadata and its wire handshake do not change the recorded Room state.
+        public static OnlineCompatibility CheckpointCompatibility() => BuildCompatibility(includeEntitlements: false);
+
+        private static OnlineCompatibility BuildCompatibility(bool includeEntitlements)
         {
-            using var hash=SHA256.Create();var text=new StringBuilder();
+            using var hash = SHA256.Create();
+            var text = new StringBuilder();
+            if (includeEntitlements)
+                text.Append("Entitlement policy:").Append(OnlineSessionEntitlements.PolicyVersion).Append('\n');
             text.Append("Room contract:").Append(OnlineFullRoomBootstrap.Catalog).Append('\n');
-            foreach(string resource in new[]{"outfield_players","goalkeepers","Kits/kit-picker-v1-11-supported"})
+            var resources = new[] { "outfield_players", "goalkeepers", "Kits/kit-picker-v1-11-supported" };
+            foreach (string resource in includeEntitlements ? resources.Append("dlc-catalog") : resources)
             {
-                var asset=Resources.Load<TextAsset>(resource);
-                if(asset==null)throw new InvalidOperationException("Required online catalog asset is missing: "+resource);
-                text.Append(resource).Append('\n').Append(asset.text.Replace("\r\n","\n").TrimStart('\uFEFF')).Append('\n');
+                var asset = Resources.Load<TextAsset>(resource);
+                if (asset == null) throw new InvalidOperationException("Required online catalog asset is missing: " + resource);
+                string contents = includeEntitlements
+                    ? asset.text.Replace("\r\n", "\n").TrimStart('\uFEFF')
+                    : ContentEntitlementCatalog.WithoutMetadata(resource, asset.text);
+                text.Append(resource).Append('\n').Append(contents).Append('\n');
             }
-            string digest=BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(text.ToString()))).Replace("-","");
-            return new OnlineCompatibility(OnlineSessionWire.Version,"frontend-rules-v18","catalog-"+digest);
+            string digest = BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(text.ToString()))).Replace("-", "");
+            return new OnlineCompatibility(OnlineSessionWire.Version, "frontend-rules-v18", "catalog-" + digest);
         }
     }
 }

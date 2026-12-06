@@ -352,6 +352,7 @@ public class DraftManager : MonoBehaviour
                     { "Shooting", GetCsvField(lines[i], headers, "Shooting") },
                     { "Tackling", GetCsvField(lines[i], headers, "Tackling") },
                     { "Type", GetCsvField(lines[i], headers, "Type") },
+                    { "entitlement_id", GetCsvField(lines[i], headers, "entitlement_id") },
                     { "sqno", GetCsvField(lines[i], headers, "sqno") }
                 };
 
@@ -396,6 +397,7 @@ public class DraftManager : MonoBehaviour
                     { "Handling", GetCsvField(lines[i], headers, "Handling") },
                     { "HighPass", GetCsvField(lines[i], headers, "High Pass") },
                     { "Type", GetCsvField(lines[i], headers, "Type") },
+                    { "entitlement_id", GetCsvField(lines[i], headers, "entitlement_id") },
                     { "sqno", GetCsvField(lines[i], headers, "sqno") }
                 };
 

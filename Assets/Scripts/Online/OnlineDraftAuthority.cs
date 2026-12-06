@@ -10,6 +10,7 @@ namespace CounterAttack.Online
     [Serializable] public sealed class OnlineDraftCard
     {
         public string id,name,country,type;
+        [JsonIgnore] public string EntitlementId { get; internal set; }
         public bool goalkeeper;
         public int pace,dribbling,heading,highPass,resilience,shooting,tackling,saving,handling,aerial,squadNumber;
     }
@@ -49,6 +50,7 @@ namespace CounterAttack.Online
                     int Number(string key)=>int.TryParse(Text(key),out int number)?number:0;
                     if(string.IsNullOrWhiteSpace(Text("Name")))continue;
                     result.Add(new OnlineDraftCard{id=(keeper?"g":"o")+row.ToString("D4"),name=Text("Name"),country=Text("Nationality"),type=Text("Type"),goalkeeper=keeper,
+                        EntitlementId=Text("entitlement_id"),
                         pace=Number("Pace"),dribbling=Number("Dribbling"),heading=Number("Heading"),highPass=Number("High Pass"),resilience=Number("Resilience"),
                         shooting=Number("Shooting"),tackling=Number("Tackling"),saving=Number("Saving"),handling=Number("Handling"),aerial=Number("Aerial"),squadNumber=Number("sqno")});
                 }
@@ -91,9 +93,9 @@ namespace CounterAttack.Online
                 string[] referees={"Webster - 2","Castolo - 3","Bakker - 4","Read - 5"};int selected=nextIndex(referees.Length);
                 if(selected<0 || selected>=referees.Length)throw new InvalidOperationException("Invalid host referee selection");settings.referee=referees[selected];
             }
-            var players=all.Where(c=>!c.goalkeeper && Allowed(c,false)).ToList();var keepers=all.Where(c=>c.goalkeeper && Allowed(c,true)).ToList();
+            var players=all.Where(c=>!c.goalkeeper && AllowsSource(settings,c)).ToList();var keepers=all.Where(c=>c.goalkeeper && AllowsSource(settings,c)).ToList();
             if(settings.matchType=="International"){InitializeInternational(all);connections=protocol.ConnectionRevision;return;}
-            if(players.Count<(settings.draft=="Arcade"?1:(size-2)*2) || keepers.Count<(settings.gkDraft=="Arcade"?1:4))throw new ArgumentException("Selected pools do not contain enough players");
+            if(!HasEnoughCards(settings, players.Count, keepers.Count))throw new ArgumentException("Selected pools do not contain enough players");
             void Shuffle(List<OnlineDraftCard> cards)
             {for(int i=0;i<cards.Count;i++){int offset=nextIndex(cards.Count-i);if(offset<0 || offset>=cards.Count-i)throw new InvalidOperationException("Invalid host shuffle result");int index=i+offset;(cards[i],cards[index])=(cards[index],cards[i]);}}
             if(settings.draft=="Regular"){Shuffle(players);deck.AddRange(players.Take((size-2)*2));}
@@ -109,8 +111,18 @@ namespace CounterAttack.Online
             connections=protocol.ConnectionRevision;
         }
         public static T Copy<T>(T value)=>JsonConvert.DeserializeObject<T>(JsonConvert.SerializeObject(value));
-        private bool Allowed(OnlineDraftCard c,bool keeper)=>c.type?.Trim() switch
-        {"TableTopia"=>keeper?settings.includeTabletopiaGK:settings.includeTabletopia,"Not TableTopia"=>keeper?settings.includeNonTabletopiaGK:settings.includeNonTabletopia,"World Cup"=>keeper?settings.includeInternationalsGK:settings.includeInternationals,_=>true};
+        internal static bool AllowsSource(GameSettings settings, OnlineDraftCard card) => card.type?.Trim() switch
+        {
+            "TableTopia" => card.goalkeeper ? settings.includeTabletopiaGK : settings.includeTabletopia,
+            "Not TableTopia" => card.goalkeeper ? settings.includeNonTabletopiaGK : settings.includeNonTabletopia,
+            "World Cup" => card.goalkeeper ? settings.includeInternationalsGK : settings.includeInternationals,
+            _ => true
+        };
+
+        internal static bool HasEnoughCards(GameSettings settings, int players, int keepers) =>
+            players >= (settings.draft == "Arcade" ? 1 : (int.Parse(settings.squadSize) - 2) * 2)
+            && keepers >= (settings.gkDraft == "Arcade" ? 1 : 4);
+
         private void Observe()
         {if(connections==protocol.ConnectionRevision)return;connections=protocol.ConnectionRevision;if(phase is "roll" or "pick" or "review")homeReady=awayReady=false;arcadeRevisionFloor=++revision;}
         public bool AdvanceRollResult()

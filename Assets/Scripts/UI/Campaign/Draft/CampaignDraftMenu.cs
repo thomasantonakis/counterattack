@@ -85,6 +85,14 @@ public sealed class CampaignDraftMenu : MonoBehaviour
             return;
         }
 
+        if (OfflineContentAccess.Enabled && setup.TeamCount > CampaignSetupRules.AvailableTeamCapacity())
+        {
+            turn.text = "The available draft pool changed. Return to Campaign Setup.";
+            playerTable.SetActive(false);
+            confirm.gameObject.SetActive(false);
+            return;
+        }
+
         Initialize(setup, CampaignDraft.FromCatalog(setup, new System.Random()));
     }
 
@@ -407,7 +415,8 @@ public sealed class CampaignDraftMenu : MonoBehaviour
         }
         catch (Exception error) when (CampaignSaveStore.IsSaveError(error))
         {
-            instructions.text = "Could not save campaign. Select Confirm to retry.";
+            instructions.text = error is System.IO.InvalidDataException && OfflineContentAccess.Enabled
+                ? error.Message : "Could not save campaign. Select Confirm to retry.";
             Debug.LogWarning(error.Message);
         }
     }

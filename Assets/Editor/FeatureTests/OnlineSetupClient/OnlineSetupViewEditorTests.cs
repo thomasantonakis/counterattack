@@ -9,9 +9,15 @@ public sealed class OnlineSetupViewEditorTests
 {
     [Test] public void AuthoredView([Values(false,true)]bool hostAway,[Values(false,true)]bool localHost,[Values("ownership","confirm","edit","invalid","remote-update","start","focused-name","mode-round-trip","international-owned-team")]string branch)
     {
-        var scene=EditorSceneManager.OpenPreviewScene("Assets/Scenes/CreateNewGameScene.unity");
+        bool createdApp = ApplicationManager.Instance == null;
+        ApplicationManager.EnsureInstanceExists();
+        var app = ApplicationManager.Instance;
+        string previousMode = app.SelectedRoomGameMode;
+        var scene = default(UnityEngine.SceneManagement.Scene);
         try
         {
+            app.SetSelectedRoomGameMode(ApplicationManager.OnlineGameMode);
+            scene = EditorSceneManager.OpenPreviewScene("Assets/Scenes/CreateNewGameScene.unity");
             var ui=scene.GetRootGameObjects().SelectMany(r=>r.GetComponentsInChildren<CreateNewGameManager>(true)).Single();
             var view=ui.GetComponent<OnlineSetupView>();Assert.That(view,Is.Not.Null);Assert.That(view.status,Is.Not.Null);
             var flags=BindingFlags.Instance|BindingFlags.NonPublic;
@@ -121,7 +127,15 @@ public sealed class OnlineSetupViewEditorTests
             }
             if(branch=="invalid")
             {
-                own.text="";Assert.That(ui.createGameButton.interactable,Is.False);ui.SaveGameSettingsToJson();Assert.That(sent,Is.Zero);return;
+                own.text = "";
+                Assert.That(ui.createGameButton.interactable, Is.False);
+                var stateAfterEdit = authority.Capture();
+                int sentAfterEdit = sent;
+                ui.SaveGameSettingsToJson();
+                Assert.That(sent, Is.EqualTo(sentAfterEdit), "The disabled confirmation must not send a request.");
+                Assert.That(authority.Capture().revision, Is.EqualTo(stateAfterEdit.revision));
+                Assert.That(client.LocalReady, Is.False);
+                return;
             }
             if(branch=="remote-update")
             {
@@ -143,6 +157,11 @@ public sealed class OnlineSetupViewEditorTests
             if(localHost){Assert.That(authority.Capture().phase,Is.EqualTo("draft-ready"));Assert.That(agreed,Is.EqualTo(1));}
             else{Assert.That(authority.Capture().phase,Is.EqualTo("setup"));Assert.That(sent,Is.EqualTo(1));}
         }
-        finally{EditorSceneManager.ClosePreviewScene(scene);}
+        finally
+        {
+            if (scene.IsValid()) EditorSceneManager.ClosePreviewScene(scene);
+            app.SetSelectedRoomGameMode(previousMode);
+            if (createdApp) UnityEngine.Object.DestroyImmediate(app.gameObject);
+        }
     }
 }
