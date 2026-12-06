@@ -44,7 +44,7 @@ namespace CounterAttack.Online
                     return Balls.Where(value => settings.weatherConditions != "Snow" || value == "Orange").Select(value => (value, value));
                 default:
                     bool keeper = field is Field.HomeKeeper or Field.AwayKeeper;
-                    var kits = TokenKitCatalog.GetAllPresets().Where(kit =>
+                    var kits = TokenKitCatalog.GetSelectablePresets().Where(kit =>
                         kit != null && kit.Id.StartsWith("gk", StringComparison.OrdinalIgnoreCase) == keeper);
                     if (!keeper && settings.matchType == "International")
                     {

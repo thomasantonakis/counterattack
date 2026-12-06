@@ -67,6 +67,7 @@ public sealed class DlcContentClassificationTests
     }
 
     [Test]
+    [Category("CpuOnlyKit")]
     public void EntitlementMetadataStaysOutOfTheWireAndLegacyFingerprintInput()
     {
         var card = OnlineDraftCatalog.Load().First();
@@ -83,6 +84,8 @@ public sealed class DlcContentClassificationTests
         const string kit = "{\n  \"test\": {\n    \"pattern\": \"Plain\"\n  }\n}";
         Assert.That(WithoutMetadata("Kits/test",
             kit.Replace("    \"pattern\"", "    \"entitlement_id\": \"international_teams\",\n    \"pattern\"")), Is.EqualTo(kit));
+        Assert.That(WithoutMetadata("Kits/test",
+            kit.Replace("    \"pattern\"", "    \"cpu_only\": true,\n    \"pattern\"")), Is.EqualTo(kit));
         Assert.That(WithoutMetadata("Kits/test",
             kit.Replace("Plain", "Sleeved")), Is.Not.EqualTo(kit));
     }

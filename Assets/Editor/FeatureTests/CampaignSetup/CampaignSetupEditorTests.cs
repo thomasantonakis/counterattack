@@ -105,6 +105,29 @@ public sealed class CampaignSetupEditorTests
     }
 
     [Test]
+    [Category("CpuOnlyKit")]
+    public void CampaignOutfieldPickersExcludeTheReservedKit()
+    {
+        var scene = EditorSceneManager.OpenPreviewScene("Assets/Scenes/CampaignSetup.unity");
+        try
+        {
+            var menu = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<CampaignSetupMenu>(true)).Single();
+            var initialize = typeof(CampaignSetupMenu).GetMethod("Initialize", BindingFlags.Instance | BindingFlags.NonPublic);
+            initialize.Invoke(menu, new object[] { CampaignFormat.League, 26 });
+            var fields = new SerializedObject(menu);
+            foreach (string field in new[] { "homeKit", "awayKit", "thirdKit" })
+            {
+                var dropdown = (TMP_Dropdown)fields.FindProperty(field).objectReferenceValue;
+                Assert.That(dropdown.options.Any(option => option.text.StartsWith("Squid")), Is.False, field);
+            }
+        }
+        finally
+        {
+            EditorSceneManager.ClosePreviewScene(scene);
+        }
+    }
+
+    [Test]
     public void SetupSceneFiltersOptionsAndValidatesWithoutLaunchingDraft()
     {
         const string path = "Assets/Scenes/CampaignSetup.unity";

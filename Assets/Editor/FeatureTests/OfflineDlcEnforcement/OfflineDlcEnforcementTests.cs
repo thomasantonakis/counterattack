@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
+using TMPro;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.UI;
@@ -94,7 +95,49 @@ public sealed class OfflineDlcEnforcementTests
         });
     }
 
+    [Category("CpuOnlyKit")]
+    [TestCase(ApplicationManager.HotSeatGameMode)]
+    [TestCase(ApplicationManager.SinglePlayerGameMode)]
+    public void NewOfflineMatchStartsRedHomeAndBlueAwayAndReloadPreservesSelections(string mode)
+    {
+        WithSetup(mode, setup =>
+        {
+            Assert.That(setup.homeKitDropdown.options.Any(option => option.text.StartsWith("Squid")), Is.False);
+            Assert.That(setup.awayKitDropdown.options.Any(option => option.text.StartsWith("Squid")), Is.False);
+            var starting = setup.CaptureOnlineSetupDraft();
+            AssertStartingOutfieldKits(starting.homeKit, starting.awayKit);
+            Assert.That((string)Invoke(setup, "OfflineSelectionError"), Is.Empty);
+
+            starting.homeKit = "Palmeiras";
+            starting.awayKit = "Chelsea";
+            Invoke(setup, "ApplySavedKitSelections", starting);
+            setup.ReloadKitSelectionUi();
+            var restored = setup.CaptureOnlineSetupDraft();
+            Assert.That(restored.homeKit, Is.EqualTo("Palmeiras"));
+            Assert.That(restored.awayKit, Is.EqualTo("Chelsea"));
+        });
+    }
+
     [Test]
+    public void NewOnlineHostStartsRedHomeAndBlueAway()
+    {
+        var settings = CounterAttack.Online.OnlineModeMenu.HostDefaults();
+        AssertStartingOutfieldKits(settings.homeKit, settings.awayKit);
+        Assert.That(CounterAttack.Online.OnlineSetupRules.Validate(settings, allowUnnamedTeams: true), Is.Empty);
+    }
+
+    private static void AssertStartingOutfieldKits(string homeId, string awayId)
+    {
+        var home = TokenKitCatalog.GetPresetByIdOrAlias(homeId);
+        var away = TokenKitCatalog.GetPresetByIdOrAlias(awayId);
+        Assert.That(home.DisplayName, Is.EqualTo("Red"));
+        Assert.That(away.DisplayName, Is.EqualTo("Blue"));
+        Assert.That(home.EntitlementId, Is.EqualTo(EntitlementManager.BaseGame));
+        Assert.That(away.EntitlementId, Is.EqualTo(EntitlementManager.BaseGame));
+    }
+
+    [Test]
+    [Category("CpuOnlyKit")]
     public void OnlineSetupRetainsItsCatalogAndOptionsWithOfflineEnforcementEnabled()
     {
         WithSetup(ApplicationManager.OnlineGameMode, setup =>
@@ -102,6 +145,8 @@ public sealed class OfflineDlcEnforcementTests
             Assert.That(setup.matchTypeDropdown.options[1].text, Is.EqualTo("International"));
             Assert.That(setup.homeInternationalTeamDropdown.options.All(option => !option.text.EndsWith(OfflineContentAccess.LockedSuffix)), Is.True);
             Assert.That(setup.homeKitDropdown.options.Any(option => option.text == "Argentina"), Is.True);
+            Assert.That(setup.homeKitDropdown.options.Any(option => option.text == "Squid"), Is.False);
+            Assert.That(setup.awayKitDropdown.options.Any(option => option.text == "Squid"), Is.False);
             Assert.That((string)Invoke(setup, "OfflineSelectionError"), Is.Empty);
         });
     }
@@ -199,6 +244,159 @@ public sealed class OfflineDlcEnforcementTests
         Assert.That(OfflineContentAccess.KitChangeError(replacement, kit.Id), Does.Contain("requires DLC ownership"));
         mock.SetOwned("kits_expansion", true);
         Assert.That(OfflineContentAccess.KitChangeError(replacement, kit.Id), Is.Empty);
+    }
+
+    [Test]
+    public void BaseGameCanCreateAndAdvanceAClubCampaign()
+    {
+        var setup = new CampaignSetup
+        {
+            Format = CampaignFormat.League, TeamName = "Test FC", TeamCount = 4,
+            LeagueSchedule = CampaignLeagueSchedule.SingleRoundRobin,
+            StandingsTieBreaker = CampaignStandingsTieBreaker.AmongTyingTeamsFirst,
+            PlayerAssistance = 2,
+            HomeKitId = "Liverpool", AwayKitId = "Palmeiras", ThirdKitId = "Chelsea", GoalkeeperKitId = "gk1"
+        };
+        Assert.That(CampaignSetupRules.Validate(setup, CampaignSetupRules.AvailableTeamCapacity()), Is.Empty);
+        setup.ThirdKitId = "Atleti";
+        Assert.That(CampaignSetupRules.Validate(setup, CampaignSetupRules.AvailableTeamCapacity()), Does.Contain("requires DLC ownership"));
+        setup.ThirdKitId = "Chelsea";
+
+        var draft = CampaignDraft.FromCatalog(setup, new System.Random(5));
+        while (!draft.IsComplete)
+        {
+            int team = draft.CurrentTeamIndex;
+            var card = draft.Available[0];
+            Assert.That(team == 0 ? draft.TryHumanPick(card) : draft.TryCpuPick(team, card), Is.True);
+        }
+        Assert.That(draft.Confirm(), Is.True);
+
+        var directory = Path.Combine(Path.GetTempPath(), "ca-offline-dlc-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store = new CampaignSaveStore(directory);
+            Guid slot = store.Create(setup, draft, out _);
+            var progress = new CampaignMatchDayProgress(store.Load(slot), _ => 0);
+            Assert.That(progress.Advance(), Is.True);
+            Assert.That(progress.PendingPlayerMatch, Is.Not.Null);
+        }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [TestCase(0, 1)]
+    [TestCase(1, 0)]
+    public void FixtureUsesOwnedHumanKitsAndRendersCpuDlcKit(int home, int away)
+    {
+        var setup = new CampaignSetup { Format = CampaignFormat.League, HomeKitId = "Lyon Home", GoalkeeperKitId = "gk1" };
+        var matchKits = typeof(CampaignRoomMatch).Assembly.GetType("CampaignMatchKits", true);
+        var select = matchKits.GetMethod("SelectWithRandom", BindingFlags.Static | BindingFlags.NonPublic);
+        var kits = ((string Home, string Away, string HomeKeeper, string AwayKeeper, string Referee))
+            select.Invoke(null, new object[] { setup, new[] { "Test FC", "AFC Sheffield" }, home, away, new System.Random(5) });
+
+        string humanKit = home == 0 ? kits.Home : kits.Away;
+        string cpuKit = home == 0 ? kits.Away : kits.Home;
+        Assert.That(OfflineContentAccess.KitError(TokenKitCatalog.GetPresetByIdOrAlias(humanKit)), Is.Empty);
+        Assert.That(OfflineContentAccess.KitError(TokenKitCatalog.GetPresetByIdOrAlias(home == 0 ? kits.HomeKeeper : kits.AwayKeeper)), Is.Empty);
+        Assert.That(cpuKit, Is.EqualTo("Atleti"));
+        var opponent = TokenKitCatalog.GetPresetByIdOrAlias(cpuKit);
+        Assert.That(manager.GetKitOwnership(opponent), Is.EqualTo(EntitlementOwnership.NotOwned));
+        var root = new GameObject("Campaign kit render test");
+        root.SetActive(false);
+        try
+        {
+            var match = root.AddComponent<MatchManager>();
+            match.gameData = new MatchManager.GameData
+            {
+                gameSettings = new MatchManager.GameSettings { homeKit = kits.Home, awayKit = kits.Away }
+            };
+            var body = new GameObject("CPU token", typeof(MeshRenderer));
+            body.transform.SetParent(root.transform, false);
+            var decal = new GameObject("TopDecal", typeof(MeshRenderer));
+            decal.transform.SetParent(body.transform, false);
+            var token = body.AddComponent<PlayerToken>();
+            token.isHomeTeam = home != 0;
+            Invoke(match, "ApplyCurrentKitStyleToToken", token);
+            var colors = new MaterialPropertyBlock();
+            body.GetComponent<MeshRenderer>().GetPropertyBlock(colors);
+            Assert.That((Color32)colors.GetColor("_BaseColor"), Is.EqualTo((Color32)opponent.Style.bodyColor));
+            Assert.That(decal.GetComponent<MeshRenderer>().sharedMaterial?.name,
+                Is.EqualTo($"TokenDecal_{opponent.Style.GetCacheKey()}"));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    [Category("CpuOnlyKit")]
+    [TestCase("editHomeKitDropdown", "homeKit", "Atleti")]
+    [TestCase("editAwayKitDropdown", "awayKit", "Atleti")]
+    public void PauseKitDropdownMarksAndRejectsAnUnownedReplacement(string dropdownField, string settingsField, string kitId)
+    {
+        var previousMatch = MatchManager.Instance;
+        var root = new GameObject("Pause kit test");
+        root.SetActive(false);
+        try
+        {
+            var match = root.AddComponent<MatchManager>();
+            var menu = root.AddComponent<PauseMenuManager>();
+            foreach (string field in new[] { "editHomeKitDropdown", "editAwayKitDropdown", "editHomeGKKitDropdown", "editAwayGKKitDropdown" })
+            {
+                var control = new GameObject(field, typeof(RectTransform));
+                control.transform.SetParent(root.transform, false);
+                typeof(PauseMenuManager).GetField(field).SetValue(menu, control.AddComponent<TMP_Dropdown>());
+            }
+
+            var settings = new MatchManager.GameSettings
+            {
+                homeKit = "Liverpool", awayKit = "Everton", homeGKKit = "gk1", awayGKKit = "gk2",
+                weatherConditions = "Clear", ballColor = "White"
+            };
+            MatchManager.Instance = match;
+            match.gameData = new MatchManager.GameData { gameSettings = settings };
+            Invoke(menu, "RefreshEditSettingsControls", false);
+            var dropdown = (TMP_Dropdown)typeof(PauseMenuManager).GetField(dropdownField).GetValue(menu);
+            Assert.That(dropdown.options.Any(option => option.text.StartsWith("Squid")), Is.False);
+            var replacement = TokenKitCatalog.GetPresetByIdOrAlias(kitId);
+            Assert.That(manager.GetKitOwnership(replacement), Is.EqualTo(EntitlementOwnership.NotOwned));
+            int locked = dropdown.options.FindIndex(option => option.text == replacement.DisplayName + OfflineContentAccess.LockedSuffix);
+            Assert.That(locked, Is.GreaterThanOrEqualTo(0));
+            int current = dropdown.value;
+            var fieldInfo = typeof(MatchManager.GameSettings).GetField(settingsField);
+            object previousKit = fieldInfo.GetValue(settings);
+            dropdown.SetValueWithoutNotify(locked);
+            Invoke(menu, "OnEditSettingsDropdownChanged", locked);
+            Assert.That(fieldInfo.GetValue(settings), Is.EqualTo(previousKit));
+            Assert.That(dropdown.value, Is.EqualTo(current));
+        }
+        finally
+        {
+            MatchManager.Instance = previousMatch;
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
+    [Category("CpuOnlyKit")]
+    public void OnlineSetupAndPauseCannotOfferTheReservedKit()
+    {
+        var setup = CounterAttack.Online.OnlineModeMenu.HostDefaults();
+        setup.awayKit = "Squid";
+        Assert.That(CounterAttack.Online.OnlineSetupRules.Validate(setup, allowUnnamedTeams: true),
+            Does.Contain("available outfield kit"));
+        var roomSettings = typeof(CounterAttack.Online.OnlineModeMenu).Assembly.GetType("CounterAttack.Online.OnlineRoomSettings");
+        var fieldType = roomSettings.GetNestedType("Field", BindingFlags.NonPublic);
+        var options = roomSettings.GetMethod("Options", BindingFlags.NonPublic | BindingFlags.Static);
+        var matchSettings = new MatchManager.GameSettings { matchType = "Regular", awayKit = "Squid" };
+        foreach (string name in new[] { "HomeKit", "AwayKit" })
+        {
+            var kits = (System.Collections.Generic.IEnumerable<(string value, string label)>)
+                options.Invoke(null, new[] { Enum.Parse(fieldType, name), (object)matchSettings });
+            Assert.That(kits.Select(kit => kit.value), Does.Not.Contain("Squid"));
+        }
     }
 
     private static void WithSetup(string mode, Action<CreateNewGameManager> verify)

@@ -9,6 +9,7 @@ public sealed class TokenKitPreset
     public string Id { get; }
     public string DisplayName { get; }
     public string EntitlementId { get; internal set; }
+    internal bool CpuOnly { get; set; }
     public TokenStyleDefinition Style { get; }
     public IReadOnlyList<string> LegacyAliases { get; }
 
@@ -178,6 +179,25 @@ public static class TokenKitCatalog
     {
         EnsureLoaded();
         return activePresets;
+    }
+
+    internal static IEnumerable<TokenKitPreset> GetSelectablePresets() =>
+        GetAllPresets().Where(kit => !kit.CpuOnly);
+
+    private static JObject matchOutfieldDefaults;
+
+    internal static TokenKitPreset GetMatchStartingOutfieldKit(bool home)
+    {
+        if (matchOutfieldDefaults == null)
+        {
+            var asset = Resources.Load<TextAsset>("Kits/match-outfield-defaults");
+            matchOutfieldDefaults = asset != null ? JObject.Parse(asset.text) : new JObject();
+        }
+
+        string id = matchOutfieldDefaults.Value<string>(home ? "home" : "away");
+        var outfield = GetSelectablePresets().Where(kit => !kit.Id.StartsWith("gk", StringComparison.OrdinalIgnoreCase));
+        return outfield.FirstOrDefault(kit => string.Equals(kit.Id, id, StringComparison.OrdinalIgnoreCase))
+            ?? outfield.ElementAtOrDefault(home ? 0 : 1);
     }
 
     public static TokenKitPreset GetPresetByIdOrAlias(string value)
@@ -529,7 +549,8 @@ public static class TokenKitCatalog
                 List<string> aliases = ExtractAliases(presetObject);
                 presets.Add(new TokenKitPreset(property.Name, displayName, style, aliases.ToArray())
                 {
-                    EntitlementId = (presetObject["entitlement_id"] as JValue)?.Value as string
+                    EntitlementId = (presetObject["entitlement_id"] as JValue)?.Value as string,
+                    CpuOnly = presetObject.Value<bool?>("cpu_only") == true
                 });
             }
 

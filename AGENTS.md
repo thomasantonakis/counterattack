@@ -93,3 +93,5 @@ For Unity-specific behavior, remember that CodeGraph indexes source code but may
 - `HexCell.isInGoal != 0` is the persistent flag on the hex.
 - `canShootToHexes` is the runtime list built from the same coordinates in `HexGrid.CalculateShootingPaths(...)`.
 - Use the terms interchangeably when discussing goal-line shooting targets.
+
+Always use the OpenAI developer documentation MCP server if you need to work with the OpenAI API, plugins, ChatGPT, Codex,… without me having to explicitly ask.

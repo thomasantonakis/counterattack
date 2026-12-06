@@ -217,11 +217,13 @@ namespace CounterAttack.Online
                 weatherConditions="Clear",fixtureLighting="MidAfternoon",ballColor="White",
                 includeTabletopia=true,includeTabletopiaGK=true,homeTeamName=string.Empty,awayTeamName=string.Empty
             };
-            var kits=TokenKitCatalog.GetAllPresets();
-            var players=kits.Where(kit=>!kit.Id.StartsWith("gk")).OrderBy(kit=>kit.Id=="088"?0:kit.Id=="021"?1:2).ToArray();
+            var kits=TokenKitCatalog.GetSelectablePresets();
+            var homeDefault = TokenKitCatalog.GetMatchStartingOutfieldKit(home: true);
+            var awayDefault = TokenKitCatalog.GetMatchStartingOutfieldKit(home: false);
+            var players = kits.Where(kit => !kit.Id.StartsWith("gk")).ToArray();
             var keepers=kits.Where(kit=>kit.Id.StartsWith("gk")).ToArray();
-            foreach(var home in players)
-            foreach(var away in players.Where(kit=>kit!=home))
+            foreach(var home in players.OrderByDescending(kit => kit == homeDefault))
+            foreach(var away in players.Where(kit => kit != home).OrderByDescending(kit => kit == awayDefault))
             foreach(var homeKeeper in keepers)
             foreach(var awayKeeper in keepers.Where(kit=>kit!=homeKeeper))
             {

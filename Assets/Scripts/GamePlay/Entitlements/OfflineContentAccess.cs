@@ -98,6 +98,9 @@ public static class OfflineContentAccess
 
     internal static string CampaignCreationError(CampaignSetup setup)
     {
+        var kits = new[] { setup.HomeKitId, setup.AwayKitId, setup.ThirdKitId, setup.GoalkeeperKitId }
+            .Select(TokenKitCatalog.GetPresetByIdOrAlias).ToArray();
+        if (kits.Any(kit => kit?.CpuOnly == true)) return "Choose an available campaign kit.";
         if (!Enabled) return string.Empty;
         string baseError = EntitlementManager.Instance.BaseGameAccessError();
         if (baseError.Length > 0) return baseError;
@@ -107,8 +110,6 @@ public static class OfflineContentAccess
             if (error.Length > 0) return error;
         }
 
-        return new[] { setup.HomeKitId, setup.AwayKitId, setup.ThirdKitId, setup.GoalkeeperKitId }
-            .Where(id => !string.IsNullOrEmpty(id)).Select(id => KitError(TokenKitCatalog.GetPresetByIdOrAlias(id)))
-            .FirstOrDefault(error => error.Length > 0) ?? string.Empty;
+        return kits.Select(KitError).FirstOrDefault(error => error.Length > 0) ?? string.Empty;
     }
 }

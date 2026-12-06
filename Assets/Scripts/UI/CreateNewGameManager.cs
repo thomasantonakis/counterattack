@@ -90,8 +90,8 @@ public partial class CreateNewGameManager : MonoBehaviour
     public Button createGameButton;
     public Button backToGameModeMenuButton;
 
-    private const string DefaultHomeKitId = "088";
-    private const string DefaultAwayKitId = "021";
+    private static string DefaultHomeKitId => TokenKitCatalog.GetMatchStartingOutfieldKit(home: true)?.Id;
+    private static string DefaultAwayKitId => TokenKitCatalog.GetMatchStartingOutfieldKit(home: false)?.Id;
     private const string DefaultHomeGKKitId = "gk2";
     private const string DefaultAwayGKKitId = "gk3";
     private const string PreviewSampleNumber = "10";
@@ -109,8 +109,8 @@ public partial class CreateNewGameManager : MonoBehaviour
     private TMP_Dropdown activeClosedKitDropdown;
     private bool isRefreshingInternationalTeamUi;
     private bool suppressKitSelectionChanged;
-    private string lastValidHomeKitId = DefaultHomeKitId;
-    private string lastValidAwayKitId = DefaultAwayKitId;
+    private string lastValidHomeKitId;
+    private string lastValidAwayKitId;
     private string lastValidHomeGKKitId = DefaultHomeGKKitId;
     private string lastValidAwayGKKitId = DefaultAwayGKKitId;
     private bool suppressRegularMatchSelectionSnapshot;
@@ -186,13 +186,25 @@ public partial class CreateNewGameManager : MonoBehaviour
         // TMP leaves the inactive row template as the first child, then adds options in order.
         for (int i = 0; i < presets.Count && i + 1 < content.childCount; i++)
         {
-            Transform thumbnail = content.GetChild(i + 1).Find(awayKitItemThumbnail.name);
+            Transform row = content.GetChild(i + 1);
+            Transform thumbnail = row.Find(awayKitItemThumbnail.name);
             if (thumbnail != null)
             {
                 RenderKitThumbnail(thumbnail.GetComponentInChildren<RawImage>(),
                     thumbnail.GetComponentInChildren<TMP_Text>(), presets[i].Style);
+                var label = row.Find(awayKitDropdown.itemText.name)?.GetComponent<TMP_Text>();
+                if (label != null)
+                    ShowThumbnailKitStatus(label, awayKitDropdown.options[i].text, presets[i].DisplayName);
             }
         }
+    }
+
+    private static void ShowThumbnailKitStatus(TMP_Text label, string option, string kitName)
+    {
+        bool hasStatus = option.Length > kitName.Length;
+        label.enabled = hasStatus;
+        // The authored label begins beside the thumbnail's left edge.
+        label.text = hasStatus ? "<space=72px>" + option.Substring(kitName.Length).TrimStart() : option;
     }
 
     private void RenderKitThumbnail(RawImage face, TMP_Text number, TokenStyleDefinition style)
@@ -218,6 +230,8 @@ public partial class CreateNewGameManager : MonoBehaviour
             return;
         }
 
+        ShowThumbnailKitStatus(awayKitDropdown.captionText,
+            awayKitDropdown.options[awayKitDropdown.value].text, preset.DisplayName);
         awayKitCaptionFace.color = Color.white;
         RenderKitThumbnail(awayKitCaptionFace, awayKitCaptionNumber, preset.Style);
     }
@@ -868,7 +882,7 @@ public partial class CreateNewGameManager : MonoBehaviour
             awayGKKitDropdown.onValueChanged.RemoveListener(OnAwayGKKitChanged);
         }
 
-        List<TokenKitPreset> allPresets = TokenKitCatalog.GetAllPresets().ToList();
+        List<TokenKitPreset> allPresets = TokenKitCatalog.GetSelectablePresets().ToList();
         availableKitPresets = allPresets
             .Where(preset => preset != null && !IsGoalkeeperKitPreset(preset))
             .ToList();

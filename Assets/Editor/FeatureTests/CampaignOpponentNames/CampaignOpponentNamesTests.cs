@@ -12,6 +12,7 @@ public sealed class CampaignOpponentNamesTests
         "Zenit Belgica", "Uzice United", "Athens Hounds", "Football Fortunes", "FC Caley", "Warsaw Snapshooters"
     };
 
+    [Category("CpuOnlyKit")]
     [TestCase("My Club", null)]
     [TestCase("Aurora FC", "Aurora FC")]
     [TestCase("AS ROma", "AS Romans")]
@@ -52,7 +53,16 @@ public sealed class CampaignOpponentNamesTests
 
     private static string[] DraftNames(string playerName, int teamCount, int seed)
     {
-        var setup = new CampaignSetup { TeamName = playerName, TeamCount = teamCount, Format = CampaignFormat.Season };
-        return CampaignDraft.FromCatalog(setup, new System.Random(seed)).Teams.Select(team => team.Name).ToArray();
+        bool previousEnforcement = OfflineContentAccess.Enabled;
+        try
+        {
+            OfflineContentAccess.Enabled = false;
+            var setup = new CampaignSetup { TeamName = playerName, TeamCount = teamCount, Format = CampaignFormat.Season };
+            return CampaignDraft.FromCatalog(setup, new System.Random(seed)).Teams.Select(team => team.Name).ToArray();
+        }
+        finally
+        {
+            OfflineContentAccess.Enabled = previousEnforcement;
+        }
     }
 }

@@ -1,5 +1,10 @@
 # Running gameplay regressions
 
+For offline kit entitlements, use EditMode fixture `OfflineDlcEnforcementTests`
+under `Assets/Editor/FeatureTests/OfflineDlcEnforcement/`. It verifies base-game
+campaign creation, CPU kit rendering with DLC unowned, and rejection of locked
+pause-menu kit changes. See the [verification checklist](../../Assets/Editor/FeatureTests/OfflineDlcEnforcement/Verification.md).
+
 For shot outcome statistics, run PlayMode fixture `ShotOutcomeStatsPlayModeTests`
 under `Assets/Tests/PlayMode/Features/ShotOutcomeStats/`. It checks defender
 blocks on either side of the goalkeeper roll, a natural-one miss, a held save,

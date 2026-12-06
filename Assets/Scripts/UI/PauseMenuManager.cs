@@ -1051,10 +1051,7 @@ public class PauseMenuManager : MonoBehaviour
             PopulateEditDropdown(editFixtureLightingDropdown, FixtureLightingOptions.Labels, FixtureLightingOptions.Label(settings.fixtureLighting));
             string normalizedBallColor = GetValidBallColorForWeather(settings.weatherConditions, settings.ballColor);
             PopulateEditDropdown(editBallColorDropdown, GetBallColorOptions(settings.weatherConditions), normalizedBallColor);
-            PopulateEditKitDropdown(editHomeKitDropdown, editHomeKitPresets, settings.homeKit);
-            PopulateEditKitDropdown(editAwayKitDropdown, editAwayKitPresets, settings.awayKit);
-            PopulateEditKitDropdown(editHomeGKKitDropdown, editGkKitPresets, settings.homeGKKit);
-            PopulateEditKitDropdown(editAwayGKKitDropdown, editGkKitPresets, settings.awayGKKit);
+            PopulateEditKitDropdowns(settings);
 
             bool campaign = matchManager.gameData.campaignMatch != null;
             foreach (var dropdown in new[] { editWeatherDropdown, editFixtureLightingDropdown, editBallColorDropdown,
@@ -1096,7 +1093,7 @@ public class PauseMenuManager : MonoBehaviour
 
     private void RefreshEditKitPresetLists(MatchManager.GameSettings settings)
     {
-        List<TokenKitPreset> allPresets = TokenKitCatalog.GetAllPresets().Where(preset => preset != null).ToList();
+        List<TokenKitPreset> allPresets = TokenKitCatalog.GetSelectablePresets().Where(preset => preset != null).ToList();
         editOutfieldKitPresets = allPresets
             .Where(preset => !IsGoalkeeperKitPreset(preset))
             .ToList();
@@ -1200,17 +1197,30 @@ public class PauseMenuManager : MonoBehaviour
         dropdown.RefreshShownValue();
     }
 
-    private static void PopulateEditKitDropdown(TMP_Dropdown dropdown, IReadOnlyList<TokenKitPreset> presets, string selectedKit)
+    private void PopulateEditKitDropdowns(MatchManager.GameSettings settings)
+    {
+        bool labelOwnership = MatchManager.Instance.gameData.campaignMatch == null
+            && CounterAttack.Online.OnlineRoomSession.Current == null;
+        PopulateEditKitDropdown(editHomeKitDropdown, editHomeKitPresets, settings.homeKit, labelOwnership);
+        PopulateEditKitDropdown(editAwayKitDropdown, editAwayKitPresets, settings.awayKit, labelOwnership);
+        PopulateEditKitDropdown(editHomeGKKitDropdown, editGkKitPresets, settings.homeGKKit, labelOwnership);
+        PopulateEditKitDropdown(editAwayGKKitDropdown, editGkKitPresets, settings.awayGKKit, labelOwnership);
+    }
+
+    private static void PopulateEditKitDropdown(TMP_Dropdown dropdown, IReadOnlyList<TokenKitPreset> presets,
+        string selectedKit, bool labelOwnership)
     {
         if (dropdown == null)
         {
             return;
         }
 
-        List<string> options = presets?.Select(preset => preset.DisplayName).ToList() ?? new List<string>();
+        int selectedIndex = FindEditKitIndex(presets, selectedKit);
+        List<string> options = presets.Select((preset, index) => labelOwnership && index != selectedIndex
+            ? OfflineContentAccess.Label(preset.DisplayName, preset.EntitlementId)
+            : preset.DisplayName).ToList();
         dropdown.ClearOptions();
         dropdown.AddOptions(options);
-        int selectedIndex = FindEditKitIndex(presets, selectedKit);
         dropdown.SetValueWithoutNotify(selectedIndex >= 0 ? selectedIndex : 0);
         dropdown.RefreshShownValue();
     }
@@ -1286,10 +1296,7 @@ public class PauseMenuManager : MonoBehaviour
                 suppressEditSettingsEvents = true;
                 try
                 {
-                    PopulateEditKitDropdown(editHomeKitDropdown, editHomeKitPresets, settings.homeKit);
-                    PopulateEditKitDropdown(editAwayKitDropdown, editAwayKitPresets, settings.awayKit);
-                    PopulateEditKitDropdown(editHomeGKKitDropdown, editGkKitPresets, settings.homeGKKit);
-                    PopulateEditKitDropdown(editAwayGKKitDropdown, editGkKitPresets, settings.awayGKKit);
+                    PopulateEditKitDropdowns(settings);
                 }
                 finally
                 {
@@ -1318,6 +1325,7 @@ public class PauseMenuManager : MonoBehaviour
             settings.awayKit = GetSelectedEditKitDisplayName(editAwayKitDropdown, editAwayKitPresets);
             settings.homeGKKit = GetSelectedEditKitDisplayName(editHomeGKKitDropdown, editGkKitPresets);
             settings.awayGKKit = GetSelectedEditKitDisplayName(editAwayGKKitDropdown, editGkKitPresets);
+            if (OfflineContentAccess.Enabled) PopulateEditKitDropdowns(settings);
         }
 
         matchManager?.ApplyLiveGameSettingsChanges();
