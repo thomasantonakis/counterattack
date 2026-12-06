@@ -62,3 +62,6 @@ Assets/Logs/
 # Local audition recordings; release library uses the curated crowd assets.
 /Assets/Audio/Placeholders/
 /Assets/Audio/Placeholders.meta
+
+# Steamworks.NET local development launch override
+/steam_appid.txt

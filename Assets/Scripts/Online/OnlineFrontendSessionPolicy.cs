@@ -1,3 +1,4 @@
+using CounterAttack.SteamIntegration;
 using System;
 using System.Linq;
 using System.Security.Cryptography;
@@ -68,7 +69,10 @@ namespace CounterAttack.Online
             using var hash = SHA256.Create();
             var text = new StringBuilder();
             if (includeEntitlements)
+            {
                 text.Append("Entitlement policy:").Append(OnlineSessionEntitlements.PolicyVersion).Append('\n');
+                if (EntitlementDistribution.IsSteam) text.Append("Distribution:Steam\n");
+            }
             text.Append("Room contract:").Append(OnlineFullRoomBootstrap.Catalog).Append('\n');
             var resources = new[] { "outfield_players", "goalkeepers", "Kits/kit-picker-v1-11-supported" };
             foreach (string resource in includeEntitlements ? resources.Append("dlc-catalog") : resources)

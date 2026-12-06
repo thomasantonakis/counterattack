@@ -2733,7 +2733,10 @@ public partial class CreateNewGameManager : MonoBehaviour
             Debug.LogWarning("Online setup must be connected to its session before confirmation");return;
         }
 
-        string ownershipError = OfflineSelectionError();
+        var entitlements = EntitlementManager.Instance;
+        entitlements.RefreshCommercialOwnership();
+        string ownershipError = entitlements.BaseGameAccessError();
+        if (ownershipError.Length == 0) ownershipError = OfflineSelectionError();
         if (ownershipError.Length > 0)
         {
             UpdateKitValidation(ownershipError);

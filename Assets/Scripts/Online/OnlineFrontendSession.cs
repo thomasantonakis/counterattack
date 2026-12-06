@@ -299,6 +299,10 @@ namespace CounterAttack.Online
         }
         private void Begin(bool hosting,string code,bool forceRelay,bool watching=false)
         {
+            var entitlements = EntitlementManager.Instance;
+            entitlements.RefreshCommercialOwnership();
+            string authorization = entitlements.BaseGameAccessError();
+            if (authorization.Length > 0) throw new InvalidOperationException(authorization);
             previousBackground=Application.runInBackground;ownsBackground=true;Application.runInBackground=true;
             Hosting=hosting;LobbyCode=code;relayOnly=forceRelay;stop=false;Busy=true;Error=null;
             IsSpectator = watching;
