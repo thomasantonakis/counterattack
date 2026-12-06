@@ -90,8 +90,8 @@ public partial class CreateNewGameManager : MonoBehaviour
     public Button createGameButton;
     public Button backToGameModeMenuButton;
 
-    private const string DefaultHomeKitId = "088";
-    private const string DefaultAwayKitId = "021";
+    private static string DefaultHomeKitId => TokenKitCatalog.GetMatchStartingOutfieldKit(home: true)?.Id;
+    private static string DefaultAwayKitId => TokenKitCatalog.GetMatchStartingOutfieldKit(home: false)?.Id;
     private const string DefaultHomeGKKitId = "gk2";
     private const string DefaultAwayGKKitId = "gk3";
     private const string PreviewSampleNumber = "10";
@@ -109,8 +109,8 @@ public partial class CreateNewGameManager : MonoBehaviour
     private TMP_Dropdown activeClosedKitDropdown;
     private bool isRefreshingInternationalTeamUi;
     private bool suppressKitSelectionChanged;
-    private string lastValidHomeKitId = DefaultHomeKitId;
-    private string lastValidAwayKitId = DefaultAwayKitId;
+    private string lastValidHomeKitId;
+    private string lastValidAwayKitId;
     private string lastValidHomeGKKitId = DefaultHomeGKKitId;
     private string lastValidAwayGKKitId = DefaultAwayGKKitId;
     private bool suppressRegularMatchSelectionSnapshot;

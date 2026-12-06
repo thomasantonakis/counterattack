@@ -95,6 +95,44 @@ public sealed class OfflineDlcEnforcementTests
         });
     }
 
+    [TestCase(ApplicationManager.HotSeatGameMode)]
+    [TestCase(ApplicationManager.SinglePlayerGameMode)]
+    public void NewOfflineMatchStartsRedHomeAndBlueAwayAndReloadPreservesSelections(string mode)
+    {
+        WithSetup(mode, setup =>
+        {
+            var starting = setup.CaptureOnlineSetupDraft();
+            AssertStartingOutfieldKits(starting.homeKit, starting.awayKit);
+            Assert.That((string)Invoke(setup, "OfflineSelectionError"), Is.Empty);
+
+            starting.homeKit = "Palmeiras";
+            starting.awayKit = "Chelsea";
+            Invoke(setup, "ApplySavedKitSelections", starting);
+            setup.ReloadKitSelectionUi();
+            var restored = setup.CaptureOnlineSetupDraft();
+            Assert.That(restored.homeKit, Is.EqualTo("Palmeiras"));
+            Assert.That(restored.awayKit, Is.EqualTo("Chelsea"));
+        });
+    }
+
+    [Test]
+    public void NewOnlineHostStartsRedHomeAndBlueAway()
+    {
+        var settings = CounterAttack.Online.OnlineModeMenu.HostDefaults();
+        AssertStartingOutfieldKits(settings.homeKit, settings.awayKit);
+        Assert.That(CounterAttack.Online.OnlineSetupRules.Validate(settings, allowUnnamedTeams: true), Is.Empty);
+    }
+
+    private static void AssertStartingOutfieldKits(string homeId, string awayId)
+    {
+        var home = TokenKitCatalog.GetPresetByIdOrAlias(homeId);
+        var away = TokenKitCatalog.GetPresetByIdOrAlias(awayId);
+        Assert.That(home.DisplayName, Is.EqualTo("Red"));
+        Assert.That(away.DisplayName, Is.EqualTo("Blue"));
+        Assert.That(home.EntitlementId, Is.EqualTo(EntitlementManager.BaseGame));
+        Assert.That(away.EntitlementId, Is.EqualTo(EntitlementManager.BaseGame));
+    }
+
     [Test]
     public void OnlineSetupRetainsItsCatalogAndOptionsWithOfflineEnforcementEnabled()
     {

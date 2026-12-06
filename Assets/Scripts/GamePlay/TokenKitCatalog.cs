@@ -180,6 +180,22 @@ public static class TokenKitCatalog
         return activePresets;
     }
 
+    private static JObject matchOutfieldDefaults;
+
+    internal static TokenKitPreset GetMatchStartingOutfieldKit(bool home)
+    {
+        if (matchOutfieldDefaults == null)
+        {
+            var asset = Resources.Load<TextAsset>("Kits/match-outfield-defaults");
+            matchOutfieldDefaults = asset != null ? JObject.Parse(asset.text) : new JObject();
+        }
+
+        string id = matchOutfieldDefaults.Value<string>(home ? "home" : "away");
+        var outfield = GetAllPresets().Where(kit => !kit.Id.StartsWith("gk", StringComparison.OrdinalIgnoreCase));
+        return outfield.FirstOrDefault(kit => string.Equals(kit.Id, id, StringComparison.OrdinalIgnoreCase))
+            ?? outfield.ElementAtOrDefault(home ? 0 : 1);
+    }
+
     public static TokenKitPreset GetPresetByIdOrAlias(string value)
     {
         if (string.IsNullOrWhiteSpace(value))
