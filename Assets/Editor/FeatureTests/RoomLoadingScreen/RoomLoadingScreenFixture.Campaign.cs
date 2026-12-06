@@ -4,6 +4,7 @@ using System.Linq;
 using NUnit.Framework;
 using TMPro;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -16,7 +17,11 @@ public static partial class CampaignMatchResumeSceneFixture
         try
         {
             OfflineContentAccess.Enabled = false;
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(
+                "Assets/Scenes/MainMenu.unity", new LoadSceneParameters(LoadSceneMode.Single));
+            yield return AtScene("MainMenu");
             yield return Run(verifyPrematch: false, verifyLoading: true);
+            yield return AtScene("MainMenu");
         }
         finally
         {

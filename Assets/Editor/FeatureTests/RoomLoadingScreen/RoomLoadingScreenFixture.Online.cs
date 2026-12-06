@@ -9,6 +9,7 @@ public sealed partial class OnlineFullRoomSceneFixture
 {
     public IEnumerator GuestWaitsForAuthoritativeBoard()
     {
+        yield return EnterMainMenu();
         InitializeFixture();
         SuppressLegacyRoomRunner();
         var data = Data(16, false, useFrontendSeats: true);
@@ -20,13 +21,7 @@ public sealed partial class OnlineFullRoomSceneFixture
         var host = Object.FindAnyObjectByType<OnlineRoomStartup>().Board;
         var state = new OnlineGroundPassAuthority(host.match, protocol).Capture();
 
-        yield return EditorSceneManager.LoadSceneAsyncInPlayMode(
-            "Assets/Scenes/MainMenu.unity", new LoadSceneParameters(LoadSceneMode.Single));
-        float menuDeadline = Time.realtimeSinceStartup + 10f;
-        while (SceneManager.GetActiveScene().name != "MainMenu" && Time.realtimeSinceStartup < menuDeadline)
-            yield return null;
-        Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("MainMenu"));
-        yield return null;
+        yield return EnterMainMenu();
         session.Dispose();
         session = null;
         yield return LoadNativeRoom(data, true, protocol.MatchId, throughLoadingScreen: true);
@@ -46,5 +41,16 @@ public sealed partial class OnlineFullRoomSceneFixture
         float deadline = Time.realtimeSinceStartup + 10f;
         while (RoomLoadingScreen.IsVisible && Time.realtimeSinceStartup < deadline) yield return null;
         Assert.That(RoomLoadingScreen.IsVisible, Is.False);
+    }
+
+    private static IEnumerator EnterMainMenu()
+    {
+        yield return EditorSceneManager.LoadSceneAsyncInPlayMode(
+            "Assets/Scenes/MainMenu.unity", new LoadSceneParameters(LoadSceneMode.Single));
+        float deadline = Time.realtimeSinceStartup + 15f;
+        while (SceneManager.GetActiveScene().name != "MainMenu" && Time.realtimeSinceStartup < deadline)
+            yield return null;
+        Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("MainMenu"));
+        yield return null;
     }
 }
