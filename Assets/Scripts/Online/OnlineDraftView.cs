@@ -113,10 +113,13 @@ namespace CounterAttack.Online
         public void ChangePage(int delta)
         {
             if(!CanBrowsePool())return;
+            int previousPage = page;
             page=Mathf.Clamp(page+delta,0,PoolPageCount-1);
             selected=null;
             if(poolScroll!=null)poolScroll.verticalNormalizedPosition=1;
             RefreshPoolPage();
+            if (page != previousPage)
+                MenuAudioPlayer.Play(page > previousPage ? GameplayAudioPool.MenuAdvance : GameplayAudioPool.MenuBack);
         }
 
         private void RefreshPoolPage()
@@ -146,19 +149,29 @@ namespace CounterAttack.Online
         public void Act()
         {
             var s=client?.Capture();if(s==null)return;
-            if(s.phase is "roll" or "opening-roll" && s.turn==client.Team)client.Request(OnlineDraftIntent.Roll);
+            if (s.phase is "roll" or "opening-roll" && s.turn == client.Team)
+            {
+                if (client.Request(OnlineDraftIntent.Roll)) MenuAudioPlayer.Play(GameplayAudioPool.MenuSelect);
+            }
             else if(s.phase=="review")
             {
                 bool ready=client.Team==OnlineTeam.Home?s.homeReady:s.awayReady;
-                if(!ready)client.Request(OnlineDraftIntent.Ready);
-                else if(client.IsHost && s.homeReady && s.awayReady)client.Request(OnlineDraftIntent.Start);
+                if (!ready && client.Request(OnlineDraftIntent.Ready)) MenuAudioPlayer.Play(GameplayAudioPool.MenuAdvance);
+                else if (ready && client.IsHost && s.homeReady && s.awayReady && client.Request(OnlineDraftIntent.Start))
+                    MenuAudioPlayer.Play(GameplayAudioPool.MenuAdvance);
             }
         }
         public void Choose(CoinTossChoice choice)
-        {var s=client?.Capture();if(s?.phase=="opening-choice" && s.turn==client.Team)client.Request(OnlineDraftIntent.Choose,choice:choice);}
+        {
+            var state = client?.Capture();
+            if (state?.phase == "opening-choice" && state.turn == client.Team
+                && client.Request(OnlineDraftIntent.Choose, choice: choice))
+                MenuAudioPlayer.Play(GameplayAudioPool.MenuAdvance);
+        }
         public void Leave()
         {
             if (watching) { session.LeaveSpectating(); return; }
+            MenuAudioPlayer.Play(GameplayAudioPool.MenuBack);
             OnlineFrontendSession.Current?.Close();
             SceneManager.LoadScene("MainMenu");
         }
