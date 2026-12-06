@@ -136,7 +136,7 @@ internal static class CampaignMatchKits
     }
 
     internal static bool AllowedOutfield(TokenKitPreset kit) =>
-        kit != null && !CampaignSetupRules.IsGoalkeeperKit(kit) && !PlainWhite(kit);
+        kit != null && !kit.CpuOnly && !CampaignSetupRules.IsGoalkeeperKit(kit) && !PlainWhite(kit);
 
     private static bool PlainWhite(TokenKitPreset kit) =>
         kit.Style.family == TokenStyleFamily.Plain && White(kit.Style.bodyColor) && White(kit.Style.accentColor);

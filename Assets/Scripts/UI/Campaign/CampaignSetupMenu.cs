@@ -171,7 +171,7 @@ public sealed class CampaignSetupMenu : MonoBehaviour
         SetRowVisible(matchTieBreaker, CampaignSetupRules.HasKnockoutStage(format));
         UpdateCompetitionRows();
 
-        var presets = TokenKitCatalog.GetAllPresets();
+        var presets = TokenKitCatalog.GetSelectablePresets().ToArray();
         var outfield = presets.Where(kit => !CampaignSetupRules.IsGoalkeeperKit(kit)).ToArray();
         var keepers = presets.Where(CampaignSetupRules.IsGoalkeeperKit).ToArray();
         kitOptions = new[] { outfield, outfield, outfield, keepers };

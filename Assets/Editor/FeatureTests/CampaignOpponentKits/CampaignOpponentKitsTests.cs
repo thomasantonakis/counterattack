@@ -29,6 +29,7 @@ public sealed class CampaignOpponentKitsTests
         }
     }
 
+    [Category("CpuOnlyKit")]
     [TestCase(0, 1)]
     [TestCase(1, 0)]
     public void SquidUsesFirstChoiceWhenCompatibleAndGetsVariedKeeperKits(int home, int away)
@@ -54,13 +55,20 @@ public sealed class CampaignOpponentKitsTests
     }
 
     [Test]
-    public void ClashingFirstChoiceUsesAnOpponentsNextPreference()
+    [Category("CpuOnlyKit")]
+    public void ReservedKitIsIgnoredForThePlayerAndForOtherCpuClubs()
     {
         var setup = new CampaignSetup { Format = CampaignFormat.Season, HomeKitId = "Squid", GoalkeeperKitId = "gk1" };
-        var kits = ((string Home, string Away, string HomeKeeper, string AwayKeeper, string Referee))
-            MatchKits.GetMethod("Select", InternalStatic).Invoke(null, new object[] { setup, new[] { "My Club", "Squidward Tentacles" }, 0, 1 });
-        Assert.That(kits.Home, Is.EqualTo("Squid"));
-        Assert.That(kits.Away, Is.EqualTo("Valencia Away"));
+        Assert.That(CampaignSetupRules.Validate(setup, 26), Does.Contain("available campaign kit"));
+        var select = MatchKits.GetMethod("Select", InternalStatic);
+        var reserve = ((string Home, string Away, string HomeKeeper, string AwayKeeper, string Referee))
+            select.Invoke(null, new object[] { setup, new[] { "My Club", "Squidward Tentacles" }, 0, 1 });
+        Assert.That(reserve.Home, Is.Not.EqualTo("Squid"));
+        Assert.That(reserve.Away, Is.EqualTo("Squid"));
+
+        var regular = ((string Home, string Away, string HomeKeeper, string AwayKeeper, string Referee))
+            select.Invoke(null, new object[] { setup, new[] { "My Club", "Team 8" }, 0, 1 });
+        Assert.That(new[] { regular.Home, regular.Away }, Does.Not.Contain("Squid"));
     }
 
     [TestCase("021", "Liverpool")]

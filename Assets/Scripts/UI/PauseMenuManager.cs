@@ -1093,7 +1093,7 @@ public class PauseMenuManager : MonoBehaviour
 
     private void RefreshEditKitPresetLists(MatchManager.GameSettings settings)
     {
-        List<TokenKitPreset> allPresets = TokenKitCatalog.GetAllPresets().Where(preset => preset != null).ToList();
+        List<TokenKitPreset> allPresets = TokenKitCatalog.GetSelectablePresets().Where(preset => preset != null).ToList();
         editOutfieldKitPresets = allPresets
             .Where(preset => !IsGoalkeeperKitPreset(preset))
             .ToList();

@@ -882,7 +882,7 @@ public partial class CreateNewGameManager : MonoBehaviour
             awayGKKitDropdown.onValueChanged.RemoveListener(OnAwayGKKitChanged);
         }
 
-        List<TokenKitPreset> allPresets = TokenKitCatalog.GetAllPresets().ToList();
+        List<TokenKitPreset> allPresets = TokenKitCatalog.GetSelectablePresets().ToList();
         availableKitPresets = allPresets
             .Where(preset => preset != null && !IsGoalkeeperKitPreset(preset))
             .ToList();

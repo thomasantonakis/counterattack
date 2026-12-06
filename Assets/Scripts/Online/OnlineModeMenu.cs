@@ -217,7 +217,7 @@ namespace CounterAttack.Online
                 weatherConditions="Clear",fixtureLighting="MidAfternoon",ballColor="White",
                 includeTabletopia=true,includeTabletopiaGK=true,homeTeamName=string.Empty,awayTeamName=string.Empty
             };
-            var kits=TokenKitCatalog.GetAllPresets();
+            var kits=TokenKitCatalog.GetSelectablePresets();
             var homeDefault = TokenKitCatalog.GetMatchStartingOutfieldKit(home: true);
             var awayDefault = TokenKitCatalog.GetMatchStartingOutfieldKit(home: false);
             var players = kits.Where(kit => !kit.Id.StartsWith("gk")).ToArray();

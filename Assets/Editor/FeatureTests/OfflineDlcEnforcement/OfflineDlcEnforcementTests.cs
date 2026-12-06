@@ -95,12 +95,15 @@ public sealed class OfflineDlcEnforcementTests
         });
     }
 
+    [Category("CpuOnlyKit")]
     [TestCase(ApplicationManager.HotSeatGameMode)]
     [TestCase(ApplicationManager.SinglePlayerGameMode)]
     public void NewOfflineMatchStartsRedHomeAndBlueAwayAndReloadPreservesSelections(string mode)
     {
         WithSetup(mode, setup =>
         {
+            Assert.That(setup.homeKitDropdown.options.Any(option => option.text.StartsWith("Squid")), Is.False);
+            Assert.That(setup.awayKitDropdown.options.Any(option => option.text.StartsWith("Squid")), Is.False);
             var starting = setup.CaptureOnlineSetupDraft();
             AssertStartingOutfieldKits(starting.homeKit, starting.awayKit);
             Assert.That((string)Invoke(setup, "OfflineSelectionError"), Is.Empty);
@@ -134,6 +137,7 @@ public sealed class OfflineDlcEnforcementTests
     }
 
     [Test]
+    [Category("CpuOnlyKit")]
     public void OnlineSetupRetainsItsCatalogAndOptionsWithOfflineEnforcementEnabled()
     {
         WithSetup(ApplicationManager.OnlineGameMode, setup =>
@@ -141,6 +145,8 @@ public sealed class OfflineDlcEnforcementTests
             Assert.That(setup.matchTypeDropdown.options[1].text, Is.EqualTo("International"));
             Assert.That(setup.homeInternationalTeamDropdown.options.All(option => !option.text.EndsWith(OfflineContentAccess.LockedSuffix)), Is.True);
             Assert.That(setup.homeKitDropdown.options.Any(option => option.text == "Argentina"), Is.True);
+            Assert.That(setup.homeKitDropdown.options.Any(option => option.text == "Squid"), Is.False);
+            Assert.That(setup.awayKitDropdown.options.Any(option => option.text == "Squid"), Is.False);
             Assert.That((string)Invoke(setup, "OfflineSelectionError"), Is.Empty);
         });
     }
@@ -325,6 +331,7 @@ public sealed class OfflineDlcEnforcementTests
         }
     }
 
+    [Category("CpuOnlyKit")]
     [TestCase("editHomeKitDropdown", "homeKit", "Atleti")]
     [TestCase("editAwayKitDropdown", "awayKit", "Atleti")]
     public void PauseKitDropdownMarksAndRejectsAnUnownedReplacement(string dropdownField, string settingsField, string kitId)
@@ -352,6 +359,7 @@ public sealed class OfflineDlcEnforcementTests
             match.gameData = new MatchManager.GameData { gameSettings = settings };
             Invoke(menu, "RefreshEditSettingsControls", false);
             var dropdown = (TMP_Dropdown)typeof(PauseMenuManager).GetField(dropdownField).GetValue(menu);
+            Assert.That(dropdown.options.Any(option => option.text.StartsWith("Squid")), Is.False);
             var replacement = TokenKitCatalog.GetPresetByIdOrAlias(kitId);
             Assert.That(manager.GetKitOwnership(replacement), Is.EqualTo(EntitlementOwnership.NotOwned));
             int locked = dropdown.options.FindIndex(option => option.text == replacement.DisplayName + OfflineContentAccess.LockedSuffix);
@@ -368,6 +376,26 @@ public sealed class OfflineDlcEnforcementTests
         {
             MatchManager.Instance = previousMatch;
             UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
+    [Category("CpuOnlyKit")]
+    public void OnlineSetupAndPauseCannotOfferTheReservedKit()
+    {
+        var setup = CounterAttack.Online.OnlineModeMenu.HostDefaults();
+        setup.awayKit = "Squid";
+        Assert.That(CounterAttack.Online.OnlineSetupRules.Validate(setup, allowUnnamedTeams: true),
+            Does.Contain("available outfield kit"));
+        var roomSettings = typeof(CounterAttack.Online.OnlineModeMenu).Assembly.GetType("CounterAttack.Online.OnlineRoomSettings");
+        var fieldType = roomSettings.GetNestedType("Field", BindingFlags.NonPublic);
+        var options = roomSettings.GetMethod("Options", BindingFlags.NonPublic | BindingFlags.Static);
+        var matchSettings = new MatchManager.GameSettings { matchType = "Regular", awayKit = "Squid" };
+        foreach (string name in new[] { "HomeKit", "AwayKit" })
+        {
+            var kits = (System.Collections.Generic.IEnumerable<(string value, string label)>)
+                options.Invoke(null, new[] { Enum.Parse(fieldType, name), (object)matchSettings });
+            Assert.That(kits.Select(kit => kit.value), Does.Not.Contain("Squid"));
         }
     }
 

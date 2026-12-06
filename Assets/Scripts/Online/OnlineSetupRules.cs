@@ -72,6 +72,7 @@ namespace CounterAttack.Online
             var hg=TokenKitCatalog.GetPresetByIdOrAlias(s.homeGKKit);var ag=TokenKitCatalog.GetPresetByIdOrAlias(s.awayGKKit);
             if(h==null || a==null || hg==null || ag==null || h.Id.StartsWith("gk") || a.Id.StartsWith("gk")
                 || !hg.Id.StartsWith("gk") || !ag.Id.StartsWith("gk"))return "Unknown or incorrectly typed kit";
+            if (h.CpuOnly || a.CpuOnly) return "Choose an available outfield kit.";
             return CreateNewGameManager.ValidateSelectedKits(h,a,hg,ag,TokenKitCatalog.GetSimilarityBreakdown(h.Id,a.Id));
         }
         private static bool One(string value,params string[] options)=>options.Contains(value);

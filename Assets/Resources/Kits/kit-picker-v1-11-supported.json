@@ -97,6 +97,7 @@
   },
   "Squid": {
     "entitlement_id": "base",
+    "cpu_only": true,
     "example": "Squid",
     "pattern": "Plain",
     "config": {

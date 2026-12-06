@@ -161,13 +161,17 @@ public static class ContentEntitlementCatalog
     }
 
     // Preserve the pre-DLC compatibility hash. The bundled CSV column is appended
-    // and each JSON entitlement is written on its own line before the kit fields.
+    // and kit selection metadata is written on its own lines before the kit fields.
     internal static string WithoutMetadata(string resource, string text)
     {
         string normalized = text.Replace("\r\n", "\n").TrimStart('\uFEFF');
         if (resource.StartsWith("Kits/", StringComparison.Ordinal))
+        {
+            normalized = Regex.Replace(normalized, "^[ \t]*\"cpu_only\"[ \t]*:[ \t]*(?:true|false)[ \t]*,[ \t]*\n",
+                "", RegexOptions.Multiline | RegexOptions.CultureInvariant);
             return Regex.Replace(normalized, "^[ \t]*\"entitlement_id\"[ \t]*:[ \t]*\"(?:[^\"\\\\\n]|\\\\.)*\"[ \t]*,[ \t]*\n",
                 "", RegexOptions.Multiline | RegexOptions.CultureInvariant);
+        }
 
         var lines = normalized.Split('\n');
         if (!lines[0].EndsWith("," + Field, StringComparison.Ordinal))
