@@ -186,13 +186,25 @@ public partial class CreateNewGameManager : MonoBehaviour
         // TMP leaves the inactive row template as the first child, then adds options in order.
         for (int i = 0; i < presets.Count && i + 1 < content.childCount; i++)
         {
-            Transform thumbnail = content.GetChild(i + 1).Find(awayKitItemThumbnail.name);
+            Transform row = content.GetChild(i + 1);
+            Transform thumbnail = row.Find(awayKitItemThumbnail.name);
             if (thumbnail != null)
             {
                 RenderKitThumbnail(thumbnail.GetComponentInChildren<RawImage>(),
                     thumbnail.GetComponentInChildren<TMP_Text>(), presets[i].Style);
+                var label = row.Find(awayKitDropdown.itemText.name)?.GetComponent<TMP_Text>();
+                if (label != null)
+                    ShowThumbnailKitStatus(label, awayKitDropdown.options[i].text, presets[i].DisplayName);
             }
         }
+    }
+
+    private static void ShowThumbnailKitStatus(TMP_Text label, string option, string kitName)
+    {
+        bool hasStatus = option.Length > kitName.Length;
+        label.enabled = hasStatus;
+        // The authored label begins beside the thumbnail's left edge.
+        label.text = hasStatus ? "<space=72px>" + option.Substring(kitName.Length).TrimStart() : option;
     }
 
     private void RenderKitThumbnail(RawImage face, TMP_Text number, TokenStyleDefinition style)
@@ -218,6 +230,8 @@ public partial class CreateNewGameManager : MonoBehaviour
             return;
         }
 
+        ShowThumbnailKitStatus(awayKitDropdown.captionText,
+            awayKitDropdown.options[awayKitDropdown.value].text, preset.DisplayName);
         awayKitCaptionFace.color = Color.white;
         RenderKitThumbnail(awayKitCaptionFace, awayKitCaptionNumber, preset.Style);
     }

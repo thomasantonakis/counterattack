@@ -22,16 +22,27 @@ public sealed class HotseatAwayKitThumbnailsEditorTests
         var previousApp = ApplicationManager.Instance;
         string previousMode = previousApp != null ? previousApp.SelectedRoomGameMode : null;
 
+        bool previousEnforcement = OfflineContentAccess.Enabled;
+        var ownership = EntitlementManager.Instance;
+        var mock = ownership.DevelopmentProvider;
+        const string kitDlc = "kits_expansion";
+        bool previousGrant = mock.IsSelected(kitDlc);
+        bool previousUnavailable = mock.SimulateUnavailable;
+        var previousStatus = ownership.Status;
         TMP_Dropdown dropdown = null;
+        CreateNewGameManager manager = null;
         try
         {
             EditorSceneManager.OpenScene("Assets/Scenes/CreateNewGameScene.unity");
-            var manager = Object.FindAnyObjectByType<CreateNewGameManager>();
+            OfflineContentAccess.Enabled = false;
+            manager = Object.FindAnyObjectByType<CreateNewGameManager>();
             dropdown = manager.awayKitDropdown;
             var serialized = new SerializedObject(manager);
             var caption = (RawImage)serialized.FindProperty("awayKitCaptionFace").objectReferenceValue;
             var captionNumber = (TMP_Text)serialized.FindProperty("awayKitCaptionNumber").objectReferenceValue;
-            var presets = TokenKitCatalog.GetAllPresets().Take(5).ToArray();
+            var catalog = TokenKitCatalog.GetAllPresets();
+            var presets = catalog.Where(kit => kit.EntitlementId == EntitlementManager.BaseGame).Take(4)
+                .Append(catalog.First(kit => kit.EntitlementId == kitDlc)).ToArray();
             var managerType = typeof(CreateNewGameManager);
             managerType.GetField("availableKitPresets", InstancePrivate).SetValue(manager, presets);
             ApplicationManager.EnsureInstanceExists();
@@ -81,6 +92,29 @@ public sealed class HotseatAwayKitThumbnailsEditorTests
             Assert.That(ExecuteEvents.GetEventHandler<IPointerClickHandler>(hitArea.gameObject),
                 Is.SameAs(option.gameObject), "The option's Toggle must handle clicks on the full row.");
 
+            manager.includeTabletopiaToggle.SetIsOnWithoutNotify(true);
+            manager.includeTabletopiaGKToggle.SetIsOnWithoutNotify(true);
+            managerType.GetMethod("BindOfflineEntitlements", InstancePrivate).Invoke(manager, null);
+            mock.SimulateUnavailable = false;
+            mock.SetOwned(kitDlc, false);
+            ownership.RefreshEntitlementsAsync().GetAwaiter().GetResult();
+            OfflineContentAccess.Enabled = true;
+            var lockedLabel = content.GetChild(presets.Length).Find("Item Label").GetComponent<TMP_Text>();
+            AssertStatusSprite(lockedLabel, "Locked");
+            Assert.That(content.GetChild(1).Find("Item Label").GetComponent<TMP_Text>().enabled, Is.False);
+            managerType.GetMethod("SetKitDropdownSelectionWithoutNotify", InstancePrivate)
+                .Invoke(manager, new object[] { dropdown, presets.Last().Id });
+            AssertStatusSprite(dropdown.captionText, "Locked");
+            mock.SimulateUnavailable = true;
+            ownership.RefreshEntitlementsAsync().GetAwaiter().GetResult();
+            AssertStatusSprite(lockedLabel, "Unavailable");
+            AssertStatusSprite(dropdown.captionText, "Unavailable");
+            mock.SetOwned(kitDlc, true);
+            mock.SimulateUnavailable = false;
+            ownership.RefreshEntitlementsAsync().GetAwaiter().GetResult();
+            Assert.That(lockedLabel.enabled, Is.False);
+            Assert.That(dropdown.captionText.enabled, Is.False);
+
             ApplicationManager.Instance.SetSelectedRoomGameMode(ApplicationManager.SinglePlayerGameMode);
             populate.Invoke(manager, new object[] { dropdown, presets[1].Id });
             Assert.That(caption.gameObject.activeInHierarchy, Is.False);
@@ -103,6 +137,16 @@ public sealed class HotseatAwayKitThumbnailsEditorTests
                 }
             }
 
+            if (manager != null)
+                typeof(CreateNewGameManager).GetMethod("OnDestroy", InstancePrivate).Invoke(manager, null);
+            OfflineContentAccess.Enabled = previousEnforcement;
+            mock.SetOwned(kitDlc, previousGrant);
+            mock.SimulateUnavailable = previousUnavailable;
+            if (previousStatus == EntitlementAvailability.Ready || previousStatus == EntitlementAvailability.Unavailable)
+                ownership.RefreshEntitlementsAsync().GetAwaiter().GetResult();
+            else
+                mock.ResetInitialization();
+
             if (previousApp != null)
                 previousApp.SetSelectedRoomGameMode(previousMode);
             else if (ApplicationManager.Instance != null)
@@ -114,6 +158,15 @@ public sealed class HotseatAwayKitThumbnailsEditorTests
                 EditorSceneManager.OpenScene(previousScene);
         }
     }
+    private static void AssertStatusSprite(TMP_Text label, string expected)
+    {
+        Assert.That(label.enabled, Is.True);
+        label.ForceMeshUpdate(true, true);
+        var characters = label.textInfo.characterInfo.Take(label.textInfo.characterCount);
+        Assert.That(characters.Where(character => character.isVisible).Select(character => character.textElement)
+            .OfType<TMP_SpriteCharacter>().Select(sprite => sprite.name), Is.EqualTo(new[] { expected }));
+    }
+
     private static void VerifyScaledPreview(CreateNewGameManager manager, RawImage face, TMP_Text number,
         TokenKitPreset preset, float availableHeight)
     {
