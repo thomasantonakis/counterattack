@@ -311,9 +311,10 @@ namespace CounterAttack.Online
             if(action==OnlineSharedPause.ResumeAction && !CanResume)return;
             if (Requested != null)
             {
-                if (action is OnlineSharedPause.RequestAction or OnlineSharedPause.ResumeReadyAction or OnlineSubstitutionReview.OpenAction)
+                if (action is OnlineSharedPause.RequestAction or OnlineSharedPause.ResumeReadyAction
+                    or OnlineSharedPause.OpenSettingsAction or OnlineSubstitutionReview.OpenAction)
                     MenuAudioPlayer.Play(GameplayAudioPool.MenuAdvance);
-                else if (action == OnlineSharedPause.ResumeAction)
+                else if (action is OnlineSharedPause.ResumeAction or OnlineSharedPause.CloseSettingsAction)
                     MenuAudioPlayer.Play(GameplayAudioPool.MenuBack);
             }
             Emit(new OnlineGroundPassMessage { kind = "control", matchId = state.matchId, sequence = checked(++controlSequence),

@@ -17,7 +17,15 @@ public sealed partial class OnlineFullRoomSceneFixture
         var startup = Object.FindAnyObjectByType<OnlineRoomStartup>();
         var authority = new OnlineGroundPassAuthority(startup.Board.match, protocol);
         pause = new OnlineSharedPause(protocol, startup.Board.match);
-        Assert.That(pause.Submit("host", new OnlineMatchCommand(protocol.MatchId, 1, pause.Revision,
+        startup.Board.controls.Configure(OnlineTeam.Home);
+        startup.Board.controls.Requested += message =>
+        {
+            var receipt = pause.Submit("host", message.ToCommand());
+            Assert.That(receipt.Status, Is.EqualTo(OnlineCommandStatus.Accepted));
+            startup.Board.controls.Reply(new OnlineGroundPassMessage { status = receipt.Status.ToString() });
+            startup.Board.Display(pause.Capture(authority), "Menu audio fixture");
+        };
+        Assert.That(pause.Submit("guest", new OnlineMatchCommand(protocol.MatchId, 1, pause.Revision,
             "shared-pause", OnlineSharedPause.RequestAction)).Status, Is.EqualTo(OnlineCommandStatus.Accepted));
         startup.Board.Display(pause.Capture(authority), "Menu audio fixture");
         yield return OnlineMenuAudioFixture.WithGameAudio(ExercisePauseMenus);

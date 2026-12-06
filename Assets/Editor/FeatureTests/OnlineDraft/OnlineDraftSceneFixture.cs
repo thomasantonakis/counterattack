@@ -56,12 +56,13 @@ public sealed partial class OnlineDraftSceneFixture
         rolls.Enqueue(6);rolls.Enqueue(1);
         if(client.Team==OnlineTeam.Home){Assert.That(view.actionButton.interactable,Is.True);view.actionButton.onClick.Invoke();Flush();Client(OnlineTeam.Away).Request(OnlineDraftIntent.Roll);Flush();}
         else{Assert.That(view.actionButton.interactable,Is.False);Client(OnlineTeam.Home).Request(OnlineDraftIntent.Roll);Flush();Assert.That(view.actionButton.interactable,Is.True);view.actionButton.onClick.Invoke();Flush();}
-        Assert.That(view.source.draftOrderPanel.visuals.activeSelf,Is.False);Assert.That(view.cards.All(c=>c.gameObject.activeInHierarchy),Is.True);
         if (branch == "menu-audio")
         {
+            Assert.That(client.Capture().selection, Is.EqualTo("outfielders"));
             yield return CheckPageSounds(view);
             yield break;
         }
+        Assert.That(view.source.draftOrderPanel.visuals.activeSelf,Is.False);Assert.That(view.cards.All(c=>c.gameObject.activeInHierarchy),Is.True);
         if (branch == "team-average")
         {
             for (int i = 0; i < 40 && host.Draft.Capture().phase == "pick"; i++) Pick();

@@ -57,11 +57,7 @@ namespace CounterAttack.Online
             view.backToMainMenuButton.onClick.AddListener(BackToMainMenu);
             view.quitButton?.onClick.AddListener(() => view.QuitConfirmation.ShowQuit(
                 () => OnlineFrontendSession.Current?.Close()));
-            view.editSettings.onClick.AddListener(() =>
-            {
-                MenuAudioPlayer.Play(GameplayAudioPool.MenuAdvance);
-                board.controls.SetSettingsOpen(true);
-            });
+            view.editSettings.onClick.AddListener(() => board.controls.SetSettingsOpen(true));
             view.editSettingsBackButton.onClick.AddListener(() => CloseSettings());
             view.saveMatchButton.interactable = false;
             view.saveMatchAsButton.interactable = false;
@@ -311,7 +307,6 @@ namespace CounterAttack.Online
         private bool CloseSettings()
         {
             if (!view.editSettingsPanel.activeSelf) return false;
-            MenuAudioPlayer.Play(GameplayAudioPool.MenuBack);
             board.controls.SetSettingsOpen(false);
             return true;
         }
