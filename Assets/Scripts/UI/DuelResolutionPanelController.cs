@@ -95,6 +95,7 @@ public sealed class DuelResolutionPanelController : MonoBehaviour
     private int foulThreshold;
     private float closeAt;
     private bool expanded;
+    private bool shootoutDocked;
     private bool rememberedPosition;
     private Vector2 lastDraggedPosition;
     private string matchKey;
@@ -124,9 +125,9 @@ public sealed class DuelResolutionPanelController : MonoBehaviour
     private static bool waitForEscapeRelease;
     private static int reservedEscapeFrame = -1;
     public bool IsOpen => stage != Stage.Closed && !looseBallSuspended;
-    internal bool CanDragPanel => IsOpen || CounterAttack.Online.OnlineRoomSession.IsGuest
+    internal bool CanDragPanel => !shootoutDocked && (IsOpen || CounterAttack.Online.OnlineRoomSession.IsGuest
         && visuals != null && visuals.activeInHierarchy
-        && visuals.TryGetComponent(out CanvasGroup overlay) && overlay.blocksRaycasts;
+        && visuals.TryGetComponent(out CanvasGroup overlay) && overlay.blocksRaycasts);
     public bool IsComplete => stage == Stage.Complete;
     public bool DribblerOnLeft => dribblerView == leftPlayer;
     public bool HasSceneBindings => visuals != null && panel != null && title != null && outcome != null
@@ -1081,6 +1082,19 @@ public sealed class DuelResolutionPanelController : MonoBehaviour
         FitAndClamp();
     }
 
+    internal void SetShootoutDock(bool docked)
+    {
+        if (shootoutDocked && !docked)
+        {
+            shootoutDocked = false;
+            RestorePanelPosition();
+            return;
+        }
+
+        shootoutDocked = docked;
+        if (docked && visuals != null && visuals.activeInHierarchy) FitAndClamp();
+    }
+
     public void FitAndClamp()
     {
         if (panel == null || panel.parent is not RectTransform bounds) return;
@@ -1121,7 +1135,9 @@ public sealed class DuelResolutionPanelController : MonoBehaviour
         float horizontalLimit = Mathf.Max(0f, (bounds.rect.width - width * scale) * .5f);
         float screenTop = bounds.rect.height * .5f;
         float lowestTop = -screenTop + height * scale;
-        Vector2 position = panel.anchoredPosition;
+        Vector2 position = shootoutDocked
+            ? new Vector2(horizontalLimit, height * scale * .5f)
+            : panel.anchoredPosition;
         // The scene-authored pivot is top-centre. Raising this lower limit corrects only bottom overflow.
         panel.anchoredPosition = new Vector2(Mathf.Clamp(position.x, -horizontalLimit, horizontalLimit),
             Mathf.Clamp(position.y, lowestTop, screenTop));

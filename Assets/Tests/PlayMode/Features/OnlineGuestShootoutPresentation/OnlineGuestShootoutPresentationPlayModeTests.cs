@@ -12,9 +12,6 @@ public sealed class OnlineGuestShootoutPresentationPlayModeTests
     [UnityTest]
     public IEnumerator GuestPreviewsTheShooterAndSavingGoalkeeper() => Run("portraits");
 
-    [UnityTest]
-    public IEnumerator GuestRollPanelKeepsItsDraggedPositionAcrossKicks() => Run("drag");
-
     private IEnumerator Run(string check)
     {
         var bridge = AppDomain.CurrentDomain.GetAssemblies().Single(assembly => assembly.GetName().Name == "Assembly-CSharp-Editor")

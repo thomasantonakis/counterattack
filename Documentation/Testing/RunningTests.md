@@ -123,11 +123,13 @@ select ordering (8), paused substitution reconciliation (4), first-kick outcomes
 deterministic dice and fresh inert guests, with no external EOS peer required.
 Use focused method filters serially for iteration; retain native XML/progress.
 
-For guest shootout presentation, use PlayMode category
-`OnlineGuestShootoutPresentation` in
-`Assets/Tests/PlayMode/Features/OnlineGuestShootoutPresentation/`. It covers
-the current shooter and goalkeeper cards, the authored dice panel drag handle,
-and local position restoration across a pause and the next kick.
+For penalty walk-ups and dice panel framing, use PlayMode fixture
+`PenaltyShootoutCinematographyPlayModeTests` in
+`Assets/Tests/PlayMode/Features/PenaltyShootoutCinematography/`. It covers
+the halfway lineup, both managers confirming, and the locked kick view and
+docked roll panel for both goals on the host and guest. For guest contestant
+cards, use `OnlineGuestShootoutPresentation` in
+`Assets/Tests/PlayMode/Features/OnlineGuestShootoutPresentation/`.
 
 For in-flight full Room snapshot continuity, run EditMode fixture
 `OnlineSnapshotPoseEditorTests` (9 cases) and PlayMode fixture

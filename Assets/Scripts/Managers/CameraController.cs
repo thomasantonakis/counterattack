@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public class CameraController : MonoBehaviour
+public partial class CameraController : MonoBehaviour
 {
     [SerializeField] private float moveSpeed = 15f;
     [SerializeField] private float zoomSpeed = 15f;
@@ -87,6 +87,8 @@ public class CameraController : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (UpdateShootoutCamera()) return;
+
         // Follow the panel's own slide animation, including when gameplay owns input.
         if (adaptivePreset > 0 && !RoomInputOwnership.IntroActive)
         {
@@ -94,7 +96,7 @@ public class CameraController : MonoBehaviour
         }
     }
 
-    private bool IsCameraInputBlocked => onlinePresentationHeld || RoomInputOwnership.BlocksCamera
+    private bool IsCameraInputBlocked => shootoutCameraActive || onlinePresentationHeld || RoomInputOwnership.BlocksCamera
         || !CounterAttack.Online.OnlineRoomSession.IsSpectator
             && GameInputManager.IsPresentationModalActive && !HeaderChallengePanelController.IsVisible
             && !DuelResolutionPanelController.IsVisible && !StoppageActionsPanelController.IsVisible
@@ -110,6 +112,7 @@ public class CameraController : MonoBehaviour
     {
         // GameInputManager.OnClick -= OnClickReceived;
         GameInputManager.OnKeyPress -= OnKeyReceived;
+        SetShootoutPanelDock(null);
         tracksPointerDrag = hasDragAnchor = isRotating = false;
         GetComponent<Camera>()?.ResetProjectionMatrix();
     }

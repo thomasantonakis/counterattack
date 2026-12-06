@@ -115,7 +115,7 @@ public sealed partial class OnlineFullRoomSceneFixture
     public IEnumerator RunNativeShootoutRollsAndPause(bool homePauses)
         => RunNativeShootoutRollsAndPause(homePauses, guestCheck: null);
 
-    private IEnumerator RunNativeShootoutRollsAndPause(bool homePauses, string guestCheck)
+    private IEnumerator RunNativeShootoutRollsAndPause(bool homePauses, string guestCheck, bool rightGoal = false)
     {
         InitializeFixture();
         SuppressLegacyRoomRunner();
@@ -126,8 +126,17 @@ public sealed partial class OnlineFullRoomSceneFixture
         var authority = new OnlineGroundPassAuthority(board.match, protocol);
         pause = new OnlineSharedPause(protocol, board.match);
         var manager = board.match.OnlineShootoutManager;
-        board.match.gameData.penaltyShootoutSetup = new PenaltyShootoutSetup { homeTakesFirstPenalty = true };
+        board.match.gameData.penaltyShootoutSetup = new PenaltyShootoutSetup { homeTakesFirstPenalty = true, useRightGoal = rightGoal };
         manager.ShowOrderSelection();
+        bool checkCamera = guestCheck == "camera";
+        var camera = board.boardCamera;
+        Vector3 setupPosition = camera ? camera.transform.position : Vector3.zero;
+        if (checkCamera)
+        {
+            Assert.That(camera, Is.Not.Null);
+            AssertShootoutLineup(board);
+        }
+
 
         OnlineCommandStatus Control(bool home, string action)
         {
@@ -138,6 +147,12 @@ public sealed partial class OnlineFullRoomSceneFixture
         }
 
         Assert.That(Control(true, "shootout.ready"), Is.EqualTo(OnlineCommandStatus.Accepted));
+        if (checkCamera)
+        {
+            yield return null;
+            AssertShootoutLineup(board);
+            Assert.That(camera.transform.position, Is.EqualTo(setupPosition));
+        }
         Assert.That(Control(false, "shootout.ready"), Is.EqualTo(OnlineCommandStatus.Accepted));
         Time.timeScale = 8f;
         var observing = new OnlineGroundPassReplica(protocol.MatchId, board.tokens.Select(OnlineRollPublication.ActorId), OnlineFullRoomBootstrap.Catalog);
@@ -147,6 +162,16 @@ public sealed partial class OnlineFullRoomSceneFixture
             var staging = pause.Capture(authority);
             Assert.That(observing.Apply(staging), Is.True, $"Guest accepts shootout staging frame {staging.publicationSequence}");
             yield return null;
+        }
+        if (checkCamera)
+        {
+            yield return null;
+            AssertShootoutKickFrame(board, camera);
+            Vector3 position = camera.transform.position;
+            Quaternion rotation = camera.transform.rotation;
+            yield return null;
+            Assert.That(camera.transform.position, Is.EqualTo(position));
+            Assert.That(camera.transform.rotation, Is.EqualTo(rotation));
         }
         var shooter = pause.Capture(authority);
         Assert.That(shooter.legalActions, Does.Contain(OnlineGroundPassAuthority.ShotRollAction));
@@ -229,9 +254,14 @@ public sealed partial class OnlineFullRoomSceneFixture
             VerifyGuestShootoutPortraits(replica, board, shooter, save, nextShooter);
             yield break;
         }
-        if (guestCheck == "drag")
+        if (guestCheck == "camera")
         {
-            yield return VerifyGuestShootoutRollDrag(replica, board, shooter, paused, save, betweenKicks, nextShooter);
+            foreach (var snapshot in new[] { shooter, save, nextShooter })
+            {
+                ApplyPublication(replica, board, snapshot);
+                yield return null;
+                AssertShootoutKickFrame(board, board.boardCamera);
+            }
             yield break;
         }
         foreach (var snapshot in new[] { shooter, paused, save, result, pausedResult })
