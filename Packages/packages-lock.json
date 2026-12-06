@@ -122,7 +122,7 @@
       "url": "https://packages.unity.com"
     },
     "com.unity.pipeline": {
-      "version": "0.8.0-exp.1",
+      "version": "1.0.1",
       "depth": 0,
       "source": "registry",
       "dependencies": {
