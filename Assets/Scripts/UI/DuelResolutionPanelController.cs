@@ -21,6 +21,7 @@ public sealed class DuelPlayerPanelFields
 public sealed class DuelCheckPanelFields
 {
     public RectTransform column;
+    public LooseDirectionCompass compass;
     public TMP_Text rule;
     public TMP_Text result;
     public DuelDieView die;
@@ -472,7 +473,7 @@ public sealed class DuelResolutionPanelController : MonoBehaviour
     }
 
     public bool BeginLooseBall(MonoBehaviour manager, Func<bool> waiting, PlayerToken token, bool direction,
-        bool inaccuracy = false)
+        bool inaccuracy = false, bool showCompass = true)
     {
         if (looseBallContent == null || looseBallPlayer == null || !LooseRollBound(looseDirection)
             || !LooseRollBound(looseDistance)) return false;
@@ -517,7 +518,11 @@ public sealed class DuelResolutionPanelController : MonoBehaviour
             activeDistance.column.gameObject.SetActive(true);
             activeDirection.die.Clear();
             activeDistance.die.Clear();
-            activeDirection.result.text = "Awaiting roll";
+            if (showCompass && activeDirection.compass != null)
+                activeDirection.compass.Begin();
+            else
+                activeDirection.compass?.Hide();
+            activeDirection.result.text = showCompass && activeDirection.compass != null ? "" : "Awaiting roll";
             activeDistance.result.text = "Pending";
             activeDirection.die.Begin(false);
             footer.text = "Press [R] — direction roll";
@@ -570,13 +575,19 @@ public sealed class DuelResolutionPanelController : MonoBehaviour
         // Scatter has no jackpot outcome. Legacy/scripted jackpot inputs normalize to numeric six.
         view.die.Resolve(roll.roll, false);
         string face = $"Roll {roll.roll}";
-        view.result.text = $"{face}\n{result}";
+        if (direction && view.compass != null && view.compass.gameObject.activeSelf)
+        {
+            view.compass.Resolve(roll.roll);
+            view.result.text = "";
+        }
+        else
+            view.result.text = $"{face}\n{result}";
         if (direction)
         {
             looseDirectionPending = false;
             footer.text = "Preparing distance roll…";
             // The manager clears its direction wait and enters the distance wait next.
-            // The panel stays open with the direction die and text intact throughout.
+            // The panel stays open with the direction result intact throughout.
             return EmptyPresentation();
         }
         if (continueWithMovement)

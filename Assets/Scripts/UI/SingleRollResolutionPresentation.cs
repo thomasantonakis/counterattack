@@ -84,8 +84,9 @@ public static class SingleRollResolutionPresentation
         return SuccessRange(minimum);
     }
 
-    public static void LooseBall(MonoBehaviour owner, Func<bool> waiting, PlayerToken token, bool direction)
-        => DuelResolutionPanelController.Instance?.BeginLooseBall(owner, waiting, token, direction);
+    public static void LooseBall(MonoBehaviour owner, Func<bool> waiting, PlayerToken token, bool direction,
+        bool showCompass = true)
+        => DuelResolutionPanelController.Instance?.BeginLooseBall(owner, waiting, token, direction, showCompass: showCompass);
 
     public static void Inaccuracy(MonoBehaviour owner, Func<bool> waiting, PlayerToken token, bool direction)
         => DuelResolutionPanelController.Instance?.BeginLooseBall(owner, waiting, token, direction, true);
