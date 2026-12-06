@@ -55,12 +55,19 @@ public sealed class RoomMatchIntro : MonoBehaviour
             if (Time.realtimeSinceStartup >= deadline) { Finish(); yield break; }
             yield return null;
         }
+        while (!RoomLoadingScreen.CanStartIntro())
+        {
+            if (!IsHoldingMatch) yield break;
+            yield return null;
+        }
         bool freshOnlineRoom = CounterAttack.Online.OnlineRoomSession.Current?.ShowOpeningIntro == true;
         if ((!freshOnlineRoom && MatchManager.Instance.gameData.runtimeSnapshot != null) || introUI == null || teamNames == null || skipButton == null || pathControls == null || pathControls.Length < 3)
         { Finish(); yield break; }
-        var settings = MatchManager.Instance.gameData.gameSettings;
         if (teamNames != null) teamNames.gameObject.SetActive(false);
         introUI.SetActive(true);
+        ApplyPath(0f);
+        if (!IsHoldingMatch) yield break;
+        RoomLoadingScreen.RevealIntro();
         float elapsed = 0f;
         while (IsHoldingMatch && elapsed < duration)
         {
@@ -74,9 +81,7 @@ public sealed class RoomMatchIntro : MonoBehaviour
     private bool Ready()
     {
         var match = MatchManager.Instance;
-        if (match?.gameData?.gameSettings == null || match.hexGrid?.IsGridInitialized() != true
-            || match.playerTokenManager == null || match.playerTokenManager.allTokens.Count < 22
-            || match.ball?.GetCurrentHex() == null || cameraController == null || !cameraController.IsReady) return false;
+        if (cameraController == null || !cameraController.IsReady || !IsRoomPresentationReady(match)) return false;
         int home = 0, away = 0;
         foreach (PlayerToken token in match.playerTokenManager.allTokens)
         {
@@ -84,10 +89,23 @@ public sealed class RoomMatchIntro : MonoBehaviour
             if (token.GetCurrentHex() == null) return false;
             if (token.isHomeTeam) home++; else away++;
         }
-        if (home < 11 || away < 11) return false;
+        return home >= 11 && away >= 11;
+    }
+
+    internal static bool IsRoomPresentationReady(MatchManager match)
+    {
+        var settings = match?.gameData?.gameSettings;
+        if (settings == null || match.hexGrid?.IsGridInitialized() != true
+            || match.playerTokenManager == null || match.playerTokenManager.allTokens.Count < 22
+            || match.ball?.GetCurrentHex() == null
+            || FindAnyObjectByType<CameraController>()?.IsReady != true) return false;
+
         var crowd = FindAnyObjectByType<StadiumCrowdController>();
         var lines = FindAnyObjectByType<PitchLines>();
-        return crowd != null && crowd.HasAppliedColours && lines != null && lines.HasAppliedWeather;
+        // Older saves can use the authored defaults without a kit or weather override.
+        bool defaultCrowd = string.IsNullOrWhiteSpace(settings.homeKit) || string.IsNullOrWhiteSpace(settings.awayKit);
+        return crowd != null && (crowd.HasAppliedColours || defaultCrowd)
+            && lines != null && (lines.HasAppliedWeather || settings.weatherConditions == null);
     }
 
     public void ApplyPath(float seconds)
@@ -110,7 +128,7 @@ public sealed class RoomMatchIntro : MonoBehaviour
     private void Update()
     {
         skipLatch.Observe(Input.GetKey(KeyCode.Escape), Input.GetMouseButton(0), Time.frameCount);
-        if (IsHoldingMatch && Input.GetKeyDown(KeyCode.Escape)) Skip();
+        if (IsHoldingMatch && !RoomLoadingScreen.IsVisible && Input.GetKeyDown(KeyCode.Escape)) Skip();
     }
 
     public void Skip()

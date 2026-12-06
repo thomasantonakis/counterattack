@@ -321,7 +321,7 @@ public class GameInputManager : MonoBehaviour
             isDragging = false; suppressMouseClickUntilReleased = true;
             return;
         }
-        if (RoomInputOwnership.IntroActive || RoomMatchIntro.Instance?.IsConsumingSkipRelease == true)
+        if (RoomLoadingScreen.IsVisible || RoomInputOwnership.IntroActive || RoomMatchIntro.Instance?.IsConsumingSkipRelease == true)
         {
             ClearHover(); isDragging = false; suppressMouseClickUntilReleased = true;
             HandleKeyPresses(); return;

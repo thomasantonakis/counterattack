@@ -12,7 +12,6 @@ public class CreateLoadRoomManager : MonoBehaviour
 {
     private static readonly Color RowTextColor = new(0.9137255f, 0.9647059f, 0.9568627f, 1f);
     private const string CreateNewGameSceneName = "CreateNewGameScene";
-    private const string RoomSceneName = "Room";
     private const string MainMenuSceneName = "MainMenu";
     private const string CreatedAtColumn = "CreatedAt";
     private const string LastActivityAtColumn = "LastActivityAt";
@@ -527,7 +526,7 @@ public class CreateLoadRoomManager : MonoBehaviour
         CloseLoadBrowser();
         ApplicationManager.Instance.PrepareRoomLaunchWithRegularFormation();
         MenuAudioPlayer.Play(GameplayAudioPool.MenuAdvance);
-        SceneManager.LoadScene(RoomSceneName);
+        RoomLoadingScreen.OpenRoom();
     }
 
     private static string FormatUtc(string value)

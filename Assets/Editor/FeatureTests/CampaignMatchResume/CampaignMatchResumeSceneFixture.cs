@@ -18,7 +18,7 @@ public static partial class CampaignMatchResumeSceneFixture
 
     public static IEnumerator EditSquadAndTossBeforeRoomThenResumeAndStartOver() => Run(verifyPrematch: true);
 
-    private static IEnumerator Run(bool verifyPrematch, bool verifyDraftJerseys = false, bool verifyFixtureTieBreaker = false, bool verifyPrematchAvailability = false, bool verifyBenchOrder = false)
+    private static IEnumerator Run(bool verifyPrematch, bool verifyDraftJerseys = false, bool verifyFixtureTieBreaker = false, bool verifyPrematchAvailability = false, bool verifyBenchOrder = false, bool verifyLoading = false)
     {
         var setup = verifyDraftJerseys ? new CampaignSetup
         {
@@ -108,9 +108,15 @@ public static partial class CampaignMatchResumeSceneFixture
             }
             if (verifyDraftJerseys) SelectDraftJerseyStarters(hub, humanHome);
             yield return CompletePrematch(hub, humanHome, verifyPrematch);
+            if (verifyLoading) AssertLoadingCard();
             RememberRoomCopy();
             yield return AtScene("Room");
             Assert.That(RoomMatchIntro.Instance?.IsHoldingMatch, Is.True);
+            if (verifyLoading)
+            {
+                yield return WaitFor(() => !RoomLoadingScreen.IsVisible, "The loading card did not hand off to the intro.");
+                Assert.That(Field<GameObject>(RoomMatchIntro.Instance, "introUI").activeInHierarchy, Is.True);
+            }
             if (verifyDraftJerseys)
             {
                 yield return WaitFor(() => MatchManager.Instance?.playerTokenManager?.allTokens.Count == 22,
@@ -201,8 +207,11 @@ public static partial class CampaignMatchResumeSceneFixture
 
             hub.PlayNextMatch();
             Click(resume, "confirmButton");
+            if (verifyLoading) Assert.That(RoomLoadingScreen.IsVisible, Is.True);
             RememberRoomCopy();
             yield return AtScene("Room");
+            if (verifyLoading)
+                yield return WaitFor(() => !RoomLoadingScreen.IsVisible, "The loading card did not hand off to the restored board.");
             yield return WaitFor(() => MatchManager.Instance?.gameData?.runtimeSnapshot != null
                 && MatchManager.Instance.gameData.stats.homeTeamStats.totalGoals
                     + MatchManager.Instance.gameData.stats.awayTeamStats.totalGoals == goals
@@ -216,7 +225,7 @@ public static partial class CampaignMatchResumeSceneFixture
             if (verifyFixtureTieBreaker) AssertFixtureTieBreakerLocked();
             ReturnWithoutSaving();
             yield return AtScene(CampaignSession.HubSceneName);
-            if (verifyDraftJerseys || verifyFixtureTieBreaker) yield break;
+            if (verifyDraftJerseys || verifyFixtureTieBreaker || verifyLoading) yield break;
 
             hub = Hub(store);
             hub.PlayNextMatch();
