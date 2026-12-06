@@ -31,8 +31,7 @@ public class CameraController : MonoBehaviour
     [Header("Room authored framing")]
     [SerializeField] private RoomCameraEnvelope safeEnvelope;
     [SerializeField] private RectTransform sidePanel;
-    [SerializeField, Range(0f, 0.15f)] private float framingMargin = 0.035f;
-    [SerializeField, Min(0.01f)] private float framingResponse = 8f;
+    private readonly Vector3[] sidePanelCorners = new Vector3[4];
     private readonly bool[] customPresets = new bool[4];
     private readonly float[] presetProjectionShifts = new float[4];
     private float projectionShift;
@@ -84,13 +83,15 @@ public class CameraController : MonoBehaviour
         }
 
         HandleCameraInput();
-        if (adaptivePreset > 0 && !customPresets[adaptivePreset - 1])
+    }
+
+    private void LateUpdate()
+    {
+        // Follow the panel's own slide animation, including when gameplay owns input.
+        if (adaptivePreset > 0 && !RoomInputOwnership.IntroActive)
         {
-            GetAdaptivePresetPose(adaptivePreset, out Vector3 position, out Quaternion rotation);
-            float t = 1f - Mathf.Exp(-framingResponse * Time.unscaledDeltaTime);
-            ApplyPresentationPose(Vector3.Lerp(transform.position, position, t), Quaternion.Slerp(transform.rotation, rotation, t), Mathf.Lerp(projectionShift, GetAdaptiveProjectionShift(), t));
+            ApplyProjectionShift(GetAdaptiveProjectionShift());
         }
-        // HandlePresetKeys();
     }
 
     private bool IsCameraInputBlocked => onlinePresentationHeld || RoomInputOwnership.BlocksCamera
@@ -415,54 +416,37 @@ public class CameraController : MonoBehaviour
         camera.projectionMatrix = projection;
     }
 
-    public float GetAdaptiveProjectionShift() => 1f - 2f * GetAvailableViewport(GetComponent<Camera>()).center.x;
+    public float GetAdaptiveProjectionShift()
+    {
+        Camera camera = GetComponent<Camera>();
+        if (sidePanel == null || !sidePanel.gameObject.activeInHierarchy || camera.pixelWidth <= 0)
+        {
+            return 0f;
+        }
+
+        Canvas canvas = sidePanel.GetComponentInParent<Canvas>();
+        if (canvas == null) return 0f;
+
+        Canvas rootCanvas = canvas.rootCanvas;
+        Camera uiCamera = rootCanvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : rootCanvas.worldCamera;
+        sidePanel.GetWorldCorners(sidePanelCorners);
+        float panelLeft = RectTransformUtility.WorldToScreenPoint(uiCamera, sidePanelCorners[0]).x;
+        return 1f - Mathf.Clamp01((panelLeft - camera.pixelRect.xMin) / camera.pixelWidth);
+    }
 
     public void GetAdaptivePresetPose(int preset, out Vector3 position, out Quaternion rotation)
     {
-        EnsurePitchBounds();
-        Camera camera = GetComponent<Camera>();
-        rotation = Quaternion.Euler(preset == 2 ? 90f : 55f, 0f, 0f);
-        Vector3 center = hasPitchBounds ? pitchBounds.center : GetDefaultOrbitPivot();
-        Bounds bounds = hasPitchBounds ? pitchBounds : new Bounds(center, new Vector3(28f, 0.1f, 23f));
-        Rect available = GetAvailableViewport(camera);
-        float shift = 1f - 2f * available.center.x;
-        float tanV = Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad * 0.5f), tanH = tanV * camera.aspect;
-        float low = minOrbitDistance, high = maxOrbitDistance;
-        position = center - rotation * Vector3.forward * high;
-        Quaternion desiredRotation = rotation;
-        for (int iteration = 0; iteration < 24; iteration++)
+        // The halfway line lies at world X = 0. With the camera on that plane,
+        // shifting the projection moves the whole line by the same screen distance.
+        if (preset == 2)
         {
-            float distance = (low + high) * 0.5f;
-            Vector3 target = center;
-            Vector3 candidate = target - desiredRotation * Vector3.forward * distance;
-            Quaternion candidateRotation = desiredRotation;
-            safeEnvelope?.Constrain(camera, target, ref candidate, ref candidateRotation, shift, minOrbitDistance);
-            bool fits = true;
-            for (int corner = 0; corner < 8; corner++)
-            {
-                Vector3 world = bounds.center + Vector3.Scale(bounds.extents, new Vector3((corner & 1) == 0 ? -1 : 1, (corner & 2) == 0 ? -1 : 1, (corner & 4) == 0 ? -1 : 1));
-                Vector3 local = Quaternion.Inverse(candidateRotation) * (world - candidate);
-                Vector2 viewport = new(0.5f - shift * 0.5f + local.x / (2f * local.z * tanH), 0.5f + local.y / (2f * local.z * tanV));
-                if (local.z <= 0f || !available.Contains(viewport)) fits = false;
-            }
-            if (fits) { high = distance; position = candidate; rotation = candidateRotation; }
-            else low = distance;
+            position = new Vector3(0f, 30.510370f, -0.405580f);
+            rotation = Quaternion.Euler(90f, 0f, 0f);
+            return;
         }
-    }
 
-    private Rect GetAvailableViewport(Camera camera)
-    {
-        Rect result = new(framingMargin, framingMargin, 1f - framingMargin * 2f, 1f - framingMargin * 2f);
-        if (sidePanel == null || !sidePanel.gameObject.activeInHierarchy || camera.pixelWidth <= 0) return result;
-        var corners = new Vector3[4]; sidePanel.GetWorldCorners(corners);
-        Canvas canvas = sidePanel.GetComponentInParent<Canvas>();
-        var canvasRect = canvas != null ? canvas.rootCanvas.transform as RectTransform : null;
-        if (canvasRect == null || canvasRect.rect.width <= 0f) return result;
-        float left = (canvasRect.InverseTransformPoint(corners[0]).x - canvasRect.rect.xMin) / canvasRect.rect.width;
-        float right = (canvasRect.InverseTransformPoint(corners[2]).x - canvasRect.rect.xMin) / canvasRect.rect.width;
-        if (left >= 0.5f && left < 1f) result.xMax = Mathf.Max(0.3f, left - framingMargin);
-        else if (right > 0f && right <= 0.5f) result.xMin = Mathf.Min(0.7f, right + framingMargin);
-        return result;
+        position = new Vector3(0f, 20.148190f, -19.253490f);
+        rotation = Quaternion.Euler(55f, 0f, 0f);
     }
 
     private Vector3 GetDefaultOrbitPivot()
