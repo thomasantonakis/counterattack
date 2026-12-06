@@ -640,7 +640,7 @@ PlayMode execution. Native cases build and clean up their own deterministic boar
 they do not use a mutable live save as their fixture.
 
 Before starting tests, finish compilation/reload, save dirty loaded scenes through
-Unity CLI `save_all`, and verify their dirty flags are clear. Check after reload:
+Unity CLI `editor save_all`, and verify their dirty flags are clear. Check after reload:
 editor initialization can modify Room. A pending scene-save dialog blocks test
 startup and can make CLI commands time out; resolve an already-open dialog manually
 with Save before continuing.
