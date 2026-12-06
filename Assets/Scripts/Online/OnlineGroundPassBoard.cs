@@ -96,6 +96,8 @@ namespace CounterAttack.Online
             match.BroadcastSafeEndofMovementPhase(countMovementAction: false, triggerFinalThird: false);
         }
 
+        internal bool HasPresentedRoom { get; private set; }
+
         internal void DisplaySpectator(OnlineGroundPassState state, JObject publication)
         {
             bool held = state.isSharedPaused || state.connectionHeld;
@@ -124,6 +126,7 @@ namespace CounterAttack.Online
             else if (motion != null) DisplayPresentation(motion);
             boardInput?.SynchronizePreviewMarkerPose();
             spectatorBoardPresented = true;
+            HasPresentedRoom = true;
             liveScoreboard?.RefreshPublishedOnlineState();
             match.matchStatsUI?.UpdateStatsUI();
             match.OnlineEventBanner?.ApplyOnlinePublication(state.banners);
@@ -234,6 +237,7 @@ namespace CounterAttack.Online
             // logical occupancy pass; presentation never invokes movement/rules.
             if(liveFullRoom && OnlineRoomSession.IsGuest && state.roomPose!=null)DisplayPresentation(state.roomPose);
             boardInput?.SynchronizePreviewMarkerPose();
+            HasPresentedRoom = true;
             if (statusText != null) statusText.text = role + " | " + state.stage + " | " + state.owner
                 + " | Score " + (state.homeStats?.totalGoals ?? 0) + " - " + (state.awayStats?.totalGoals ?? 0)
                 + "\nState " + state.publicationSequence + " | Rolls " + state.rollSequence

@@ -254,7 +254,7 @@ public class DraftUIManager : MonoBehaviour
         ApplicationManager.Instance.PrepareRoomLaunchWithRegularFormation();
         ApplicationManager.Instance.PrepareDraftRoomIntro();
         MenuAudioPlayer.Play(GameplayAudioPool.MenuAdvance);
-        SceneManager.LoadScene("Room");
+        RoomLoadingScreen.OpenRoom();
         return true;
     }
 

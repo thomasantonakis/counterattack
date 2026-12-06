@@ -5,13 +5,14 @@ public static class RoomInputOwnership
 {
     public static bool IntroActive => RoomMatchIntro.Instance != null && RoomMatchIntro.Instance.IsHoldingMatch;
     public static bool CardOpen => RoomInspectionCard.Instance != null && RoomInspectionCard.Instance.IsOpen;
-    public static bool BlocksHover => IntroActive || CardOpen || RulesViewer.IsOpen;
-    public static bool BlocksCamera => IntroActive || RulesViewer.IsOpen;
-    public static bool ReservePauseEscape => IntroActive || RulesViewer.ReserveEscape || RoomMatchIntro.Instance?.IsConsumingSkipRelease == true;
+    public static bool BlocksHover => RoomLoadingScreen.IsVisible || IntroActive || CardOpen || RulesViewer.IsOpen;
+    public static bool BlocksCamera => RoomLoadingScreen.IsVisible || IntroActive || RulesViewer.IsOpen;
+    public static bool ReservePauseEscape => RoomLoadingScreen.IsVisible || IntroActive || RulesViewer.ReserveEscape || RoomMatchIntro.Instance?.IsConsumingSkipRelease == true;
 
     public static bool ConsumeKey(KeyPressData key, bool physical, PlayerToken hovered)
     {
         if (key == null || key.isConsumed) return key?.isConsumed == true;
+        if (physical && RoomLoadingScreen.IsVisible) { key.Consume(nameof(RoomLoadingScreen)); return true; }
         if (RulesViewer.IsOpen && physical) { key.Consume(nameof(RulesViewer)); return true; }
         if (IntroActive || RoomMatchIntro.Instance?.IsConsumingSkipRelease == true)
         {

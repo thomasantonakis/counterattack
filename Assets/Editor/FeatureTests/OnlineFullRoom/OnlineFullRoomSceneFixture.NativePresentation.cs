@@ -13,14 +13,27 @@ using UnityEngine.UI;
 
 public sealed partial class OnlineFullRoomSceneFixture
 {
-    private IEnumerator LoadNativeRoom(MatchManager.GameData data, bool guest, string matchId, bool resume = false)
+    private IEnumerator LoadNativeRoom(MatchManager.GameData data, bool guest, string matchId, bool resume = false,
+        bool throughLoadingScreen = false)
     {
         string path = Path.Combine(directory, guest ? "native-replica.json" : "native-authority.json");
         File.WriteAllText(path, JsonConvert.SerializeObject(data));
         session = new OnlineRoomSession(matchId, guest, data, path, resume: resume);
         app.SetActiveSaveFilePath(path);
-        yield return EditorSceneManager.LoadSceneAsyncInPlayMode(
-            $"Assets/Scenes/{OnlineRoomStartup.SceneName}.unity", new LoadSceneParameters(LoadSceneMode.Single));
+        if (throughLoadingScreen)
+        {
+            RoomLoadingScreen.OpenRoom();
+            Assert.That(RoomLoadingScreen.IsVisible, Is.True);
+            float sceneDeadline = Time.realtimeSinceStartup + 20f;
+            while (SceneManager.GetActiveScene().name != OnlineRoomStartup.SceneName
+                && Time.realtimeSinceStartup < sceneDeadline) yield return null;
+            Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo(OnlineRoomStartup.SceneName));
+        }
+        else
+        {
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(
+                $"Assets/Scenes/{OnlineRoomStartup.SceneName}.unity", new LoadSceneParameters(LoadSceneMode.Single));
+        }
         var startup = Object.FindAnyObjectByType<OnlineRoomStartup>();
         Assert.That(startup, Is.Not.Null);
         float deadline = Time.realtimeSinceStartup + 15f;

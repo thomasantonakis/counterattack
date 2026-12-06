@@ -3885,6 +3885,8 @@ public partial class MatchManager : MonoBehaviour
         return value;
     }
 
+    internal bool RoomInitializationFinished { get; private set; }
+
     IEnumerator Start()
     {
         if (CounterAttack.Online.OnlineRoomSession.IsGuest) yield break;
@@ -3961,6 +3963,7 @@ public partial class MatchManager : MonoBehaviour
         if (gameData.runtimeSnapshot != null)
         {
             StartCoroutine(RestoreRuntimeSnapshotWhenReady(gameData.runtimeSnapshot));
+            yield break;
         }
         else if (!Application.isEditor && gameData.openingSetup == null)
         {
@@ -3976,6 +3979,7 @@ public partial class MatchManager : MonoBehaviour
             // MatchManager remains in KickOffSetup.
             kickoffManager?.StartPreKickoffPhase();
         }
+        RoomInitializationFinished = true;
     }
 
     private void ConfigureStandaloneRoomAsAwayGoalRestart()
@@ -6287,6 +6291,7 @@ public partial class MatchManager : MonoBehaviour
         if (CounterAttack.Online.OnlineRoomSession.Current?.IsResuming != true)
         {
             ApplyRuntimeSnapshot(snapshot);
+            RoomInitializationFinished = true;
             yield break;
         }
         try
@@ -6300,6 +6305,7 @@ public partial class MatchManager : MonoBehaviour
                 throw new InvalidDataException("The saved player roster could not be restored.");
             ApplyRuntimeSnapshot(snapshot);
             RuntimeSnapshotRestored = true;
+            RoomInitializationFinished = true;
         }
         catch (Exception error)
         {

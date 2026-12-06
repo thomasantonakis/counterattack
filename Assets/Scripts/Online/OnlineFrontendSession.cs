@@ -275,7 +275,8 @@ namespace CounterAttack.Online
             ApplicationManager.EnsureInstanceExists();
             ApplicationManager.Instance.SetSelectedRoomGameMode(ApplicationManager.OnlineGameMode);
             SpectatorScene = nextScene;
-            SceneManager.LoadScene(nextScene);
+            if (stage == "room") RoomLoadingScreen.OpenRoom();
+            else SceneManager.LoadScene(nextScene);
         }
 
         internal void LeaveSpectating()
@@ -646,7 +647,7 @@ namespace CounterAttack.Online
                 : new OnlineRoomLaunchLifetime(match, !Hosting, roomLaunch, RunDirectory);
             roomStartupDeadline = Time.realtimeSinceStartupAsDouble + 40;
             RoomPrepared?.Invoke(OnlineRoomLaunchData.Copy(roomLaunch));
-            UnityEngine.SceneManagement.SceneManager.LoadScene(OnlineRoomStartup.SceneName);
+            RoomLoadingScreen.OpenRoom();
         }
 
         private void OnLobbyCodePublished(string code)

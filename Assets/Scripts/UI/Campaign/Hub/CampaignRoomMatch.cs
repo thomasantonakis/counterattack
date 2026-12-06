@@ -226,7 +226,7 @@ public sealed class CampaignRoomMatch
         if (playIntro) ApplicationManager.Instance.PrepareDraftRoomIntro();
         active = this;
         MenuAudioPlayer.Play(GameplayAudioPool.MenuAdvance);
-        SceneManager.LoadScene("Room");
+        RoomLoadingScreen.OpenRoom();
     }
 
     internal static bool Save(MatchManager match, out string message)
