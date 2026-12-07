@@ -36,8 +36,8 @@ public sealed class GameplayAudioEditorTests
         UnityEngine.Object.DestroyImmediate(second);
     }
 
-    [TestCase(true, 0.7f, 0.3f)]
-    [TestCase(false, 0.7f, 0.3f)]
+    [TestCase(true, 0.6f, 0.4f)]
+    [TestCase(false, 0.6f, 0.4f)]
     public void GoalsUseScoringStandAndOpposingGroanWithTheirOwnShares(bool homeScored, float homeGain, float awayGain)
     {
         var reaction = GameplayAudioConfig.Goal(homeScored);
@@ -47,9 +47,9 @@ public sealed class GameplayAudioEditorTests
         Assert.That(GameplayAudioConfig.StandGain(false, reaction.Away.Intensity, 1), Is.EqualTo(awayGain).Within(0.0001f));
     }
 
-    [TestCase(true, 0.315f)]
-    [TestCase(false, 0.135f)]
-    public void ChatterMidpointKeepsStandShares(bool home, float gain) =>
+    [TestCase(true, 0.45f)]
+    [TestCase(false, 0.30f)]
+    public void BaselineWallaKeepsStandShares(bool home, float gain) =>
         Assert.That(GameplayAudioConfig.StandGain(home, GameplayAudioConfig.ChatterIntensity, 1), Is.EqualTo(gain).Within(0.0001f));
 
     [TestCase(GameplayAudioCategory.Stadium)]
@@ -72,7 +72,7 @@ public sealed class GameplayAudioEditorTests
     [TestCase(2f, 1f)]
     public void StandIntensityIsClamped(float supplied, float expected)
     {
-        Assert.That(GameplayAudioConfig.StandGain(true, supplied, 1f), Is.EqualTo(0.7f * expected).Within(0.0001f));
+        Assert.That(GameplayAudioConfig.StandGain(true, supplied, 1f), Is.EqualTo(0.6f * expected).Within(0.0001f));
     }
 
     [Test]
@@ -126,7 +126,6 @@ public sealed class GameplayAudioEditorTests
         for (int i = 0; i < 20; i++)
         {
             policy.Pick(GameplayAudioPool.Cheer, new[] { first, second });
-            Assert.That(policy.NextWallaIntensity(), Is.InRange(0.4f, 0.5f));
             Assert.That(policy.NextChantDelay(), Is.InRange(GameplayAudioConfig.ChantMinIntervalSeconds, GameplayAudioConfig.ChantMaxIntervalSeconds));
         }
         Assert.That(UnityEngine.Random.value, Is.EqualTo(expected));

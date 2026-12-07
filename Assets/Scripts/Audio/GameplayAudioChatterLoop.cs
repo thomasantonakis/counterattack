@@ -15,7 +15,7 @@ public sealed class GameplayAudioChatterLoop
     private float duration;
     private float envelope;
     private float currentIntensity;
-    private float nextIntensity;
+    private readonly Func<AudioClip, float> clipGain;
 
     public AudioSource ActiveSource => active;
     public AudioSource IncomingSource => incoming;
@@ -23,7 +23,7 @@ public sealed class GameplayAudioChatterLoop
     public float Blend => IsCrossfading ? Mathf.Clamp01(elapsed / duration) : 0f;
 
     public GameplayAudioChatterLoop(AudioSource first, AudioSource second, bool home,
-        Func<AudioClip, AudioClip> select, Func<float> intensity, Func<string> matchType = null)
+        Func<AudioClip, AudioClip> select, Func<float> intensity, Func<string> matchType = null, Func<AudioClip, float> clipGain = null)
     {
         active = first;
         incoming = second;
@@ -31,6 +31,7 @@ public sealed class GameplayAudioChatterLoop
         this.select = select;
         this.intensity = intensity;
         this.matchType = matchType;
+        this.clipGain = clipGain;
     }
 
     public bool Start()
@@ -50,6 +51,7 @@ public sealed class GameplayAudioChatterLoop
         if (!running) return;
         deltaTime = Mathf.Max(0f, deltaTime);
         envelope = Mathf.MoveTowards(envelope, 1f, deltaTime / GameplayAudioConfig.ChatterFadeSeconds);
+        currentIntensity = Mathf.MoveTowards(currentIntensity, intensity(), deltaTime * 0.1f);
         if (!IsCrossfading)
         {
             float lead = Mathf.Min(GameplayAudioConfig.ChatterCrossfadeSeconds, active.clip.length * 0.5f);
@@ -57,7 +59,6 @@ public sealed class GameplayAudioChatterLoop
             {
                 AudioClip next = select(active.clip);
                 if (next == null || next.length <= 0f) { Stop(); return; }
-                nextIntensity = intensity();
                 duration = Mathf.Min(lead, next.length * 0.5f);
                 if (active.isPlaying) duration = Mathf.Min(duration, Mathf.Max(0.001f, active.clip.length - active.time));
                 elapsed = active.isPlaying ? 0f : duration;
@@ -74,7 +75,6 @@ public sealed class GameplayAudioChatterLoop
                 AudioSource previous = active;
                 active = incoming;
                 incoming = previous;
-                currentIntensity = nextIntensity;
                 IsCrossfading = false;
             }
         }
@@ -86,9 +86,9 @@ public sealed class GameplayAudioChatterLoop
         float output = envelope * GameplayAudioConfig.CrowdOutputGain;
         float blend = Blend;
         if (active != null) active.volume = running
-            ? GameplayAudioConfig.StandGain(home, currentIntensity, categoryGain, matchType?.Invoke()) * output * (1f - blend) : 0f;
+            ? GameplayAudioConfig.StandGain(home, currentIntensity, categoryGain, matchType?.Invoke()) * output * (clipGain?.Invoke(active.clip) ?? 1f) * (1f - blend) : 0f;
         if (incoming != null) incoming.volume = running && IsCrossfading
-            ? GameplayAudioConfig.StandGain(home, nextIntensity, categoryGain, matchType?.Invoke()) * output * blend : 0f;
+            ? GameplayAudioConfig.StandGain(home, currentIntensity, categoryGain, matchType?.Invoke()) * output * (clipGain?.Invoke(incoming.clip) ?? 1f) * blend : 0f;
     }
 
     public void Stop()

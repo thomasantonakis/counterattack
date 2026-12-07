@@ -154,3 +154,75 @@ MonoBehaviour:
   - kind: 30
     clips:
     - {fileID: 8300000, guid: d2ea6027ad72c42419ef9b12f9f2c209, type: 3}
+  - kind: 31
+    clips:
+    - {fileID: 8300000, guid: b1c09ac66a3484567be9251c04f9e1c4, type: 3}
+    - {fileID: 8300000, guid: 5a8d5f920dc9b4c23ba931f978d22b81, type: 3}
+    - {fileID: 8300000, guid: 84d176fe8d7524745b3f180473970cfa, type: 3}
+  crowdClipLevels:
+  - clip: {fileID: 8300000, guid: 37d8ac7c4ab4e994baf8ebfe05a5c1dc, type: 3}
+    gain: 0.941981
+  - clip: {fileID: 8300000, guid: 52c7f142eedac244ab8ca443e91ae5ce, type: 3}
+    gain: 0.671988
+  - clip: {fileID: 8300000, guid: cc9ac946a2d3d794981c3e88c00dd392, type: 3}
+    gain: 0.747961
+  - clip: {fileID: 8300000, guid: 4355efee222e79044968f82eef697a4f, type: 3}
+    gain: 1.776250
+  - clip: {fileID: 8300000, guid: bf86f8e0359391045b747f63b1081fac, type: 3}
+    gain: 1.401321
+  - clip: {fileID: 8300000, guid: 36c4ee00bbd5cce4c8b45ac4df14065d, type: 3}
+    gain: 2.339181
+  - clip: {fileID: 8300000, guid: f29a2a0493c7405408f64c8b0f7a4211, type: 3}
+    gain: 0.772476
+  - clip: {fileID: 8300000, guid: 6108eb51e6afdf848b3a8e69e4c0caad, type: 3}
+    gain: 3.563829
+  - clip: {fileID: 8300000, guid: 6221e1fbd2e4fa04881a94b66bdf7708, type: 3}
+    gain: 1.954896
+  - clip: {fileID: 8300000, guid: 2ba5e10f66b29bf4eb71f7b68c617e8f, type: 3}
+    gain: 1.926008
+  - clip: {fileID: 8300000, guid: fc9ca692fec090e4eb1bcae136b32de8, type: 3}
+    gain: 2.560698
+  - clip: {fileID: 8300000, guid: f877bff6316bbd24586ab790de50ddbf, type: 3}
+    gain: 1.920539
+  - clip: {fileID: 8300000, guid: 4478f20ec6575c140adda5d27aa58aa6, type: 3}
+    gain: 3.387104
+  - clip: {fileID: 8300000, guid: c1dd6db9dbf976044973f7b64c5aff19, type: 3}
+    gain: 2.795383
+  - clip: {fileID: 8300000, guid: a2c20cb4a0db83c42a438689ae486142, type: 3}
+    gain: 2.517401
+  - clip: {fileID: 8300000, guid: be6ce0cbde308f341b0335949d3b16b5, type: 3}
+    gain: 3.431442
+  - clip: {fileID: 8300000, guid: d324046015c0a6e49bfa963889a49d98, type: 3}
+    gain: 3.046597
+  - clip: {fileID: 8300000, guid: fa77889a729606145904ecfa09635589, type: 3}
+    gain: 2.179372
+  - clip: {fileID: 8300000, guid: e82f13e6fe3af084cb4bbbc1865990f9, type: 3}
+    gain: 2.041406
+  - clip: {fileID: 8300000, guid: daf9c31d0e7f84119aec12e861596e25, type: 3}
+    gain: 0.391531
+  - clip: {fileID: 8300000, guid: 9dd06c039bd5d459b9235e49c9f746ca, type: 3}
+    gain: 0.439634
+  - clip: {fileID: 8300000, guid: 81a00a687cb0944ceabc91dc25c1c02d, type: 3}
+    gain: 0.379044
+  - clip: {fileID: 8300000, guid: b1c09ac66a3484567be9251c04f9e1c4, type: 3}
+    gain: 0.757295
+  - clip: {fileID: 8300000, guid: 60e73ae64f1af4198aacd5d3c95dc06a, type: 3}
+    gain: 0.976591
+  - clip: {fileID: 8300000, guid: a23605cb5d35a4fb2913378b812399b7, type: 3}
+    gain: 0.773777
+  - clip: {fileID: 8300000, guid: d177e9d27414e4c51a34da177729bd4c, type: 3}
+    gain: 0.704089
+  - clip: {fileID: 8300000, guid: 5f0b367e96d974747874a09508678a7b, type: 3}
+    gain: 0.278054
+  - clip: {fileID: 8300000, guid: f14d587749a644faba2cb976c43569e1, type: 3}
+    gain: 0.479076
+  - clip: {fileID: 8300000, guid: ed7aa84bd000b443dbb08a4f6d2bbd02, type: 3}
+    gain: 0.467342
+  - clip: {fileID: 8300000, guid: 5a8d5f920dc9b4c23ba931f978d22b81, type: 3}
+    gain: 0.663550
+  - clip: {fileID: 8300000, guid: 506f61d3ba2764e64a2b3a26f4687164, type: 3}
+    gain: 1.024559
+  - clip: {fileID: 8300000, guid: 915de4b1a0d6a49f0a7a0f835e65a42d, type: 3}
+    gain: 0.721201
+  - clip: {fileID: 8300000, guid: 84d176fe8d7524745b3f180473970cfa, type: 3}
+    gain: 0.537290

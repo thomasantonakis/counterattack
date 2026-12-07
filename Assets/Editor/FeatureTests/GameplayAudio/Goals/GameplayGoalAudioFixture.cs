@@ -20,16 +20,16 @@ public sealed partial class GoalkeeperBoxEntryFixture
             for (int step = 0; step < 4; step++)
             {
                 audio.Director.AdvanceAudio(0.5f);
-                Assert.That(audio.Director.homeReaction.volume + audio.Director.homeChatter.volume + audio.Director.homeChatterNext.volume,
-                    Is.EqualTo(0.7f * GameplayAudioConfig.CrowdOutputGain).Within(0.0001f));
-                Assert.That(audio.Director.awayReaction.volume + audio.Director.awayChatter.volume + audio.Director.awayChatterNext.volume,
-                    Is.EqualTo(0.3f * GameplayAudioConfig.CrowdOutputGain).Within(0.0001f));
+                Assert.That(audio.Director.homeReaction.volume,
+                    Is.EqualTo(0.6f * GameplayAudioConfig.CrowdOutputGain).Within(0.0001f));
+                Assert.That(audio.Director.awayReaction.volume,
+                    Is.EqualTo(0.4f * GameplayAudioConfig.CrowdOutputGain).Within(0.0001f));
             }
             GameplayAudioPreferences.Local.SetEnabled(GameplayAudioCategory.Stadium, false);
-            Assert.That(audio.Director.homeReaction.volume + audio.Director.homeChatter.volume + audio.Director.homeChatterNext.volume, Is.Zero);
+            Assert.That(audio.Director.homeReaction.volume, Is.Zero);
             GameplayAudioPreferences.Local.SetEnabled(GameplayAudioCategory.Stadium, true);
-            Assert.That(audio.Director.homeReaction.volume + audio.Director.homeChatter.volume + audio.Director.homeChatterNext.volume,
-                Is.EqualTo(0.7f * GameplayAudioConfig.CrowdOutputGain).Within(0.0001f));
+            Assert.That(audio.Director.homeReaction.volume,
+                Is.EqualTo(0.6f * GameplayAudioConfig.CrowdOutputGain).Within(0.0001f));
         }
     }
 
@@ -135,12 +135,12 @@ public sealed partial class GoalkeeperBoxEntryFixture
             Assert.That(audio.Director.homeReaction.clip, Is.SameAs(homeScored ? audio.Cheer : audio.Groan));
             Assert.That(audio.Director.awayReaction.clip, Is.SameAs(homeScored ? audio.Groan : audio.Cheer));
             Assert.That(audio.Director.homeReaction.isPlaying && audio.Director.awayReaction.isPlaying, Is.True);
-            Assert.That(audio.Director.homeReaction.volume, Is.EqualTo(0.7f * GameplayAudioConfig.CrowdOutputGain - homeBed - audio.Director.homeChant.volume).Within(0.0001f));
-            Assert.That(audio.Director.awayReaction.volume, Is.EqualTo(0.3f * GameplayAudioConfig.CrowdOutputGain - awayBed - audio.Director.awayChant.volume).Within(0.0001f));
-            audio.Director.AdvanceAudio(GameplayAudioConfig.ChantFadeSeconds);
+            Assert.That(audio.Director.homeReaction.volume, Is.EqualTo(0.6f * GameplayAudioConfig.CrowdOutputGain).Within(0.0001f));
+            Assert.That(audio.Director.awayReaction.volume, Is.EqualTo(0.4f * GameplayAudioConfig.CrowdOutputGain).Within(0.0001f));
+            audio.Director.AdvanceAudio(GameplayAudioConfig.ChantInterruptionSeconds);
             Assert.That(audio.Director.homeChant.isPlaying || audio.Director.awayChant.isPlaying, Is.False);
-            Assert.That(audio.Director.homeReaction.volume + homeBed, Is.EqualTo(0.7f * GameplayAudioConfig.CrowdOutputGain).Within(0.0001f));
-            Assert.That(audio.Director.awayReaction.volume + awayBed, Is.EqualTo(0.3f * GameplayAudioConfig.CrowdOutputGain).Within(0.0001f));
+            Assert.That(audio.Director.homeReaction.volume, Is.EqualTo(0.6f * GameplayAudioConfig.CrowdOutputGain).Within(0.0001f));
+            Assert.That(audio.Director.awayReaction.volume, Is.EqualTo(0.4f * GameplayAudioConfig.CrowdOutputGain).Within(0.0001f));
             Assert.That(audio.Director.homeChatter.volume + audio.Director.homeChatterNext.volume, Is.EqualTo(homeBed).Within(0.0001f));
             Assert.That(audio.Director.awayChatter.volume + audio.Director.awayChatterNext.volume, Is.EqualTo(awayBed).Within(0.0001f));
             Assert.That(match.currentState, Is.EqualTo(state), "Audio cannot advance the goal flow.");

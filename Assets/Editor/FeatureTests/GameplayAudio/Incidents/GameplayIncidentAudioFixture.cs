@@ -137,8 +137,8 @@ public sealed partial class GoalkeeperBoxEntryFixture
             }
             else
             {
-                AssertIncidentStand(audio.Director, home ? audio.Director.homeReaction : audio.Director.awayReaction, team, home);
-                AssertIncidentStand(audio.Director, home ? audio.Director.awayReaction : audio.Director.homeReaction, opponent, !home);
+                AssertIncidentStand(audio.Director, home ? audio.Director.homeReaction : audio.Director.awayReaction, team, home, action is "off_target" or "save");
+                AssertIncidentStand(audio.Director, home ? audio.Director.awayReaction : audio.Director.homeReaction, opponent, !home, action is "off_target" or "save");
             }
             Assert.That(match.currentState, Is.EqualTo(state));
             Assert.That(match.teamInAttack, Is.EqualTo(possession));
@@ -148,13 +148,13 @@ public sealed partial class GoalkeeperBoxEntryFixture
         }
     }
 
-    private static void AssertIncidentStand(GameplayAudioDirector director, AudioSource source, GameplayAudioPool pool, bool home)
+    private static void AssertIncidentStand(GameplayAudioDirector director, AudioSource source, GameplayAudioPool pool, bool home, bool fullIntensity = false)
     {
         if (pool == GameplayAudioPool.None) { Assert.That(source.isPlaying, Is.False); return; }
         Assert.That(source.clip, Is.SameAs(director.library.Get(pool)[0]));
         Assert.That(source.isPlaying, Is.True);
-        float layer = pool == GameplayAudioPool.SnapshotAvailable ? 0.8f * Mathf.Pow(10f, 6f / 20f) : 0.5f;
-        Assert.That(source.volume, Is.EqualTo((home ? 0.7f : 0.3f) * layer * GameplayAudioConfig.CrowdOutputGain).Within(0.0001f));
+        float layer = pool == GameplayAudioPool.SnapshotAvailable ? 0.8f * Mathf.Pow(10f, 6f / 20f) : fullIntensity ? 1f : 0.5f;
+        Assert.That(source.volume, Is.EqualTo((home ? 0.6f : 0.4f) * layer * GameplayAudioConfig.CrowdOutputGain).Within(0.0001f));
     }
 
     public IEnumerator RunIncidentSubstitution(bool home, bool injury, bool multiple)
@@ -199,13 +199,13 @@ public sealed partial class GoalkeeperBoxEntryFixture
             audio.Director.ObserveMatchAudioState();
             audio.Director.AdvanceAudio(GameplayAudioConfig.ChatterFadeSeconds);
             Assert.That(audio.Director.homePreparation.isPlaying && audio.Director.awayPreparation.isPlaying, Is.True);
-            Assert.That(audio.Director.homePreparation.volume, Is.EqualTo(0.7f * 0.5f * GameplayAudioConfig.CrowdOutputGain).Within(0.0001f));
-            Assert.That(audio.Director.awayPreparation.volume, Is.EqualTo(0.3f * 0.5f * GameplayAudioConfig.CrowdOutputGain).Within(0.0001f));
+            Assert.That(audio.Director.homePreparation.volume, Is.EqualTo(0.6f * 0.5f * GameplayAudioConfig.CrowdOutputGain).Within(0.0001f));
+            Assert.That(audio.Director.awayPreparation.volume, Is.EqualTo(0.4f * 0.5f * GameplayAudioConfig.CrowdOutputGain).Within(0.0001f));
             audio.Director.homePreparation.time = 6f;
             audio.Director.AdvanceAudio(1f);
             Assert.That(audio.Director.homePreparation.isPlaying && audio.Director.homePreparationNext.isPlaying, Is.True);
             Assert.That(audio.Director.homePreparation.volume + audio.Director.homePreparationNext.volume,
-                Is.EqualTo(0.7f * 0.5f * GameplayAudioConfig.CrowdOutputGain).Within(0.0001f));
+                Is.EqualTo(0.6f * 0.5f * GameplayAudioConfig.CrowdOutputGain).Within(0.0001f));
             match.currentState = MatchManager.GameState.FreeKickExecution;
             audio.Director.ObserveMatchAudioState();
             Assert.That(audio.Director.homePreparation.isPlaying || audio.Director.homePreparationNext.isPlaying || audio.Director.awayPreparation.isPlaying, Is.False);

@@ -448,6 +448,11 @@ pending actual-clip listening: `Assets/Editor/FeatureTests/GameplayAudio/Inciden
 The revised 70/30 mix and goals filling remaining stand gain additionally passed
 the 23 EditMode and six existing ambience playback cases, without whole suites.
 
+For the stadium mix revision, use PlayMode fixture `GameplayStadiumMixPlayModeTests`
+under `Assets/Tests/PlayMode/Features/GameplayAudio/StadiumMix/`. See the
+[verification checklist](../../Assets/Editor/FeatureTests/GameplayAudio/StadiumMix/Verification.md)
+for test scope and packaged listening checks.
+
 Gameplay audio uses `GameplayAudioEditorTests` under
 `Assets/Editor/FeatureTests/GameplayAudio/` and
 `GameplayAudioPlaybackPlayModeTests` under

@@ -5,7 +5,7 @@ using UnityEngine;
 public static class GameplayAudioEvents
 {
     public enum IncidentKind { DuelWon, DuelLost, OffTarget, BlockedShot, Save, Foul, OpponentError,
-        SnapshotAvailable, KickOff, HalfTime, FullTime, Substitution, InjurySubstitution, CardShown, DiceRequested }
+        SnapshotAvailable, KickOff, HalfTime, FullTime, Substitution, InjurySubstitution, CardShown, DiceRequested, PostGoalReturn }
 
     public readonly struct IncidentCue
     {
