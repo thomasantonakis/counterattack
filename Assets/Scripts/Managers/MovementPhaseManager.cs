@@ -5323,7 +5323,7 @@ public partial class MovementPhaseManager : MonoBehaviour
     {
         return isActivated
             && MatchManager.Instance != null
-            && MatchManager.Instance.difficulty_level != 3
+            && MatchManager.Instance.difficulty_level == 1
             && !isWaitingForInterceptionDiceRoll
             && !isWaitingForReposition
             && !isWaitingForTackleRoll
