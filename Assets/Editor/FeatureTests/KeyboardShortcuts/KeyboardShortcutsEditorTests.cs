@@ -33,6 +33,42 @@ public sealed class KeyboardShortcutsEditorTests
         }
     }
 
+    [TestCase(1, true, false, false)]
+    [TestCase(1, true, true, false)]
+    [TestCase(1, false, false, true)]
+    [TestCase(1, false, true, true)]
+    [TestCase(2, true, false, true)]
+    public void ReachChordsDoNotDispatchLongBallKey(int assistance, bool ctrl, bool shift, bool reachesGameplay)
+    {
+        var previousMatch = MatchManager.Instance;
+        var root = new GameObject("Keyboard input routing test");
+        root.SetActive(false);
+        int dispatched = 0;
+        void ObserveKey(KeyPressData key)
+        {
+            if (key.key == KeyCode.L && !key.isConsumed) dispatched++;
+        }
+
+        GameInputManager.OnKeyPress += ObserveKey;
+        try
+        {
+            var match = root.AddComponent<MatchManager>();
+            var input = root.AddComponent<GameInputManager>();
+            MatchManager.Instance = match;
+            match.difficulty_level = assistance;
+
+            input.SimulateKeyDataPress(KeyCode.L, ctrl: ctrl, shift: shift);
+
+            Assert.That(dispatched, Is.EqualTo(reachesGameplay ? 1 : 0));
+        }
+        finally
+        {
+            GameInputManager.OnKeyPress -= ObserveKey;
+            Object.DestroyImmediate(root);
+            MatchManager.Instance = previousMatch;
+        }
+    }
+
     [Test]
     public void SharedRulesPrefabContainsKeyboardShortcutsChapter()
     {

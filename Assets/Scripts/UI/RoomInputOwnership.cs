@@ -20,6 +20,11 @@ public static class RoomInputOwnership
             key.Consume(nameof(RoomMatchIntro)); return true;
         }
         if (GameInputManager.IsPresentationModalActive) return false;
+        if (key.ctrl && key.key == KeyCode.L && MatchManager.Instance?.difficulty_level == 1)
+        {
+            key.Consume(nameof(MovementPhaseManager));
+            return true;
+        }
         if (key.ctrl && key.shift && key.key is KeyCode.S or KeyCode.H)
         {
             key.Consume(nameof(RoomHexEligibilityOverlay)); return true;
