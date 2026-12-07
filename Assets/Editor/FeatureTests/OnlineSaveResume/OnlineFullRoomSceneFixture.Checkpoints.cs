@@ -16,6 +16,9 @@ public sealed partial class OnlineFullRoomSceneFixture
     public IEnumerator RunCheckpointAtNewBoundary(bool homeAttacks, string boundary)
         => RunCheckpointRoundTrip(homeAttacks, false, false, false, boundary);
 
+    public IEnumerator RunRollingAutosave(bool homeAttacks)
+        => RunCheckpointRoundTrip(homeAttacks, true, false, false, "autosave");
+
     private OnlineFrontendSession departureFrontend;
 
     private IEnumerator VerifyDeparturePause(OnlineGroundPassBoard board, PauseMenuManager view,
@@ -129,6 +132,10 @@ public sealed partial class OnlineFullRoomSceneFixture
         var native = typeof(OnlineGroundPassBoard).GetField("nativePause", flags).GetValue(board);
         native.GetType().GetMethod("BindCheckpointHost", flags).Invoke(native,
             new object[] { protocol, pause, authority, "away", store, version });
+        bool rolling = boundary == "autosave";
+        var autosaveTick = native.GetType().GetMethod("TickAutosave", flags);
+        void TickAutosave() => autosaveTick.Invoke(native, new object[] { pause.Capture(authority) });
+        string autosavePath = Path.Combine(slotFolder, "autosave.json");
         board.controls.Configure(OnlineTeam.Home);
         board.controls.SetConnected(true);
 
@@ -156,6 +163,11 @@ public sealed partial class OnlineFullRoomSceneFixture
         while (pause.Capture(authority).stage != "target" && Time.realtimeSinceStartup < deadline)
             yield return null;
         Assert.That(pause.Capture(authority).stage, Is.EqualTo("target"), "Kickoff taker has reached the ball");
+        if (rolling)
+        {
+            TickAutosave();
+            Assert.That(File.Exists(autosavePath), Is.False);
+        }
         GuestPause(OnlineSharedPause.RequestAction);
         Assert.That(view.saveMatchAsButton.interactable, Is.False, "An unsettled kickoff pass cannot be saved");
         Assert.That(view.pauseSaveStatusText.gameObject.activeInHierarchy, Is.True, "The host can see why saving is blocked");
@@ -216,10 +228,25 @@ public sealed partial class OnlineFullRoomSceneFixture
                 yield return null;
             Assert.That(StoppageActionsPanelController.IsHoldingContinuation, Is.False);
         }
+        byte[] firstAutosave = null;
+        if (rolling)
+        {
+            Assert.That(pause.IsPaused, Is.False);
+            TickAutosave();
+            firstAutosave = File.ReadAllBytes(autosavePath);
+            board.match.AdvanceOnlineAuthorityTime(.5f);
+            TickAutosave();
+            Assert.That(File.ReadAllBytes(autosavePath), Is.EqualTo(firstAutosave));
+        }
         if (afterMovement)
         {
             Submit(OnlineGroundPassAuthority.MovementStartAction);
             Assert.That(pause.Capture(authority).movementActive, Is.True);
+            if (rolling)
+            {
+                TickAutosave();
+                Assert.That(File.ReadAllBytes(autosavePath), Is.EqualTo(firstAutosave));
+            }
             GuestPause(OnlineSharedPause.RequestAction);
             Assert.That(view.saveMatchAsButton.interactable, Is.False, "An active Movement Phase cannot be saved.");
             GuestPause(OnlineSharedPause.ResumeAction);
@@ -263,7 +290,7 @@ public sealed partial class OnlineFullRoomSceneFixture
         view.saveAsSaveButton.onClick.Invoke();
         Assert.That(view.pauseSaveStatusText.text, Is.EqualTo("Saved After kickoff pass."));
 
-        string saved = Directory.GetFiles(slotFolder, "*.json").Single();
+        string saved = Directory.GetFiles(slotFolder, "*.json").Single(path => path != autosavePath);
         var slot = System.Guid.ParseExact(Path.GetFileNameWithoutExtension(saved), "N");
         var checkpoint = store.Load(slot);
         Assert.That(checkpoint.match.runtimeSnapshot.teamInAttack, Is.EqualTo(homeAttacks ? "Home" : "Away"));
@@ -281,12 +308,30 @@ public sealed partial class OnlineFullRoomSceneFixture
         Assert.That(savedPlayerStats.injuries, Is.EqualTo(1));
 
         view.saveMatchButton.onClick.Invoke();
-        Assert.That(Directory.GetFiles(slotFolder, "*.json"), Has.Length.EqualTo(1));
+        if (rolling) Assert.That(File.ReadAllBytes(autosavePath), Is.EqualTo(firstAutosave));
+        Assert.That(Directory.GetFiles(slotFolder, "*.json"), Has.Length.EqualTo(rolling ? 2 : 1));
         Assert.That(store.Load(slot).checkpointId, Is.Not.EqualTo(checkpoint.checkpointId));
         Assert.That(pause.IsPaused, Is.True);
 
         var sourceBytes = File.ReadAllBytes(saved);
-        var restored = store.CreateRun(store.Load(slot));
+        var resumeSlot = slot;
+        if (rolling)
+        {
+            pause.SetConnectionHold(true);
+            TickAutosave();
+            board.Display(pause.Capture(authority), "Host waiting");
+            Assert.That(view.pauseSaveStatusText.text, Does.Contain("Waiting for guest").And.Contain("Recovery point: 1–0"));
+            Assert.That(view.resumeButton.interactable, Is.False);
+            Assert.That(File.ReadAllBytes(autosavePath), Is.EqualTo(firstAutosave));
+            pause.SetConnectionHold(false);
+            TickAutosave();
+            Assert.That(File.ReadAllBytes(autosavePath), Is.Not.EqualTo(firstAutosave));
+            Assert.That(File.ReadAllBytes(saved), Is.EqualTo(sourceBytes));
+            Assert.That(Directory.GetFiles(slotFolder, "*.json"), Has.Length.EqualTo(2));
+            resumeSlot = store.Browse(out var unreadable).Single(summary => summary.DisplayName == "Autosave").Slot;
+            Assert.That(unreadable, Is.Zero);
+        }
+        var restored = store.CreateRun(store.Load(resumeSlot));
         var snapshot = restored.runtimeSnapshot;
         var savedRoster = snapshot.tokens.ToDictionary(token => token.tokenKey);
         var lastSequence = restored.inheritedEventSequence;
@@ -324,6 +369,13 @@ public sealed partial class OnlineFullRoomSceneFixture
         Assert.That(row.GetComponent<UnityEngine.UI.Button>().IsInteractable(), Is.True);
         Assert.That(row.GetComponentsInChildren<TMPro.TMP_Text>().Select(label => label.text),
             Does.Contain("After kickoff pass").And.Contain("1–0"));
+        if (rolling)
+        {
+            var autoRow = rows.Cast<Transform>().Single(child => child.gameObject.activeInHierarchy && child.name == "SaveRow_Autosave");
+            Assert.That(autoRow.GetComponent<UnityEngine.UI.Button>().IsInteractable(), Is.True);
+            Assert.That(autoRow.GetComponentsInChildren<TMPro.TMP_Text>().Select(label => label.text),
+                Does.Contain("Autosave").And.Contain("1–0"));
+        }
         var cancel = (UnityEngine.UI.Button)typeof(CreateLoadRoomManager).GetField("loadBrowserCancelButton", flags).GetValue(browser);
         cancel.onClick.Invoke();
         yield return null;
@@ -452,6 +504,27 @@ public sealed partial class OnlineFullRoomSceneFixture
         ApplyPublication(replica, guestBoard, next);
         Assert.That(afterMovement ? replica.State.passActive && replica.State.awaitingTarget : replica.State.movementActive, Is.True);
         Assert.That(replica.State.resumePending, Is.False);
+        if (rolling)
+        {
+            var guestPause = typeof(OnlineGroundPassBoard).GetField("nativePause", flags).GetValue(guestBoard);
+            var waiting = guestPause.GetType().GetMethod("SetWaitingForHost", flags);
+            waiting.Invoke(guestPause, new object[] { true });
+            Assert.That(guestView.pauseSaveStatusText.text,
+                Does.Contain("Waiting for host").And.Contain("No recovery checkpoint received"));
+            var point = new OnlineRecoveryPoint { homeGoals = 1, half = 1, seconds = 123 };
+            var envelope = new OnlineGroundPassMessage { kind = "state", matchId = resumedMatch, state = next, recoveryPoint = point };
+            var wire = new OnlineGroundPassWire();
+            OnlineGroundPassMessage decoded = null;
+            foreach (var packet in OnlineGroundPassWire.Encode(envelope))
+                decoded = wire.Receive(packet, packet.Length);
+            guestPause.GetType().GetProperty("RecoveryPoint", flags).SetValue(guestPause, decoded.recoveryPoint);
+            yield return null;
+            Assert.That(guestView.pauseSaveStatusText.text,
+                Does.Contain("Waiting for host").And.Contain("Recovery point: 1–0 · H1 02:03"));
+            Assert.That(guestView.resumeButton.interactable, Is.False);
+            waiting.Invoke(guestPause, new object[] { false });
+            Assert.That(guestView.pausePanel.activeSelf, Is.False);
+        }
         Assert.That(File.ReadAllBytes(saved), Is.EqualTo(sourceBytes));
 
         void AssertRestoredStats(OnlineGroundPassBoard restoredBoard)

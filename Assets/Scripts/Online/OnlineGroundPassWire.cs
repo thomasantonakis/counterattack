@@ -23,6 +23,23 @@ namespace CounterAttack.Online
         public OnlinePlayerPresentation[] players;
     }
     [Serializable]
+    public sealed class OnlineRecoveryPoint
+    {
+        public int homeGoals, awayGoals, half, seconds;
+
+        internal static OnlineRecoveryPoint FromSnapshot(RoomRuntimeSnapshot snapshot) =>
+            snapshot?.clock == null ? null : new OnlineRecoveryPoint
+            {
+                homeGoals = snapshot.stats.homeTeamStats?.totalGoals ?? 0,
+                awayGoals = snapshot.stats.awayTeamStats?.totalGoals ?? 0,
+                half = snapshot.clock.currentHalf,
+                seconds = Math.Max(0, (int)snapshot.clock.currentHalfRegulationSeconds)
+            };
+
+        internal string Label => $"{homeGoals}–{awayGoals} · H{half} {seconds / 60:00}:{seconds % 60:00}";
+    }
+
+    [Serializable]
     public sealed class OnlineGroundPassMessage
     {
         public string version;
@@ -33,6 +50,7 @@ namespace CounterAttack.Online
         public string peerNonce;
         public long connectionGeneration;
         public OnlineGroundPassState state;
+        public OnlineRecoveryPoint recoveryPoint;
         public OnlineGroundPassPresentation presentation;
         public OnlineRoomPointer pointer;
         public string compressedState;
