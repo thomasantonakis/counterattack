@@ -117,4 +117,24 @@ public sealed partial class GoalkeeperBoxEntryFixture
     }
     private static bool IsFinalThirdMoving(FinalThirdManager manager)
         => (bool)typeof(FinalThirdManager).GetField("isMovingToken", Private).GetValue(manager);
+    public IEnumerator RunExperiencedLongKeeperPreview(int side)
+    {
+        Board(side);
+        match.difficulty_level = 3;
+        Place(awayGK, Hex(14 * side, -4));
+        var rush = longBall.HandleGKLongBallMove();
+        Assert.That(rush.MoveNext(), Is.True, "keeper can choose a destination");
+        var destinations = longBall.OnlineGoalkeeperDestinations;
+        Assert.That(destinations.Length, Is.GreaterThan(1));
+        Assert.That(grid.highlightedHexes, Is.EquivalentTo(destinations));
+        Assert.That(destinations.All(hex => hex.HighlightReason == "PaceAvailable"), Is.True);
+
+        var hovered = destinations[0];
+        Invoke(longBall, "OnHoverReceived", null, hovered);
+        Assert.That(hovered.HighlightReason, Is.EqualTo("MovementDestinationHover"));
+        Invoke(longBall, "OnHoverReceived", null, destinations[1]);
+        Assert.That(hovered.HighlightReason, Is.EqualTo("PaceAvailable"));
+        Assert.That(destinations[1].HighlightReason, Is.EqualTo("MovementDestinationHover"));
+        yield break;
+    }
 }

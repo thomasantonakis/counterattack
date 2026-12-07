@@ -54,7 +54,9 @@ public partial class MatchEventBannerController : MonoBehaviour
         Clear();
     }
 
-    private void Update()
+    private void Update() => Advance(Time.unscaledDeltaTime);
+
+    private void LateUpdate()
     {
         var match=MatchManager.Instance;
         if (!OnlineRoomSession.IsGuest)
@@ -63,7 +65,6 @@ public partial class MatchEventBannerController : MonoBehaviour
                 && !match.IsOnlineAuthorityControlled;
             SetTimingStatus(closedOnline ? null : match?.DecisionTiming);
         }
-        Advance(Time.unscaledDeltaTime);
     }
 
     public void SetTimingStatus(DecisionTimingService timing)
@@ -84,7 +85,8 @@ public partial class MatchEventBannerController : MonoBehaviour
                 if (PastHalfway(phase)) { current = phase; break; }
         bool halfway = PastHalfway(current);
         bool visible = timing != null
-            && (timing.BlockingResult || (!timing.GameClockStopped && halfway));
+            && (timing.BlockingResult || timing.IsFallbackGraceActive
+                || (halfway && current == timing.Current) || (!timing.GameClockStopped && halfway));
         if (visibility == null || caption == null || icon == null) return;
         if (!visible)
         {
@@ -109,6 +111,11 @@ public partial class MatchEventBannerController : MonoBehaviour
             ? timing.CurrentLabel : current != null ? FormatDecision(current.kind) : string.Empty;
         string description;
         if (timing.BlockingResult) { caption.text = "Match clock stopped"; description = "Reviewing result."; }
+        else if (timing.IsFallbackGraceActive)
+        {
+            caption.text = "0 seconds · Grace period";
+            description = current != null ? $"{current.owner} · {choice}" : "Awaiting decision.";
+        }
         else if (timing.HoldsMatchClock)
         {
             caption.text = "Match clock stopped";
@@ -116,7 +123,9 @@ public partial class MatchEventBannerController : MonoBehaviour
         }
         else
         {
-            caption.text = $"{Mathf.CeilToInt(current.remaining)}\" remaining";
+            caption.text = current.remaining > 0f && current.remaining < 1f
+                ? $"{Mathf.Ceil(current.remaining * 10f) / 10f:0.0} seconds remaining"
+                : $"{Mathf.CeilToInt(current.remaining)}\" remaining";
             description = $"{current.owner} · {choice}";
             if (timing.HasPendingRoll) description += $" · Auto roll in {Mathf.CeilToInt(timing.RollRemaining)}\"";
         }

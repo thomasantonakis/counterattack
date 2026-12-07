@@ -77,4 +77,45 @@ public sealed class ExperiencedTimeoutEditorTests
         Assert.That(timing.AdvanceFallback(.5f), Is.False);
         Assert.That(timing.HoldsMatchClock, Is.False);
     }
+    [Test]
+    public void BannerShowsZeroDuringGraceAndPublishesIt()
+    {
+        var root = new UnityEngine.GameObject("Timing banner test", typeof(UnityEngine.RectTransform));
+        root.SetActive(false);
+        try
+        {
+            var banner = root.AddComponent<MatchEventBannerController>();
+            banner.timingVisibility = root.AddComponent<UnityEngine.CanvasGroup>();
+            banner.timingCaption = root.AddComponent<TMPro.TextMeshProUGUI>();
+            var icon = new UnityEngine.GameObject("Timing icon", typeof(UnityEngine.UI.Image));
+            icon.transform.SetParent(root.transform);
+            banner.timingIcon = icon.GetComponent<UnityEngine.UI.Image>();
+
+            var timing = new DecisionTimingService();
+            timing.BeginRegistration();
+            timing.Register("choice", DecisionKind.SelectNextAction, "Home", 3, true,
+                fallback: () => timing.EndDecision("choice"));
+            timing.EndRegistration();
+
+            timing.Advance(14.75f);
+            banner.SetTimingStatus(timing);
+            Assert.That(timing.IsFallbackGraceActive, Is.False);
+            Assert.That(banner.timingCaption.text, Does.Contain(.3f.ToString("0.0")));
+
+            timing.Advance(.25f);
+            timing.AdvanceFallback(.25f);
+            banner.SetTimingStatus(timing);
+            Assert.That(timing.IsFallbackGraceActive, Is.True);
+            Assert.That(banner.CaptureOnlinePublication().timerCaption, Does.Contain("Grace period"));
+
+            timing.AdvanceFallback(.5f);
+            banner.SetTimingStatus(timing);
+            Assert.That(timing.IsFallbackGraceActive, Is.False);
+            Assert.That(banner.IsTimingVisible, Is.False);
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
 }

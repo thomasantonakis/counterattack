@@ -24,4 +24,7 @@ public sealed class ExperiencedTimeoutPlayModeTests
     [UnityTest]
     public IEnumerator FinalThirdMovement([Values("stationary", "running", "grace", "online-grace")] string scenario)
         => (IEnumerator)Bridge.GetMethod("RunExperiencedFinalThirdTimeout").Invoke(board, new object[] { scenario });
+    [UnityTest]
+    public IEnumerator LongKeeperRushHighlights([Values(1, -1)] int side)
+        => (IEnumerator)Bridge.GetMethod("RunExperiencedLongKeeperPreview").Invoke(board, new object[] { side });
 }

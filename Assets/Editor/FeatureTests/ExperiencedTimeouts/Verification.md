@@ -1,5 +1,11 @@
 # Experienced decision timeouts
 
+## Timer and Long Ball follow-up
+
+- [ ] Verify the banner shows the final fractional second and then announces grace at zero.
+- [ ] Verify Experienced Long Ball keeper rush highlights only legal destinations and uses an orange hover in both directions.
+- [ ] Verify the guest receives the grace transition promptly and the host accepts an eligible input received before imposing its fallback.
+
 ## Focused Unity verification
 
 - [x] EditMode fixture `ExperiencedTimeoutEditorTests` covers the 500 ms buffer, a superseded fallback, a committed move that finishes normally, and a required target that waits for the player.

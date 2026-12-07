@@ -60,6 +60,8 @@ public sealed class DecisionTimingService
     private float fallbackRemaining;
     private string appliedFallbackId;
 
+    public bool IsFallbackGraceActive => pendingFallbackId != null && fallbackRemaining > 0
+        && !Paused && !ContinuationInProgress && !HasRollWait && !AutomaticResult && !BlockingResult;
     public bool HoldsMatchClock => BlockingResult || (!HasPendingRoll && !AutomaticResult
         && !ContinuationInProgress && decisions.Values.Any(d => d.expired));
     public event Action<string, string, string> Recorded;
