@@ -77,6 +77,13 @@ public sealed partial class GoalkeeperBoxEntryFixture
         yield return Until(() => f3.OnlineDecisionStage == "target", "F3 selection acknowledged");
         var target = grid.highlightedHexes.First(hex => hex != origin
             && hex.GetOccupyingToken() == null && !hex.isOutOfBounds);
+        if (!onlineInput)
+        {
+            Invoke(f3, "OnHoverReceived", null, target);
+            Assert.That(target.HighlightReason, Is.EqualTo("MovementDestinationHover"));
+            Invoke(f3, "OnHoverReceived", null, null);
+            Assert.That(target.HighlightReason, Is.EqualTo("PaceAvailable"));
+        }
         if (duringGrace)
         {
             match.AdvanceDecisionTiming(decision.remaining);

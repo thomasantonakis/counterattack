@@ -846,7 +846,7 @@ public partial class ShotManager : MonoBehaviour
 
     private void OnHoverReceived(PlayerToken token, HexCell hex)
     {
-        if (isActivated && isWaitingforBlockerMovement && MatchManager.Instance != null && MatchManager.Instance.difficulty_level < 3)
+        if (isActivated && isWaitingforBlockerMovement && !IsMovingSnapshotBlocker)
         {
             HexCell nextHoveredBlockerHex = hexGrid.highlightedHexes.Contains(hex) ? hex : null;
             if (hoveredSnapshotBlockerMovementHex != nextHoveredBlockerHex)
