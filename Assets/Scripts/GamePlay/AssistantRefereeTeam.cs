@@ -10,6 +10,7 @@ public sealed class AssistantRefereeTeam : MonoBehaviour
 
     private const float WalkSpeed = 4f;
     private const float TokenHeight = 0.2f;
+    private static readonly Vector3Int ShootoutFourthOfficial = new(0, 0, -13);
     private float nextLineRefresh;
     private int? westColumn;
     private int? eastColumn;
@@ -61,14 +62,16 @@ public sealed class AssistantRefereeTeam : MonoBehaviour
             WalkStraight(westAssistant, match.hexGrid, formation.west);
             WalkStraight(eastAssistant, match.hexGrid, formation.east);
             if (mainReferee != null) WalkStraight(mainReferee.transform, match.hexGrid, formation.referee);
-            if (complete) WalkStraight(fourthOfficial, match.hexGrid, formation.fourth);
-            else fourthOfficial.position = new Vector3(0f, bench.y, bench.z);
+            WalkStraight(fourthOfficial, match.hexGrid, formation.fourth);
             westColumn = null;
             eastColumn = null;
             return;
         }
 
-        fourthOfficial.position = new Vector3(0f, bench.y, bench.z);
+        if (state == MatchManager.GameState.PenaltyShootoutOrderSelection)
+            WalkStraight(fourthOfficial, match.hexGrid, ShootoutFourthOfficial);
+        else
+            fourthOfficial.position = new Vector3(0f, bench.y, bench.z);
 
         var goalFlow = match.goalFlowManager;
         int westTarget;
@@ -101,12 +104,12 @@ public sealed class AssistantRefereeTeam : MonoBehaviour
         if (complete)
         {
             return (new Vector3Int(-1, 0, -13), new Vector3Int(1, 0, -13),
-                new Vector3Int(0, 0, -12), new Vector3Int(0, 0, -13));
+                new Vector3Int(0, 0, -12), ShootoutFourthOfficial);
         }
 
         return eastGoal
-            ? (Vector3Int.zero, ShootoutGoalLineAssistant(true), new Vector3Int(14, 0, 6), Vector3Int.zero)
-            : (ShootoutGoalLineAssistant(false), Vector3Int.zero, new Vector3Int(-14, 0, -6), Vector3Int.zero);
+            ? (Vector3Int.zero, ShootoutGoalLineAssistant(true), new Vector3Int(14, 0, 6), ShootoutFourthOfficial)
+            : (ShootoutGoalLineAssistant(false), Vector3Int.zero, new Vector3Int(-14, 0, -6), ShootoutFourthOfficial);
     }
 
     internal static Vector3Int ShootoutGoalLineAssistant(bool eastGoal) =>

@@ -278,7 +278,7 @@ public partial class PenaltyShootoutManager : MonoBehaviour
         HexCell defendingGoalkeeperHex = Hex(DefendingGoalkeeperCoordinates);
         PlayerToken waitingGoalkeeper = GetEligiblePlayingTokens(shooterIsHome).FirstOrDefault(token => token.IsGoalKeeper);
         var assistant = AssistantRefereeTeam.ShootoutGoalLineAssistant(UseRightGoal);
-        HexCell waitingGoalkeeperHex = Hex(new Vector3Int(assistant.x, assistant.y, -assistant.z));
+        HexCell waitingGoalkeeperHex = Hex(new Vector3Int(assistant.x, assistant.y, -8 * System.Math.Sign(assistant.z)));
 
         var positions = new List<(PlayerToken token, HexCell target)>
         {

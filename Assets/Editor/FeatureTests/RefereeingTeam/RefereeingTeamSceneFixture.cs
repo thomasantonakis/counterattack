@@ -113,8 +113,8 @@ public sealed partial class OnlineFullRoomSceneFixture
         }
 
         manager.ShowOrderSelection();
-        yield return null;
-        Vector3 benchPosition = fourth.position;
+        Vector3 fourthPosition = Position(0, -13);
+        yield return WaitFor(() => At(fourth, fourthPosition), "R4 reaches the shootout position during order selection.");
         PlayerToken homeKeeper = manager.homeOrder.Single(token => token.IsGoalKeeper);
         PlayerToken awayKeeper = manager.awayOrder.Single(token => token.IsGoalKeeper);
         if (verifyKeeperSwaps)
@@ -137,7 +137,7 @@ public sealed partial class OnlineFullRoomSceneFixture
         yield return WaitFor(() => At(west, expectedWest) && At(east, expectedEast)
             && At(referee, expectedReferee) && board.match.shotManager.isWaitingForShotRoll,
             "The officials reach their shootout stations during staging.");
-        Assert.That(fourth.position, Is.EqualTo(benchPosition));
+        Assert.That(At(fourth, fourthPosition), Is.True);
 
         if (verifyKeeperSwaps)
         {
@@ -145,6 +145,9 @@ public sealed partial class OnlineFullRoomSceneFixture
             var authority = new OnlineGroundPassAuthority(board.match, protocol);
             int goalColumn = eastGoal ? 18 : -18;
             int assistantRow = eastGoal ? -7 : 7;
+            int waitingRow = eastGoal ? 8 : -8;
+            var waitingHex = board.grid.GetHexCellAt(new Vector3Int(goalColumn, 0, waitingRow));
+            Assert.That(waitingHex.isInPenaltyBox, Is.Zero);
             var assistant = eastGoal ? east : west;
 
             void AssertStation(PlayerToken keeper, int x, int z)
@@ -172,12 +175,12 @@ public sealed partial class OnlineFullRoomSceneFixture
             }
 
             Assert.That(At(assistant, Position(goalColumn, assistantRow)), Is.True);
-            AssertStation(homeKeeper, goalColumn, -assistantRow);
+            AssertStation(homeKeeper, goalColumn, waitingRow);
             AssertStation(awayKeeper, goalColumn, 0);
 
             yield return MissAndWaitForNextKick();
             AssertStation(homeKeeper, goalColumn, 0);
-            AssertStation(awayKeeper, goalColumn, -assistantRow);
+            AssertStation(awayKeeper, goalColumn, waitingRow);
 
             yield return MissAndWaitForNextKick();
             Assert.That(manager.currentShooter, Is.SameAs(homeKeeper));
@@ -186,7 +189,7 @@ public sealed partial class OnlineFullRoomSceneFixture
 
             yield return MissAndWaitForNextKick();
             AssertStation(homeKeeper, goalColumn, 0);
-            AssertStation(awayKeeper, goalColumn, -assistantRow);
+            AssertStation(awayKeeper, goalColumn, waitingRow);
             yield break;
         }
 
@@ -199,9 +202,9 @@ public sealed partial class OnlineFullRoomSceneFixture
 
         yield return WaitFor(() => Vector3.Distance(west.position, expectedWest) > 0.01f
             && Vector3.Distance(east.position, expectedEast) > 0.01f
-            && Vector3.Distance(referee.position, expectedReferee) > 0.01f
-            && Vector3.Distance(fourth.position, benchPosition) > 0.01f,
-            "All four officials leave their stations on shootout completion.");
+            && Vector3.Distance(referee.position, expectedReferee) > 0.01f,
+            "The main and assistant referees leave their stations on shootout completion.");
+        Assert.That(At(fourth, fourthPosition), Is.True);
         Assert.That(manager.isComplete, Is.True);
         Assert.That(manager.winnerIsHome, Is.True);
 
