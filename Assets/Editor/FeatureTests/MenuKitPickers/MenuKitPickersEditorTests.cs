@@ -28,6 +28,13 @@ public sealed class MenuKitPickersEditorTests
             var scene = EditorSceneManager.OpenScene($"Assets/Scenes/{sceneName}.unity", OpenSceneMode.Single);
             var pickers = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<KitDropdownPreview>(true)).ToArray();
             Assert.That(pickers, Has.Length.EqualTo(4));
+            var pauseMenu = height == 62f ? Object.FindAnyObjectByType<PauseMenuManager>(FindObjectsInactive.Include) : null;
+            if (pauseMenu != null)
+            {
+                var backLabel = pauseMenu.editSettingsBackButton.GetComponentsInChildren<TMP_Text>(true)
+                    .Single(label => label.text == "BACK");
+                Assert.That(backLabel.fontSizeMax, Is.EqualTo(56f));
+            }
 
             var presets = TokenKitCatalog.GetAllPresets().Take(2).ToArray();
             var targets = new RenderTexture[4];
@@ -60,6 +67,14 @@ public sealed class MenuKitPickersEditorTests
                 {
                     Assert.That(outside.rectTransform.rect.height, Is.EqualTo(62f));
                     Assert.That(((RectTransform)dropdown.transform.parent).rect.height, Is.EqualTo(62f));
+                    var row = dropdownRect.parent;
+                    Assert.That(outside.transform.GetSiblingIndex(), Is.LessThan(dropdownRect.GetSiblingIndex()));
+                    float ArrowX(TMP_Dropdown control)
+                    {
+                        var arrow = (RectTransform)control.transform.Find("Arrow");
+                        return row.parent.InverseTransformPoint(arrow.TransformPoint(arrow.rect.center)).x;
+                    }
+                    Assert.That(ArrowX(dropdown), Is.EqualTo(ArrowX(pauseMenu.editBallColorDropdown)).Within(0.1f));
                 }
 
                 var hitArea = item.parent.GetComponent<Image>();

@@ -274,10 +274,23 @@ public sealed class CampaignSetupEditorTests
                 - common.InverseTransformPoint(kitPreview.rectTransform.TransformPoint(kitPreview.rectTransform.rect.max)).y;
             Assert.That(gap, Is.EqualTo(20).Within(0.1f));
 
-            var dropdownRect = (RectTransform)Dropdown("thirdKit").transform;
-            float dropdownRight = common.InverseTransformPoint(dropdownRect.TransformPoint(dropdownRect.rect.max)).x;
-            float previewLeft = common.InverseTransformPoint(kitPreview.rectTransform.TransformPoint(kitPreview.rectTransform.rect.min)).x;
-            Assert.That(previewLeft - dropdownRight, Is.Positive);
+            float RightEdge(RectTransform rect) =>
+                common.InverseTransformPoint(rect.TransformPoint(rect.rect.max)).x;
+            float ArrowCenter(TMP_Dropdown dropdown)
+            {
+                var arrow = (RectTransform)dropdown.transform.Find("Arrow");
+                return common.InverseTransformPoint(arrow.TransformPoint(arrow.rect.center)).x;
+            }
+            float expectedArrow = ArrowCenter(Dropdown("aiDifficulty"));
+            foreach (string field in new[] { "homeKit", "awayKit", "thirdKit", "goalkeeperKit" })
+            {
+                var dropdown = Dropdown(field);
+                var rect = (RectTransform)dropdown.transform;
+                var preview = (RectTransform)rect.parent.Find("KitPreview/Face");
+                float dropdownLeft = common.InverseTransformPoint(rect.TransformPoint(rect.rect.min)).x;
+                Assert.That(dropdownLeft - RightEdge(preview), Is.Positive, field);
+                Assert.That(ArrowCenter(dropdown), Is.EqualTo(expectedArrow).Within(0.1f), field);
+            }
             Assert.That(Dropdown("thirdKit").captionText.enabled, Is.False);
             var inputRect = (RectTransform)teamName.transform;
             float inputLeft = common.InverseTransformPoint(inputRect.TransformPoint(inputRect.rect.min)).x;
