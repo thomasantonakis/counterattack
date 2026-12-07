@@ -1356,45 +1356,9 @@ public class PauseMenuManager : MonoBehaviour
             if (validationMessage.Length > 0) return false;
         }
 
-        validationMessage = BuildFirstKitClashMessage(home, away, homeGk, awayGk);
+        var outfieldSimilarity = TokenKitCatalog.GetSimilarityBreakdown(home?.Id, away?.Id);
+        validationMessage = CreateNewGameManager.ValidateSelectedKits(home, away, homeGk, awayGk, outfieldSimilarity);
         return string.IsNullOrWhiteSpace(validationMessage);
-    }
-
-    private string BuildFirstKitClashMessage(TokenKitPreset home, TokenKitPreset away, TokenKitPreset homeGk, TokenKitPreset awayGk)
-    {
-        string message = BuildKitClashMessage(home, away, "Home", "Away");
-        if (!string.IsNullOrWhiteSpace(message)) return message;
-
-        if (homeGk != null && awayGk != null && string.Equals(homeGk.Id, awayGk.Id, StringComparison.OrdinalIgnoreCase))
-        {
-            return "Home and away goalkeepers cannot use the same kit.";
-        }
-
-        message = BuildKitClashMessage(homeGk, awayGk, "Home GK", "Away GK");
-        if (!string.IsNullOrWhiteSpace(message)) return message;
-        message = BuildKitClashMessage(homeGk, home, "Home GK", "Home outfield");
-        if (!string.IsNullOrWhiteSpace(message)) return message;
-        message = BuildKitClashMessage(homeGk, away, "Home GK", "Away outfield");
-        if (!string.IsNullOrWhiteSpace(message)) return message;
-        message = BuildKitClashMessage(awayGk, home, "Away GK", "Home outfield");
-        if (!string.IsNullOrWhiteSpace(message)) return message;
-        return BuildKitClashMessage(awayGk, away, "Away GK", "Away outfield");
-    }
-
-    private static string BuildKitClashMessage(TokenKitPreset first, TokenKitPreset second, string firstLabel, string secondLabel)
-    {
-        if (first == null || second == null)
-        {
-            return string.Empty;
-        }
-
-        TokenKitSimilarityBreakdown similarity = TokenKitCatalog.GetSimilarityBreakdown(first.Id, second.Id);
-        if (!similarity.IsClash)
-        {
-            return string.Empty;
-        }
-
-        return $"{firstLabel} ({first.DisplayName}) is too similar to {secondLabel} ({second.DisplayName}).";
     }
 
     private static string GetDropdownText(TMP_Dropdown dropdown)

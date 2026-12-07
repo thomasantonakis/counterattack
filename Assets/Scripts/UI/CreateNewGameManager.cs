@@ -91,6 +91,7 @@ public partial class CreateNewGameManager : MonoBehaviour
     private const string DefaultHomeGKKitId = "gk2";
     private const string DefaultAwayGKKitId = "gk3";
     private const string PreviewSampleNumber = "10";
+    private const string OutfieldClashMessage = "Home outfield too similar to Away Outfield.";
     private const string GKPreviewSampleNumber = "1";
     internal const float PreviewPlainNumberFontSize = 48f;
     internal const float PreviewVerticalNumberFontSize = 48f;
@@ -1099,7 +1100,7 @@ public partial class CreateNewGameManager : MonoBehaviour
                 RejectKitSelectionChange(
                     changedDropdown,
                     changedDropdown == homeKitDropdown ? lastValidHomeKitId : lastValidAwayKitId,
-                    BuildKitClashMessage(homePreset?.DisplayName ?? "Home kit", awayPreset?.DisplayName ?? "Away kit", outfieldSimilarity));
+                    OutfieldClashMessage);
                 return false;
             }
 
@@ -1572,32 +1573,6 @@ public partial class CreateNewGameManager : MonoBehaviour
         // kitSimilarityText.gameObject.SetActive(true);
     }
 
-    private static string BuildKitClashMessage(string attemptedPresetName, string otherPresetName, TokenKitSimilarityBreakdown similarity)
-    {
-        if (similarity.BodyColorSimilarity > TokenKitCatalog.KitComponentClashThreshold
-            && similarity.TopFaceSimilarity > TokenKitCatalog.KitComponentClashThreshold)
-        {
-            return $"{attemptedPresetName} is too similar to {otherPresetName}: body and top-face clash.";
-        }
-
-        if (similarity.TopFaceSimilarity > TokenKitCatalog.KitComponentClashThreshold)
-        {
-            return $"{attemptedPresetName} is too similar to {otherPresetName} from above.";
-        }
-
-        if (similarity.BodyColorSimilarity > TokenKitCatalog.KitComponentClashThreshold)
-        {
-            return $"{attemptedPresetName} is too similar to {otherPresetName}: body colors clash.";
-        }
-
-        if (similarity.OverallScore >= TokenKitCatalog.ClashThreshold)
-        {
-            return $"{attemptedPresetName} is too similar to {otherPresetName}: weighted similarity is too high.";
-        }
-
-        return $"{attemptedPresetName} is too similar to {otherPresetName}.";
-    }
-
     private string GetKitValidationMessage(TokenKitSimilarityBreakdown outfieldSimilarity)
     {
         if (IsInternationalMatchSelected()
@@ -1619,7 +1594,7 @@ public partial class CreateNewGameManager : MonoBehaviour
     {
         if (outfieldSimilarity.IsClash)
         {
-            return BuildKitClashMessage(homePreset?.DisplayName ?? "Home kit", awayPreset?.DisplayName ?? "Away kit", outfieldSimilarity);
+            return OutfieldClashMessage;
         }
 
         if (homeGkPreset != null && awayGkPreset != null
@@ -1653,13 +1628,13 @@ public partial class CreateNewGameManager : MonoBehaviour
         message = BuildGkKitClashMessage(homeGkPreset, homePreset, "Home GK", "Home outfield");
         if (!string.IsNullOrWhiteSpace(message)) return message;
 
-        message = BuildGkKitClashMessage(homeGkPreset, awayPreset, "Home GK", "Away outfield");
+        message = BuildGkKitClashMessage(homeGkPreset, awayPreset, "Home GK", "Away Outfield");
         if (!string.IsNullOrWhiteSpace(message)) return message;
 
         message = BuildGkKitClashMessage(awayGkPreset, homePreset, "Away GK", "Home outfield");
         if (!string.IsNullOrWhiteSpace(message)) return message;
 
-        return BuildGkKitClashMessage(awayGkPreset, awayPreset, "Away GK", "Away outfield");
+        return BuildGkKitClashMessage(awayGkPreset, awayPreset, "Away GK", "Away Outfield");
     }
 
     private static string BuildGkKitClashMessage(TokenKitPreset gkPreset, TokenKitPreset otherPreset, string gkLabel, string otherLabel)
@@ -1675,10 +1650,7 @@ public partial class CreateNewGameManager : MonoBehaviour
             return string.Empty;
         }
 
-        return BuildKitClashMessage(
-            $"{gkLabel} ({gkPreset.DisplayName})",
-            $"{otherLabel} ({otherPreset.DisplayName})",
-            similarity);
+        return $"{gkLabel} too similar to {otherLabel}.";
     }
 
     private void ConfigureKitDropdownNavigation(TMP_Dropdown dropdown)

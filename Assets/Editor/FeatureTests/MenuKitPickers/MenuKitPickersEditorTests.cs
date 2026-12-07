@@ -14,6 +14,62 @@ public sealed class MenuKitPickersEditorTests
     private static readonly MethodInfo Bind = typeof(KitDropdownPreview)
         .GetMethod("Bind", BindingFlags.Static | BindingFlags.NonPublic);
 
+    [Test]
+    public void BlueAgainstBlueUsesOutfieldSlotNamesInSetupAndPause()
+    {
+        const string expected = "Home outfield too similar to Away Outfield.";
+        var blue = TokenKitCatalog.GetPresetByIdOrAlias("Everton");
+        var similarity = TokenKitCatalog.GetSimilarityBreakdown(blue.Id, blue.Id);
+        Assert.That(CreateNewGameManager.ValidateSelectedKits(blue, blue, null, null, similarity),
+            Is.EqualTo(expected));
+
+        var root = new GameObject("Pause kit validation");
+        root.SetActive(false);
+        bool previousEnforcement = OfflineContentAccess.Enabled;
+        try
+        {
+            OfflineContentAccess.Enabled = false;
+            var menu = root.AddComponent<PauseMenuManager>();
+            menu.editHomeKitDropdown = CreateDropdown("Home");
+            menu.editAwayKitDropdown = CreateDropdown("Away");
+
+            TMP_Dropdown CreateDropdown(string name)
+            {
+                var child = new GameObject(name, typeof(RectTransform), typeof(TMP_Dropdown));
+                child.transform.SetParent(root.transform, false);
+                var dropdown = child.GetComponent<TMP_Dropdown>();
+                dropdown.options.Add(new TMP_Dropdown.OptionData(blue.DisplayName));
+                return dropdown;
+            }
+
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var selected = new[] { blue };
+            typeof(PauseMenuManager).GetField("editHomeKitPresets", flags).SetValue(menu, selected);
+            typeof(PauseMenuManager).GetField("editAwayKitPresets", flags).SetValue(menu, selected);
+            var validation = typeof(PauseMenuManager).GetMethod("ValidateEditKitSelection", flags);
+            var args = new object[] { null };
+            Assert.That(validation.Invoke(menu, args), Is.False);
+            Assert.That(args[0], Is.EqualTo(expected));
+        }
+        finally
+        {
+            OfflineContentAccess.Enabled = previousEnforcement;
+            Object.DestroyImmediate(root);
+        }
+    }
+
+    [Test]
+    public void KeeperClashNamesTheTwoSlots()
+    {
+        var keeper = TokenKitCatalog.GetPresetByIdOrAlias("gk1");
+        var outfield = TokenKitCatalog.GetAllPresets().First(kit =>
+            !kit.Id.StartsWith("gk", System.StringComparison.OrdinalIgnoreCase)
+            && TokenKitCatalog.GetSimilarityBreakdown(keeper.Id, kit.Id).IsClash);
+
+        Assert.That(CreateNewGameManager.ValidateSelectedKits(null, outfield, keeper, null, default),
+            Is.EqualTo("Home GK too similar to Away Outfield."));
+    }
+
     [TestCase("CreateNewGameScene", 128f)]
     [TestCase("CampaignSetup", 128f)]
     [TestCase("Room", 62f)]
