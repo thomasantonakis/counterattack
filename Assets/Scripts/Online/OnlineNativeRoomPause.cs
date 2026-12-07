@@ -29,6 +29,9 @@ namespace CounterAttack.Online
         private Action afterNamedSave;
         private string terminalMessage;
         private bool allowDepartedCheckpoint;
+        private bool waitingForHost;
+        internal OnlineRecoveryPoint RecoveryPoint { get; set; }
+        private string recoveryStatus;
         private SubstitutionMenuView substitutions;
         private SubstitutionDropdownRowView localRow;
         private OnlineGroundPassTokenState[] outgoing = Array.Empty<OnlineGroundPassTokenState>();
@@ -127,6 +130,8 @@ namespace CounterAttack.Online
             OnlineGroundPassAuthority authority, string guestAccount, OnlineCheckpointStore store, OnlineCompatibility compatibility)
         {
             selectedSave = OnlineRoomSession.Current?.SelectedSlot;
+            if (selectedSave.HasValue)
+                RecoveryPoint = OnlineRecoveryPoint.FromSnapshot(board.match.gameData.runtimeSnapshot);
             if (selectedSave == OnlineCheckpointStore.AutosaveSlot) selectedSave = null;
             durableMatchId = OnlineRoomSession.Current?.DurableMatch ?? durableMatchId;
 
@@ -173,7 +178,9 @@ namespace CounterAttack.Online
 
                 try
                 {
-                    store.SaveAutosave(Capture(OnlineCheckpointStore.AutosaveName));
+                    var saved = Capture(OnlineCheckpointStore.AutosaveName);
+                    store.SaveAutosave(saved);
+                    RecoveryPoint = OnlineRecoveryPoint.FromSnapshot(saved.match.runtimeSnapshot);
                     lastSaved = checkpoint;
                     wasSaveable = true;
                 }
@@ -214,6 +221,7 @@ namespace CounterAttack.Online
                 {
                     var checkpoint = Capture(requestedName ?? store.Load(selectedSave.Value).displayName);
                     selectedSave = store.Save(checkpoint, requestedName == null ? selectedSave : null);
+                    RecoveryPoint = OnlineRecoveryPoint.FromSnapshot(checkpoint.match.runtimeSnapshot);
                     if (namingSave && onSaved == null) MenuAudioPlayer.Play(GameplayAudioPool.MenuBack);
                     CloseSaveAs();
                     ShowSaveMessage($"Saved {checkpoint.displayName}.");
@@ -450,10 +458,38 @@ namespace CounterAttack.Online
             CloseSubstitutionsOrSettings();
         }
 
+        internal void SetWaitingForHost(bool waiting)
+        {
+            if (waitingForHost == waiting) return;
+            waitingForHost = waiting;
+            Refresh();
+        }
+
+        private void Update()
+        {
+            if (terminalMessage != null || !waitingForHost && state?.connectionHeld != true) return;
+            string current = ConnectionRecoveryStatus();
+            if (current == recoveryStatus) return;
+            recoveryStatus = current;
+            view.pauseSaveStatusText.text = current;
+        }
+
+        private string ConnectionRecoveryStatus()
+        {
+            string role = IsHome ? "guest" : "host";
+            double? remaining = OnlineFrontendSession.Current?.RecoverySecondsRemaining;
+            int seconds = remaining.HasValue ? (int)Math.Ceiling(remaining.Value) : 0;
+            string waiting = remaining.HasValue ? $"Waiting for {role} · {seconds / 60}:{seconds % 60:00}" : $"Waiting for {role}";
+            string point = RecoveryPoint == null
+                ? (IsHome ? "No recovery checkpoint saved yet." : "No recovery checkpoint received yet.")
+                : $"Recovery point: {RecoveryPoint.Label}";
+            return $"{waiting}\n{point}";
+        }
+
         private void Refresh()
         {
             bool paused = state?.isSharedPaused == true;
-            bool reconnecting = state?.connectionHeld == true;
+            bool reconnecting = waitingForHost || state?.connectionHeld == true;
             bool resuming = terminalMessage == null && state?.resumePending == true;
             bool reviewing = state?.substitutionReview != null && terminalMessage == null;
             if (!paused || reconnecting || terminalMessage != null || reviewing)
@@ -497,7 +533,7 @@ namespace CounterAttack.Online
             if (resumeLabel != null) resumeLabel.text = resuming ? "Ready" : normalResumeLabel;
             if (leaveLabel != null) leaveLabel.text = resuming ? "Cancel Resume" : normalLeaveLabel;
             foreach (var action in regularPauseActions) action.SetActive(!resuming);
-            view.resumeButton.interactable = terminalMessage == null && (resuming ? board.controls.CanConfirmResume : board.controls.CanResume);
+            view.resumeButton.interactable = terminalMessage == null && !reconnecting && (resuming ? board.controls.CanConfirmResume : board.controls.CanResume);
             view.editSettings.interactable = terminalMessage == null && paused && !reconnecting && values != null;
             view.substitutionsButton.interactable = localRow != null && terminalMessage == null
                 && (Nomination ? board.controls.CanNominateKeeper
@@ -509,7 +545,7 @@ namespace CounterAttack.Online
             view.RefreshPauseActionColors();
             view.pauseSaveStatusText.gameObject.SetActive(showPause);
             view.pauseSaveStatusText.color = new Color32(30, 69, 89, 255);
-            view.pauseSaveStatusText.text = terminalMessage != null ? saveMessage ?? (checkpointReason == null ? terminalMessage : $"{terminalMessage}\n{checkpointReason}") : (reconnecting ? "Reconnecting. The match is held."
+            view.pauseSaveStatusText.text = terminalMessage != null ? saveMessage ?? (checkpointReason == null ? terminalMessage : $"{terminalMessage}\n{checkpointReason}") : (reconnecting ? (recoveryStatus = ConnectionRecoveryStatus())
                 : resuming ? ResumeStatus()
                 : state?.keeperActionBlocked == true ? state.keeperActionReason
                 : saveMessage ?? checkpointReason ?? (canSave ? "Checkpoint available. Select Save Match As." : null) ??

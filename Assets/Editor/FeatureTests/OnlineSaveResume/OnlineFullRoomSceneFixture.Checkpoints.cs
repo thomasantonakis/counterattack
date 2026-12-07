@@ -319,6 +319,9 @@ public sealed partial class OnlineFullRoomSceneFixture
         {
             pause.SetConnectionHold(true);
             TickAutosave();
+            board.Display(pause.Capture(authority), "Host waiting");
+            Assert.That(view.pauseSaveStatusText.text, Does.Contain("Waiting for guest").And.Contain("Recovery point: 1–0"));
+            Assert.That(view.resumeButton.interactable, Is.False);
             Assert.That(File.ReadAllBytes(autosavePath), Is.EqualTo(firstAutosave));
             pause.SetConnectionHold(false);
             TickAutosave();
@@ -501,6 +504,27 @@ public sealed partial class OnlineFullRoomSceneFixture
         ApplyPublication(replica, guestBoard, next);
         Assert.That(afterMovement ? replica.State.passActive && replica.State.awaitingTarget : replica.State.movementActive, Is.True);
         Assert.That(replica.State.resumePending, Is.False);
+        if (rolling)
+        {
+            var guestPause = typeof(OnlineGroundPassBoard).GetField("nativePause", flags).GetValue(guestBoard);
+            var waiting = guestPause.GetType().GetMethod("SetWaitingForHost", flags);
+            waiting.Invoke(guestPause, new object[] { true });
+            Assert.That(guestView.pauseSaveStatusText.text,
+                Does.Contain("Waiting for host").And.Contain("No recovery checkpoint received"));
+            var point = new OnlineRecoveryPoint { homeGoals = 1, half = 1, seconds = 123 };
+            var envelope = new OnlineGroundPassMessage { kind = "state", matchId = resumedMatch, state = next, recoveryPoint = point };
+            var wire = new OnlineGroundPassWire();
+            OnlineGroundPassMessage decoded = null;
+            foreach (var packet in OnlineGroundPassWire.Encode(envelope))
+                decoded = wire.Receive(packet, packet.Length);
+            guestPause.GetType().GetProperty("RecoveryPoint", flags).SetValue(guestPause, decoded.recoveryPoint);
+            yield return null;
+            Assert.That(guestView.pauseSaveStatusText.text,
+                Does.Contain("Waiting for host").And.Contain("Recovery point: 1–0 · H1 02:03"));
+            Assert.That(guestView.resumeButton.interactable, Is.False);
+            waiting.Invoke(guestPause, new object[] { false });
+            Assert.That(guestView.pausePanel.activeSelf, Is.False);
+        }
         Assert.That(File.ReadAllBytes(saved), Is.EqualTo(sourceBytes));
 
         void AssertRestoredStats(OnlineGroundPassBoard restoredBoard)
