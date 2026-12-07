@@ -260,7 +260,10 @@ public sealed class HotseatAwayKitThumbnailsEditorTests
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/BlueKitPrefab.prefab");
             Assert.That(PrefabUtility.GetCorrespondingObjectFromSource(visuals.gameObject), Is.EqualTo(prefab));
             Assert.That(visuals.transform.localScale, Is.EqualTo(prefab.transform.localScale));
-            Assert.That(preview.GetComponentInChildren<Camera>().transform.localEulerAngles.x, Is.EqualTo(55f).Within(0.01f));
+            var camera = preview.GetComponentInChildren<Camera>();
+            Assert.That(camera.transform.localEulerAngles.x, Is.EqualTo(45f).Within(0.01f));
+            Assert.That(camera.orthographic, Is.True);
+            Assert.That(camera.orthographicSize, Is.EqualTo(0.39f).Within(0.001f));
 
             ApplicationManager.EnsureInstanceExists();
             ApplicationManager.Instance.SetSelectedRoomGameMode(ApplicationManager.HotSeatGameMode);
