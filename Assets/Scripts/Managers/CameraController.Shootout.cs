@@ -2,7 +2,7 @@ using UnityEngine;
 
 public partial class CameraController
 {
-    private const float ShootoutActionShift = .5f;
+    private const float ShootoutCameraHeight = 1.85f;
     private bool shootoutCameraActive;
     private PlayerToken trackedShooter;
     private Vector3 approachStart;
@@ -67,46 +67,48 @@ public partial class CameraController
         acquisitionTime += deltaTime;
         Vector3 spot = shootout.ShootoutSpot;
         Vector3 goal = shootout.ShootoutGoal;
-        Pose target = GetShootoutKickPose(shooter.transform.position, approachStart, spot, goal, readyToKick,
-            out float rearFraming);
+        Vector3 kickPosition = shootout.ShootoutCameraBase + Vector3.up * ShootoutCameraHeight;
+        Quaternion kickRotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(goal - spot, Vector3.up), Vector3.up);
 
         if (readyToKick)
         {
             // Lock the view before dice input and hold it through the shot and result.
-            transform.SetPositionAndRotation(target.position, target.rotation);
-            ApplyProjectionShift(ShootoutActionShift);
+            transform.SetPositionAndRotation(kickPosition, kickRotation);
+            ApplyProjectionShift(0f);
             SetShootoutPanelDock(DuelResolutionPanelController.Instance);
             return true;
         }
 
         SetShootoutPanelDock(null);
+        Pose target = GetShootoutWalkPose(shooter.transform.position, approachStart, spot, kickPosition, kickRotation);
         float blend = Mathf.SmoothStep(0f, 1f, acquisitionTime / .75f);
         Vector3 retreat = previousKickPose.position - (previousKickPose.rotation * Vector3.forward) * 2f
             * Mathf.Sin(blend * Mathf.PI);
         transform.SetPositionAndRotation(
             Vector3.Lerp(retreat, target.position, blend),
             Quaternion.Slerp(previousKickPose.rotation, target.rotation, blend));
-        ApplyProjectionShift(ShootoutActionShift * rearFraming);
+        ApplyProjectionShift(0f);
         return true;
     }
 
-    private static Pose GetShootoutKickPose(Vector3 shooter, Vector3 start, Vector3 spot, Vector3 goal,
-        bool readyToKick, out float rearFraming)
+    private static Pose GetShootoutWalkPose(Vector3 shooter, Vector3 start, Vector3 spot,
+        Vector3 kickPosition, Quaternion kickRotation)
     {
-        Vector3 goalDirection = (goal - spot).normalized;
         Vector3 route = Vector3.ProjectOnPlane(spot - start, Vector3.up);
-        Vector3 travel = route.sqrMagnitude > .01f ? route.normalized : goalDirection;
+        Vector3 travel = route.sqrMagnitude > .01f ? route.normalized : kickRotation * Vector3.forward;
         float progress = route.sqrMagnitude > .01f ? Vector3.Dot(shooter - start, route) / route.sqrMagnitude : 1f;
-        rearFraming = readyToKick ? 1f : Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.36f, .83f, progress));
-        Vector3 subject = readyToKick ? new Vector3(spot.x, shooter.y, spot.z) : shooter;
-        // Look back from the route midpoint, dolly with the player, then arc behind.
-        Vector3 front = travel * Mathf.Lerp(Mathf.Clamp(route.magnitude * .5f, 4f, 7f), 3.8f,
+        float orbit = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.36f, .83f, progress));
+        float settle = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.78f, 1f, progress));
+
+        // Dolly back from near the midpoint, then arc behind on a wider view.
+        Vector3 front = travel * Mathf.Lerp(Mathf.Clamp(route.magnitude * .6f, 6.5f, 9f), 6f,
             Mathf.InverseLerp(0f, .3f, progress));
-        Vector3 behind = goalDirection * -5.7f + Vector3.Cross(Vector3.up, goalDirection) * 1.2f;
-        Vector3 offset = Vector3.Slerp(front, behind, rearFraming);
-        Vector3 position = subject + offset + Vector3.up * Mathf.Lerp(1.7f, 2.9f, rearFraming);
-        Vector3 focus = subject + Vector3.up * .32f + (goal - spot) * (.44f * rearFraming);
-        return new Pose(position, Quaternion.LookRotation(focus - position, Vector3.up));
+        Vector3 rear = Vector3.ProjectOnPlane(kickPosition - spot, Vector3.up);
+        Vector3 trackingPosition = shooter + Vector3.Slerp(front, rear, orbit)
+            + Vector3.up * Mathf.Lerp(3.1f, 3.8f, orbit);
+        Vector3 position = Vector3.Lerp(trackingPosition, kickPosition, settle);
+        Quaternion trackingRotation = Quaternion.LookRotation(shooter + Vector3.up * .32f - position, Vector3.up);
+        return new Pose(position, Quaternion.Slerp(trackingRotation, kickRotation, settle));
     }
 
     private void FrameShootoutCelebration(PenaltyShootoutManager shootout, bool matchComplete, float deltaTime)

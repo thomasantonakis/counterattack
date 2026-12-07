@@ -96,6 +96,7 @@ public sealed class DuelResolutionPanelController : MonoBehaviour
     private float closeAt;
     private bool expanded;
     private bool shootoutDocked;
+    private RectTransform shootoutScoreboard;
     private bool rememberedPosition;
     private Vector2 lastDraggedPosition;
     private string matchKey;
@@ -1084,14 +1085,12 @@ public sealed class DuelResolutionPanelController : MonoBehaviour
 
     internal void SetShootoutDock(bool docked)
     {
-        if (shootoutDocked && !docked)
+        if (shootoutDocked != docked)
         {
-            shootoutDocked = false;
-            RestorePanelPosition();
-            return;
+            shootoutDocked = docked;
+            shootoutScoreboard = docked ? FindAnyObjectByType<ScoreboardManager>()?.transform as RectTransform : null;
+            if (!docked) RestorePanelPosition();
         }
-
-        shootoutDocked = docked;
         if (docked && visuals != null && visuals.activeInHierarchy) FitAndClamp();
     }
 
@@ -1131,13 +1130,29 @@ public sealed class DuelResolutionPanelController : MonoBehaviour
         // Reserve the same scale for both states so expansion cannot move or resize existing content.
         float scale = Mathf.Max(.001f, Mathf.Min(1f, bounds.rect.width * .5f / Mathf.Max(1f, preferredWidth),
             bounds.rect.height * .96f / maximumHeight));
+        if (shootoutDocked)
+        {
+            float gap = bounds.rect.height * .015f;
+            float top = bounds.rect.yMax - gap;
+            if (shootoutScoreboard != null && shootoutScoreboard.gameObject.activeInHierarchy)
+            {
+                Vector3 scoreboardBottom = shootoutScoreboard.TransformPoint(new Vector3(0f, shootoutScoreboard.rect.yMin));
+                top = Mathf.Min(top, bounds.InverseTransformPoint(scoreboardBottom).y - gap);
+            }
+
+            // Keep the entire overlay in the upper half, even when the result expands.
+            float availableHeight = top - bounds.rect.center.y - gap;
+            scale = Mathf.Clamp(availableHeight / height, .001f, scale);
+            panel.localScale = Vector3.one * scale;
+            panel.anchoredPosition = new Vector2(0f, top - bounds.rect.center.y);
+            return;
+        }
+
         panel.localScale = Vector3.one * scale;
         float horizontalLimit = Mathf.Max(0f, (bounds.rect.width - width * scale) * .5f);
         float screenTop = bounds.rect.height * .5f;
         float lowestTop = -screenTop + height * scale;
-        Vector2 position = shootoutDocked
-            ? new Vector2(horizontalLimit, height * scale * .5f)
-            : panel.anchoredPosition;
+        Vector2 position = panel.anchoredPosition;
         // The scene-authored pivot is top-centre. Raising this lower limit corrects only bottom overflow.
         panel.anchoredPosition = new Vector2(Mathf.Clamp(position.x, -horizontalLimit, horizontalLimit),
             Mathf.Clamp(position.y, lowestTop, screenTop));

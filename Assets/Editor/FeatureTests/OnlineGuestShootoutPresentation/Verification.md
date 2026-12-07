@@ -3,7 +3,7 @@
 - [x] Show the published shooter and saving goalkeeper in the guest's team previews. Keep both visible through unrelated token hover and switch the pair for the next team.
 - [ ] Repeat the preview check on the paired Windows and macOS players.
 
-The shootout camera now reserves the right side for the roll panel during kicks.
+The shootout camera now docks the roll panel above the action, below the scoreboard.
 The former guest drag case is superseded by `PenaltyShootoutCinematographyPlayModeTests`,
 which checks the docked panel through the shooter roll, save and next shooter.
 

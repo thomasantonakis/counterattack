@@ -6,6 +6,8 @@ public partial class PenaltyShootoutManager
     internal const float WideShotSeconds = 1.5f;
 
     internal Vector3 ShootoutSpot => hexGrid.GetHexCenterForCoordinates(PenaltySpotCoordinates);
+    internal Vector3 ShootoutCameraBase =>
+        hexGrid.GetHexCenterForCoordinates(new Vector3Int(4 * GoalSign, 0, 0));
     internal Vector3 ShootoutGoal => hexGrid.GetHexCenterForCoordinates(DefendingGoalkeeperCoordinates);
     internal Vector3 CelebrationCorner =>
         hexGrid.GetHexCenterForCoordinates(new Vector3Int(17 * GoalSign, 0, winnerIsHome ? -11 : 11));

@@ -27,17 +27,37 @@ public sealed partial class OnlineFullRoomSceneFixture
         var manager = board.match.OnlineShootoutManager;
         var panel = Object.FindAnyObjectByType<DuelResolutionPanelController>();
         Assert.That(panel.visuals.activeInHierarchy, Is.True);
-        Assert.That(panel.Panel.anchoredPosition.x, Is.GreaterThan(0f));
         float attack = board.match.gameData.penaltyShootoutSetup.useRightGoal ? 1f : -1f;
-        Vector3 shooter = manager.currentShooter.transform.position;
-        Vector3 keeper = manager.currentDefendingGoalkeeper.transform.position;
-        Assert.That((shooter.x - camera.transform.position.x) * attack, Is.GreaterThan(0f));
-        foreach (Vector3 point in new[] { shooter, keeper })
+        Vector3 cameraHex = board.grid.GetHexCenterForCoordinates(new Vector3Int(4 * (int)attack, 0, 0));
+        Assert.That(camera.transform.position.x, Is.EqualTo(cameraHex.x).Within(.001f));
+        Assert.That(camera.transform.position.z, Is.EqualTo(cameraHex.z).Within(.001f));
+        Assert.That(Vector3.Distance(camera.transform.forward, Vector3.right * attack), Is.LessThan(.001f));
+        Assert.That(Vector3.Distance(camera.transform.up, Vector3.up), Is.LessThan(.001f));
+
+        var overlay = ScreenBounds(panel.Panel);
+        var scoreboard = ScreenBounds((RectTransform)board.liveScoreboard.transform);
+        Assert.That(overlay.center.x, Is.EqualTo(camera.pixelRect.center.x).Within(1f));
+        Assert.That(overlay.yMax, Is.LessThan(scoreboard.yMin));
+        Assert.That(overlay.xMin, Is.GreaterThanOrEqualTo(camera.pixelRect.xMin));
+        Assert.That(overlay.xMax, Is.LessThanOrEqualTo(camera.pixelRect.xMax));
+        Assert.That(overlay.yMin, Is.GreaterThan(camera.pixelRect.center.y));
+        foreach (Vector3 point in new[] { manager.currentShooter.transform.position, manager.currentDefendingGoalkeeper.transform.position })
         {
-            Vector3 viewport = camera.WorldToViewportPoint(point);
-            Assert.That(viewport.z, Is.GreaterThan(0f));
-            Assert.That(viewport.x, Is.InRange(.02f, .49f));
-            Assert.That(viewport.y, Is.InRange(.02f, .98f));
+            Vector3 screenPoint = camera.WorldToScreenPoint(point);
+            Assert.That(screenPoint.z, Is.GreaterThan(0f));
+            Assert.That(screenPoint.x, Is.EqualTo(camera.pixelRect.center.x).Within(1f));
+            Assert.That(screenPoint.y, Is.InRange(camera.pixelRect.yMin, overlay.yMin));
         }
+    }
+
+    private static Rect ScreenBounds(RectTransform rect)
+    {
+        Canvas canvas = rect.GetComponentInParent<Canvas>().rootCanvas;
+        Camera uiCamera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+        Vector3[] corners = new Vector3[4];
+        rect.GetWorldCorners(corners);
+        Vector2 min = RectTransformUtility.WorldToScreenPoint(uiCamera, corners[0]);
+        Vector2 max = RectTransformUtility.WorldToScreenPoint(uiCamera, corners[2]);
+        return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
     }
 }
