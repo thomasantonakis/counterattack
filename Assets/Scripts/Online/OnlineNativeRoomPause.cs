@@ -324,6 +324,9 @@ namespace CounterAttack.Online
                         options[i] = choices;
                         fields[i].ClearOptions();
                         fields[i].AddOptions(choices.Select(option => option.label).ToList());
+                        if (i >= (int)OnlineRoomSettings.Field.HomeKit)
+                            KitDropdownPreview.BindById(fields[i], choices.Select(option => option.value),
+                                i >= (int)OnlineRoomSettings.Field.HomeKeeper);
                     }
                     SelectPublishedValue(i);
                 }

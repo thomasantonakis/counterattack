@@ -1202,14 +1202,14 @@ public class PauseMenuManager : MonoBehaviour
     {
         bool labelOwnership = MatchManager.Instance.gameData.campaignMatch == null
             && CounterAttack.Online.OnlineRoomSession.Current == null;
-        PopulateEditKitDropdown(editHomeKitDropdown, editHomeKitPresets, settings.homeKit, labelOwnership);
-        PopulateEditKitDropdown(editAwayKitDropdown, editAwayKitPresets, settings.awayKit, labelOwnership);
-        PopulateEditKitDropdown(editHomeGKKitDropdown, editGkKitPresets, settings.homeGKKit, labelOwnership);
-        PopulateEditKitDropdown(editAwayGKKitDropdown, editGkKitPresets, settings.awayGKKit, labelOwnership);
+        PopulateEditKitDropdown(editHomeKitDropdown, editHomeKitPresets, settings.homeKit, labelOwnership, "10");
+        PopulateEditKitDropdown(editAwayKitDropdown, editAwayKitPresets, settings.awayKit, labelOwnership, "10");
+        PopulateEditKitDropdown(editHomeGKKitDropdown, editGkKitPresets, settings.homeGKKit, labelOwnership, "1");
+        PopulateEditKitDropdown(editAwayGKKitDropdown, editGkKitPresets, settings.awayGKKit, labelOwnership, "1");
     }
 
     private static void PopulateEditKitDropdown(TMP_Dropdown dropdown, IReadOnlyList<TokenKitPreset> presets,
-        string selectedKit, bool labelOwnership)
+        string selectedKit, bool labelOwnership, string sampleNumber)
     {
         if (dropdown == null)
         {
@@ -1224,6 +1224,7 @@ public class PauseMenuManager : MonoBehaviour
         dropdown.AddOptions(options);
         dropdown.SetValueWithoutNotify(selectedIndex >= 0 ? selectedIndex : 0);
         dropdown.RefreshShownValue();
+        KitDropdownPreview.Bind(dropdown, presets, sampleNumber);
     }
 
     private static int FindEditKitIndex(IReadOnlyList<TokenKitPreset> presets, string selectedKit)

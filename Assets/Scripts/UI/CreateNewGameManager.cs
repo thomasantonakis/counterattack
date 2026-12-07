@@ -67,10 +67,6 @@ public partial class CreateNewGameManager : MonoBehaviour
     public TMP_Text homeKitPreviewNumberText;
     public RawImage awayKitPreviewImage;
     public TMP_Text awayKitPreviewNumberText;
-    [SerializeField] private RawImage awayKitCaptionFace;
-    [SerializeField] private TMP_Text awayKitCaptionNumber;
-    [SerializeField] private RectTransform awayKitItemThumbnail;
-    private Transform paintedAwayKitPopup;
     public RawImage homeGKKitPreviewImage;
     public TMP_Text homeGKKitPreviewNumberText;
     public RawImage awayGKKitPreviewImage;
@@ -151,15 +147,6 @@ public partial class CreateNewGameManager : MonoBehaviour
             return;
         }
 
-        if (dropdown == awayKitDropdown && awayKitItemThumbnail != null && popup != paintedAwayKitPopup)
-        {
-            paintedAwayKitPopup = popup;
-            if (awayKitItemThumbnail.gameObject.activeSelf)
-            {
-                PaintAwayKitPopup(popup);
-            }
-        }
-
         int visibleRows = dropdown.options.Count;
         if (!IsAlwaysVisibleKitDropdown(dropdown) && GetRequestedCreateLoadGameMode() == ApplicationManager.OnlineGameMode)
             visibleRows = Mathf.Min(8, visibleRows);
@@ -172,68 +159,6 @@ public partial class CreateNewGameManager : MonoBehaviour
         {
             viewport.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, desiredHeight);
         }
-    }
-
-    private void PaintAwayKitPopup(Transform popup)
-    {
-        Transform content = popup.Find("Viewport/Content");
-        if (content == null)
-        {
-            return;
-        }
-
-        IReadOnlyList<TokenKitPreset> presets = GetPresetListForDropdown(awayKitDropdown);
-        // TMP leaves the inactive row template as the first child, then adds options in order.
-        for (int i = 0; i < presets.Count && i + 1 < content.childCount; i++)
-        {
-            Transform row = content.GetChild(i + 1);
-            Transform thumbnail = row.Find(awayKitItemThumbnail.name);
-            if (thumbnail != null)
-            {
-                RenderKitThumbnail(thumbnail.GetComponentInChildren<RawImage>(),
-                    thumbnail.GetComponentInChildren<TMP_Text>(), presets[i].Style);
-                var label = row.Find(awayKitDropdown.itemText.name)?.GetComponent<TMP_Text>();
-                if (label != null)
-                    ShowThumbnailKitStatus(label, awayKitDropdown.options[i].text, presets[i].DisplayName);
-            }
-        }
-    }
-
-    private static void ShowThumbnailKitStatus(TMP_Text label, string option, string kitName)
-    {
-        bool hasStatus = option.Length > kitName.Length;
-        label.enabled = hasStatus;
-        // The authored label begins beside the thumbnail's left edge.
-        label.text = hasStatus ? "<space=72px>" + option.Substring(kitName.Length).TrimStart() : option;
-    }
-
-    private void RenderKitThumbnail(RawImage face, TMP_Text number, TokenStyleDefinition style)
-    {
-        face.texture = TokenFacePreviewUtility.GetOrCreateFaceTexture(style, 64);
-        number.text = PreviewSampleNumber;
-        TokenFacePreviewUtility.ApplyNumberStyle(number, style,
-            PreviewPlainNumberFontSize, PreviewVerticalNumberFontSize,
-            defaultFont: awayKitItemThumbnail.GetComponentInChildren<TMP_Text>(true).font);
-    }
-
-    private void RefreshAwayKitCaption()
-    {
-        if (awayKitCaptionFace == null || !awayKitCaptionFace.gameObject.activeInHierarchy)
-        {
-            return;
-        }
-
-        TokenKitPreset preset = GetSelectedKitPreset(awayKitDropdown);
-        if (preset == null)
-        {
-            TokenFaceUiRenderer.Clear(awayKitCaptionFace, awayKitCaptionNumber);
-            return;
-        }
-
-        ShowThumbnailKitStatus(awayKitDropdown.captionText,
-            awayKitDropdown.options[awayKitDropdown.value].text, preset.DisplayName);
-        awayKitCaptionFace.color = Color.white;
-        RenderKitThumbnail(awayKitCaptionFace, awayKitCaptionNumber, preset.Style);
     }
 
     private bool IsAlwaysVisibleKitDropdown(TMP_Dropdown dropdown)
@@ -740,6 +665,8 @@ public partial class CreateNewGameManager : MonoBehaviour
 
         TMP_Dropdown dropdown = Instantiate(sourceDropdown, sourceInput.transform.parent);
         dropdown.name = objectName;
+        if (dropdown.TryGetComponent(out KitDropdownPreview preview))
+            preview.UseTextLabels();
         RectTransform dropdownTransform = dropdown.transform as RectTransform;
         RectTransform sourceTransform = sourceInput.transform as RectTransform;
         if (dropdownTransform != null && sourceTransform != null)
@@ -933,25 +860,12 @@ public partial class CreateNewGameManager : MonoBehaviour
         dropdown.ClearOptions();
         dropdown.AddOptions(options);
 
-        if (dropdown == awayKitDropdown && awayKitCaptionFace != null && awayKitItemThumbnail != null)
-        {
-            bool showThumbnails = string.Equals(GetRequestedCreateLoadGameMode(),
-                ApplicationManager.HotSeatGameMode, StringComparison.OrdinalIgnoreCase);
-            awayKitCaptionFace.transform.parent.gameObject.SetActive(showThumbnails);
-            awayKitItemThumbnail.gameObject.SetActive(showThumbnails);
-            dropdown.captionText.enabled = !showThumbnails;
-            dropdown.itemText.enabled = !showThumbnails;
-        }
-
         int defaultIndex = FindPresetIndex(defaultPresetId, presets);
         dropdown.SetValueWithoutNotify(defaultIndex >= 0 ? defaultIndex : 0);
         dropdown.RefreshShownValue();
 
-        if (dropdown == awayKitDropdown)
-        {
-            RefreshAwayKitCaption();
-        }
-
+        KitDropdownPreview.Bind(dropdown, presets,
+            dropdown == homeGKKitDropdown || dropdown == awayGKKitDropdown ? GKPreviewSampleNumber : PreviewSampleNumber);
         ConfigureKitTemplateHeight(dropdown);
     }
 
@@ -1423,10 +1337,6 @@ public partial class CreateNewGameManager : MonoBehaviour
         int presetIndex = FindPresetIndex(presetId, GetPresetListForDropdown(dropdown));
         dropdown.SetValueWithoutNotify(presetIndex >= 0 ? presetIndex : 0);
         dropdown.RefreshShownValue();
-        if (dropdown == awayKitDropdown)
-        {
-            RefreshAwayKitCaption();
-        }
     }
 
     private void RememberCurrentValidKitSelections()
@@ -1613,7 +1523,6 @@ public partial class CreateNewGameManager : MonoBehaviour
 
     private void UpdateKitPreviews()
     {
-        RefreshAwayKitCaption();
         UpdateKitPreview(homeKitPreviewImage, homeKitPreviewNumberText, GetSelectedKitPreset(homeKitDropdown));
         UpdateKitPreview(awayKitPreviewImage, awayKitPreviewNumberText, GetSelectedKitPreset(awayKitDropdown));
         UpdateKitPreview(homeGKKitPreviewImage, homeGKKitPreviewNumberText, GetSelectedKitPreset(homeGKKitDropdown), GKPreviewSampleNumber);
