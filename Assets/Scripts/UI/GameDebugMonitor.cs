@@ -68,33 +68,12 @@ public partial class GameDebugMonitor : MonoBehaviour
         Instance = this;
     }
 
-    private void OnEnable()
-    {
-        GameInputManager.OnKeyPress += OnKeyReceived;
-    }
-
-    private void OnDisable()
-    {
-        GameInputManager.OnKeyPress -= OnKeyReceived;
-    }
-
     private void OnDestroy()
     {
         if (Instance == this)
         {
             Instance = null;
         }
-    }
-
-    private void OnKeyReceived(KeyPressData key)
-    {
-        // Example: toggle monitor with Ctrl+Tab
-        if (key.ctrl && key.key == KeyCode.Tab)
-        {
-            isVisible = !isVisible;
-            Debug.Log($"🪧 GameDebugMonitor visibility toggled: {isVisible}");
-        }
-
     }
 
     void Update()

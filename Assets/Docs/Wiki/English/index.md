@@ -24,6 +24,8 @@ This edition uses the Advanced rules wherever the original rules describe both C
 
 [Quick Guide](quick_guide)
 
+[Keyboard Shortcuts](keyboard_shortcuts)
+
 ## Source
 
 Adapted from the [Counter Attack community wiki](https://github.com/counterattackgame/wiki). This reference is being checked chapter by chapter against the digital game.

@@ -14,7 +14,7 @@ using Object = UnityEngine.Object;
 public static class RulesViewerEditorTools
 {
     public const string PrefabPath = "Assets/Prefabs/RulesViewer.prefab";
-    public static readonly string[] Pages = { "index", "getting_started", "movement_phase", "passing", "shooting", "heading", "goalkeeper", "loose_ball", "set_pieces", "quick_guide" };
+    public static readonly string[] Pages = { "index", "getting_started", "movement_phase", "passing", "shooting", "heading", "goalkeeper", "loose_ball", "set_pieces", "quick_guide", "keyboard_shortcuts" };
     private static readonly Color Background = new Color32(9, 23, 48, 255);
     private static readonly Color Card = new Color32(20, 46, 68, 255);
     private static TMP_FontAsset font;
