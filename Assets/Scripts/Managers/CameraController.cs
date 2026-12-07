@@ -35,6 +35,7 @@ public partial class CameraController : MonoBehaviour
     private readonly bool[] customPresets = new bool[4];
     private readonly float[] presetProjectionShifts = new float[4];
     private float projectionShift;
+    private float verticalProjectionShift;
     private int adaptivePreset;
     public bool IsReady { get; private set; }
     private bool onlinePresentationHeld;
@@ -73,7 +74,7 @@ public partial class CameraController : MonoBehaviour
 
     void Update()
     {
-        ApplyProjectionShift(projectionShift);
+        ApplyProjectionShift(projectionShift, verticalProjectionShift);
         if (IsCameraInputBlocked)
         {
             isRotating = false;
@@ -410,12 +411,14 @@ public partial class CameraController : MonoBehaviour
         SyncOrbitStateFromTransform();
     }
 
-    private void ApplyProjectionShift(float shift)
+    private void ApplyProjectionShift(float shift, float verticalShift = 0f)
     {
         projectionShift = shift;
+        verticalProjectionShift = verticalShift;
         Camera camera = GetComponent<Camera>();
         Matrix4x4 projection = Matrix4x4.Perspective(camera.fieldOfView, camera.aspect, camera.nearClipPlane, camera.farClipPlane);
         projection[0, 2] = shift;
+        projection[1, 2] = verticalShift;
         camera.projectionMatrix = projection;
     }
 

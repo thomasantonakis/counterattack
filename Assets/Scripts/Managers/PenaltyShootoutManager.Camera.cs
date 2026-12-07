@@ -7,8 +7,8 @@ public partial class PenaltyShootoutManager
 
     internal Vector3 ShootoutSpot => hexGrid.GetHexCenterForCoordinates(PenaltySpotCoordinates);
     internal Vector3 ShootoutCameraBase =>
-        hexGrid.GetHexCenterForCoordinates(new Vector3Int(4 * GoalSign, 0, 0));
-    internal Vector3 ShootoutGoal => hexGrid.GetHexCenterForCoordinates(DefendingGoalkeeperCoordinates);
+        hexGrid.GetHexCenterForCoordinates(new Vector3Int(2 * GoalSign, 0, 0));
+    internal Vector3 ShootoutGoal => hexGrid.GetHexCenterForCoordinates(new Vector3Int(20 * GoalSign, 0, 0));
     internal Vector3 CelebrationCorner =>
         hexGrid.GetHexCenterForCoordinates(new Vector3Int(17 * GoalSign, 0, winnerIsHome ? -11 : 11));
 

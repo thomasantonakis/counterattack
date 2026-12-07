@@ -367,6 +367,9 @@ public sealed class DuelResolutionPanelController : MonoBehaviour
         return true;
     }
 
+    internal bool IsShowingShotResult(ShotManager shot) =>
+        shot != null && singleOwner == shot && IsComplete && visuals.activeInHierarchy;
+
     public bool IsShotComparisonFor(ShotManager manager)
         => IsOpen && singleOwner == manager && shotComparison;
 
@@ -1132,19 +1135,23 @@ public sealed class DuelResolutionPanelController : MonoBehaviour
             bounds.rect.height * .96f / maximumHeight));
         if (shootoutDocked)
         {
-            float gap = bounds.rect.height * .015f;
-            float top = bounds.rect.yMax - gap;
+            Rect area = bounds.rect;
+            float gap = area.height * .015f;
+            float left = area.xMin + gap;
             if (shootoutScoreboard != null && shootoutScoreboard.gameObject.activeInHierarchy)
             {
-                Vector3 scoreboardBottom = shootoutScoreboard.TransformPoint(new Vector3(0f, shootoutScoreboard.rect.yMin));
-                top = Mathf.Min(top, bounds.InverseTransformPoint(scoreboardBottom).y - gap);
+                Vector3 scoreboardRight = shootoutScoreboard.TransformPoint(shootoutScoreboard.rect.max);
+                left = Mathf.Max(left, bounds.InverseTransformPoint(scoreboardRight).x + gap);
             }
 
-            // Keep the entire overlay in the upper half, even when the result expands.
-            float availableHeight = top - bounds.rect.center.y - gap;
-            scale = Mathf.Clamp(availableHeight / height, .001f, scale);
+            // Give the roll the top third and keep it beside the scoreboard.
+            float right = area.xMax - gap;
+            scale = Mathf.Max(.001f, Mathf.Min(scale,
+                (area.height / 3f - 2f * gap) / height, (right - left) / width));
+            float halfWidth = width * scale * .5f;
+            float centerX = Mathf.Clamp(area.center.x, left + halfWidth, right - halfWidth);
             panel.localScale = Vector3.one * scale;
-            panel.anchoredPosition = new Vector2(0f, top - bounds.rect.center.y);
+            panel.anchoredPosition = new Vector2(centerX - area.center.x, area.yMax - gap - area.center.y);
             return;
         }
 

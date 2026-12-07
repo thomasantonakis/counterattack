@@ -210,6 +210,9 @@ public sealed partial class OnlineFullRoomSceneFixture
         var pausedResult = pause.Capture(authority);
         Assert.That(pausedResult.rollPanel.resultId, Is.EqualTo(result.rollPanel.resultId));
         Assert.That(Control(homePauses, OnlineSharedPause.ResumeAction), Is.EqualTo(OnlineCommandStatus.Accepted));
+        if (checkCamera)
+            yield return AssertShootoutHeldByResult(manager, board.tokens, camera);
+
         string acknowledge = $"roll.dismiss:{result.rollPanel.resultId}";
         Assert.That(Control(true, acknowledge), Is.EqualTo(OnlineCommandStatus.Accepted));
         Assert.That(pause.Capture(authority).rollPanel?.resultId, Is.EqualTo(result.rollPanel.resultId));
@@ -241,6 +244,62 @@ public sealed partial class OnlineFullRoomSceneFixture
         }
         Assert.That(manager.awayAttempts, Is.EqualTo(1));
         Assert.That(shot.isWaitingForShotRoll && manager.currentShooter.isHomeTeam, Is.True);
+        if (checkCamera && rightGoal)
+        {
+            // Home already leads 1–0. Two more Home goals and two Away misses end it.
+            Assert.That(manager.homeShootoutScore, Is.EqualTo(1));
+            for (int kick = 0; kick < 4; kick++)
+            {
+                bool homeKick = manager.currentShooter.isHomeTeam;
+                shot.StartCoroutine(shot.StartShotRoll(new RollInputOverride
+                {
+                    hasOverride = true, roll = homeKick ? 6 : 1, isJackpot = homeKick
+                }));
+                if (homeKick)
+                {
+                    deadline = Time.realtimeSinceStartup + 10f;
+                    while (!shot.isWaitingForGKDiceRoll && Time.realtimeSinceStartup < deadline) yield return null;
+                    Assert.That(shot.isWaitingForGKDiceRoll, Is.True);
+                    for (int seed = 0; seed < 10000; seed++)
+                    {
+                        Random.InitState(seed);
+                        var dice = board.match.helperFunctions.DiceRoll();
+                        if (dice._roll != 1 || dice._isJackPot) continue;
+                        Random.InitState(seed);
+                        break;
+                    }
+                    var keeper = pause.Capture(authority);
+                    var command = new OnlineMatchCommand(protocol.MatchId, protocol.LastAcceptedSequence(OnlineTeam.Away) + 1,
+                        keeper.revision, keeper.decisionId, OnlineGroundPassAuthority.ShotSaveAction);
+                    Assert.That(authority.Submit("a", command).Status, Is.EqualTo(OnlineCommandStatus.Accepted));
+                }
+
+                OnlineGroundPassState settled;
+                deadline = Time.realtimeSinceStartup + 10f;
+                do
+                {
+                    settled = pause.Capture(authority);
+                    if (settled.rollPanel?.resultId > 0) break;
+                    yield return null;
+                } while (Time.realtimeSinceStartup < deadline);
+                Assert.That(settled.rollPanel?.resultId, Is.GreaterThan(0));
+                if (kick == 3)
+                {
+                    yield return AssertShootoutHeldByResult(manager, board.tokens, camera);
+                    Assert.That(manager.homeShootoutScore, Is.EqualTo(3));
+                }
+
+                string dismiss = $"roll.dismiss:{settled.rollPanel.resultId}";
+                Assert.That(Control(true, dismiss), Is.EqualTo(OnlineCommandStatus.Accepted));
+                Assert.That(Control(false, dismiss), Is.EqualTo(OnlineCommandStatus.Accepted));
+                deadline = Time.realtimeSinceStartup + 15f;
+                while (!manager.isComplete && !shot.isWaitingForShotRoll && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+                Assert.That(kick == 3 ? manager.isComplete : shot.isWaitingForShotRoll, Is.True);
+            }
+            Assert.That(manager.winnerIsHome, Is.True);
+            Assert.That(DuelResolutionPanelController.IsVisible, Is.False);
+        }
         pause.Dispose();
         pause = null;
         Time.timeScale = 1f;

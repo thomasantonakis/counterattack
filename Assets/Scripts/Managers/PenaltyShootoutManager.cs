@@ -370,6 +370,12 @@ public partial class PenaltyShootoutManager : MonoBehaviour
         currentShooter = null;
         currentDefendingGoalkeeper = null;
 
+        // The ball can finish moving while the result countdown is still visible.
+        // Leave the kick camera and both teams in place until the panel dismisses.
+        var rollPanel = DuelResolutionPanelController.Instance;
+        while (rollPanel != null && rollPanel.IsShowingShotResult(shotManager))
+            yield return null;
+
         if (TryResolveWinner())
         {
             yield return StartCoroutine(CompleteShootout());

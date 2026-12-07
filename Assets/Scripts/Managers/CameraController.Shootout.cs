@@ -2,11 +2,13 @@ using UnityEngine;
 
 public partial class CameraController
 {
-    private const float ShootoutCameraHeight = 1.85f;
+    private const float ShootoutCameraHeight = 8.5f;
+    private const float ShootoutCameraPitch = 40f;
     private bool shootoutCameraActive;
     private PlayerToken trackedShooter;
     private Vector3 approachStart;
     private Pose previousKickPose;
+    private float previousKickVerticalShift;
     private float acquisitionTime;
     private float celebrationArrivalTime;
     private Pose celebrationWideStart;
@@ -30,6 +32,7 @@ public partial class CameraController
                 trackedShooter = null;
                 celebrationArrivalTime = 0f;
                 capturingWideShot = false;
+                ApplyProjectionShift(projectionShift);
                 orbitPivot = ClampOrbitPivotToPitch(GetOrbitPivotForView(transform.position, transform.rotation));
                 SyncOrbitStateFromTransform();
             }
@@ -61,6 +64,7 @@ public partial class CameraController
             trackedShooter = shooter;
             approachStart = shooter.transform.position;
             previousKickPose = new Pose(transform.position, transform.rotation);
+            previousKickVerticalShift = verticalProjectionShift;
             acquisitionTime = 0f;
         }
 
@@ -68,14 +72,16 @@ public partial class CameraController
         Vector3 spot = shootout.ShootoutSpot;
         Vector3 goal = shootout.ShootoutGoal;
         Vector3 kickPosition = shootout.ShootoutCameraBase + Vector3.up * ShootoutCameraHeight;
-        Quaternion kickRotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(goal - spot, Vector3.up), Vector3.up);
+        Quaternion kickRotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(goal - spot, Vector3.up), Vector3.up)
+            * Quaternion.Euler(ShootoutCameraPitch, 0f, 0f);
 
         if (readyToKick)
         {
             // Lock the view before dice input and hold it through the shot and result.
             transform.SetPositionAndRotation(kickPosition, kickRotation);
-            ApplyProjectionShift(0f);
             SetShootoutPanelDock(DuelResolutionPanelController.Instance);
+            var instructions = match.OnlineInstructionMonitor ?? GameDebugMonitor.Instance;
+            CenterShootoutAction(spot, goal, instructions != null ? instructions.InstructionPanelRect : null);
             return true;
         }
 
@@ -87,8 +93,42 @@ public partial class CameraController
         transform.SetPositionAndRotation(
             Vector3.Lerp(retreat, target.position, blend),
             Quaternion.Slerp(previousKickPose.rotation, target.rotation, blend));
-        ApplyProjectionShift(0f);
+        ApplyProjectionShift(0f, Mathf.Lerp(previousKickVerticalShift, 0f, blend));
         return true;
+    }
+
+    private void CenterShootoutAction(Vector3 spot, Vector3 goal, RectTransform instructions)
+    {
+        Camera camera = GetComponent<Camera>();
+        if (camera.pixelHeight <= 0) return;
+
+        float lower = GetOverlayEdge(instructions, top: true, camera.pixelRect.yMin);
+        float upper = GetOverlayEdge(dockedRollPanel != null ? dockedRollPanel.Panel : null,
+            top: false, camera.pixelRect.yMax);
+        float screenBottom = camera.pixelRect.yMin;
+        float lowerEdge = (lower - screenBottom) / camera.pixelHeight;
+        float upperEdge = (upper - screenBottom) / camera.pixelHeight;
+        float gapCenter = (lowerEdge + upperEdge) * .5f;
+        float goalY = camera.WorldToViewportPoint(goal).y;
+        float actionCenter = (camera.WorldToViewportPoint(spot).y + goalY) * .5f;
+
+        // Favor the shooter-to-goal center, with enough room below to see the arc.
+        Vector3 arcTip = spot - (goal - spot).normalized * 3.04f;
+        float arcY = camera.WorldToViewportPoint(arcTip).y;
+        float lift = gapCenter - actionCenter;
+        float keepArcVisible = lowerEdge + .015f - arcY;
+        float keepGoalVisible = upperEdge - .025f - goalY;
+        lift = Mathf.Min(Mathf.Max(lift, keepArcVisible), keepGoalVisible);
+        ApplyProjectionShift(0f, verticalProjectionShift - 2f * lift);
+    }
+
+    private static float GetOverlayEdge(RectTransform rect, bool top, float fallback)
+    {
+        if (rect == null || !rect.gameObject.activeInHierarchy) return fallback;
+        Canvas canvas = rect.GetComponentInParent<Canvas>().rootCanvas;
+        Camera uiCamera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+        Vector3 point = rect.TransformPoint(0f, top ? rect.rect.yMax : rect.rect.yMin, 0f);
+        return RectTransformUtility.WorldToScreenPoint(uiCamera, point).y;
     }
 
     private static Pose GetShootoutWalkPose(Vector3 shooter, Vector3 start, Vector3 spot,
@@ -147,7 +187,7 @@ public partial class CameraController
         float follow = 1f - Mathf.Exp(-4f * deltaTime);
         transform.SetPositionAndRotation(Vector3.Lerp(transform.position, position, follow),
             Quaternion.Slerp(transform.rotation, rotation, follow));
-        ApplyProjectionShift(Mathf.Lerp(projectionShift, 0f, follow));
+        ApplyProjectionShift(Mathf.Lerp(projectionShift, 0f, follow), Mathf.Lerp(verticalProjectionShift, 0f, follow));
     }
 
     private void SetShootoutPanelDock(DuelResolutionPanelController panel)

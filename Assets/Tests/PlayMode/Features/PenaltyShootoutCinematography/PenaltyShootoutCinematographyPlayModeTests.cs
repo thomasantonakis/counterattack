@@ -11,12 +11,19 @@ public sealed class PenaltyShootoutCinematographyPlayModeTests
 
     [UnityTest]
     public IEnumerator BothManagersConfirmBeforeTheCameraFramesEachKick([Values(false, true)] bool rightGoal)
+        => Run("RunShootoutCamera", rightGoal);
+
+    [UnityTest]
+    public IEnumerator OfflineWalkUpWaitsForDismissalAfterTheBallStops()
+        => Run("RunOfflineShootoutResultHold");
+
+    private IEnumerator Run(string method, params object[] arguments)
     {
         var bridge = AppDomain.CurrentDomain.GetAssemblies()
             .Single(assembly => assembly.GetName().Name == "Assembly-CSharp-Editor")
             .GetType("OnlineFullRoomSceneFixture", true);
         fixture = Activator.CreateInstance(bridge);
-        return (IEnumerator)bridge.GetMethod("RunShootoutCamera").Invoke(fixture, new object[] { rightGoal });
+        return (IEnumerator)bridge.GetMethod(method).Invoke(fixture, arguments);
     }
 
     [UnityTearDown]

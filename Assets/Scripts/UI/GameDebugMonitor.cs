@@ -51,6 +51,7 @@ public partial class GameDebugMonitor : MonoBehaviour
     private static readonly Color NeutralInstructionColor = Color.white;
     private static readonly Color NeutralInstructionPanelColor = new Color(0f, 0f, 0f, 1f);
     private Image instructionPanelImage;
+    internal RectTransform InstructionPanelRect => instructionPanelImage != null ? instructionPanelImage.rectTransform : null;
     private Image decisionMakingPanelImage;
     private GameObject decisionMakingPanelObject;
     private TokenKitInstructionPalette homeInstructionPalette;
