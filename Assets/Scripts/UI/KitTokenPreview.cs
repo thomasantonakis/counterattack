@@ -7,22 +7,29 @@ public sealed class KitTokenPreview : MonoBehaviour
     [SerializeField] private PlayerTokenVisuals tokenVisuals;
     [SerializeField] private TextMeshPro jerseyNumber;
 
-    private TokenStyleDefinition renderedStyle;
-
-    internal RenderTexture Render(TokenStyleDefinition style)
+    internal RenderTexture CreateTarget() => new RenderTexture(previewCamera.targetTexture.descriptor)
     {
-        if (style == null) return null;
+        name = "Kit picker token",
+        hideFlags = HideFlags.HideAndDontSave
+    };
 
-        var target = previewCamera.targetTexture;
-        if (renderedStyle != style || !target.IsCreated())
+    internal void Render(TokenStyleDefinition style, string sampleNumber, RenderTexture target)
+    {
+        var previousTarget = previewCamera.targetTexture;
+        try
         {
+            gameObject.SetActive(true);
             tokenVisuals.ApplyStyle(style);
+            jerseyNumber.text = sampleNumber;
             tokenVisuals.ApplyNumberStyle(jerseyNumber, style);
             jerseyNumber.ForceMeshUpdate();
+            previewCamera.targetTexture = target;
             previewCamera.Render();
-            renderedStyle = style;
         }
-
-        return target;
+        finally
+        {
+            previewCamera.targetTexture = previousTarget;
+            gameObject.SetActive(false);
+        }
     }
 }

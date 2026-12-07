@@ -31,7 +31,6 @@ public sealed class CampaignSetupMenu : MonoBehaviour
     [SerializeField] private TMP_Dropdown thirdKit;
     [SerializeField] private TMP_Dropdown goalkeeperKit;
 
-    [SerializeField] private JerseyPreview[] kitPreviews;
     [SerializeField] private JerseyPreview nationalHomePreview;
     [SerializeField] private JerseyPreview nationalAwayPreview;
 
@@ -380,8 +379,8 @@ public sealed class CampaignSetupMenu : MonoBehaviour
             nationalAwayPreview.Render(internationalKits.Away, 10);
         }
 
-        for (int index = 0; index < kitPreviews.Length; index++)
-            kitPreviews[index].Render(SelectedKit(index), index == 3 ? 1 : 10);
+        foreach (var dropdown in kitDropdowns)
+            KitDropdownPreview.Refresh(dropdown);
     }
 
     private static void SetRowVisible(TMP_Dropdown dropdown, bool visible) =>

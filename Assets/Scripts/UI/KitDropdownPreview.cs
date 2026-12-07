@@ -12,6 +12,8 @@ public sealed class KitDropdownPreview : MonoBehaviour
     [SerializeField] private RectTransform itemThumbnail;
     [SerializeField] private TMP_Text captionStatus;
     [SerializeField] private TMP_Text itemStatus;
+    [SerializeField] private RawImage outsidePreview;
+    [SerializeField] private KitTokenPreview tokenPreview;
 
     private TMP_Dropdown dropdown;
     private IReadOnlyList<TokenKitPreset> presets;
@@ -20,6 +22,9 @@ public sealed class KitDropdownPreview : MonoBehaviour
     private TMP_FontAsset numberFont;
     private Transform paintedPopup;
     private int paintedValue = -1;
+    private RenderTexture outsideTarget;
+    private TokenStyleDefinition outsideStyle;
+    private string outsideNumber;
 
     internal static void Bind(TMP_Dropdown dropdown, IReadOnlyList<TokenKitPreset> presets,
         string sampleNumber, int firstKitIndex = 0)
@@ -63,14 +68,16 @@ public sealed class KitDropdownPreview : MonoBehaviour
         itemThumbnail.gameObject.SetActive(false);
         captionStatus.enabled = false;
         itemStatus.enabled = false;
+        if (itemThumbnail.parent.TryGetComponent(out KitDropdownRowHighlight highlight))
+            highlight.enabled = false;
         enabled = false;
     }
 
-    internal void MatchCaptionLayout(KitDropdownPreview source)
+    private void OnDestroy()
     {
-        GetComponent<LayoutElement>().preferredHeight = source.GetComponent<LayoutElement>().preferredHeight;
-        captionThumbnail.localScale = source.captionThumbnail.localScale;
-        captionStatus.rectTransform.offsetMin = source.captionStatus.rectTransform.offsetMin;
+        if (outsideTarget == null) return;
+        if (Application.isPlaying) Destroy(outsideTarget);
+        else DestroyImmediate(outsideTarget);
     }
 
     private void LateUpdate()
@@ -82,6 +89,7 @@ public sealed class KitDropdownPreview : MonoBehaviour
             paintedValue = dropdown.value;
             Paint(captionThumbnail, captionStatus, paintedValue);
         }
+        PaintOutside(StyleForOption(paintedValue));
 
         // TMP clones the authored item once per option after the list opens.
         var popup = dropdown.transform.Find("Dropdown List");
@@ -101,18 +109,17 @@ public sealed class KitDropdownPreview : MonoBehaviour
 
     private void Paint(Transform thumbnail, TMP_Text status, int optionIndex)
     {
-        int kitIndex = optionIndex - firstKitIndex;
-        var preset = kitIndex >= 0 && kitIndex < presets.Count ? presets[kitIndex] : null;
-        thumbnail.gameObject.SetActive(preset?.Style != null);
+        var style = StyleForOption(optionIndex);
+        thumbnail.gameObject.SetActive(style != null);
         status.text = string.Empty;
-        if (preset?.Style == null || optionIndex >= dropdown.options.Count) return;
+        if (style == null) return;
 
         var face = thumbnail.GetComponentInChildren<RawImage>(true);
         var number = thumbnail.GetComponentInChildren<TMP_Text>(true);
         face.color = Color.white;
-        face.texture = TokenFacePreviewUtility.GetOrCreateFaceTexture(preset.Style, 64);
+        face.texture = TokenFacePreviewUtility.GetOrCreateFaceTexture(style, 64);
         number.text = sampleNumber;
-        TokenFacePreviewUtility.ApplyNumberStyle(number, preset.Style,
+        TokenFacePreviewUtility.ApplyNumberStyle(number, style,
             CreateNewGameManager.PreviewPlainNumberFontSize, CreateNewGameManager.PreviewVerticalNumberFontSize,
             defaultFont: numberFont);
 
@@ -123,6 +130,35 @@ public sealed class KitDropdownPreview : MonoBehaviour
             status.text = "<space=72px>" + suffix.TrimStart();
             break;
         }
+    }
+
+    private TokenStyleDefinition StyleForOption(int optionIndex)
+    {
+        int kitIndex = optionIndex - firstKitIndex;
+        return optionIndex < dropdown.options.Count && kitIndex >= 0 && kitIndex < presets.Count
+            ? presets[kitIndex]?.Style
+            : null;
+    }
+
+    private void PaintOutside(TokenStyleDefinition style)
+    {
+        if (outsidePreview == null || tokenPreview == null) return;
+        if (style == null)
+        {
+            if (outsidePreview.enabled) outsidePreview.enabled = false;
+            return;
+        }
+
+        if (outsideTarget == null) outsideTarget = tokenPreview.CreateTarget();
+        if (outsideStyle != style || outsideNumber != sampleNumber || !outsideTarget.IsCreated())
+        {
+            tokenPreview.Render(style, sampleNumber, outsideTarget);
+            outsideStyle = style;
+            outsideNumber = sampleNumber;
+        }
+
+        if (outsidePreview.texture != outsideTarget) outsidePreview.texture = outsideTarget;
+        if (!outsidePreview.enabled) outsidePreview.enabled = true;
     }
 
     private static readonly string[] StatusSuffixes =

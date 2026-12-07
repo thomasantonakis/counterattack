@@ -128,6 +128,7 @@ public sealed class CampaignSetupEditorTests
     }
 
     [Test]
+    [Category("MenuKitPickers")]
     public void SetupSceneFiltersOptionsAndValidatesWithoutLaunchingDraft()
     {
         const string path = "Assets/Scenes/CampaignSetup.unity";
@@ -136,9 +137,11 @@ public sealed class CampaignSetupEditorTests
         var original = SceneManager.GetActiveScene();
         string originalPath = original.path;
         Assert.That(original.isDirty, Is.False);
+        bool previousEnforcement = OfflineContentAccess.Enabled;
 
         try
         {
+            OfflineContentAccess.Enabled = false;
             var scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
             var menu = UnityEngine.Object.FindAnyObjectByType<CampaignSetupMenu>();
             var fields = new SerializedObject(menu);
@@ -242,12 +245,12 @@ public sealed class CampaignSetupEditorTests
             Assert.That(status.text, Does.Contain("Choose home"));
             Assert.That(menu.ValidatedSetup, Is.Null);
 
-            ChooseKit("homeKit", "juvea");
-            ChooseKit("awayKit", "juvea");
+            ChooseKit("homeKit", "Everton");
+            ChooseKit("awayKit", "Everton");
             Assert.That(Dropdown("awayKit").value, Is.Zero);
             Assert.That(status.text, Does.Contain("already selected"));
-            ChooseKit("awayKit", "021");
-            ChooseKit("thirdKit", "022");
+            ChooseKit("awayKit", "ManU");
+            ChooseKit("thirdKit", "Palmeiras");
             ChooseKit("goalkeeperKit", "gk1");
 
             Canvas.ForceUpdateCanvases();
@@ -260,10 +263,10 @@ public sealed class CampaignSetupEditorTests
             foreach (var column in new[] { competition, common })
                 foreach (var dropdown in column.GetComponentsInChildren<TMP_Dropdown>())
                     Assert.That(dropdown.GetComponent<RectTransform>().rect.height,
-                        Is.EqualTo(84).Within(0.1f), dropdown.name);
+                        Is.EqualTo(dropdown.TryGetComponent<KitDropdownPreview>(out _) ? 128f : 84f).Within(0.1f), dropdown.name);
 
             var kitPreview = Dropdown("thirdKit").transform.parent.Find("KitPreview/Face").GetComponent<RawImage>();
-            Assert.That(kitPreview.texture, Is.Not.Null);
+            Assert.That(kitPreview.texture, Is.InstanceOf<RenderTexture>());
             Assert.That(kitPreview.rectTransform.rect.height, Is.EqualTo(128).Within(0.1f));
             Assert.That(kitPreview.rectTransform.rect.width, Is.EqualTo(128).Within(0.1f));
             var awayPreview = (RectTransform)Dropdown("awayKit").transform.parent.Find("KitPreview/Face");
@@ -272,20 +275,19 @@ public sealed class CampaignSetupEditorTests
             Assert.That(gap, Is.EqualTo(20).Within(0.1f));
 
             var dropdownRect = (RectTransform)Dropdown("thirdKit").transform;
-            float dropdownLeft = common.InverseTransformPoint(dropdownRect.TransformPoint(dropdownRect.rect.min)).x;
-            float previewRight = common.InverseTransformPoint(kitPreview.rectTransform.TransformPoint(kitPreview.rectTransform.rect.max)).x;
-            Assert.That(dropdownLeft - previewRight, Is.Positive);
-            Assert.That(common.InverseTransformPoint(teamName.transform.TransformPoint(
-                ((RectTransform)teamName.transform).rect.min)).x, Is.EqualTo(dropdownLeft).Within(0.1f));
+            float dropdownRight = common.InverseTransformPoint(dropdownRect.TransformPoint(dropdownRect.rect.max)).x;
+            float previewLeft = common.InverseTransformPoint(kitPreview.rectTransform.TransformPoint(kitPreview.rectTransform.rect.min)).x;
+            Assert.That(previewLeft - dropdownRight, Is.Positive);
+            Assert.That(Dropdown("thirdKit").captionText.enabled, Is.False);
+            var inputRect = (RectTransform)teamName.transform;
+            float inputLeft = common.InverseTransformPoint(inputRect.TransformPoint(inputRect.rect.min)).x;
             foreach (var dropdown in common.GetComponentsInChildren<TMP_Dropdown>())
             {
+                if (dropdown.TryGetComponent<KitDropdownPreview>(out _)) continue;
                 var rect = (RectTransform)dropdown.transform;
                 Assert.That(common.InverseTransformPoint(rect.TransformPoint(rect.rect.min)).x,
-                    Is.EqualTo(dropdownLeft).Within(0.1f), dropdown.name);
+                    Is.EqualTo(inputLeft).Within(0.1f), dropdown.name);
             }
-
-            Assert.That(Dropdown("thirdKit").captionText.rectTransform.rect.width,
-                Is.GreaterThan(Dropdown("thirdKit").captionText.preferredWidth));
 
             draft.onClick.Invoke();
             Assert.That(menu.ValidatedSetup.TeamCount, Is.EqualTo(24));
@@ -298,6 +300,7 @@ public sealed class CampaignSetupEditorTests
         }
         finally
         {
+            OfflineContentAccess.Enabled = previousEnforcement;
             if (string.IsNullOrEmpty(originalPath))
                 EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             else

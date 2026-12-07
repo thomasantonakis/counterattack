@@ -67,7 +67,6 @@ public partial class CreateNewGameManager : MonoBehaviour
     public TMP_Text homeKitPreviewNumberText;
     public RawImage awayKitPreviewImage;
     public TMP_Text awayKitPreviewNumberText;
-    [SerializeField] private KitTokenPreview awayKitTokenPreview;
     public RawImage homeGKKitPreviewImage;
     public TMP_Text homeGKKitPreviewNumberText;
     public RawImage awayGKKitPreviewImage;
@@ -617,21 +616,7 @@ public partial class CreateNewGameManager : MonoBehaviour
 
     private void InitializeKitSelectionUi()
     {
-        ConfigureKitDropdownPreviewLayout();
         ReloadKitSelectionUi();
-    }
-
-    private void ConfigureKitDropdownPreviewLayout()
-    {
-        // The scene authors the larger away outfield dropdown for the Hot Seat prototype.
-        // Other modes still use the standard dimensions from the matching home control.
-        if (!string.Equals(GetRequestedCreateLoadGameMode(), ApplicationManager.HotSeatGameMode,
-                StringComparison.OrdinalIgnoreCase)
-            && awayKitDropdown != null && awayKitDropdown.TryGetComponent(out KitDropdownPreview awayPreview)
-            && homeKitDropdown != null && homeKitDropdown.TryGetComponent(out KitDropdownPreview homePreview))
-        {
-            awayPreview.MatchCaptionLayout(homePreview);
-        }
     }
 
     private void InitializeInternationalTeamSelectionUi()
@@ -1538,29 +1523,10 @@ public partial class CreateNewGameManager : MonoBehaviour
 
     private void UpdateKitPreviews()
     {
-        UpdateKitPreview(homeKitPreviewImage, homeKitPreviewNumberText, GetSelectedKitPreset(homeKitDropdown));
-        UpdateAwayKitPreview(GetSelectedKitPreset(awayKitDropdown));
-        UpdateKitPreview(homeGKKitPreviewImage, homeGKKitPreviewNumberText, GetSelectedKitPreset(homeGKKitDropdown), GKPreviewSampleNumber);
-        UpdateKitPreview(awayGKKitPreviewImage, awayGKKitPreviewNumberText, GetSelectedKitPreset(awayGKKitDropdown), GKPreviewSampleNumber);
-    }
-
-    private void UpdateAwayKitPreview(TokenKitPreset preset)
-    {
-        if (awayKitTokenPreview != null && awayKitPreviewImage != null
-            && string.Equals(GetRequestedCreateLoadGameMode(), ApplicationManager.HotSeatGameMode,
-                StringComparison.OrdinalIgnoreCase)
-            && awayKitTokenPreview.Render(preset?.Style) is RenderTexture tokenImage)
-        {
-            awayKitPreviewImage.texture = tokenImage;
-            awayKitPreviewImage.color = Color.white;
-            if (awayKitPreviewNumberText != null)
-                awayKitPreviewNumberText.enabled = false;
-            return;
-        }
-
-        if (awayKitPreviewNumberText != null)
-            awayKitPreviewNumberText.enabled = true;
-        UpdateKitPreview(awayKitPreviewImage, awayKitPreviewNumberText, preset);
+        KitDropdownPreview.Refresh(homeKitDropdown);
+        KitDropdownPreview.Refresh(awayKitDropdown);
+        KitDropdownPreview.Refresh(homeGKKitDropdown);
+        KitDropdownPreview.Refresh(awayGKKitDropdown);
     }
 
     private void UpdateKitSimilarityScore()
@@ -1742,16 +1708,12 @@ public partial class CreateNewGameManager : MonoBehaviour
             return;
         }
 
-        KitDropdownHoverPainter painter = item.GetComponent<KitDropdownHoverPainter>();
-        if (painter == null)
+        if (!dropdown.TryGetComponent(out KitDropdownPreview preview) || !preview.enabled)
         {
-            painter = item.gameObject.AddComponent<KitDropdownHoverPainter>();
+            if (!item.TryGetComponent(out KitDropdownHoverPainter painter))
+                painter = item.gameObject.AddComponent<KitDropdownHoverPainter>();
+            painter.Configure(dropdown, this);
         }
-
-        bool highlightFullRow = dropdown == awayKitDropdown
-            && string.Equals(GetRequestedCreateLoadGameMode(), ApplicationManager.HotSeatGameMode,
-                StringComparison.OrdinalIgnoreCase);
-        painter.Configure(dropdown, this, highlightFullRow);
 
         KitDropdownKeyboardStepper stepper = dropdown.GetComponent<KitDropdownKeyboardStepper>();
         if (stepper == null)
@@ -1946,23 +1908,6 @@ public partial class CreateNewGameManager : MonoBehaviour
         target.localScale = source.localScale;
         dropdown.captionText.margin = homeKitDropdown.captionText.margin;
         dropdown.captionText.alignment = homeKitDropdown.captionText.alignment;
-    }
-
-    private void UpdateKitPreview(RawImage previewImage, TMP_Text previewNumberText, TokenKitPreset preset, string sampleNumber = PreviewSampleNumber)
-    {
-        if (preset == null)
-        {
-            return;
-        }
-
-        int sampleJersey = int.TryParse(sampleNumber, out int parsedSampleNumber) ? parsedSampleNumber : 0;
-        TokenFaceUiRenderer.Render(
-            previewImage,
-            previewNumberText,
-            preset.Style,
-            sampleJersey,
-            PreviewPlainNumberFontSize,
-            PreviewVerticalNumberFontSize);
     }
 
     private TokenKitPreset FindKitPresetByDisplayName(string displayName)
@@ -2983,7 +2928,6 @@ public partial class CreateNewGameManager : MonoBehaviour
 
     private sealed class KitDropdownHoverPainter : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, ISelectHandler, IDeselectHandler
     {
-        [SerializeField] private bool highlightFullRow;
         private TMP_Dropdown dropdown;
         private CreateNewGameManager owner;
         private Graphic targetGraphic;
@@ -2991,11 +2935,10 @@ public partial class CreateNewGameManager : MonoBehaviour
         private Color baseGraphicColor = new Color(1f, 1f, 1f, 0f);
         private Color baseLabelColor = Color.azure;
 
-        public void Configure(TMP_Dropdown sourceDropdown, CreateNewGameManager sourceOwner, bool useFullRow)
+        public void Configure(TMP_Dropdown sourceDropdown, CreateNewGameManager sourceOwner)
         {
             dropdown = sourceDropdown;
             owner = sourceOwner;
-            highlightFullRow = useFullRow;
             targetGraphic = null;
             ResolveReferences();
             CaptureBaseColors();
@@ -3024,14 +2967,6 @@ public partial class CreateNewGameManager : MonoBehaviour
         private void ApplyHoverColors()
         {
             ResolveReferences();
-            if (highlightFullRow && targetGraphic != null)
-            {
-                Color highlight = GetComponent<Selectable>().colors.highlightedColor;
-                highlight.a = 0.32f;
-                targetGraphic.color = highlight;
-                return;
-            }
-
             if (owner == null || label == null)
             {
                 return;
@@ -3076,8 +3011,7 @@ public partial class CreateNewGameManager : MonoBehaviour
             if (targetGraphic == null)
             {
                 Selectable selectable = GetComponent<Selectable>();
-                targetGraphic = highlightFullRow ? GetComponent<Image>()
-                    : selectable != null ? selectable.targetGraphic : GetComponent<Graphic>();
+                targetGraphic = selectable != null ? selectable.targetGraphic : GetComponent<Graphic>();
             }
 
             if (label == null)
