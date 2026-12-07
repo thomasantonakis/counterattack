@@ -416,7 +416,6 @@ public partial class MovementPhaseManager : MonoBehaviour
             _ = AsyncRepositionTokenToHex(hex);
             return;
         }
-        if (IsTimedOutTeamMovement()) return;
         if (isWaitingForNutmegDecision || isWaitingForNutmegDecisionWithoutMoving)
         // If we are waiting for any type of Nutmeg decision:
         {
@@ -921,7 +920,7 @@ public partial class MovementPhaseManager : MonoBehaviour
             ForfeitTeamMovementPhase();
             ConsumeMovementKey(keyData, choosingTeam);
         }
-        if (isBallPickable && keyData.key == KeyCode.V && !IsTimedOutTeamMovement())
+        if (isBallPickable && keyData.key == KeyCode.V)
         {
             CommitToAction();
             _ = AsyncMoveTokenToHexRegularly(ball.GetCurrentHex());

@@ -22,6 +22,6 @@ public sealed class ExperiencedTimeoutPlayModeTests
     public IEnumerator ActionSelectionOrPassTarget([Values(false, true)] bool passSelected)
         => (IEnumerator)Bridge.GetMethod("RunExperiencedActionTimeout").Invoke(board, new object[] { passSelected });
     [UnityTest]
-    public IEnumerator FinalThirdMovement([Values(false, true)] bool movementStarted)
-        => (IEnumerator)Bridge.GetMethod("RunExperiencedFinalThirdTimeout").Invoke(board, new object[] { movementStarted });
+    public IEnumerator FinalThirdMovement([Values("stationary", "running", "grace", "online-grace")] string scenario)
+        => (IEnumerator)Bridge.GetMethod("RunExperiencedFinalThirdTimeout").Invoke(board, new object[] { scenario });
 }

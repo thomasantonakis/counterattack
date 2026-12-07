@@ -3,7 +3,7 @@
 ## Focused Unity verification
 
 - [x] EditMode fixture `ExperiencedTimeoutEditorTests` covers the 500 ms buffer, a superseded fallback, a committed move that finishes normally, and a required target that waits for the player.
-- [x] PlayMode fixture `ExperiencedTimeoutPlayModeTests` covers forced MP and clock release, pass-target expiry, an expired F3 move in progress, and a selected F3 token that has yet to move.
+- [x] PlayMode fixture `ExperiencedTimeoutPlayModeTests` covers forced MP and clock release, pass-target expiry, an expired F3 move in progress, a selected F3 token that has yet to move, and a destination click during the grace period. Experienced F3 phases start with 10 seconds per eligible player.
 - [ ] Verify paired packaged play on macOS and Windows. Check a timeout while the guest owns a choice, an expired pass target, ranked shot targets, and the main-menu version.
 - [ ] Verify the remaining specialized fallbacks in their gameplay flows, including aerial nominations, keeper distribution, restart setup, and coin toss.
 

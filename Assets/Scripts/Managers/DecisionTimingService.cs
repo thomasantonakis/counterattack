@@ -60,21 +60,22 @@ public sealed class DecisionTimingService
     private float fallbackRemaining;
     private string appliedFallbackId;
 
-    public bool HoldsMatchClock => BlockingResult || pendingFallbackId != null || (!HasPendingRoll && !AutomaticResult
+    public bool HoldsMatchClock => BlockingResult || (!HasPendingRoll && !AutomaticResult
         && !ContinuationInProgress && decisions.Values.Any(d => d.expired));
     public event Action<string, string, string> Recorded;
 
-    public DecisionTimingState BeginDecision(string key, DecisionKind kind, string owner, int difficulty)
+    public DecisionTimingState BeginDecision(string key, DecisionKind kind, string owner, int difficulty, float? budgetOverride = null)
     {
         if (string.IsNullOrEmpty(key)) throw new ArgumentException("A stable decision key is required.", nameof(key));
         if (!decisions.TryGetValue(key, out var state))
         {
             var saved = restoring?.decisions?.Find(d => d.key == key && d.kind == kind && d.owner == owner);
             if (saved == null) unresolvedChoices.TryGetValue(key, out saved);
+            float budget = budgetOverride ?? DecisionTimingConfig.GetBudget(kind, difficulty);
             state = saved != null ? Copy(saved) : new DecisionTimingState
             { id = Guid.NewGuid().ToString("N"), key = key, kind = kind, owner = owner,
-                remaining = DecisionTimingConfig.GetBudget(kind, difficulty), budget = DecisionTimingConfig.GetBudget(kind, difficulty) };
-            if (state.budget <= 0) state.budget = DecisionTimingConfig.GetBudget(kind, difficulty);
+                remaining = budget, budget = budget };
+            if (state.budget <= 0) state.budget = budget;
             state.inactive = false;
             decisions.Add(key, state);
             if (state.suspended) suspended.Add(key);
@@ -106,12 +107,12 @@ public sealed class DecisionTimingService
 
     // Most children suspend the parent. Explicit concurrent registrations charge both.
     public void BeginRegistration() { seen.Clear(); concurrent.Clear(); fallbacks.Clear(); budgetsDuringStoppage.Clear(); Current = null; }
-    public void Register(string key, DecisionKind kind, string owner, int difficulty, bool ready, bool concurrentWithCurrent = false, Action fallback = null, bool budgetDuringStoppage = false)
+    public void Register(string key, DecisionKind kind, string owner, int difficulty, bool ready, bool concurrentWithCurrent = false, Action fallback = null, bool budgetDuringStoppage = false, float? budgetOverride = null)
     {
         if (GameClockStopped && !budgetDuringStoppage && !decisions.ContainsKey(key)) return;
         if (budgetDuringStoppage) budgetsDuringStoppage.Add(key);
         seen.Add(key);
-        var state = BeginDecision(key, kind, owner, difficulty);
+        var state = BeginDecision(key, kind, owner, difficulty, budgetOverride);
         if (ready && fallback != null) fallbacks[key] = fallback;
         if (ready && concurrentWithCurrent && (!GameClockStopped || budgetDuringStoppage)) concurrent.Add(key);
         Current = ready && (!GameClockStopped || budgetDuringStoppage) ? state : null;
@@ -180,11 +181,17 @@ public sealed class DecisionTimingService
             if (RollRemaining <= 0) SubmitRoll(RollId, RollOwner, automatic: true);
         }
     }
-    internal bool IsExpiredPhaseWithFallback(DecisionKind kind)
-        => decisions.Values.Any(state => state.kind == kind && state.expired && fallbacks.ContainsKey(state.key));
-
     public bool AdvanceFallback(float seconds)
     {
+        // A legal move accepted during grace can finish. Retain the same deadline
+        // if the phase still has moves, so repeated clicks cannot refill grace.
+        if ((ContinuationInProgress || Current == null) && pendingFallbackId != null
+            && decisions.Values.Any(state => state.id == pendingFallbackId))
+        {
+            if (!Paused && !BlockingResult) fallbackRemaining = Math.Max(0, fallbackRemaining - seconds);
+            return false;
+        }
+
         var state = Current;
         if (state?.kind == DecisionKind.SnapshotOrForfeitPace)
         {

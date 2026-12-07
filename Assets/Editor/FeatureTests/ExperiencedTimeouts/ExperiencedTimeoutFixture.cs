@@ -45,7 +45,7 @@ public sealed partial class GoalkeeperBoxEntryFixture
         }
         yield break;
     }
-    public IEnumerator RunExperiencedFinalThirdTimeout(bool movementStarted)
+    public IEnumerator RunExperiencedFinalThirdTimeout(string scenario)
     {
         Board(1);
         match.difficulty_level = 3;
@@ -67,17 +67,30 @@ public sealed partial class GoalkeeperBoxEntryFixture
         match.RefreshDecisionTiming();
         var decision = match.DecisionTiming.Current;
         Assert.That(decision.kind, Is.EqualTo(DecisionKind.FinalThirdAttackingMovement));
-        input.TryExecuteSyntheticHexClick(origin, "F3 timeout mover", out _);
+        Assert.That(f3.OnlineSelectablePlayers.Length, Is.GreaterThan(1));
+        Assert.That(decision.budget, Is.EqualTo(10f * f3.OnlineSelectablePlayers.Length));
+        bool movementStarted = scenario != "stationary";
+        bool onlineInput = scenario == "online-grace";
+        bool duringGrace = scenario == "grace" || onlineInput;
+        if (onlineInput) Assert.That(f3.TryExecuteOnlineFinalThird(OnlineFinalThirdIntent.SelectPlayer, mover), Is.True);
+        else input.TryExecuteSyntheticHexClick(origin, "F3 timeout mover", out _);
         yield return Until(() => f3.OnlineDecisionStage == "target", "F3 selection acknowledged");
         var target = grid.highlightedHexes.First(hex => hex != origin
             && hex.GetOccupyingToken() == null && !hex.isOutOfBounds);
+        if (duringGrace)
+        {
+            match.AdvanceDecisionTiming(decision.remaining);
+            match.AdvanceDecisionTiming(.25f);
+            Assert.That(match.DecisionTiming.HoldsMatchClock, Is.True);
+        }
         if (movementStarted)
         {
-            input.TryExecuteSyntheticHexClick(target, "F3 timeout destination", out _);
+            if (onlineInput) Assert.That(f3.TryExecuteOnlineFinalThird(OnlineFinalThirdIntent.Move, target: target), Is.True);
+            else input.TryExecuteSyntheticHexClick(target, "F3 timeout destination", out _);
             yield return Until(() => IsFinalThirdMoving(f3), "F3 move underway");
         }
 
-        match.AdvanceDecisionTiming(decision.remaining);
+        match.AdvanceDecisionTiming(duringGrace ? .25f : decision.remaining);
         Assert.That(decision.expired, Is.True);
         Assert.That(match.DecisionTiming.HoldsMatchClock, Is.EqualTo(!movementStarted));
         if (movementStarted)
@@ -91,13 +104,8 @@ public sealed partial class GoalkeeperBoxEntryFixture
             }, "remaining F3 moves retain the expired allowance");
             match.AdvanceDecisionTiming(0f);
         }
-        else
-        {
-            input.TryExecuteSyntheticHexClick(target, "F3 click after expiry", out _);
-            Assert.That(IsFinalThirdMoving(f3), Is.False);
-        }
 
-        match.AdvanceDecisionTiming(.5f);
+        match.AdvanceDecisionTiming(duringGrace ? 0f : .5f);
         yield return Until(() =>
         {
             match.RefreshDecisionTiming();

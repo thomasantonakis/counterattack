@@ -201,14 +201,6 @@ public partial class FinalThirdManager
 {
     internal bool IsTimingMoveInProgress => isMovingToken;
 
-    private bool IsTimedOutFinalThirdMovement()
-    {
-        bool goalKick = finalThirdContext == FinalThirdContext.OobGoalKick;
-        bool defense = currentTeamMoving == "defense";
-        var kind = goalKick ? defense ? DecisionKind.GoalKickDefensiveSetup : DecisionKind.GoalKickAttackingSetup
-            : defense ? DecisionKind.FinalThirdDefensiveMovement : DecisionKind.FinalThirdAttackingMovement;
-        return MatchManager.Instance?.DecisionTiming.IsExpiredPhaseWithFallback(kind) == true;
-    }
     public void RegisterTiming(DecisionTimingRegistration r)
     {
         if (!isActivated) return;
@@ -220,7 +212,9 @@ public partial class FinalThirdManager
         r.Decision(goalKick ? defense ? DecisionKind.GoalKickDefensiveSetup : DecisionKind.GoalKickAttackingSetup
             : defense ? DecisionKind.FinalThirdDefensiveMovement : DecisionKind.FinalThirdAttackingMovement,
             takingMoves || betweenMoves, takingMoves, phase: thisIsTheSecond.ToString(),
-            fallback: CanForfeitCurrentF3Move(false) ? ForfeitTurn : null);
+            fallback: CanForfeitCurrentF3Move(false) ? ForfeitTurn : null,
+            budgetOverride: MatchManager.Instance.difficulty_level == 3 && finalThirdEligiblePlayerCount > 0
+                ? finalThirdEligiblePlayerCount * DecisionTimingConfig.ExperiencedFinalThirdSecondsPerPlayer : null);
         r.Decision(DecisionKind.QuickThrowOrDistribution, isWaitingForWhatToDo && !isWaitingForSetPieceGoalKickChoice, fallback: GKKick);
         r.Decision(DecisionKind.GoalKickActionSelection, isWaitingForSetPieceGoalKickChoice, fallback: StandardGoalKickPass);
     }
@@ -334,13 +328,6 @@ public partial class MovementPhaseManager
         var target = repositionHexes.Where(hex => hex != null)
             .OrderBy(hex => hex.coordinates.x).ThenBy(hex => hex.coordinates.z).FirstOrDefault();
         if (target != null) _ = AsyncRepositionTokenToHex(target);
-    }
-
-    private bool IsTimedOutTeamMovement()
-    {
-        var kind = isMovementPhaseDef ? DecisionKind.DefensiveMovement
-            : isMovementPhase2f2 ? DecisionKind.AttackingTwoForTwo : DecisionKind.AttackingMovement;
-        return MatchManager.Instance?.DecisionTiming.IsExpiredPhaseWithFallback(kind) == true;
     }
 
     private void ApplyMovementTimeout()

@@ -13,7 +13,7 @@ public partial class MovementPhaseManager
         :OnlineDribbleBlocked || isPlayerMoving?"resolving":isWaitingForInterceptionDiceRoll?"steal"
         :isWaitingForNutmegDecision?"nutmeg":isAwaitingHexDestination && selectedToken!=null && remainingDribblerPace>0?"target":"resolving";
     public PlayerToken OnlineDribbleActor=>isWaitingForInterceptionDiceRoll?selectedDefender:selectedToken;
-    public HexCell[] OnlineDribbleTargets=>OnlineDribbleStage!="target" || IsTimedOutTeamMovement()?System.Array.Empty<HexCell>()
+    public HexCell[] OnlineDribbleTargets=>OnlineDribbleStage!="target"?System.Array.Empty<HexCell>()
         :hexGrid.highlightedHexes.ToArray().Where(h=>h!=null && h.GetOccupyingToken()==null
             && HexGridUtils.GetHexStepDistance(selectedToken.currentHex,h)==1 && IsHexValidForMovement(h)).ToArray();
     public bool TryExecuteOnlineDribble(OnlineDribbleIntent intent,HexCell target=null)
