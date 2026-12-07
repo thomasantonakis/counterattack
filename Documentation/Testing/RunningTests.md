@@ -1,5 +1,13 @@
 # Running gameplay regressions
 
+For Experienced decision timeouts, use EditMode fixture
+`ExperiencedTimeoutEditorTests` and PlayMode fixture `ExperiencedTimeoutPlayModeTests`.
+They cover the 500 ms fallback buffer, clock release, pass-target expiry and
+Final Third movement already underway or awaiting a destination. Experienced
+Final Third phases start with 10 seconds per eligible player and accept legal
+input during the 500 ms grace period. See the
+[verification checklist](../../Assets/Editor/FeatureTests/ExperiencedTimeouts/Verification.md).
+
 For offline kit entitlements, use EditMode fixture `OfflineDlcEnforcementTests`
 under `Assets/Editor/FeatureTests/OfflineDlcEnforcement/`. It verifies base-game
 campaign creation, CPU kit rendering with DLC unowned, and rejection of locked

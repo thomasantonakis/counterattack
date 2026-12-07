@@ -433,7 +433,9 @@ namespace CounterAttack.Online
                 }
                 state.homeScorers = OnlineScorerPublication.Capture(match.homeScorers);
                 state.awayScorers = OnlineScorerPublication.Capture(match.awayScorers);
-                state.banners = match.OnlineEventBanner?.CaptureOnlinePublication();
+                var banner = match.OnlineEventBanner;
+                banner?.SetTimingStatus(match.DecisionTiming);
+                state.banners = banner?.CaptureOnlinePublication();
                 state.roomSettings = OnlineRoomSettings.Capture(match.gameData.gameSettings);
                 state.substitutionReview = sharedPause?.CaptureSubstitutionReview();
                 state.goalMotion = match.goalFlowManager?.isActivated == true;

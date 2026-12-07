@@ -124,7 +124,7 @@ public partial class LongBallManager : MonoBehaviour
 
     private void OnHoverReceived(PlayerToken token, HexCell hex)
     {
-        if (isWaitingForDefLBMove && !isResolvingGkPaceMove && MatchManager.Instance?.difficulty_level < 3)
+        if (isWaitingForDefLBMove && !isResolvingGkPaceMove)
         {
             var next = defenderLongBallMoveHexes.Contains(hex) && hexGrid.highlightedHexes.Contains(hex)
                 ? hex : null;
@@ -580,7 +580,7 @@ public partial class LongBallManager : MonoBehaviour
         return TryValidateLongBallTarget(targetHex, logWarnings: true);
     }
 
-    private (bool isValid, bool isDangerous) ValidateLongBallTargetForPreview(HexCell targetHex)
+    internal (bool isValid, bool isDangerous) ValidateLongBallTargetForPreview(HexCell targetHex)
     {
         return TryValidateLongBallTarget(targetHex, logWarnings: false);
     }
@@ -1042,13 +1042,11 @@ public partial class LongBallManager : MonoBehaviour
         defenderLongBallMoveHexes.AddRange(HexGridUtils.GetReachableHexes(hexGrid, defenderGK.GetCurrentHex(), defenderGK.pace).Item1
             .Where(hex => hex != null && !hex.isAttackOccupied && !hex.isDefenseOccupied && !hex.isOutOfBounds));
 
-        if (MatchManager.Instance == null || MatchManager.Instance.difficulty_level < 3)
+        hexGrid.ClearHighlightedHexes();
+        foreach (var destination in defenderLongBallMoveHexes)
         {
-            movementPhaseManager.HighlightValidMovementHexes(defenderGK, defenderGK.pace);
-        }
-        else
-        {
-            hexGrid.ClearHighlightedHexes();
+            destination.HighlightHex("PaceAvailable");
+            hexGrid.highlightedHexes.Add(destination);
         }
 
         if (defenderLongBallMoveHexes.Count == 0)
@@ -1058,9 +1056,7 @@ public partial class LongBallManager : MonoBehaviour
             yield break;
         }
 
-        Debug.Log(MatchManager.Instance != null && MatchManager.Instance.difficulty_level == 3
-            ? "🧤 GK Free Long Ball Move: Click a reachable hex to move, or press [X] to skip."
-            : "🧤 GK Free Long Ball Move: Click on a highlighted hex to move, or press [X] to skip.");
+        Debug.Log("GK Free Long Ball Move: Click on a highlighted hex to move, or press [X] to skip.");
 
         int version = longBallResolutionVersion;
         while (isWaitingForDefLBMove && IsLongBallResolutionCurrent(version))
@@ -1639,14 +1635,7 @@ public partial class LongBallManager : MonoBehaviour
         if (isWaitingForDefLBMove)
         {
             PlayerToken defendingGK = hexGrid != null ? hexGrid.GetDefendingGK() : null;
-            if (matchManager != null && matchManager.difficulty_level == 3)
-            {
-                sb.Append($"{(defendingGK != null ? defendingGK.name : "The defending GK")} can move according to their pace, click a reachable Hex to rush there, or Press [X] to not rush out, ");
-            }
-            else
-            {
-                sb.Append($"{(defendingGK != null ? defendingGK.name : "The defending GK")} can move according to their pace, click a highlighted hex to rush there, or Press [X] to not rush out, ");
-            }
+            sb.Append($"{(defendingGK != null ? defendingGK.name : "The defending GK")} can move according to their pace, click a highlighted hex to rush there, or Press [X] to not rush out, ");
             if (CanGoalkeeperClaimLongBallLandingHex())
             {
                 sb.Append($"Press [V] to move {defendingGK?.name ?? "the defending GK"} to the ball and claim it, ");

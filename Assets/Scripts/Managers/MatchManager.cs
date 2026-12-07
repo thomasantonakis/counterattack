@@ -4177,7 +4177,7 @@ public partial class MatchManager : MonoBehaviour
 
     private void AdvanceMatchTime(float elapsedSeconds)
     {
-        if (!CanAdvanceMatchClock() || elapsedSeconds <= 0f)
+        if (timingFallbackAppliedThisTick || !CanAdvanceMatchClock() || elapsedSeconds <= 0f)
         {
             return;
         }

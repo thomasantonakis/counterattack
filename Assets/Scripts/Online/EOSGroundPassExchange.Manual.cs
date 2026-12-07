@@ -57,7 +57,6 @@ namespace CounterAttack.Online
                     { transportUnavailable = false; recovery.TransportLost(guestConnection, recovery.Generation); board.controls.SetConnected(false); }
                     recovery.Tick();
                     if (recovery.State != OnlinePeerState.Connected) finishingSnapshot = null;
-                    if (finishingSnapshot == null) board.match.AdvanceOnlineAuthorityTime(Time.unscaledDeltaTime);
                     while (messages.Count > 0)
                     {
                         var message = messages.Dequeue();
@@ -105,6 +104,8 @@ namespace CounterAttack.Online
                         }
                         else throw new EOSProofFailure("Unexpected manual host message");
                     }
+                    // Apply input already received this frame before expiry can commit a fallback.
+                    if (finishingSnapshot == null) board.match.AdvanceOnlineAuthorityTime(Time.unscaledDeltaTime);
                     var state = finishingSnapshot ?? pause.Capture(authority);
                     if (board.liveFullRoom) latestHostRoomState = state;
                     board.nativePause?.TickAutosave(state);
@@ -134,7 +135,8 @@ namespace CounterAttack.Online
                     }
                     board.Display(state, board.liveFullRoom?$"Online match | {protocol.HostTeam} authority":"Authority Away | enter target X/Z; Home chooses the pass");
                     var boundary = state.revision + ":" + state.sharedPauseRevision + ":" + state.connectionHeld
-                        + ":" + state.stage + ":" + state.owner + ":" + state.rollSequence;
+                        + ":" + state.stage + ":" + state.owner + ":" + state.rollSequence
+                        + ":" + board.match.DecisionTiming.IsFallbackGraceActive;
                     // Commit/hold/owner changes go immediately. Budget and clock
                     // refreshes are bounded to four full snapshots per second;
                     // presentation has its own lighter twenty-Hz lane.

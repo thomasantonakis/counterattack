@@ -291,7 +291,54 @@ public class GameInputManager : MonoBehaviour
         ProcessInputs();
     }
 
-    private void LateUpdate() => UpdateHoverNameLabel();
+    private MonoBehaviour experiencedPassHoverOwner;
+    private HexCell experiencedPassHoverCandidate;
+    private HexCell experiencedPassHoverTarget;
+
+    private void LateUpdate()
+    {
+        RefreshExperiencedPassHover();
+        UpdateHoverNameLabel();
+    }
+
+    private void RefreshExperiencedPassHover()
+    {
+        var match = MatchManager.Instance;
+        MonoBehaviour owner = null;
+        if (match?.difficulty_level == 3 && !match.IsGameplayInputBlocked && !lastHoverWasPreviewOnly
+            && CounterAttack.Online.OnlineRoomSession.Current?.HasInitialData != true && hoveredHex != null)
+        {
+            if (match.groundBallManager is { isActivated: true, isAwaitingTargetSelection: true }) owner = match.groundBallManager;
+            else if (match.firstTimePassManager is { isActivated: true, isAwaitingTargetSelection: true }) owner = match.firstTimePassManager;
+            else if (match.highPassManager is { isActivated: true, isWaitingForConfirmation: true }) owner = match.highPassManager;
+            else if (match.longBallManager is { isActivated: true, isAwaitingTargetSelection: true }) owner = match.longBallManager;
+        }
+
+        var candidate = owner != null ? hoveredHex : null;
+        if (owner == experiencedPassHoverOwner && candidate == experiencedPassHoverCandidate) return;
+        ClearExperiencedPassHover();
+        experiencedPassHoverOwner = owner;
+        experiencedPassHoverCandidate = candidate;
+        bool legal = owner switch
+        {
+            GroundBallManager ground => ground.IsGroundPassTargetLegalForDecision(candidate),
+            FirstTimePassManager firstTime => firstTime.IsFirstTimePassTargetLegalForHover(candidate),
+            HighPassManager high => high.IsHighPassTargetAvailableForPreview(candidate),
+            LongBallManager longBall => longBall.ValidateLongBallTargetForPreview(candidate).isValid,
+            _ => false
+        };
+        if (!legal) return;
+        experiencedPassHoverTarget = candidate;
+        experiencedPassHoverTarget.SetLocalGoalHover(true);
+    }
+
+    private void ClearExperiencedPassHover()
+    {
+        if (experiencedPassHoverTarget != null) experiencedPassHoverTarget.SetLocalGoalHover(false);
+        experiencedPassHoverOwner = null;
+        experiencedPassHoverCandidate = null;
+        experiencedPassHoverTarget = null;
+    }
 
     public void SetLineupHoverToken(PlayerToken token) => lineupHoverToken = EndGamePanelManager.IsVisible ? null : token;
     public PlayerToken InspectionHoverToken => EndGamePanelManager.IsVisible ? null : lineupHoverToken ?? hoveredToken;
@@ -308,6 +355,7 @@ public class GameInputManager : MonoBehaviour
 
     private void OnDisable()
     {
+        ClearExperiencedPassHover();
         lineupHoverToken = null;
         peerHoverToken = null;
         HideHoverNameLabel();
@@ -722,12 +770,14 @@ public class GameInputManager : MonoBehaviour
     
     private void ClearHover()
     {
-        if (hoveredToken != null || hoveredHex != null)
+        bool hadHover = hoveredToken != null || hoveredHex != null;
+        if (hadHover)
         {
             Debug.Log("🏁 Hover cleared.");
         }
         hoveredToken = null;
         hoveredHex = null;
+        if (hadHover && !lastHoverWasPreviewOnly) OnHover?.Invoke(null, null);
         HideHoverNameLabel();
     }
     

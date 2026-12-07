@@ -208,10 +208,7 @@ public partial class HighPassManager : MonoBehaviour
                             Debug.Log($"Attacker {token.name} selected.");
                             selectedToken = token;
                             hexGrid.ClearHighlightedHexes();
-                            if (MatchManager.Instance == null || MatchManager.Instance.difficulty_level < 3)
-                            {
-                                movementPhaseManager.HighlightValidMovementHexes(selectedToken, ATTACKER_MOVE_RANGE);
-                            }
+                            HighlightHighPassSetupDestinations(ATTACKER_MOVE_RANGE);
                             isWaitingForAttackerMove = true;
                         }
                         else if (selectedToken == token)
@@ -259,10 +256,7 @@ public partial class HighPassManager : MonoBehaviour
                         Debug.Log($"Attacker {token.name} selected.");
                         selectedToken = token;
                         hexGrid.ClearHighlightedHexes();
-                        if (MatchManager.Instance == null || MatchManager.Instance.difficulty_level < 3)
-                        {
-                            movementPhaseManager.HighlightValidMovementHexes(selectedToken, ATTACKER_MOVE_RANGE);
-                        }
+                        HighlightHighPassSetupDestinations(ATTACKER_MOVE_RANGE);
                         isWaitingForAttackerMove = true;
                     }
                     else if (selectedToken == token)
@@ -303,10 +297,7 @@ public partial class HighPassManager : MonoBehaviour
                     Debug.Log($"Defender {token.name} selected.");
                     selectedToken = token;
                     hexGrid.ClearHighlightedHexes();
-                    if (MatchManager.Instance == null || MatchManager.Instance.difficulty_level < 3)
-                    {
-                        movementPhaseManager.HighlightValidMovementHexes(selectedToken, DefenderMoveRange);
-                    }
+                    HighlightHighPassSetupDestinations(DefenderMoveRange);
                     isWaitingForDefenderMove = true;
                 }
                 else if (selectedToken == token)
@@ -460,14 +451,17 @@ public partial class HighPassManager : MonoBehaviour
 
     private void OnHoverReceived(PlayerToken token, HexCell hex)
     {
-        if (MatchManager.Instance?.difficulty_level == 2 && selectedToken != null
-            && (isWaitingForAttackerMove || isWaitingForDefenderMove) && !movementPhaseManager.isPlayerMoving)
+        bool keeperRush = isWaitingForDefGKChallengeDecision && !onlineKeeperMoving;
+        bool setupMove = MatchManager.Instance?.difficulty_level >= 2 && selectedToken != null
+            && (isWaitingForAttackerMove || isWaitingForDefenderMove);
+        if ((keeperRush || setupMove) && !movementPhaseManager.isPlayerMoving)
         {
+            string baseHighlight = keeperRush ? "ballPath" : "PaceAvailable";
             var next = hex != null && hexGrid.highlightedHexes.Contains(hex)
-                && (hex == hoveredSetupMoveHex || hex.HighlightReason == "PaceAvailable") ? hex : null;
+                && (hex == hoveredSetupMoveHex || hex.HighlightReason == baseHighlight) ? hex : null;
             if (next == hoveredSetupMoveHex) return;
             if (hoveredSetupMoveHex != null && hoveredSetupMoveHex.HighlightReason == "MovementDestinationHover")
-                hoveredSetupMoveHex.HighlightHex("PaceAvailable");
+                hoveredSetupMoveHex.HighlightHex(baseHighlight);
             hoveredSetupMoveHex = next;
             hoveredSetupMoveHex?.HighlightHex("MovementDestinationHover");
             return;
@@ -1338,7 +1332,7 @@ public partial class HighPassManager : MonoBehaviour
         return string.Empty;
     }
 
-    private bool IsHighPassTargetAvailableForPreview(HexCell targetHex)
+    internal bool IsHighPassTargetAvailableForPreview(HexCell targetHex)
     {
         return TryValidateHighPassTarget(targetHex, isGK: UsesGoalkeeperTargetRules, updateEligibleAttackers: false, logWarnings: false);
     }
@@ -2192,6 +2186,24 @@ public partial class HighPassManager : MonoBehaviour
             {
                 hexGrid.highlightedHexes.Add(attackerHex);
             }
+        }
+    }
+
+    private void HighlightHighPassSetupDestinations(int range)
+    {
+        if (MatchManager.Instance?.difficulty_level != 3)
+        {
+            movementPhaseManager.HighlightValidMovementHexes(selectedToken, range);
+            return;
+        }
+
+        hoveredSetupMoveHex = null;
+        var reachable = HexGridUtils.GetReachableHexes(hexGrid, selectedToken.GetCurrentHex(), range).Item1;
+        foreach (var destination in reachable)
+        {
+            if (destination.isAttackOccupied || destination.isDefenseOccupied || destination.isOutOfBounds) continue;
+            destination.HighlightHex("PaceAvailable");
+            hexGrid.highlightedHexes.Add(destination);
         }
     }
 
