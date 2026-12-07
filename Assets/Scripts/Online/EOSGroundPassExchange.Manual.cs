@@ -106,6 +106,7 @@ namespace CounterAttack.Online
                     }
                     var state = finishingSnapshot ?? pause.Capture(authority);
                     if (board.liveFullRoom) latestHostRoomState = state;
+                    board.nativePause?.TickAutosave(state);
                     if (ready && finishingSnapshot == null && CompletedManualAction(state))
                     {
                         finishingSnapshot = state;

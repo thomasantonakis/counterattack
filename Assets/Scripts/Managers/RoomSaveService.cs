@@ -10,15 +10,16 @@ using CounterAttack.Online;
 public static class RoomSaveService
 {
     internal static bool CanCaptureOnline(MatchManager match, OnlineMatchProtocol protocol, OnlineSharedPause pause,
-        OnlineGroundPassState publication, out string reason, bool peerDeparted = false)
+        OnlineGroundPassState publication, out string reason, bool peerDeparted = false, bool autosave = false)
     {
         if (OnlineRoomSession.Current?.HasInitialData != true || OnlineRoomSession.IsGuest
             || protocol.HostTeam != OnlineTeam.Home || !match.IsOnlineAuthorityControlled)
             reason = "Only the host can save this online match.";
         else if (publication == null || !peerDeparted && (!protocol.BothConnected || pause.ConnectionHeld))
             reason = "Wait for both managers to connect before saving.";
-        else if (peerDeparted ? !match.IsPauseMenuOpen : !pause.IsPaused || publication.sharedPauseRevision != pause.Revision)
-            reason = "Pause the match before saving.";
+        else if (autosave ? OnlineRoomSession.Current.ResumePending
+            : peerDeparted ? !match.IsPauseMenuOpen : !pause.IsPaused || publication.sharedPauseRevision != pause.Revision)
+            reason = autosave ? "Wait for both managers to be ready." : "Pause the match before saving.";
         else if (!OnlineCheckpointStore.SupportedState(match.currentState.ToString()) || publication.introPending
             || publication.coin != null || publication.shootout != null || publication.matchComplete
             || publication.stoppageAwaitingRoll || publication.keeperActionBlocked

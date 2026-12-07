@@ -119,11 +119,71 @@ namespace CounterAttack.Online
             }
         }
 
+        internal void TickAutosave(OnlineGroundPassState publication) => autosave?.Invoke(publication);
+
+        private Action<OnlineGroundPassState> autosave;
+
         internal void BindCheckpointHost(OnlineMatchProtocol protocol, OnlineSharedPause pause,
             OnlineGroundPassAuthority authority, string guestAccount, OnlineCheckpointStore store, OnlineCompatibility compatibility)
         {
             selectedSave = OnlineRoomSession.Current?.SelectedSlot;
+            if (selectedSave == OnlineCheckpointStore.AutosaveSlot) selectedSave = null;
             durableMatchId = OnlineRoomSession.Current?.DurableMatch ?? durableMatchId;
+
+            OnlineCheckpoint Capture(string name)
+            {
+                var match = board.match;
+                match.EnsureGameplayEventLogInitialized();
+                var savedUtc = DateTime.UtcNow;
+                var snapshot = match.CreateRuntimeSnapshot();
+                snapshot.savedAtUtc = savedUtc.ToString("O");
+                var data = OnlineRoomLaunchData.Copy(match.gameData);
+                data.runtimeSnapshot = snapshot;
+                data.sourceSavePath = null;
+                data.lastSavedUtc = snapshot.savedAtUtc;
+                return new OnlineCheckpoint
+                {
+                    matchId = durableMatchId,
+                    checkpointId = Guid.NewGuid(),
+                    savedUtc = savedUtc,
+                    displayName = name,
+                    hostAccount = protocol.HostAccountId,
+                    guestAccount = guestAccount,
+                    protocol = compatibility.Protocol,
+                    rules = compatibility.Rules,
+                    catalog = compatibility.Catalog,
+                    match = data
+                };
+            }
+
+            (long revision, string decision) lastSaved = (-1, null);
+            bool wasSaveable = false;
+            double retryAfter = 0;
+            autosave = publication =>
+            {
+                if (!RoomSaveService.CanCaptureOnline(board.match, protocol, pause, publication, out _, autosave: true))
+                {
+                    wasSaveable = false;
+                    return;
+                }
+
+                var checkpoint = (publication.revision, publication.decisionId);
+                // Clock-only publications do not create a new gameplay checkpoint.
+                if ((wasSaveable && checkpoint == lastSaved) || Time.realtimeSinceStartupAsDouble < retryAfter) return;
+
+                try
+                {
+                    store.SaveAutosave(Capture(OnlineCheckpointStore.AutosaveName));
+                    lastSaved = checkpoint;
+                    wasSaveable = true;
+                }
+                catch (Exception error) when (error is System.IO.IOException or System.IO.InvalidDataException or UnauthorizedAccessException
+                    or Newtonsoft.Json.JsonException or ArgumentException)
+                {
+                    retryAfter = Time.realtimeSinceStartupAsDouble + 5;
+                    Debug.LogWarning($"Online autosave write failed: {error.GetType().Name}");
+                }
+            };
             string Guard()
             {
                 var publication = allowDepartedCheckpoint ? pause.Capture(authority) : state;
@@ -152,34 +212,13 @@ namespace CounterAttack.Online
                 }
                 try
                 {
-                    var match = board.match;
-                    match.EnsureGameplayEventLogInitialized();
-                    var savedUtc = DateTime.UtcNow;
-                    var snapshot = match.CreateRuntimeSnapshot();
-                    snapshot.savedAtUtc = savedUtc.ToString("O");
-                    var data = OnlineRoomLaunchData.Copy(match.gameData);
-                    data.runtimeSnapshot = snapshot;
-                    data.sourceSavePath = null;
-                    data.lastSavedUtc = snapshot.savedAtUtc;
-                    var checkpoint = new OnlineCheckpoint
-                    {
-                        matchId = durableMatchId,
-                        checkpointId = Guid.NewGuid(),
-                        savedUtc = savedUtc,
-                        displayName = requestedName ?? store.Load(selectedSave.Value).displayName,
-                        hostAccount = protocol.HostAccountId,
-                        guestAccount = guestAccount,
-                        protocol = compatibility.Protocol,
-                        rules = compatibility.Rules,
-                        catalog = compatibility.Catalog,
-                        match = data
-                    };
+                    var checkpoint = Capture(requestedName ?? store.Load(selectedSave.Value).displayName);
                     selectedSave = store.Save(checkpoint, requestedName == null ? selectedSave : null);
                     if (namingSave && onSaved == null) MenuAudioPlayer.Play(GameplayAudioPool.MenuBack);
                     CloseSaveAs();
                     ShowSaveMessage($"Saved {checkpoint.displayName}.");
                 }
-                catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException
+                catch (Exception error) when (error is System.IO.IOException or System.IO.InvalidDataException or UnauthorizedAccessException
                     or Newtonsoft.Json.JsonException or ArgumentException)
                 {
                     Debug.LogWarning($"Online checkpoint write failed: {error.GetType().Name}");
@@ -194,6 +233,7 @@ namespace CounterAttack.Online
         {
             saveUnavailable = null;
             commitSave = null;
+            autosave = null;
             CloseSaveAs();
         }
 
