@@ -63,12 +63,7 @@ public partial class CreateNewGameManager
         for (int i = 0; i < presets.Count; i++)
             dropdown.options[i].text = KitOptionLabel(presets[i], dropdown);
         dropdown.RefreshShownValue();
-        if (dropdown == awayKitDropdown && awayKitItemThumbnail != null && awayKitItemThumbnail.gameObject.activeSelf)
-        {
-            RefreshAwayKitCaption();
-            var popup = dropdown.transform.Find("Dropdown List");
-            if (popup != null && popup.gameObject.activeSelf) PaintAwayKitPopup(popup);
-        }
+        KitDropdownPreview.Refresh(dropdown);
     }
 
     private string KitOptionLabel(TokenKitPreset kit, TMP_Dropdown dropdown = null) =>

@@ -31,7 +31,6 @@ public sealed class CampaignSetupMenu : MonoBehaviour
     [SerializeField] private TMP_Dropdown thirdKit;
     [SerializeField] private TMP_Dropdown goalkeeperKit;
 
-    [SerializeField] private JerseyPreview[] kitPreviews;
     [SerializeField] private JerseyPreview nationalHomePreview;
     [SerializeField] private JerseyPreview nationalAwayPreview;
 
@@ -102,6 +101,7 @@ public sealed class CampaignSetupMenu : MonoBehaviour
                 kitDropdowns[i].options[index + 1].text = OfflineContentAccess.Label(kit.DisplayName, kit.EntitlementId);
             }
             kitDropdowns[i].RefreshShownValue();
+            KitDropdownPreview.Refresh(kitDropdowns[i]);
         }
         if (IsWorldCup)
         {
@@ -178,8 +178,11 @@ public sealed class CampaignSetupMenu : MonoBehaviour
         kitDropdowns = new[] { homeKit, awayKit, thirdKit, goalkeeperKit };
         Array.Clear(acceptedKitValues, 0, acceptedKitValues.Length);
         for (int index = 0; index < kitDropdowns.Length; index++)
+        {
             SetOptions(kitDropdowns[index], new[] { "Select a kit" }
                 .Concat(kitOptions[index].Select(kit => OfflineContentAccess.Label(kit.DisplayName, kit.EntitlementId))).ToArray());
+            KitDropdownPreview.Bind(kitDropdowns[index], kitOptions[index], index == 3 ? "1" : "10", firstKitIndex: 1);
+        }
 
         SetRowVisible(homeKit, !worldCup);
         SetRowVisible(awayKit, !worldCup);
@@ -376,8 +379,8 @@ public sealed class CampaignSetupMenu : MonoBehaviour
             nationalAwayPreview.Render(internationalKits.Away, 10);
         }
 
-        for (int index = 0; index < kitPreviews.Length; index++)
-            kitPreviews[index].Render(SelectedKit(index), index == 3 ? 1 : 10);
+        foreach (var dropdown in kitDropdowns)
+            KitDropdownPreview.Refresh(dropdown);
     }
 
     private static void SetRowVisible(TMP_Dropdown dropdown, bool visible) =>
