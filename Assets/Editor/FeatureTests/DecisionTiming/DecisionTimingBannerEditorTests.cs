@@ -30,11 +30,11 @@ public sealed class DecisionTimingBannerEditorTests
             Assert.That(banner.IsTimingVisible, Is.True);
             bool immediateChoice = DecisionTimingConfig.CountdownDisplaySpentFraction == 0;
             Assert.That(banner.timingDetail.text.Contains("Attacking Movement"), Is.EqualTo(!immediateChoice));
-            t.Advance(2.49f); banner.SetTimingStatus(t);
+            t.Advance(3.99f); banner.SetTimingStatus(t);
             Assert.That(banner.timingDetail.text.Contains("Attacking Movement"), Is.EqualTo(!immediateChoice));
             t.Advance(.01f); banner.SetTimingStatus(t);
             Assert.That(banner.timingDetail.text, Does.Not.Contain("Attacking Movement"));
-            Assert.That(banner.timingCaption.text, Is.EqualTo("3\" remaining"));
+            Assert.That(banner.timingCaption.text, Is.EqualTo("4\" remaining"));
             t.BeginRegistration(); t.Register("phase", DecisionKind.AttackingMovement, "Home", 3, true); t.EndRegistration();
             banner.SetTimingStatus(t);
             Assert.That(banner.timingDetail.text, Does.Contain("Attacking Movement"));

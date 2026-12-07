@@ -86,14 +86,14 @@ public static class DecisionTimingConfig
         [DecisionKind.AttackingMovement]             = (90f,   80f,   60f),
         [DecisionKind.DefensiveMovement]             = (120f, 100f,   90f),
         [DecisionKind.AttackingTwoForTwo]            = (30f,   20f,   10f),
-        [DecisionKind.SnapshotOrForfeitPace]         = (10f,   10f,    5f),
-        [DecisionKind.TackleReposition]              = (15f,   10f,    5f),
-        [DecisionKind.NutmegReposition]              = (15f,   10f,    5f),
+        [DecisionKind.SnapshotOrForfeitPace]         = (10f,   10f,    8f),
+        [DecisionKind.TackleReposition]              = (15f,   10f,    8f),
+        [DecisionKind.NutmegReposition]              = (15f,   10f,    8f),
         [DecisionKind.DefensiveBoxMovement]          = (10f,   10f,    8f),
 
         // Choice allowance; also charge the deciding team's MP when it is active.
-        [DecisionKind.StandaloneTackleOrStand]       = (10f,   10f,    5f),
-        [DecisionKind.StandaloneNutmegDecision]      = (10f,   10f,    5f),
+        [DecisionKind.StandaloneTackleOrStand]       = (10f,   10f,    8f),
+        [DecisionKind.StandaloneNutmegDecision]      = (10f,   10f,    8f),
 
         // First Time Pass
         [DecisionKind.FirstTimePassTarget]           = (20f,   15f,   10f),
@@ -106,26 +106,26 @@ public static class DecisionTimingConfig
         [DecisionKind.HighPassDefenderMovement]      = (15f,   15f,   10f),
         [DecisionKind.HighPassAttackingJumpers]      = (15f,   15f,   10f),
         [DecisionKind.HighPassDefensiveJumpers]      = (15f,   15f,   10f),
-        [DecisionKind.HighPassGoalkeeperRush]        = (10f,   10f,    5f),
+        [DecisionKind.HighPassGoalkeeperRush]        = (10f,   10f,    8f),
 
         // Long Ball
         [DecisionKind.LongBallTarget]                = (20f,   15f,   10f),
-        [DecisionKind.LongBallGoalkeeperRush]        = (10f,   10f,    5f),
+        [DecisionKind.LongBallGoalkeeperRush]        = (10f,   10f,    8f),
 
         // Headers and ball control
-        [DecisionKind.HeaderOrBallControl]           = (10f,   10f,    5f),
-        [DecisionKind.HeadedPassOrHeaderAtGoal]      = (10f,   10f,    5f),
+        [DecisionKind.HeaderOrBallControl]           = (10f,   10f,    8f),
+        [DecisionKind.HeadedPassOrHeaderAtGoal]      = (10f,   10f,    8f),
         [DecisionKind.HeadedPassTarget]              = (20f,   15f,   10f),
 
         // Shots
-        [DecisionKind.ShotGoalLineTarget]            = (10f,   10f,    5f),
-        [DecisionKind.SnapshotGoalLineTarget]        = (10f,   10f,    5f),
+        [DecisionKind.ShotGoalLineTarget]            = (10f,   10f,    8f),
+        [DecisionKind.SnapshotGoalLineTarget]        = (10f,   10f,    8f),
         [DecisionKind.SnapshotDefenderMovement]      = (15f,   15f,   10f),
 
         // Goalkeeper
-        [DecisionKind.GoalkeeperPickupOrLeave]       = (10f,   10f,    5f),
+        [DecisionKind.GoalkeeperPickupOrLeave]       = (10f,   10f,    8f),
         [DecisionKind.GoalkeeperMovement]            = (15f,   15f,   10f),
-        [DecisionKind.QuickThrowOrDistribution]      = (10f,   10f,    5f),
+        [DecisionKind.QuickThrowOrDistribution]      = (10f,   10f,    8f),
         [DecisionKind.GoalkeeperDistributionTarget]  = (20f,   15f,   10f),
 
         // Throw-in
@@ -141,7 +141,7 @@ public static class DecisionTimingConfig
         [DecisionKind.FreeKickGoalkeeperMovement]    = (15f,   15f,   10f),
         [DecisionKind.FreeKickFinalKickerSelection]  = (20f,   15f,   10f),
         [DecisionKind.FreeKickActionSelection]       = (20f,   15f,   10f),
-        [DecisionKind.AdvantageOrFreeKick]           = (10f,   10f,    5f),
+        [DecisionKind.AdvantageOrFreeKick]           = (10f,   10f,    8f),
 
         // Corner kick
         [DecisionKind.CornerTakerSelection]          = (20f,   15f,   10f),
@@ -164,7 +164,7 @@ public static class DecisionTimingConfig
         // Kickoff
         [DecisionKind.KickoffFormationSetup]         = (90f,   80f,   60f),
         [DecisionKind.KickoffTakerSelection]         = (20f,   15f,   10f),
-        [DecisionKind.CoinTossChoice]              = (20f,   15f,   10f),
+        [DecisionKind.CoinTossChoice]                = (20f,   15f,   10f),
         [DecisionKind.KickoffConfirmation]           = (20f,   15f,   10f),
 
     };
