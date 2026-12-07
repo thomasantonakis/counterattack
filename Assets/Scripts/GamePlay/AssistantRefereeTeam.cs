@@ -61,7 +61,7 @@ public sealed class AssistantRefereeTeam : MonoBehaviour
             WalkStraight(westAssistant, match.hexGrid, formation.west);
             WalkStraight(eastAssistant, match.hexGrid, formation.east);
             if (mainReferee != null) WalkStraight(mainReferee.transform, match.hexGrid, formation.referee);
-            if (complete) WalkStraight(fourthOfficial, match.hexGrid, formation.fourth, 0.35f);
+            if (complete) WalkStraight(fourthOfficial, match.hexGrid, formation.fourth);
             else fourthOfficial.position = new Vector3(0f, bench.y, bench.z);
             westColumn = null;
             eastColumn = null;
@@ -101,20 +101,23 @@ public sealed class AssistantRefereeTeam : MonoBehaviour
         if (complete)
         {
             return (new Vector3Int(-1, 0, -13), new Vector3Int(1, 0, -13),
-                new Vector3Int(0, 0, -12), new Vector3Int(1, 0, -13));
+                new Vector3Int(0, 0, -12), new Vector3Int(0, 0, -13));
         }
 
         return eastGoal
-            ? (Vector3Int.zero, new Vector3Int(18, 0, -7), new Vector3Int(14, 0, 6), Vector3Int.zero)
-            : (new Vector3Int(-18, 0, 7), Vector3Int.zero, new Vector3Int(-14, 0, -6), Vector3Int.zero);
+            ? (Vector3Int.zero, ShootoutGoalLineAssistant(true), new Vector3Int(14, 0, 6), Vector3Int.zero)
+            : (ShootoutGoalLineAssistant(false), Vector3Int.zero, new Vector3Int(-14, 0, -6), Vector3Int.zero);
     }
 
-    private static void WalkStraight(Transform official, HexGrid grid, Vector3Int coordinates, float depthOffset = 0f)
+    internal static Vector3Int ShootoutGoalLineAssistant(bool eastGoal) =>
+        eastGoal ? new Vector3Int(18, 0, -7) : new Vector3Int(-18, 0, 7);
+
+    private static void WalkStraight(Transform official, HexGrid grid, Vector3Int coordinates)
     {
         var hex = grid.GetHexCellAt(coordinates, false);
         if (hex == null) return;
 
-        var destination = hex.GetHexCenter() + new Vector3(0f, TokenHeight, depthOffset);
+        var destination = hex.GetHexCenter() + Vector3.up * TokenHeight;
         official.position = Vector3.MoveTowards(official.position, destination, WalkSpeed * Time.deltaTime);
     }
 

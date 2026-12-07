@@ -68,7 +68,11 @@ public sealed partial class OnlineFullRoomSceneFixture
         Assert.That(match.ball.GetCurrentHex(), Is.SameAs(spot), "The referee cannot alter the ball state.");
     }
 
-    public IEnumerator RunRefereeingTeamShootout(bool eastGoal)
+    public IEnumerator RunRefereeingTeamShootout(bool eastGoal) => RunRefereeingTeamShootout(eastGoal, false);
+
+    public IEnumerator RunShootoutKeeperStations(bool eastGoal) => RunRefereeingTeamShootout(eastGoal, true);
+
+    private IEnumerator RunRefereeingTeamShootout(bool eastGoal, bool verifyKeeperSwaps)
     {
         InitializeFixture();
         SuppressLegacyRoomRunner();
@@ -100,19 +104,31 @@ public sealed partial class OnlineFullRoomSceneFixture
             Assert.That(ready(), Is.True, assertion);
         }
 
-        OnlineCommandStatus Ready(bool home)
+        OnlineCommandStatus Control(bool home, string decision, string action)
         {
             var team = home ? OnlineTeam.Home : OnlineTeam.Away;
             var command = new OnlineMatchCommand(protocol.MatchId, pause.LastAcceptedSequence(team) + 1,
-                pause.Revision, "shootout-order", "shootout.ready");
+                pause.Revision, decision, action);
             return pause.Submit(home ? "h" : "a", command).Status;
         }
 
         manager.ShowOrderSelection();
         yield return null;
         Vector3 benchPosition = fourth.position;
-        Assert.That(Ready(true), Is.EqualTo(OnlineCommandStatus.Accepted));
-        Assert.That(Ready(false), Is.EqualTo(OnlineCommandStatus.Accepted));
+        PlayerToken homeKeeper = manager.homeOrder.Single(token => token.IsGoalKeeper);
+        PlayerToken awayKeeper = manager.awayOrder.Single(token => token.IsGoalKeeper);
+        if (verifyKeeperSwaps)
+        {
+            int keeperSlot = manager.homeOrder.IndexOf(homeKeeper);
+            if (keeperSlot != 1)
+            {
+                Assert.That(Control(true, "shootout-order",
+                    $"shootout.swap:{homeKeeper.jerseyNumber}:{manager.homeOrder[1].jerseyNumber}"),
+                    Is.EqualTo(OnlineCommandStatus.Accepted));
+            }
+        }
+        Assert.That(Control(true, "shootout-order", "shootout.ready"), Is.EqualTo(OnlineCommandStatus.Accepted));
+        Assert.That(Control(false, "shootout-order", "shootout.ready"), Is.EqualTo(OnlineCommandStatus.Accepted));
         Time.timeScale = 4f;
 
         Vector3 expectedWest = eastGoal ? Position(0, 0) : Position(-18, 7);
@@ -122,6 +138,57 @@ public sealed partial class OnlineFullRoomSceneFixture
             && At(referee, expectedReferee) && board.match.shotManager.isWaitingForShotRoll,
             "The officials reach their shootout stations during staging.");
         Assert.That(fourth.position, Is.EqualTo(benchPosition));
+
+        if (verifyKeeperSwaps)
+        {
+            var shot = board.match.shotManager;
+            var authority = new OnlineGroundPassAuthority(board.match, protocol);
+            int goalColumn = eastGoal ? 18 : -18;
+            int assistantRow = eastGoal ? -7 : 7;
+            var assistant = eastGoal ? east : west;
+
+            void AssertStation(PlayerToken keeper, int x, int z)
+            {
+                HexCell cell = board.grid.GetHexCellAt(new Vector3Int(x, 0, z));
+                Assert.That(keeper.GetCurrentHex(), Is.SameAs(cell));
+                Assert.That(cell.GetOccupyingToken(), Is.SameAs(keeper));
+                Assert.That(At(keeper.transform, Position(x, z)), Is.True);
+            }
+
+            IEnumerator MissAndWaitForNextKick()
+            {
+                shot.StartCoroutine(shot.StartShotRoll(new RollInputOverride { hasOverride = true, roll = 1 }));
+                Assert.That(shot.isWaitingForShotRoll, Is.False);
+                OnlineGroundPassState result = null;
+                yield return WaitFor(() =>
+                {
+                    result = pause.Capture(authority);
+                    return result.rollPanel?.resultId > 0;
+                }, "The real miss publishes a result");
+                string dismiss = $"roll.dismiss:{result.rollPanel.resultId}";
+                Assert.That(Control(true, "shared-pause", dismiss), Is.EqualTo(OnlineCommandStatus.Accepted));
+                Assert.That(Control(false, "shared-pause", dismiss), Is.EqualTo(OnlineCommandStatus.Accepted));
+                yield return WaitFor(() => shot.isWaitingForShotRoll, "The next kick reaches its roll");
+            }
+
+            Assert.That(At(assistant, Position(goalColumn, assistantRow)), Is.True);
+            AssertStation(homeKeeper, goalColumn, -assistantRow);
+            AssertStation(awayKeeper, goalColumn, 0);
+
+            yield return MissAndWaitForNextKick();
+            AssertStation(homeKeeper, goalColumn, 0);
+            AssertStation(awayKeeper, goalColumn, -assistantRow);
+
+            yield return MissAndWaitForNextKick();
+            Assert.That(manager.currentShooter, Is.SameAs(homeKeeper));
+            AssertStation(homeKeeper, eastGoal ? 14 : -14, 0);
+            AssertStation(awayKeeper, goalColumn, 0);
+
+            yield return MissAndWaitForNextKick();
+            AssertStation(homeKeeper, goalColumn, 0);
+            AssertStation(awayKeeper, goalColumn, -assistantRow);
+            yield break;
+        }
 
         // Seed the score before the last home kick, then resolve through the shootout manager.
         manager.homeAttempts = 4;
@@ -139,7 +206,7 @@ public sealed partial class OnlineFullRoomSceneFixture
         Assert.That(manager.winnerIsHome, Is.True);
 
         yield return WaitFor(() => At(west, Position(-1, -13)) && At(east, Position(1, -13))
-            && At(referee, Position(0, -12)) && At(fourth, Position(1, -13) + Vector3.forward * 0.35f),
+            && At(referee, Position(0, -12)) && At(fourth, Position(0, -13)),
             "All four officials reach their celebration positions.");
     }
 }

@@ -48,7 +48,6 @@ public partial class PenaltyShootoutManager : MonoBehaviour
     private readonly Dictionary<PlayerToken, HexCell> stagingHexes = new();
     private PenaltyShootoutOrderPanelController orderPanel;
     private PlayerToken previousShooter;
-    private PlayerToken previousDefendingGoalkeeper;
     private bool orderSelectionStarted;
     private bool orderSelectionCompleted;
     private bool nextKickIsHome = true;
@@ -275,47 +274,43 @@ public partial class PenaltyShootoutManager : MonoBehaviour
         transitionInstructionActive = true;
         FindAnyObjectByType<MatchStatsUI>()?.ShowShootoutContestants(currentShooter, currentDefendingGoalkeeper);
 
-        List<Coroutine> moves = new();
-        if (previousShooter != null
-            && previousShooter != currentShooter
-            && previousShooter != currentDefendingGoalkeeper)
-        {
-            moves.Add(StartCoroutine(MoveTokenStraightToHex(previousShooter, ResolveRestHex(previousShooter), false, false)));
-        }
-
-        if (previousDefendingGoalkeeper != null
-            && previousDefendingGoalkeeper != currentDefendingGoalkeeper
-            && previousDefendingGoalkeeper != currentShooter)
-        {
-            moves.Add(StartCoroutine(MoveTokenStraightToHex(previousDefendingGoalkeeper, ResolveRestHex(previousDefendingGoalkeeper), false, true)));
-        }
-
         HexCell penaltySpot = Hex(PenaltySpotCoordinates);
         HexCell defendingGoalkeeperHex = Hex(DefendingGoalkeeperCoordinates);
-        Coroutine shooterMove = null;
-        Coroutine ballMove = null;
+        PlayerToken waitingGoalkeeper = GetEligiblePlayingTokens(shooterIsHome).FirstOrDefault(token => token.IsGoalKeeper);
+        var assistant = AssistantRefereeTeam.ShootoutGoalLineAssistant(UseRightGoal);
+        HexCell waitingGoalkeeperHex = Hex(new Vector3Int(assistant.x, assistant.y, -assistant.z));
+
+        var positions = new List<(PlayerToken token, HexCell target)>
+        {
+            (currentShooter, penaltySpot),
+            (currentDefendingGoalkeeper, defendingGoalkeeperHex)
+        };
+        if (waitingGoalkeeper != null && waitingGoalkeeper != currentShooter)
+            positions.Add((waitingGoalkeeper, waitingGoalkeeperHex));
+        if (previousShooter != null && !previousShooter.IsGoalKeeper && previousShooter != currentShooter)
+            positions.Add((previousShooter, ResolveRestHex(previousShooter)));
+
         bool shooterMustVacateGoalkeeperLine = currentShooter.GetCurrentHex() == defendingGoalkeeperHex;
-        if (shooterMustVacateGoalkeeperLine)
+        // The keepers can exchange cells. Vacate all moving tokens before either claims its target.
+        var moving = positions.Where(position => position.target != null
+            && position.token.GetCurrentHex() != position.target).ToArray();
+        foreach (var position in moving) VacateShootoutHex(position.token);
+
+        List<Coroutine> moves = new();
+        foreach (var position in moving)
         {
-            shooterMove = StartCoroutine(MoveTokenStraightToHex(currentShooter, penaltySpot, false, false));
-            yield return shooterMove;
-            moves.Add(StartCoroutine(MoveTokenStraightToHex(currentDefendingGoalkeeper, defendingGoalkeeperHex, false, true)));
-        }
-        else
-        {
-            moves.Add(StartCoroutine(MoveTokenStraightToHex(currentDefendingGoalkeeper, defendingGoalkeeperHex, false, true)));
-            shooterMove = StartCoroutine(MoveTokenStraightToHex(currentShooter, penaltySpot, false, false));
+            if (shooterMustVacateGoalkeeperLine && position.token == currentDefendingGoalkeeper) continue;
+            moves.Add(StartCoroutine(MoveTokenStraightToHex(position.token, position.target, false,
+                position.token == currentDefendingGoalkeeper)));
         }
 
+        Coroutine ballMove = null;
         if (ball != null && ball.GetCurrentHex() != penaltySpot)
-        {
             ballMove = StartCoroutine(MoveBallStraightToHex(penaltySpot));
-        }
 
-        if (!shooterMustVacateGoalkeeperLine && shooterMove != null)
-        {
-            yield return shooterMove;
-        }
+        foreach (Coroutine move in moves) yield return move;
+        if (shooterMustVacateGoalkeeperLine)
+            yield return MoveTokenStraightToHex(currentDefendingGoalkeeper, defendingGoalkeeperHex, false, true);
 
         if (ballMove != null)
         {
@@ -329,11 +324,6 @@ public partial class PenaltyShootoutManager : MonoBehaviour
         }
 
         PlaceBallAtPenaltySpot(onGround: false);
-
-        foreach (Coroutine move in moves)
-        {
-            yield return move;
-        }
 
         transitionInstructionActive = false;
         matchManager.ClearLastTokenChain();
@@ -366,7 +356,6 @@ public partial class PenaltyShootoutManager : MonoBehaviour
         FindAnyObjectByType<GameplayAudioDirector>()?.PlayPenaltyShootoutOutcome(
             $"shootout_{shootoutAudioEventId}_{homeAttempts + awayAttempts}", shooterWasHome, scored);
         previousShooter = currentShooter;
-        previousDefendingGoalkeeper = currentDefendingGoalkeeper;
         currentShooter = null;
         currentDefendingGoalkeeper = null;
 

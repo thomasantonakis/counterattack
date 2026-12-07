@@ -178,7 +178,7 @@ public sealed partial class OnlineFullRoomSceneFixture
         Assert.That(shooter.rollPanel, Is.Not.Null);
         Assert.That(Control(homePauses, OnlineSharedPause.RequestAction), Is.EqualTo(OnlineCommandStatus.Accepted));
         var paused = pause.Capture(authority);
-        Assert.That(paused.keeperActionBlocked, Is.False, "The resting goalkeeper is intentionally off the pitch during a shootout");
+        Assert.That(paused.keeperActionBlocked, Is.False, "The waiting goalkeeper does not need an emergency keeper action during a shootout");
         Assert.That(Control(!homePauses, OnlineSharedPause.ResumeAction), Is.EqualTo(OnlineCommandStatus.WrongTeam));
         Assert.That(Control(homePauses, OnlineSharedPause.ResumeAction), Is.EqualTo(OnlineCommandStatus.Accepted));
 
