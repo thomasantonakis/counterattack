@@ -4,6 +4,8 @@
 
 - [ ] Verify the banner shows the final fractional second and then announces grace at zero.
 - [ ] Verify Experienced Long Ball keeper rush highlights only legal destinations and uses an orange hover in both directions.
+- [ ] Verify legal GBP, FTP, HP, and LB targets turn orange under the cursor. Verify the decision owner and the other online screen see the same hover.
+- [ ] Verify Experienced headed-pass destinations have no idle yellow fill and still accept legal targets.
 - [ ] Verify legal F3, MP, HP, FTP, goalkeeper box, snapshot blocker, and duel reposition destinations turn orange on hover in Experienced. Verify the base destination or path color returns when the cursor moves away.
 - [ ] Verify the guest receives the grace transition promptly and the host accepts an eligible input received before imposing its fallback.
 

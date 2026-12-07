@@ -631,6 +631,10 @@ public partial class FirstTimePassManager : MonoBehaviour
         return GetValidFtpMovementDestinations(token);
     }
 
+    internal bool IsFirstTimePassTargetLegalForHover(HexCell target)
+        => ball?.GetCurrentHex() is HexCell origin && IsPlausibleFirstTimePassDecisionTarget(target)
+            && GroundPassCommon.IsLegalTarget(origin, target, ball.PhysicalRadius, FtpMaxDistance, hexGrid.GetDefenderHexes());
+
     public IReadOnlyList<HexCell> GetLegalFirstTimePassTargetsForDecisionPreview()
     {
         var origin = ball != null ? ball.GetCurrentHex() : null;

@@ -1,3 +1,4 @@
+using CounterAttack.Online;
 using System.Collections;
 using System.Linq;
 using NUnit.Framework;
@@ -144,4 +145,105 @@ public sealed partial class GoalkeeperBoxEntryFixture
         Assert.That(destinations[1].HighlightReason, Is.EqualTo("MovementDestinationHover"));
         yield break;
     }
+    public IEnumerator RunExperiencedPassHover(string action)
+    {
+        Board(1);
+        match.difficulty_level = 3;
+        Place(attacker, Hex(0));
+        Place(defender, Hex(-10, 8));
+        Place(Token("Receiver", true, false, 10), Hex(6));
+        ball.PlaceAtCell(attacker.currentHex);
+        match.SetLastToken(attacker);
+        match.currentState = action == "F" ? MatchManager.GameState.EndOfStandardPass : MatchManager.GameState.EndOfMovementPhase;
+        match.RefreshAvailableActionsForCurrentState();
+        Subscribe(ground);
+        Subscribe(ftp);
+        Subscribe(high);
+        Subscribe(longBall);
+        LegacyKey(action);
+        var target = action switch
+        {
+            "P" => ground.GetLegalGroundPassTargetsForDecisionPreview().First(),
+            "F" => ftp.GetLegalFirstTimePassTargetsForDecisionPreview().First(),
+            "C" => high.GetLegalOnlineHighPassTargets().First(),
+            "L" => longBall.GetLegalOnlineLongPassTargets().First(),
+            _ => throw new System.ArgumentException(nameof(action))
+        };
+
+        input.hoveredHex = target;
+        Invoke(input, "RefreshExperiencedPassHover");
+        Assert.That(IsLocalOrangeHover(target), Is.True);
+        input.hoveredHex = null;
+        Invoke(input, "RefreshExperiencedPassHover");
+        Assert.That(IsLocalOrangeHover(target), Is.False);
+        yield break;
+    }
+
+    public IEnumerator RunExperiencedOnlinePassHover(string action)
+    {
+        Board(1);
+        match.difficulty_level = 3;
+        var target = Hex(6);
+        var publication = new OnlineGroundPassState
+        {
+            owner = "Home", stage = "target", revision = 2,
+            legalActions = new[] { action + ":6:0" }
+        };
+
+        OnlineBoardInput BoardInput(OnlineTeam team)
+        {
+            var board = Add<OnlineGroundPassBoard>();
+            board.liveFullRoom = true;
+            board.localTeam = team;
+            board.match = match;
+            board.grid = grid;
+            board.tokens = match.playerTokenManager.allTokens.ToArray();
+            board.controls = Add<OnlineGroundPassControls>();
+            board.controls.Configure(team);
+            board.controls.Display(publication);
+            var view = Add<OnlineBoardInput>();
+            view.board = board;
+            view.samplePhysicalInput = false;
+            view.enabled = true;
+            view.Display(publication);
+            return view;
+        }
+
+        var sender = BoardInput(OnlineTeam.Home);
+        var receiver = BoardInput(OnlineTeam.Away);
+        Invoke(sender, "PresentTargetHover", target);
+        Assert.That(IsLocalOrangeHover(target), Is.True);
+        var pointer = new OnlineRoomPointer();
+        Invoke(sender, "CapturePointerHover", pointer);
+        Assert.That(pointer.targetRevision, Is.EqualTo(publication.revision));
+        Assert.That(pointer.targetX, Is.EqualTo(6));
+        Invoke(sender, "PresentTargetHover", new object[] { null });
+
+        Invoke(receiver, "PresentPeerHover", pointer);
+        Assert.That((bool)typeof(HexCell).GetField("remoteGoalHover", Private).GetValue(target), Is.True);
+        Invoke(receiver, "PresentPeerHover", new object[] { null });
+        Assert.That((bool)typeof(HexCell).GetField("remoteGoalHover", Private).GetValue(target), Is.False);
+        yield break;
+    }
+
+    public IEnumerator RunExperiencedHeaderTargets()
+    {
+        Board(1);
+        match.difficulty_level = 3;
+        var header = match.shotManager.headerManager;
+        header.isActivated = true;
+        header.isWaitingForHeaderTargetSelection = true;
+        Invoke(header, "HighlightHexesForHeader", attacker.currentHex, 3);
+        var target = grid.highlightedHexes.First();
+        Assert.That(target.HighlightReason, Is.Null);
+        Subscribe(header);
+        Invoke(input, "ApplyHoverTarget", null, target, false);
+        Assert.That(target.HighlightReason, Is.EqualTo("HeaderTargetHover"));
+        Invoke(input, "ClearHover");
+        Assert.That(target.HighlightReason, Is.Null);
+        yield break;
+    }
+
+    private static bool IsLocalOrangeHover(HexCell target)
+        => (bool)typeof(HexCell).GetField("localGoalHover", Private).GetValue(target);
 }

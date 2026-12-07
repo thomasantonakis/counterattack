@@ -97,6 +97,7 @@ namespace CounterAttack.Online
             if (board.match.difficulty_level >= 3)
                 return actionKind is "final-third.target" or "movement.target" or "high.move"
                     or "ftp.move" or "keeper.move" or "high.keeper.move" or "shot.move" or "duel.target"
+                    or "ground.target" or "ftp.target" or "high.target" or "long.target" or "header.target"
                     ? action : null;
             passPath = board.match.difficulty_level == 1 && actionKind is ("ground.target" or "ftp.target");
             bool assisted = actionKind switch

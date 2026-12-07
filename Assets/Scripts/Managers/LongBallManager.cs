@@ -580,7 +580,7 @@ public partial class LongBallManager : MonoBehaviour
         return TryValidateLongBallTarget(targetHex, logWarnings: true);
     }
 
-    private (bool isValid, bool isDangerous) ValidateLongBallTargetForPreview(HexCell targetHex)
+    internal (bool isValid, bool isDangerous) ValidateLongBallTargetForPreview(HexCell targetHex)
     {
         return TryValidateLongBallTarget(targetHex, logWarnings: false);
     }

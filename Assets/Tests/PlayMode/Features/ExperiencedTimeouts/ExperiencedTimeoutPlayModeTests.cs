@@ -27,4 +27,16 @@ public sealed class ExperiencedTimeoutPlayModeTests
     [UnityTest]
     public IEnumerator LongKeeperRushHighlights([Values(1, -1)] int side)
         => (IEnumerator)Bridge.GetMethod("RunExperiencedLongKeeperPreview").Invoke(board, new object[] { side });
+    [UnityTest]
+    public IEnumerator OfflinePassHover([Values("P", "F", "C", "L")] string action)
+        => (IEnumerator)Bridge.GetMethod("RunExperiencedPassHover").Invoke(board, new object[] { action });
+
+    [UnityTest]
+    public IEnumerator OnlinePassHoverReachesBothScreens(
+        [Values("ground.target", "ftp.target", "high.target", "long.target", "header.target")] string action)
+        => (IEnumerator)Bridge.GetMethod("RunExperiencedOnlinePassHover").Invoke(board, new object[] { action });
+
+    [UnityTest]
+    public IEnumerator HeaderTargetsOnlyShowHover()
+        => (IEnumerator)Bridge.GetMethod("RunExperiencedHeaderTargets").Invoke(board, null);
 }

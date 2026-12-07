@@ -1332,7 +1332,7 @@ public partial class HighPassManager : MonoBehaviour
         return string.Empty;
     }
 
-    private bool IsHighPassTargetAvailableForPreview(HexCell targetHex)
+    internal bool IsHighPassTargetAvailableForPreview(HexCell targetHex)
     {
         return TryValidateHighPassTarget(targetHex, isGK: UsesGoalkeeperTargetRules, updateEligibleAttackers: false, logWarnings: false);
     }
