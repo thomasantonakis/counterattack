@@ -2,6 +2,7 @@ using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using TMPro;
+using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -234,6 +235,83 @@ public sealed class HotseatAwayKitThumbnailsEditorTests
                 EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             else
                 EditorSceneManager.OpenScene(previousScene);
+        }
+    }
+
+    [Test]
+    public void OutsidePreviewRendersRoomTokenBodyForSelectedHotseatKit()
+    {
+        string previousScene = SceneManager.GetActiveScene().path;
+        Assert.That(SceneManager.GetActiveScene().isDirty, Is.False);
+        var previousApp = ApplicationManager.Instance;
+        string previousMode = previousApp != null ? previousApp.SelectedRoomGameMode : null;
+
+        var preset = new TokenKitPreset("preview-red-body", "Preview red body",
+            TokenStyleDefinition.Plain(Color.red, Color.green, Color.white, Color.white));
+        var nextPreset = new TokenKitPreset("preview-blue-body", "Preview blue body",
+            TokenStyleDefinition.Plain(Color.blue, Color.green, Color.white, Color.white));
+        var update = typeof(CreateNewGameManager).GetMethod("UpdateAwayKitPreview", InstancePrivate);
+        try
+        {
+            EditorSceneManager.OpenScene("Assets/Scenes/CreateNewGameScene.unity");
+            var manager = Object.FindAnyObjectByType<CreateNewGameManager>();
+            var preview = Object.FindAnyObjectByType<KitTokenPreview>();
+            var visuals = preview.GetComponentInChildren<PlayerTokenVisuals>();
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/BlueKitPrefab.prefab");
+            Assert.That(PrefabUtility.GetCorrespondingObjectFromSource(visuals.gameObject), Is.EqualTo(prefab));
+            Assert.That(visuals.transform.localScale, Is.EqualTo(prefab.transform.localScale));
+            Assert.That(preview.GetComponentInChildren<Camera>().transform.localEulerAngles.x, Is.EqualTo(55f).Within(0.01f));
+
+            ApplicationManager.EnsureInstanceExists();
+            ApplicationManager.Instance.SetSelectedRoomGameMode(ApplicationManager.HotSeatGameMode);
+            update.Invoke(manager, new object[] { preset });
+            Assert.That(manager.awayKitPreviewImage.texture, Is.InstanceOf<RenderTexture>());
+            Assert.That(manager.awayKitPreviewNumberText.enabled, Is.False);
+            var target = (RenderTexture)manager.awayKitPreviewImage.texture;
+            Assert.That(ReadPreviewPixel(target, 0, 0).a, Is.EqualTo(0f));
+            var red = ReadPreviewPixel(target, target.width / 2, target.height / 7);
+            Assert.That(red.a, Is.EqualTo(1f));
+            Assert.That(red.r, Is.GreaterThan(red.b + 0.1f));
+
+            update.Invoke(manager, new object[] { nextPreset });
+            Assert.That(manager.awayKitPreviewImage.texture, Is.SameAs(target));
+            var blue = ReadPreviewPixel(target, target.width / 2, target.height / 7);
+            Assert.That(blue.a, Is.EqualTo(1f));
+            Assert.That(blue.b, Is.GreaterThan(blue.r + 0.1f));
+
+            ApplicationManager.Instance.SetSelectedRoomGameMode(ApplicationManager.SinglePlayerGameMode);
+            update.Invoke(manager, new object[] { nextPreset });
+            Assert.That(manager.awayKitPreviewImage.texture, Is.InstanceOf<Texture2D>());
+            Assert.That(manager.awayKitPreviewNumberText.enabled, Is.True);
+        }
+        finally
+        {
+            if (previousApp != null)
+                previousApp.SetSelectedRoomGameMode(previousMode);
+            else if (ApplicationManager.Instance != null)
+                Object.DestroyImmediate(ApplicationManager.Instance.gameObject);
+
+            if (string.IsNullOrEmpty(previousScene))
+                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            else
+                EditorSceneManager.OpenScene(previousScene);
+        }
+    }
+
+    private static Color ReadPreviewPixel(RenderTexture target, int x, int y)
+    {
+        var previous = RenderTexture.active;
+        var sample = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+        try
+        {
+            RenderTexture.active = target;
+            sample.ReadPixels(new Rect(x, y, 1, 1), 0, 0);
+            return sample.GetPixel(0, 0);
+        }
+        finally
+        {
+            RenderTexture.active = previous;
+            Object.DestroyImmediate(sample);
         }
     }
 

@@ -46,7 +46,7 @@ public static class TokenFacePreviewUtility
         }
 
         string cacheKey = $"{style.GetCacheKey()}_{textureSize}";
-        if (SharedFaceTextures.TryGetValue(cacheKey, out Texture2D texture))
+        if (SharedFaceTextures.TryGetValue(cacheKey, out Texture2D texture) && texture != null)
         {
             return texture;
         }

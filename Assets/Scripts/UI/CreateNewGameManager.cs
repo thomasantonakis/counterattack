@@ -67,6 +67,7 @@ public partial class CreateNewGameManager : MonoBehaviour
     public TMP_Text homeKitPreviewNumberText;
     public RawImage awayKitPreviewImage;
     public TMP_Text awayKitPreviewNumberText;
+    [SerializeField] private KitTokenPreview awayKitTokenPreview;
     public RawImage homeGKKitPreviewImage;
     public TMP_Text homeGKKitPreviewNumberText;
     public RawImage awayGKKitPreviewImage;
@@ -1538,9 +1539,28 @@ public partial class CreateNewGameManager : MonoBehaviour
     private void UpdateKitPreviews()
     {
         UpdateKitPreview(homeKitPreviewImage, homeKitPreviewNumberText, GetSelectedKitPreset(homeKitDropdown));
-        UpdateKitPreview(awayKitPreviewImage, awayKitPreviewNumberText, GetSelectedKitPreset(awayKitDropdown));
+        UpdateAwayKitPreview(GetSelectedKitPreset(awayKitDropdown));
         UpdateKitPreview(homeGKKitPreviewImage, homeGKKitPreviewNumberText, GetSelectedKitPreset(homeGKKitDropdown), GKPreviewSampleNumber);
         UpdateKitPreview(awayGKKitPreviewImage, awayGKKitPreviewNumberText, GetSelectedKitPreset(awayGKKitDropdown), GKPreviewSampleNumber);
+    }
+
+    private void UpdateAwayKitPreview(TokenKitPreset preset)
+    {
+        if (awayKitTokenPreview != null && awayKitPreviewImage != null
+            && string.Equals(GetRequestedCreateLoadGameMode(), ApplicationManager.HotSeatGameMode,
+                StringComparison.OrdinalIgnoreCase)
+            && awayKitTokenPreview.Render(preset?.Style) is RenderTexture tokenImage)
+        {
+            awayKitPreviewImage.texture = tokenImage;
+            awayKitPreviewImage.color = Color.white;
+            if (awayKitPreviewNumberText != null)
+                awayKitPreviewNumberText.enabled = false;
+            return;
+        }
+
+        if (awayKitPreviewNumberText != null)
+            awayKitPreviewNumberText.enabled = true;
+        UpdateKitPreview(awayKitPreviewImage, awayKitPreviewNumberText, preset);
     }
 
     private void UpdateKitSimilarityScore()
