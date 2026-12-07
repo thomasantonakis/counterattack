@@ -66,26 +66,12 @@ public sealed class KitDropdownPreview : MonoBehaviour
         enabled = false;
     }
 
-    internal void MatchLayout(KitDropdownPreview source)
+    internal void MatchCaptionLayout(KitDropdownPreview source)
     {
-        var control = GetComponent<TMP_Dropdown>();
-        var sourceControl = source.GetComponent<TMP_Dropdown>();
         GetComponent<LayoutElement>().preferredHeight = source.GetComponent<LayoutElement>().preferredHeight;
-        CopyHeight(control.template, sourceControl.template);
-
-        var item = (RectTransform)itemThumbnail.parent;
-        var sourceItem = (RectTransform)source.itemThumbnail.parent;
-        CopyHeight(item, sourceItem);
-        CopyHeight((RectTransform)item.parent, (RectTransform)sourceItem.parent);
-
         captionThumbnail.localScale = source.captionThumbnail.localScale;
-        itemThumbnail.localScale = source.itemThumbnail.localScale;
         captionStatus.rectTransform.offsetMin = source.captionStatus.rectTransform.offsetMin;
-        itemStatus.rectTransform.offsetMin = source.itemStatus.rectTransform.offsetMin;
     }
-
-    private static void CopyHeight(RectTransform target, RectTransform source) =>
-        target.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, source.rect.height);
 
     private void LateUpdate()
     {

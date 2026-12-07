@@ -60,7 +60,7 @@ public sealed class HotseatAwayKitThumbnailsEditorTests
             Assert.That(captionNumber.text, Is.EqualTo("10"));
             Assert.That(caption.texture, Is.SameAs(TokenFacePreviewUtility.GetOrCreateFaceTexture(presets[1].Style, 64)));
             VerifyScaledPreview(manager, caption, captionNumber, presets[1],
-                ((RectTransform)dropdown.transform).rect.height);
+                ((RectTransform)dropdown.transform).rect.height, expectedScale: 1f);
 
             managerType.GetMethod("SetKitDropdownSelectionWithoutNotify", InstancePrivate)
                 .Invoke(manager, new object[] { dropdown, presets[3].Id });
@@ -77,6 +77,8 @@ public sealed class HotseatAwayKitThumbnailsEditorTests
             var content = dropdown.transform.Find("Dropdown List/Viewport/Content");
             Assert.That(content, Is.Not.Null);
             Assert.That(content.childCount, Is.EqualTo(presets.Length + 1));
+            var homeItem = (RectTransform)manager.homeKitDropdown.template.Find("Viewport/Content/Item");
+            Assert.That(dropdown.template.rect.height, Is.EqualTo(manager.homeKitDropdown.template.rect.height));
             for (int i = 0; i < presets.Length; i++)
             {
                 var row = content.GetChild(i + 1);
@@ -84,8 +86,11 @@ public sealed class HotseatAwayKitThumbnailsEditorTests
                 var label = row.Find("Item Label").GetComponent<TMP_Text>();
                 Assert.That(label.enabled, Is.False);
                 Assert.That(label.text, Is.EqualTo(presets[i].DisplayName));
+                var rowHeight = ((RectTransform)row).rect.height;
+                Assert.That(rowHeight, Is.EqualTo(homeItem.rect.height));
                 VerifyScaledPreview(manager, thumbnail.GetComponentInChildren<RawImage>(),
-                    thumbnail.GetComponentInChildren<TMP_Text>(), presets[i], ((RectTransform)row).rect.height);
+                    thumbnail.GetComponentInChildren<TMP_Text>(), presets[i], rowHeight,
+                    expectedScale: homeItem.Find("Kit Thumbnail").localScale.y);
             }
 
             var option = (RectTransform)content.GetChild(2);
@@ -213,7 +218,7 @@ public sealed class HotseatAwayKitThumbnailsEditorTests
     }
 
     private static void VerifyScaledPreview(CreateNewGameManager manager, RawImage face, TMP_Text number,
-        TokenKitPreset preset, float availableHeight)
+        TokenKitPreset preset, float availableHeight, float expectedScale)
     {
         typeof(CreateNewGameManager).GetMethod("UpdateKitPreview", InstancePrivate)
             .Invoke(manager, new object[] { manager.awayKitPreviewImage, manager.awayKitPreviewNumberText, preset, "10" });
@@ -221,7 +226,7 @@ public sealed class HotseatAwayKitThumbnailsEditorTests
         var thumbnail = (RectTransform)face.transform.parent;
         Assert.That(face.rectTransform.rect.size, Is.EqualTo(manager.awayKitPreviewImage.rectTransform.rect.size));
         Assert.That(thumbnail.localScale.x, Is.EqualTo(thumbnail.localScale.y));
-        Assert.That(thumbnail.localScale.y, Is.EqualTo(1f));
+        Assert.That(thumbnail.localScale.y, Is.EqualTo(expectedScale));
         Assert.That(face.rectTransform.rect.height * thumbnail.localScale.y, Is.LessThanOrEqualTo(availableHeight));
         Assert.That(number.transform.parent, Is.SameAs(thumbnail));
         Assert.That(number.text, Is.EqualTo("10"));

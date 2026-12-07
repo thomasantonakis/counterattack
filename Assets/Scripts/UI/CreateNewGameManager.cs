@@ -629,7 +629,7 @@ public partial class CreateNewGameManager : MonoBehaviour
             && awayKitDropdown != null && awayKitDropdown.TryGetComponent(out KitDropdownPreview awayPreview)
             && homeKitDropdown != null && homeKitDropdown.TryGetComponent(out KitDropdownPreview homePreview))
         {
-            awayPreview.MatchLayout(homePreview);
+            awayPreview.MatchCaptionLayout(homePreview);
         }
     }
 
