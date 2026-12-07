@@ -5,7 +5,7 @@ public enum OnlineMovementIntent { SelectPlayer, Move, Forfeit }
 
 public partial class MovementPhaseManager
 {
-    public bool OnlineBasicMovementAvailable => isActivated && !isPlayerMoving && !IsResolvingReposition
+    public bool OnlineBasicMovementAvailable => isActivated && !IsTimedOutTeamMovement() && !isPlayerMoving && !IsResolvingReposition
         && !IsResolvingFoulSequence() && !(activeDuelPanel != null && activeDuelPanel.IsOpen)
         && !isWaitingForInterceptionDiceRoll && !isWaitingForTackleRoll && !isWaitingForTackleDecision
         && !isWaitingForNutmegDecision

@@ -53,7 +53,14 @@ public sealed class DecisionTimingService
     public bool HasRollWait => rollKey != null;
     public bool HasPendingRoll => rollKey != null && !rollSubmitted;
     internal bool IsRollReady => HasPendingRoll && !Paused && !BlockingResult && rollReady?.Invoke() == true;
-    public bool HoldsMatchClock => BlockingResult || (!HasPendingRoll && !AutomaticResult
+    private const float FallbackDelaySeconds = 0.5f;
+    private readonly Dictionary<string, Action> fallbacks = new();
+    private readonly HashSet<string> budgetsDuringStoppage = new();
+    private string pendingFallbackId;
+    private float fallbackRemaining;
+    private string appliedFallbackId;
+
+    public bool HoldsMatchClock => BlockingResult || pendingFallbackId != null || (!HasPendingRoll && !AutomaticResult
         && !ContinuationInProgress && decisions.Values.Any(d => d.expired));
     public event Action<string, string, string> Recorded;
 
@@ -98,14 +105,16 @@ public sealed class DecisionTimingService
     public void Select(string key) => Current = key != null && decisions.TryGetValue(key, out var state) ? state : null;
 
     // Most children suspend the parent. Explicit concurrent registrations charge both.
-    public void BeginRegistration() { seen.Clear(); concurrent.Clear(); Current = null; }
-    public void Register(string key, DecisionKind kind, string owner, int difficulty, bool ready, bool concurrentWithCurrent = false)
+    public void BeginRegistration() { seen.Clear(); concurrent.Clear(); fallbacks.Clear(); budgetsDuringStoppage.Clear(); Current = null; }
+    public void Register(string key, DecisionKind kind, string owner, int difficulty, bool ready, bool concurrentWithCurrent = false, Action fallback = null, bool budgetDuringStoppage = false)
     {
-        if (GameClockStopped && !decisions.ContainsKey(key)) return;
+        if (GameClockStopped && !budgetDuringStoppage && !decisions.ContainsKey(key)) return;
+        if (budgetDuringStoppage) budgetsDuringStoppage.Add(key);
         seen.Add(key);
         var state = BeginDecision(key, kind, owner, difficulty);
-        if (ready && concurrentWithCurrent && !GameClockStopped) concurrent.Add(key);
-        Current = ready && !GameClockStopped ? state : null;
+        if (ready && fallback != null) fallbacks[key] = fallback;
+        if (ready && concurrentWithCurrent && (!GameClockStopped || budgetDuringStoppage)) concurrent.Add(key);
+        Current = ready && (!GameClockStopped || budgetDuringStoppage) ? state : null;
     }
     public void EndRegistration()
     {
@@ -156,7 +165,7 @@ public sealed class DecisionTimingService
         foreach (var state in charging)
         {
             bool ownsAllowance = !HasPendingRoll || RollOwner == state.owner || RollOwner == "Both teams";
-            if (GameClockStopped || suspended.Contains(state.key) || state.expired || !ownsAllowance) continue;
+            if (GameClockStopped && !budgetsDuringStoppage.Contains(state.key) || suspended.Contains(state.key) || state.expired || !ownsAllowance) continue;
             state.remaining = Math.Max(0, state.remaining - seconds);
             if (state.remaining <= 0)
             {
@@ -171,6 +180,40 @@ public sealed class DecisionTimingService
             if (RollRemaining <= 0) SubmitRoll(RollId, RollOwner, automatic: true);
         }
     }
+    internal bool IsExpiredPhaseWithFallback(DecisionKind kind)
+        => decisions.Values.Any(state => state.kind == kind && state.expired && fallbacks.ContainsKey(state.key));
+
+    public bool AdvanceFallback(float seconds)
+    {
+        var state = Current;
+        if (state?.kind == DecisionKind.SnapshotOrForfeitPace)
+        {
+            state = ConcurrentDecisions.FirstOrDefault(phase => phase.owner == Current.owner
+                && phase.expired && fallbacks.ContainsKey(phase.key)) ?? state;
+        }
+        if (!HasCommandAuthority || Paused || BlockingResult || AutomaticResult || ContinuationInProgress
+            || HasRollWait || state?.expired != true || suspended.Contains(state.key)
+            || appliedFallbackId == state.id || !fallbacks.TryGetValue(state.key, out var command))
+        {
+            pendingFallbackId = null;
+            return false;
+        }
+        if (pendingFallbackId != state.id)
+        {
+            pendingFallbackId = state.id;
+            fallbackRemaining = FallbackDelaySeconds;
+            return false;
+        }
+        fallbackRemaining -= seconds;
+        if (fallbackRemaining > 0) return false;
+
+        pendingFallbackId = null;
+        appliedFallbackId = state.id;
+        Recorded?.Invoke("automatic_fallback", state.owner, state.id);
+        command();
+        return true;
+    }
+
     public DecisionTimingSnapshot Capture() => new()
     {
         decisions = decisions.Values.Concat(unresolvedChoices.Values.Where(s => !decisions.ContainsKey(s.key))).Select(Copy).ToList(), rollKey = rollKey,
@@ -182,7 +225,7 @@ public sealed class DecisionTimingService
         if (snapshot?.decisions != null) foreach (var state in snapshot.decisions)
             if (state.inactive && IsReopenable(state.kind)) unresolvedChoices[state.key] = Copy(state);
     }
-    public void Clear() { decisions.Clear(); unresolvedChoices.Clear(); suspended.Clear(); concurrent.Clear(); Current = null; CurrentLabel = null; restoring = null; EndRoll(); }
+    public void Clear() { pendingFallbackId = null; appliedFallbackId = null; fallbacks.Clear(); budgetsDuringStoppage.Clear(); decisions.Clear(); unresolvedChoices.Clear(); suspended.Clear(); concurrent.Clear(); Current = null; CurrentLabel = null; restoring = null; EndRoll(); }
     private static DecisionTimingState Copy(DecisionTimingState s) => new()
     { id = s.id, key = s.key, owner = s.owner, kind = s.kind, remaining = s.remaining, budget = s.budget, expired = s.expired, suspended = s.suspended, inactive = s.inactive };
 }

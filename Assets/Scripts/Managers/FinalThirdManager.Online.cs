@@ -7,12 +7,12 @@ public enum OnlineFinalThirdIntent { SelectPlayer, Move, Forfeit, DropBall, Goal
 public partial class FinalThirdManager
 {
     private PlayerToken onlineAcknowledgedSelection;
-    public string OnlineDecisionStage => !isActivated || isMovingToken || forfeitWasPressed ? "resolving"
+    public string OnlineDecisionStage => !isActivated || isMovingToken || forfeitWasPressed || IsTimedOutFinalThirdMovement() ? "resolving"
         : isWaitingForWhatToDo ? "keeper-choice" : isWaitingForTargetHex && selectedToken!=null && onlineAcknowledgedSelection==selectedToken ? "target"
         : isWaitingForTokenSelection ? "select" : "resolving";
     public PlayerToken OnlineSelectedPlayer => selectedToken;
     public PlayerToken[] OnlineSelectablePlayers => currentMovableTokens?.Where(token=>token!=null).ToArray() ?? Array.Empty<PlayerToken>();
-    public bool OnlineCanForfeit => isActivated && !isMovingToken && !forfeitWasPressed && !isWaitingForWhatToDo && CanForfeitCurrentF3Move(false);
+    public bool OnlineCanForfeit => isActivated && !isMovingToken && !forfeitWasPressed && !isWaitingForWhatToDo && !IsTimedOutFinalThirdMovement() && CanForfeitCurrentF3Move(false);
 
     public bool TryExecuteOnlineFinalThird(OnlineFinalThirdIntent intent,PlayerToken player=null,HexCell target=null)
     {
@@ -20,9 +20,9 @@ public partial class FinalThirdManager
             || !isActivated || isMovingToken || forfeitWasPressed) return false;
         switch(intent)
         {
-            case OnlineFinalThirdIntent.SelectPlayer when !isWaitingForWhatToDo && isWaitingForTokenSelection && OnlineSelectablePlayers.Contains(player):
+            case OnlineFinalThirdIntent.SelectPlayer when !IsTimedOutFinalThirdMovement() && !isWaitingForWhatToDo && isWaitingForTokenSelection && OnlineSelectablePlayers.Contains(player):
                 HandleTokenSelectionForF3(player);return true;
-            case OnlineFinalThirdIntent.Move when OnlineDecisionStage=="target" && !isWaitingForWhatToDo && isWaitingForTargetHex && selectedToken!=null
+            case OnlineFinalThirdIntent.Move when !IsTimedOutFinalThirdMovement() && OnlineDecisionStage=="target" && !isWaitingForWhatToDo && isWaitingForTargetHex && selectedToken!=null
                 && target!=null && GetMovementDestinationsForDecisionPreview(selectedToken).Contains(target) && hexGrid.highlightedHexes.Contains(target):
                 StartCoroutine(ConfirmTokenMove(target));return true;
             case OnlineFinalThirdIntent.Forfeit when OnlineCanForfeit:

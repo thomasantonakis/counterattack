@@ -60,6 +60,7 @@ public enum DecisionKind
     KickoffFormationSetup,
     KickoffTakerSelection,
     KickoffConfirmation,
+    CoinTossChoice,
 }
 
 public static class DecisionTimingConfig
@@ -162,6 +163,7 @@ public static class DecisionTimingConfig
         // Kickoff
         [DecisionKind.KickoffFormationSetup]         = (90f,   80f,   60f),
         [DecisionKind.KickoffTakerSelection]         = (20f,   15f,   10f),
+        [DecisionKind.CoinTossChoice]              = (20f,   15f,   10f),
         [DecisionKind.KickoffConfirmation]           = (20f,   15f,   10f),
 
     };

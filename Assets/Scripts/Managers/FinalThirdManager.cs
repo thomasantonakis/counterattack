@@ -114,7 +114,7 @@ public partial class FinalThirdManager : MonoBehaviour
 
     private void OnClickReceived(PlayerToken token, HexCell hex)
     {
-        if (isActivated)
+        if (isActivated && !IsTimedOutFinalThirdMovement())
         {
             GameInputManager.ConsumeCurrentClick(
                 nameof(FinalThirdManager),

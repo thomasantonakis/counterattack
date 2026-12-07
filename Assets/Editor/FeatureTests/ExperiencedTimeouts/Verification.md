@@ -1,0 +1,16 @@
+# Experienced decision timeouts
+
+## Focused Unity verification
+
+- [x] EditMode fixture `ExperiencedTimeoutEditorTests` covers the 500 ms buffer, a superseded fallback, a committed move that finishes normally, and a required target that waits for the player.
+- [x] PlayMode fixture `ExperiencedTimeoutPlayModeTests` covers forced MP and clock release, pass-target expiry, an expired F3 move in progress, and a selected F3 token that has yet to move.
+- [ ] Verify paired packaged play on macOS and Windows. Check a timeout while the guest owns a choice, an expired pass target, ranked shot targets, and the main-menu version.
+- [ ] Verify the remaining specialized fallbacks in their gameplay flows, including aerial nominations, keeper distribution, restart setup, and coin toss.
+
+The coin-toss choice uses a 10-second allowance in Experienced. The normal
+out-of-bounds goal kick defaults to the standard pass option. Required
+clearance and placement steps retain player input while no legal skip is
+available.
+
+Native XML and per-case progress are retained under
+`TestResults/GameplayRegression/Runs/`.
