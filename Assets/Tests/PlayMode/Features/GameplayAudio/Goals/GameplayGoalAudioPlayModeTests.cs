@@ -19,7 +19,7 @@ public sealed class GameplayGoalAudioPlayModeTests
     }
 
     [UnityTest]
-    public IEnumerator GoalFillsRemainingGainDuringCrossfade([Values(true, false)] bool homeScored) =>
+    public IEnumerator GoalUsesFullStandGainDuringCrossfade([Values(true, false)] bool homeScored) =>
         (IEnumerator)Bridge.GetMethod("RunGoalDuringCrossfade").Invoke(board, new object[] { homeScored });
 
     [UnityTest]

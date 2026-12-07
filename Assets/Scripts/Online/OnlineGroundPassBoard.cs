@@ -51,6 +51,8 @@ namespace CounterAttack.Online
         private bool spectatorBoardPresented;
         private string goalAudioMatchId;
         private int heardHomeGoals, heardAwayGoals;
+        private bool? guestPostGoalChantHome;
+        private int guestPostGoalHalf;
 
         public void InitializeAuthority()
         {
@@ -286,6 +288,7 @@ namespace CounterAttack.Online
                 goalAudioMatchId = state.matchId;
                 heardHomeGoals = homeGoals;
                 heardAwayGoals = awayGoals;
+                guestPostGoalChantHome = null;
                 return;
             }
 
@@ -293,11 +296,24 @@ namespace CounterAttack.Online
             {
                 heardHomeGoals = homeGoals;
                 GameplayAudioEvents.PublishGoalConfirmed(match, homeScored: true);
+                guestPostGoalChantHome = true;
+                guestPostGoalHalf = state.half;
             }
             if (awayGoals > heardAwayGoals)
             {
                 heardAwayGoals = awayGoals;
                 GameplayAudioEvents.PublishGoalConfirmed(match, homeScored: false);
+                guestPostGoalChantHome = false;
+                guestPostGoalHalf = state.half;
+            }
+
+            if (state.matchComplete || state.half != guestPostGoalHalf)
+                guestPostGoalChantHome = null;
+            if (guestPostGoalChantHome is bool scoringHome
+                && match.currentState == MatchManager.GameState.PostGoalKickOffSetup)
+            {
+                guestPostGoalChantHome = null;
+                GameplayAudioEvents.PublishIncident(match, GameplayAudioEvents.IncidentKind.PostGoalReturn, scoringHome);
             }
         }
 

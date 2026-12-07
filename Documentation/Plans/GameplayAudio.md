@@ -2,7 +2,13 @@
 
 Status: agreed foundation; implementation started on `feature/gameplay-audio`.
 
-## Current specification decisions (2026-11-10)
+## Stadium mix revision (0.15.8)
+
+See [the revised mix and clip selections](GameplayAudioPoolSelections.md) for the
+current walla levels, reaction and penalty cues, chant fades and post-goal rotation.
+The earlier foundation notes below document the mix before this revision.
+
+## Foundation specification decisions (2026-11-10)
 
 UI/dice follow-up: Game sounds controls hovers, selections (including checkboxes),
 advance/back navigation and dice. Stadium sounds controls Walla, chants, match
