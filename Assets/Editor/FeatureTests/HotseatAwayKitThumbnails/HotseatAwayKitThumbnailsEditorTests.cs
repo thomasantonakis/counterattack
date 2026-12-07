@@ -2,7 +2,6 @@ using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using TMPro;
-using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -37,9 +36,12 @@ public sealed class HotseatAwayKitThumbnailsEditorTests
             OfflineContentAccess.Enabled = false;
             manager = Object.FindAnyObjectByType<CreateNewGameManager>();
             dropdown = manager.awayKitDropdown;
-            var serialized = new SerializedObject(manager);
-            var caption = (RawImage)serialized.FindProperty("awayKitCaptionFace").objectReferenceValue;
-            var captionNumber = (TMP_Text)serialized.FindProperty("awayKitCaptionNumber").objectReferenceValue;
+            var view = dropdown.GetComponent<KitDropdownPreview>();
+            var previewUpdate = typeof(KitDropdownPreview).GetMethod("LateUpdate", InstancePrivate);
+            var captionThumbnail = dropdown.transform.Find("Kit Thumbnail");
+            var caption = captionThumbnail.GetComponentInChildren<RawImage>();
+            var captionNumber = captionThumbnail.GetComponentInChildren<TMP_Text>();
+            var captionStatus = dropdown.transform.Find("Kit Caption Status").GetComponent<TMP_Text>();
             var catalog = TokenKitCatalog.GetAllPresets();
             var presets = catalog.Where(kit => kit.EntitlementId == EntitlementManager.BaseGame).Take(4)
                 .Append(catalog.First(kit => kit.EntitlementId == kitDlc)).ToArray();
@@ -48,6 +50,8 @@ public sealed class HotseatAwayKitThumbnailsEditorTests
             ApplicationManager.EnsureInstanceExists();
             ApplicationManager.Instance.SetSelectedRoomGameMode(ApplicationManager.HotSeatGameMode);
 
+            var configureLayout = managerType.GetMethod("ConfigureKitDropdownPreviewLayout", InstancePrivate);
+            configureLayout.Invoke(manager, null);
             var populate = managerType.GetMethod("PopulateKitDropdown", InstancePrivate);
             populate.Invoke(manager, new object[] { dropdown, presets[1].Id });
             Canvas.ForceUpdateCanvases();
@@ -60,6 +64,7 @@ public sealed class HotseatAwayKitThumbnailsEditorTests
 
             managerType.GetMethod("SetKitDropdownSelectionWithoutNotify", InstancePrivate)
                 .Invoke(manager, new object[] { dropdown, presets[3].Id });
+            previewUpdate.Invoke(view, null);
             Assert.That(caption.texture, Is.SameAs(TokenFacePreviewUtility.GetOrCreateFaceTexture(presets[3].Style, 64)));
 
             // Edit Mode does not run TMP's Start, which initializes the popup tween.
@@ -67,6 +72,8 @@ public sealed class HotseatAwayKitThumbnailsEditorTests
             dropdown.Show();
             managerType.GetMethod("MaintainKitDropdownPopupHeight", InstancePrivate, null, new[] { typeof(TMP_Dropdown) }, null)
                 .Invoke(manager, new object[] { dropdown });
+            previewUpdate.Invoke(view, null);
+            Canvas.ForceUpdateCanvases();
             var content = dropdown.transform.Find("Dropdown List/Viewport/Content");
             Assert.That(content, Is.Not.Null);
             Assert.That(content.childCount, Is.EqualTo(presets.Length + 1));
@@ -99,28 +106,23 @@ public sealed class HotseatAwayKitThumbnailsEditorTests
             mock.SetOwned(kitDlc, false);
             ownership.RefreshEntitlementsAsync().GetAwaiter().GetResult();
             OfflineContentAccess.Enabled = true;
-            var lockedLabel = content.GetChild(presets.Length).Find("Item Label").GetComponent<TMP_Text>();
+            var lockedLabel = content.GetChild(presets.Length).Find("Kit Item Status").GetComponent<TMP_Text>();
             AssertStatusSprite(lockedLabel, "Locked");
             Assert.That(content.GetChild(1).Find("Item Label").GetComponent<TMP_Text>().enabled, Is.False);
             managerType.GetMethod("SetKitDropdownSelectionWithoutNotify", InstancePrivate)
                 .Invoke(manager, new object[] { dropdown, presets.Last().Id });
-            AssertStatusSprite(dropdown.captionText, "Locked");
+            previewUpdate.Invoke(view, null);
+            AssertStatusSprite(captionStatus, "Locked");
             mock.SimulateUnavailable = true;
             ownership.RefreshEntitlementsAsync().GetAwaiter().GetResult();
             AssertStatusSprite(lockedLabel, "Unavailable");
-            AssertStatusSprite(dropdown.captionText, "Unavailable");
+            AssertStatusSprite(captionStatus, "Unavailable");
             mock.SetOwned(kitDlc, true);
             mock.SimulateUnavailable = false;
             ownership.RefreshEntitlementsAsync().GetAwaiter().GetResult();
-            Assert.That(lockedLabel.enabled, Is.False);
+            Assert.That(lockedLabel.text, Is.Empty);
+            Assert.That(captionStatus.text, Is.Empty);
             Assert.That(dropdown.captionText.enabled, Is.False);
-
-            ApplicationManager.Instance.SetSelectedRoomGameMode(ApplicationManager.SinglePlayerGameMode);
-            populate.Invoke(manager, new object[] { dropdown, presets[1].Id });
-            Assert.That(caption.gameObject.activeInHierarchy, Is.False);
-            Assert.That(dropdown.captionText.enabled, Is.True);
-            Assert.That(dropdown.itemText.enabled, Is.True);
-            Assert.That(dropdown.template.Find("Viewport/Content/Item/Kit Thumbnail").gameObject.activeSelf, Is.False);
         }
         finally
         {
@@ -158,6 +160,49 @@ public sealed class HotseatAwayKitThumbnailsEditorTests
                 EditorSceneManager.OpenScene(previousScene);
         }
     }
+    [TestCase(ApplicationManager.SinglePlayerGameMode)]
+    [TestCase(ApplicationManager.OnlineGameMode)]
+    public void AwayOutfielderKeepsCompactPreviewsInOtherModes(string mode)
+    {
+        string previousScene = SceneManager.GetActiveScene().path;
+        Assert.That(SceneManager.GetActiveScene().isDirty, Is.False);
+        var previousApp = ApplicationManager.Instance;
+        string previousMode = previousApp != null ? previousApp.SelectedRoomGameMode : null;
+
+        try
+        {
+            EditorSceneManager.OpenScene("Assets/Scenes/CreateNewGameScene.unity");
+            var manager = Object.FindAnyObjectByType<CreateNewGameManager>();
+            ApplicationManager.EnsureInstanceExists();
+            ApplicationManager.Instance.SetSelectedRoomGameMode(mode);
+            typeof(CreateNewGameManager).GetMethod("ConfigureKitDropdownPreviewLayout", InstancePrivate)
+                .Invoke(manager, null);
+            Canvas.ForceUpdateCanvases();
+
+            var dropdown = manager.awayKitDropdown;
+            var row = (RectTransform)dropdown.template.Find("Viewport/Content/Item");
+            Assert.That(((RectTransform)dropdown.transform).rect.height, Is.EqualTo(84f));
+            Assert.That(row.rect.height, Is.EqualTo(64f));
+            Assert.That(dropdown.template.rect.height, Is.EqualTo(512f));
+            Assert.That(dropdown.transform.Find("Kit Thumbnail").localScale.y, Is.EqualTo(0.5f));
+            Assert.That(row.Find("Kit Thumbnail").localScale.y, Is.EqualTo(0.46875f));
+            Assert.That(dropdown.captionText.enabled, Is.False);
+            Assert.That(dropdown.itemText.enabled, Is.False);
+        }
+        finally
+        {
+            if (previousApp != null)
+                previousApp.SetSelectedRoomGameMode(previousMode);
+            else if (ApplicationManager.Instance != null)
+                Object.DestroyImmediate(ApplicationManager.Instance.gameObject);
+
+            if (string.IsNullOrEmpty(previousScene))
+                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            else
+                EditorSceneManager.OpenScene(previousScene);
+        }
+    }
+
     private static void AssertStatusSprite(TMP_Text label, string expected)
     {
         Assert.That(label.enabled, Is.True);
@@ -176,8 +221,8 @@ public sealed class HotseatAwayKitThumbnailsEditorTests
         var thumbnail = (RectTransform)face.transform.parent;
         Assert.That(face.rectTransform.rect.size, Is.EqualTo(manager.awayKitPreviewImage.rectTransform.rect.size));
         Assert.That(thumbnail.localScale.x, Is.EqualTo(thumbnail.localScale.y));
-        Assert.That(thumbnail.localScale.y, Is.LessThan(1f));
-        Assert.That(face.rectTransform.rect.height * thumbnail.localScale.y, Is.LessThan(availableHeight));
+        Assert.That(thumbnail.localScale.y, Is.EqualTo(1f));
+        Assert.That(face.rectTransform.rect.height * thumbnail.localScale.y, Is.LessThanOrEqualTo(availableHeight));
         Assert.That(number.transform.parent, Is.SameAs(thumbnail));
         Assert.That(number.text, Is.EqualTo("10"));
         Assert.That(number.fontSize, Is.EqualTo(manager.awayKitPreviewNumberText.fontSize));

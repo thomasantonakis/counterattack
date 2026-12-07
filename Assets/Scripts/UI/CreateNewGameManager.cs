@@ -616,7 +616,21 @@ public partial class CreateNewGameManager : MonoBehaviour
 
     private void InitializeKitSelectionUi()
     {
+        ConfigureKitDropdownPreviewLayout();
         ReloadKitSelectionUi();
+    }
+
+    private void ConfigureKitDropdownPreviewLayout()
+    {
+        // The scene authors the larger away outfield dropdown for the Hot Seat prototype.
+        // Other modes still use the standard dimensions from the matching home control.
+        if (!string.Equals(GetRequestedCreateLoadGameMode(), ApplicationManager.HotSeatGameMode,
+                StringComparison.OrdinalIgnoreCase)
+            && awayKitDropdown != null && awayKitDropdown.TryGetComponent(out KitDropdownPreview awayPreview)
+            && homeKitDropdown != null && homeKitDropdown.TryGetComponent(out KitDropdownPreview homePreview))
+        {
+            awayPreview.MatchLayout(homePreview);
+        }
     }
 
     private void InitializeInternationalTeamSelectionUi()
