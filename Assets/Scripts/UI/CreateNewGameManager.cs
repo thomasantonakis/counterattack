@@ -1722,21 +1722,16 @@ public partial class CreateNewGameManager : MonoBehaviour
             return;
         }
 
-        ColorBlock colors = selectable.colors;
-        /* colors.normalColor = new Color(1f, 1f, 1f, 0f);
-        colors.highlightedColor = new Color(1f, 1f, 1f, 0f);
-        colors.selectedColor = new Color(1f, 1f, 1f, 0f);
-        colors.pressedColor = new Color(1f, 1f, 1f, 0.18f);
-        colors.fadeDuration = 0f; */
-        selectable.colors = colors;
-
         KitDropdownHoverPainter painter = item.GetComponent<KitDropdownHoverPainter>();
         if (painter == null)
         {
             painter = item.gameObject.AddComponent<KitDropdownHoverPainter>();
         }
 
-        painter.Configure(dropdown, this);
+        bool highlightFullRow = dropdown == awayKitDropdown
+            && string.Equals(GetRequestedCreateLoadGameMode(), ApplicationManager.HotSeatGameMode,
+                StringComparison.OrdinalIgnoreCase);
+        painter.Configure(dropdown, this, highlightFullRow);
 
         KitDropdownKeyboardStepper stepper = dropdown.GetComponent<KitDropdownKeyboardStepper>();
         if (stepper == null)
@@ -2968,6 +2963,7 @@ public partial class CreateNewGameManager : MonoBehaviour
 
     private sealed class KitDropdownHoverPainter : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, ISelectHandler, IDeselectHandler
     {
+        [SerializeField] private bool highlightFullRow;
         private TMP_Dropdown dropdown;
         private CreateNewGameManager owner;
         private Graphic targetGraphic;
@@ -2975,10 +2971,12 @@ public partial class CreateNewGameManager : MonoBehaviour
         private Color baseGraphicColor = new Color(1f, 1f, 1f, 0f);
         private Color baseLabelColor = Color.azure;
 
-        public void Configure(TMP_Dropdown sourceDropdown, CreateNewGameManager sourceOwner)
+        public void Configure(TMP_Dropdown sourceDropdown, CreateNewGameManager sourceOwner, bool useFullRow)
         {
             dropdown = sourceDropdown;
             owner = sourceOwner;
+            highlightFullRow = useFullRow;
+            targetGraphic = null;
             ResolveReferences();
             CaptureBaseColors();
         }
@@ -3006,6 +3004,14 @@ public partial class CreateNewGameManager : MonoBehaviour
         private void ApplyHoverColors()
         {
             ResolveReferences();
+            if (highlightFullRow && targetGraphic != null)
+            {
+                Color highlight = GetComponent<Selectable>().colors.highlightedColor;
+                highlight.a = 0.32f;
+                targetGraphic.color = highlight;
+                return;
+            }
+
             if (owner == null || label == null)
             {
                 return;
@@ -3050,7 +3056,8 @@ public partial class CreateNewGameManager : MonoBehaviour
             if (targetGraphic == null)
             {
                 Selectable selectable = GetComponent<Selectable>();
-                targetGraphic = selectable != null ? selectable.targetGraphic : GetComponent<Graphic>();
+                targetGraphic = highlightFullRow ? GetComponent<Image>()
+                    : selectable != null ? selectable.targetGraphic : GetComponent<Graphic>();
             }
 
             if (label == null)

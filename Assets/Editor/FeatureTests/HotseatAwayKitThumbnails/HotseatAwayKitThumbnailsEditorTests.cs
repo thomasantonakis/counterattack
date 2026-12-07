@@ -30,6 +30,7 @@ public sealed class HotseatAwayKitThumbnailsEditorTests
         var previousStatus = ownership.Status;
         TMP_Dropdown dropdown = null;
         CreateNewGameManager manager = null;
+        EventSystem registeredEventSystem = null;
         try
         {
             EditorSceneManager.OpenScene("Assets/Scenes/CreateNewGameScene.unity");
@@ -66,6 +67,9 @@ public sealed class HotseatAwayKitThumbnailsEditorTests
                 .Invoke(manager, new object[] { dropdown, presets[3].Id });
             previewUpdate.Invoke(view, null);
             Assert.That(caption.texture, Is.SameAs(TokenFacePreviewUtility.GetOrCreateFaceTexture(presets[3].Style, 64)));
+
+            managerType.GetMethod("ConfigureKitDropdownNavigation", InstancePrivate)
+                .Invoke(manager, new object[] { dropdown });
 
             // Edit Mode does not run TMP's Start, which initializes the popup tween.
             typeof(TMP_Dropdown).GetMethod("Start", InstancePrivate).Invoke(dropdown, null);
@@ -104,6 +108,28 @@ public sealed class HotseatAwayKitThumbnailsEditorTests
             Assert.That(ExecuteEvents.GetEventHandler<IPointerClickHandler>(hitArea.gameObject),
                 Is.SameAs(option.gameObject), "The option's Toggle must handle clicks on the full row.");
 
+            // Register the scene's event system for TMP's pointer handler in Edit Mode.
+            if (EventSystem.current == null)
+            {
+                registeredEventSystem = Object.FindAnyObjectByType<EventSystem>();
+                Assert.That(registeredEventSystem, Is.Not.Null);
+                typeof(EventSystem).GetMethod("OnEnable", InstancePrivate).Invoke(registeredEventSystem, null);
+            }
+
+            var rowRect = hitArea.rectTransform.rect;
+            var farEdge = hitArea.rectTransform.TransformPoint(new Vector2(rowRect.xMax - 4f, rowRect.center.y));
+            var pointer = new PointerEventData(EventSystem.current)
+            {
+                position = RectTransformUtility.WorldToScreenPoint(null, farEdge)
+            };
+            Assert.That(RectTransformUtility.RectangleContainsScreenPoint(hitArea.rectTransform, pointer.position));
+            int selectedBeforeHover = dropdown.value;
+            ExecuteEvents.Execute(hitArea.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+            Assert.That(hitArea.color.a, Is.GreaterThan(0f), "Hovering the far edge must highlight the full row image.");
+            Assert.That(dropdown.value, Is.EqualTo(selectedBeforeHover));
+            ExecuteEvents.Execute(hitArea.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+            Assert.That(hitArea.color.a, Is.Zero);
+
             manager.includeTabletopiaToggle.SetIsOnWithoutNotify(true);
             manager.includeTabletopiaGKToggle.SetIsOnWithoutNotify(true);
             managerType.GetMethod("BindOfflineEntitlements", InstancePrivate).Invoke(manager, null);
@@ -131,6 +157,9 @@ public sealed class HotseatAwayKitThumbnailsEditorTests
         }
         finally
         {
+            if (registeredEventSystem != null)
+                typeof(EventSystem).GetMethod("OnDisable", InstancePrivate).Invoke(registeredEventSystem, null);
+
             if (dropdown != null)
             {
                 // TMP normally defers destruction until the end of a Play Mode frame.
