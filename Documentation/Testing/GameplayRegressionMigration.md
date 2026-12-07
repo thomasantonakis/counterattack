@@ -570,6 +570,17 @@ Final Third activation assertion before keeper goal-kick preparation completes.
 No production gameplay changed in that audit. Preserve pending test-only changes
 and read SessionHandoff.md before any new work. Do not rerun full suites automatically.
 
+### Penalty shootout cinematography — 2026-12-06
+
+`PenaltyShootoutCinematographyPlayModeTests` replaces the guest shootout drag
+case with host and guest framing checks in both directions. The fixture verifies
+the halfway lineup before agreement, the held kick camera, and the roll panel's
+position through the shooter roll, save and next shooter.
+Unity compilation reported zero errors. The focused PlayMode run passed 2 cases
+with zero failures or skips. Native results are in
+`TestResults/GameplayRegression/Runs/20261206T213617532Z/results.xml`.
+The packaged walk-up, celebration, wide shot and menu version await visual review.
+
 ### Shootout roll panel flow — 2026-11-07
 
 Feature-only PlayMode run: **6 passed / 0 failed / 0 skipped**.

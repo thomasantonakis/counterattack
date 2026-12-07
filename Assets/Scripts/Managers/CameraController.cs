@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public class CameraController : MonoBehaviour
+public partial class CameraController : MonoBehaviour
 {
     [SerializeField] private float moveSpeed = 15f;
     [SerializeField] private float zoomSpeed = 15f;
@@ -35,6 +35,7 @@ public class CameraController : MonoBehaviour
     private readonly bool[] customPresets = new bool[4];
     private readonly float[] presetProjectionShifts = new float[4];
     private float projectionShift;
+    private float verticalProjectionShift;
     private int adaptivePreset;
     public bool IsReady { get; private set; }
     private bool onlinePresentationHeld;
@@ -73,7 +74,7 @@ public class CameraController : MonoBehaviour
 
     void Update()
     {
-        ApplyProjectionShift(projectionShift);
+        ApplyProjectionShift(projectionShift, verticalProjectionShift);
         if (IsCameraInputBlocked)
         {
             isRotating = false;
@@ -87,6 +88,8 @@ public class CameraController : MonoBehaviour
 
     private void LateUpdate()
     {
+        if (UpdateShootoutCamera()) return;
+
         // Follow the panel's own slide animation, including when gameplay owns input.
         if (adaptivePreset > 0 && !RoomInputOwnership.IntroActive)
         {
@@ -94,7 +97,7 @@ public class CameraController : MonoBehaviour
         }
     }
 
-    private bool IsCameraInputBlocked => onlinePresentationHeld || RoomInputOwnership.BlocksCamera
+    private bool IsCameraInputBlocked => shootoutCameraActive || onlinePresentationHeld || RoomInputOwnership.BlocksCamera
         || !CounterAttack.Online.OnlineRoomSession.IsSpectator
             && GameInputManager.IsPresentationModalActive && !HeaderChallengePanelController.IsVisible
             && !DuelResolutionPanelController.IsVisible && !StoppageActionsPanelController.IsVisible
@@ -110,6 +113,7 @@ public class CameraController : MonoBehaviour
     {
         // GameInputManager.OnClick -= OnClickReceived;
         GameInputManager.OnKeyPress -= OnKeyReceived;
+        SetShootoutPanelDock(null);
         tracksPointerDrag = hasDragAnchor = isRotating = false;
         GetComponent<Camera>()?.ResetProjectionMatrix();
     }
@@ -407,12 +411,14 @@ public class CameraController : MonoBehaviour
         SyncOrbitStateFromTransform();
     }
 
-    private void ApplyProjectionShift(float shift)
+    private void ApplyProjectionShift(float shift, float verticalShift = 0f)
     {
         projectionShift = shift;
+        verticalProjectionShift = verticalShift;
         Camera camera = GetComponent<Camera>();
         Matrix4x4 projection = Matrix4x4.Perspective(camera.fieldOfView, camera.aspect, camera.nearClipPlane, camera.farClipPlane);
         projection[0, 2] = shift;
+        projection[1, 2] = verticalShift;
         camera.projectionMatrix = projection;
     }
 

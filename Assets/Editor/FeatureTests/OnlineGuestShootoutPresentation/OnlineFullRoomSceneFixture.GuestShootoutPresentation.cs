@@ -5,7 +5,6 @@ using System.Reflection;
 using CounterAttack.Online;
 using NUnit.Framework;
 using UnityEngine;
-using UnityEngine.EventSystems;
 
 public sealed partial class OnlineFullRoomSceneFixture
 {
@@ -50,66 +49,4 @@ public sealed partial class OnlineFullRoomSceneFixture
         }
     }
 
-    private static IEnumerator VerifyGuestShootoutRollDrag(OnlineGroundPassReplica replica, OnlineGroundPassBoard board,
-        OnlineGroundPassState shooter, OnlineGroundPassState paused, OnlineGroundPassState save,
-        OnlineGroundPassState betweenKicks, OnlineGroundPassState nextShooter)
-    {
-        var duel = Object.FindAnyObjectByType<DuelResolutionPanelController>();
-        var handle = duel.visuals.GetComponentInChildren<DuelPanelDragHandle>(true);
-        Assert.That(handle, Is.Not.Null);
-        int guestCommands = 0;
-        board.controls.Requested += _ => guestCommands++;
-        ApplyPublication(replica, board, shooter);
-        yield return null;
-        Assert.That(duel.visuals.activeInHierarchy, Is.True);
-        Assert.That(duel.IsOpen, Is.False, "Guest presentation does not enter the gameplay panel state");
-        Vector2 initial = duel.Panel.anchoredPosition;
-        Drag(PointerEventData.InputButton.Right, requireRaycast: true);
-        Assert.That(duel.Panel.anchoredPosition, Is.EqualTo(initial), "Right drag stays available to the camera");
-        Drag(PointerEventData.InputButton.Left, requireRaycast: true);
-        Vector2 dragged = duel.Panel.anchoredPosition;
-        Assert.That(Vector2.Distance(dragged, initial), Is.GreaterThan(1f), "Guest can drag the authored roll panel");
-
-        ApplyPublication(replica, board, paused);
-        Assert.That(duel.visuals.GetComponent<CanvasGroup>().blocksRaycasts, Is.False);
-        Drag(PointerEventData.InputButton.Left, requireRaycast: false);
-        AssertPosition();
-        ApplyPublication(replica, board, save);
-        Assert.That(duel.visuals.activeInHierarchy, Is.True);
-        AssertPosition();
-        ApplyPublication(replica, board, betweenKicks);
-        Assert.That(duel.visuals.activeInHierarchy, Is.False, "The result closes before the opposite team's kick");
-        ApplyPublication(replica, board, nextShooter);
-        Assert.That(duel.visuals.activeInHierarchy, Is.True);
-        AssertPosition();
-        Assert.That(guestCommands, Is.Zero, "Dragging only changes the local position");
-
-        void AssertPosition() => Assert.That(Vector2.Distance(duel.Panel.anchoredPosition, dragged), Is.LessThan(.01f));
-
-        void Drag(PointerEventData.InputButton button, bool requireRaycast)
-        {
-            Canvas.ForceUpdateCanvases();
-            var rect = (RectTransform)handle.transform;
-            var canvas = handle.GetComponentInParent<Canvas>();
-            var eventCamera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
-            var pointer = new PointerEventData(EventSystem.current)
-            {
-                button = button,
-                position = RectTransformUtility.WorldToScreenPoint(eventCamera, rect.TransformPoint(rect.rect.center))
-            };
-            if (requireRaycast)
-            {
-                var hits = new List<RaycastResult>();
-                EventSystem.current.RaycastAll(pointer, hits);
-                Assert.That(hits, Is.Not.Empty, $"No UI raycast at {pointer.position} on {Screen.width}×{Screen.height}");
-                pointer.pointerPressRaycast = hits[0];
-                Assert.That(ExecuteEvents.GetEventHandler<IDragHandler>(hits[0].gameObject), Is.SameAs(handle.gameObject),
-                    "The guest can hit the authored drag handle");
-            }
-            ExecuteEvents.Execute(handle.gameObject, pointer, ExecuteEvents.beginDragHandler);
-            pointer.position += Vector2.right * Mathf.Max(20f, Screen.width * .1f);
-            ExecuteEvents.Execute(handle.gameObject, pointer, ExecuteEvents.dragHandler);
-            ExecuteEvents.Execute(handle.gameObject, pointer, ExecuteEvents.endDragHandler);
-        }
-    }
 }

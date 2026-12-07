@@ -115,7 +115,7 @@ public sealed partial class OnlineFullRoomSceneFixture
     public IEnumerator RunNativeShootoutRollsAndPause(bool homePauses)
         => RunNativeShootoutRollsAndPause(homePauses, guestCheck: null);
 
-    private IEnumerator RunNativeShootoutRollsAndPause(bool homePauses, string guestCheck)
+    private IEnumerator RunNativeShootoutRollsAndPause(bool homePauses, string guestCheck, bool rightGoal = false)
     {
         InitializeFixture();
         SuppressLegacyRoomRunner();
@@ -126,8 +126,17 @@ public sealed partial class OnlineFullRoomSceneFixture
         var authority = new OnlineGroundPassAuthority(board.match, protocol);
         pause = new OnlineSharedPause(protocol, board.match);
         var manager = board.match.OnlineShootoutManager;
-        board.match.gameData.penaltyShootoutSetup = new PenaltyShootoutSetup { homeTakesFirstPenalty = true };
+        board.match.gameData.penaltyShootoutSetup = new PenaltyShootoutSetup { homeTakesFirstPenalty = true, useRightGoal = rightGoal };
         manager.ShowOrderSelection();
+        bool checkCamera = guestCheck == "camera";
+        var camera = board.boardCamera;
+        Vector3 setupPosition = camera ? camera.transform.position : Vector3.zero;
+        if (checkCamera)
+        {
+            Assert.That(camera, Is.Not.Null);
+            AssertShootoutLineup(board);
+        }
+
 
         OnlineCommandStatus Control(bool home, string action)
         {
@@ -138,6 +147,12 @@ public sealed partial class OnlineFullRoomSceneFixture
         }
 
         Assert.That(Control(true, "shootout.ready"), Is.EqualTo(OnlineCommandStatus.Accepted));
+        if (checkCamera)
+        {
+            yield return null;
+            AssertShootoutLineup(board);
+            Assert.That(camera.transform.position, Is.EqualTo(setupPosition));
+        }
         Assert.That(Control(false, "shootout.ready"), Is.EqualTo(OnlineCommandStatus.Accepted));
         Time.timeScale = 8f;
         var observing = new OnlineGroundPassReplica(protocol.MatchId, board.tokens.Select(OnlineRollPublication.ActorId), OnlineFullRoomBootstrap.Catalog);
@@ -148,12 +163,22 @@ public sealed partial class OnlineFullRoomSceneFixture
             Assert.That(observing.Apply(staging), Is.True, $"Guest accepts shootout staging frame {staging.publicationSequence}");
             yield return null;
         }
+        if (checkCamera)
+        {
+            yield return null;
+            AssertShootoutKickFrame(board, camera);
+            Vector3 position = camera.transform.position;
+            Quaternion rotation = camera.transform.rotation;
+            yield return null;
+            Assert.That(camera.transform.position, Is.EqualTo(position));
+            Assert.That(camera.transform.rotation, Is.EqualTo(rotation));
+        }
         var shooter = pause.Capture(authority);
         Assert.That(shooter.legalActions, Does.Contain(OnlineGroundPassAuthority.ShotRollAction));
         Assert.That(shooter.rollPanel, Is.Not.Null);
         Assert.That(Control(homePauses, OnlineSharedPause.RequestAction), Is.EqualTo(OnlineCommandStatus.Accepted));
         var paused = pause.Capture(authority);
-        Assert.That(paused.keeperActionBlocked, Is.False, "The resting goalkeeper is intentionally off the pitch during a shootout");
+        Assert.That(paused.keeperActionBlocked, Is.False, "The waiting goalkeeper does not need an emergency keeper action during a shootout");
         Assert.That(Control(!homePauses, OnlineSharedPause.ResumeAction), Is.EqualTo(OnlineCommandStatus.WrongTeam));
         Assert.That(Control(homePauses, OnlineSharedPause.ResumeAction), Is.EqualTo(OnlineCommandStatus.Accepted));
 
@@ -185,6 +210,9 @@ public sealed partial class OnlineFullRoomSceneFixture
         var pausedResult = pause.Capture(authority);
         Assert.That(pausedResult.rollPanel.resultId, Is.EqualTo(result.rollPanel.resultId));
         Assert.That(Control(homePauses, OnlineSharedPause.ResumeAction), Is.EqualTo(OnlineCommandStatus.Accepted));
+        if (checkCamera)
+            yield return AssertShootoutHeldByResult(manager, board.tokens, camera);
+
         string acknowledge = $"roll.dismiss:{result.rollPanel.resultId}";
         Assert.That(Control(true, acknowledge), Is.EqualTo(OnlineCommandStatus.Accepted));
         Assert.That(pause.Capture(authority).rollPanel?.resultId, Is.EqualTo(result.rollPanel.resultId));
@@ -216,6 +244,62 @@ public sealed partial class OnlineFullRoomSceneFixture
         }
         Assert.That(manager.awayAttempts, Is.EqualTo(1));
         Assert.That(shot.isWaitingForShotRoll && manager.currentShooter.isHomeTeam, Is.True);
+        if (checkCamera && rightGoal)
+        {
+            // Home already leads 1–0. Two more Home goals and two Away misses end it.
+            Assert.That(manager.homeShootoutScore, Is.EqualTo(1));
+            for (int kick = 0; kick < 4; kick++)
+            {
+                bool homeKick = manager.currentShooter.isHomeTeam;
+                shot.StartCoroutine(shot.StartShotRoll(new RollInputOverride
+                {
+                    hasOverride = true, roll = homeKick ? 6 : 1, isJackpot = homeKick
+                }));
+                if (homeKick)
+                {
+                    deadline = Time.realtimeSinceStartup + 10f;
+                    while (!shot.isWaitingForGKDiceRoll && Time.realtimeSinceStartup < deadline) yield return null;
+                    Assert.That(shot.isWaitingForGKDiceRoll, Is.True);
+                    for (int seed = 0; seed < 10000; seed++)
+                    {
+                        Random.InitState(seed);
+                        var dice = board.match.helperFunctions.DiceRoll();
+                        if (dice._roll != 1 || dice._isJackPot) continue;
+                        Random.InitState(seed);
+                        break;
+                    }
+                    var keeper = pause.Capture(authority);
+                    var command = new OnlineMatchCommand(protocol.MatchId, protocol.LastAcceptedSequence(OnlineTeam.Away) + 1,
+                        keeper.revision, keeper.decisionId, OnlineGroundPassAuthority.ShotSaveAction);
+                    Assert.That(authority.Submit("a", command).Status, Is.EqualTo(OnlineCommandStatus.Accepted));
+                }
+
+                OnlineGroundPassState settled;
+                deadline = Time.realtimeSinceStartup + 10f;
+                do
+                {
+                    settled = pause.Capture(authority);
+                    if (settled.rollPanel?.resultId > 0) break;
+                    yield return null;
+                } while (Time.realtimeSinceStartup < deadline);
+                Assert.That(settled.rollPanel?.resultId, Is.GreaterThan(0));
+                if (kick == 3)
+                {
+                    yield return AssertShootoutHeldByResult(manager, board.tokens, camera);
+                    Assert.That(manager.homeShootoutScore, Is.EqualTo(3));
+                }
+
+                string dismiss = $"roll.dismiss:{settled.rollPanel.resultId}";
+                Assert.That(Control(true, dismiss), Is.EqualTo(OnlineCommandStatus.Accepted));
+                Assert.That(Control(false, dismiss), Is.EqualTo(OnlineCommandStatus.Accepted));
+                deadline = Time.realtimeSinceStartup + 15f;
+                while (!manager.isComplete && !shot.isWaitingForShotRoll && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+                Assert.That(kick == 3 ? manager.isComplete : shot.isWaitingForShotRoll, Is.True);
+            }
+            Assert.That(manager.winnerIsHome, Is.True);
+            Assert.That(DuelResolutionPanelController.IsVisible, Is.False);
+        }
         pause.Dispose();
         pause = null;
         Time.timeScale = 1f;
@@ -229,9 +313,14 @@ public sealed partial class OnlineFullRoomSceneFixture
             VerifyGuestShootoutPortraits(replica, board, shooter, save, nextShooter);
             yield break;
         }
-        if (guestCheck == "drag")
+        if (guestCheck == "camera")
         {
-            yield return VerifyGuestShootoutRollDrag(replica, board, shooter, paused, save, betweenKicks, nextShooter);
+            foreach (var snapshot in new[] { shooter, save, nextShooter })
+            {
+                ApplyPublication(replica, board, snapshot);
+                yield return null;
+                AssertShootoutKickFrame(board, board.boardCamera);
+            }
             yield break;
         }
         foreach (var snapshot in new[] { shooter, paused, save, result, pausedResult })

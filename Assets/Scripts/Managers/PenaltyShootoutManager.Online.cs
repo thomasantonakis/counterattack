@@ -66,6 +66,7 @@ public partial class PenaltyShootoutManager
     {
         if(!OnlineRoomSession.IsGuest)throw new InvalidOperationException("Only a guest projects shootout state");
         if(state==null)return;
+        if (hexGrid == null || playerTokenManager == null) Configure(MatchManager.Instance);
         PlayerToken Find(string id)=>roster.FirstOrDefault(t=>OnlineRollPublication.ActorId(t)==id);
         homeOrder=state.homeOrder.Select(Find).ToList();awayOrder=state.awayOrder.Select(Find).ToList();
         onlineHomeReady=state.homeReady;onlineAwayReady=state.awayReady;orderSelectionStarted=state.selecting;orderSelectionCompleted=!state.selecting;

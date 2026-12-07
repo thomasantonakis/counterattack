@@ -12,8 +12,6 @@ public partial class PenaltyShootoutManager : MonoBehaviour
     private int GoalSign => UseRightGoal ? 1 : -1;
     private Vector3Int PenaltySpotCoordinates => new(14 * GoalSign, 0, 0);
     private Vector3Int DefendingGoalkeeperCoordinates => new(18 * GoalSign, 0, 0);
-    private Vector3Int HomeGoalkeeperRestCoordinates => new(18 * GoalSign, 0, -9);
-    private Vector3Int AwayGoalkeeperRestCoordinates => new(18 * GoalSign, 0, 9);
     private bool FirstKickIsHome => matchManager?.gameData?.penaltyShootoutSetup?.homeTakesFirstPenalty ?? true;
 
     public static PenaltyShootoutManager ActiveShootout { get; private set; }
@@ -50,7 +48,6 @@ public partial class PenaltyShootoutManager : MonoBehaviour
     private readonly Dictionary<PlayerToken, HexCell> stagingHexes = new();
     private PenaltyShootoutOrderPanelController orderPanel;
     private PlayerToken previousShooter;
-    private PlayerToken previousDefendingGoalkeeper;
     private bool orderSelectionStarted;
     private bool orderSelectionCompleted;
     private bool nextKickIsHome = true;
@@ -117,6 +114,7 @@ public partial class PenaltyShootoutManager : MonoBehaviour
 
         homeOrder = BuildDefaultOrder(true).Take(listLength).ToList();
         awayOrder = BuildDefaultOrder(false).Take(listLength).ToList();
+        LineUpShootoutTeams();
         CapturePreShootoutScore();
         orderSelectionStarted = true;
         orderSelectionCompleted = false;
@@ -143,7 +141,7 @@ public partial class PenaltyShootoutManager : MonoBehaviour
 
     public void BeginShootoutFromOrderPanel(List<PlayerToken> selectedHomeOrder, List<PlayerToken> selectedAwayOrder)
     {
-        if(FullOnline && !applyingOnlineOrder)return;
+        if (orderSelectionCompleted || (FullOnline && !applyingOnlineOrder)) return;
         UpdateOrdersFromPanel(selectedHomeOrder, selectedAwayOrder);
         if (homeOrder.Count == 0 || awayOrder.Count == 0)
         {
@@ -215,71 +213,45 @@ public partial class PenaltyShootoutManager : MonoBehaviour
         nextKickIsHome = FirstKickIsHome;
         homeResults.Clear();
         awayResults.Clear();
-        stagingHexes.Clear();
+        LineUpShootoutTeams();
         matchManager.currentState = MatchManager.GameState.PenaltyShootoutSetup;
         matchManager.SetSubstitutionsAvailable(false, "Penalty shootout");
-        yield return StartCoroutine(StageShootoutTokens());
-        yield return StartCoroutine(PrepareNextKick());
-    }
-
-    private IEnumerator StageShootoutTokens()
-    {
-        List<PlayerToken> homeTokens = GetEligiblePlayingTokens(true).OrderBy(token => token.jerseyNumber).ToList();
-        List<PlayerToken> awayTokens = GetEligiblePlayingTokens(false).OrderBy(token => token.jerseyNumber).ToList();
-        PlayerToken homeGk = homeTokens.FirstOrDefault(token => token.IsGoalKeeper);
-        PlayerToken awayGk = awayTokens.FirstOrDefault(token => token.IsGoalKeeper);
-        RegisterTeamStaging(homeTokens.Where(token => !token.IsGoalKeeper).ToList(), true);
-        RegisterTeamStaging(awayTokens.Where(token => !token.IsGoalKeeper).ToList(), false);
-
-        if (homeGk != null)
-        {
-            stagingHexes[homeGk] = Hex(HomeGoalkeeperRestCoordinates);
-        }
-
-        if (awayGk != null)
-        {
-            stagingHexes[awayGk] = Hex(AwayGoalkeeperRestCoordinates);
-        }
-
-        var stagingMoves = stagingHexes.Where(move => move.Value != null && move.Key.GetCurrentHex() != move.Value).ToArray();
-        // Every staging destination is assigned before anyone starts moving. Release
-        // the moving players' old hexes together so swaps never launch a second move.
-        foreach (var move in stagingMoves)
-        {
-            VacateShootoutHex(move.Key);
-        }
-
-        List<Coroutine> setupMoves = new();
-        foreach (var move in stagingMoves)
-        {
-            setupMoves.Add(StartCoroutine(MoveTokenStraightToHex(move.Key, move.Value, false, move.Key.IsGoalKeeper)));
-        }
-
-        HexCell penaltySpot = Hex(PenaltySpotCoordinates);
-        if (groundBallManager != null && penaltySpot != null)
-        {
-            setupMoves.Add(StartCoroutine(groundBallManager.HandleGroundBallMovement(penaltySpot, speed: 2, allowGKBoxMove: false)));
-        }
-        else if (ball != null && penaltySpot != null)
-        {
-            setupMoves.Add(StartCoroutine(MoveBallStraightToHex(penaltySpot)));
-        }
-
-        foreach (Coroutine setupMove in setupMoves)
-        {
-            yield return setupMove;
-        }
-
         PlaceBallAtPenaltySpot(onGround: true);
+        yield return PrepareNextKick();
     }
 
-    private void RegisterTeamStaging(List<PlayerToken> tokens, bool home)
+    private void LineUpShootoutTeams()
     {
-        int max = Mathf.Min(tokens.Count, 10);
-        for (int i = 0; i < max; i++)
+        stagingHexes.Clear();
+        RegisterTeamStaging(true);
+        RegisterTeamStaging(false);
+
+        // Release the old cells together so crossing teams can swap cells safely.
+        foreach (var move in stagingHexes)
+            if (move.Key.GetCurrentHex() != move.Value) VacateShootoutHex(move.Key);
+
+        foreach (var move in stagingHexes)
         {
-            Vector3Int coords = new(0, 0, home ? -(i + 1) : i + 1);
-            stagingHexes[tokens[i]] = Hex(coords);
+            if (move.Key.GetCurrentHex() == move.Value) continue;
+            Vector3 position = move.Value.GetHexCenter();
+            position.y = move.Key.transform.position.y;
+            move.Key.transform.position = position;
+            move.Key.SetCurrentHex(move.Value);
+        }
+
+        RefreshAllOccupancyHighlights();
+    }
+
+    private void RegisterTeamStaging(bool home)
+    {
+        var tokens = GetEligiblePlayingTokens(home)
+            .OrderBy(token => token.IsGoalKeeper).ThenBy(token => token.jerseyNumber);
+        int row = 1;
+        foreach (PlayerToken token in tokens)
+        {
+            HexCell hex = Hex(new Vector3Int(0, 0, home ? -row : row));
+            if (hex != null) stagingHexes[token] = hex;
+            row++;
         }
     }
 
@@ -302,47 +274,43 @@ public partial class PenaltyShootoutManager : MonoBehaviour
         transitionInstructionActive = true;
         FindAnyObjectByType<MatchStatsUI>()?.ShowShootoutContestants(currentShooter, currentDefendingGoalkeeper);
 
-        List<Coroutine> moves = new();
-        if (previousShooter != null
-            && previousShooter != currentShooter
-            && previousShooter != currentDefendingGoalkeeper)
-        {
-            moves.Add(StartCoroutine(MoveTokenStraightToHex(previousShooter, ResolveRestHex(previousShooter), false, false)));
-        }
-
-        if (previousDefendingGoalkeeper != null
-            && previousDefendingGoalkeeper != currentDefendingGoalkeeper
-            && previousDefendingGoalkeeper != currentShooter)
-        {
-            moves.Add(StartCoroutine(MoveTokenStraightToHex(previousDefendingGoalkeeper, ResolveRestHex(previousDefendingGoalkeeper), false, true)));
-        }
-
         HexCell penaltySpot = Hex(PenaltySpotCoordinates);
         HexCell defendingGoalkeeperHex = Hex(DefendingGoalkeeperCoordinates);
-        Coroutine shooterMove = null;
-        Coroutine ballMove = null;
+        PlayerToken waitingGoalkeeper = GetEligiblePlayingTokens(shooterIsHome).FirstOrDefault(token => token.IsGoalKeeper);
+        var assistant = AssistantRefereeTeam.ShootoutGoalLineAssistant(UseRightGoal);
+        HexCell waitingGoalkeeperHex = Hex(new Vector3Int(assistant.x, assistant.y, -8 * System.Math.Sign(assistant.z)));
+
+        var positions = new List<(PlayerToken token, HexCell target)>
+        {
+            (currentShooter, penaltySpot),
+            (currentDefendingGoalkeeper, defendingGoalkeeperHex)
+        };
+        if (waitingGoalkeeper != null && waitingGoalkeeper != currentShooter)
+            positions.Add((waitingGoalkeeper, waitingGoalkeeperHex));
+        if (previousShooter != null && !previousShooter.IsGoalKeeper && previousShooter != currentShooter)
+            positions.Add((previousShooter, ResolveRestHex(previousShooter)));
+
         bool shooterMustVacateGoalkeeperLine = currentShooter.GetCurrentHex() == defendingGoalkeeperHex;
-        if (shooterMustVacateGoalkeeperLine)
+        // The keepers can exchange cells. Vacate all moving tokens before either claims its target.
+        var moving = positions.Where(position => position.target != null
+            && position.token.GetCurrentHex() != position.target).ToArray();
+        foreach (var position in moving) VacateShootoutHex(position.token);
+
+        List<Coroutine> moves = new();
+        foreach (var position in moving)
         {
-            shooterMove = StartCoroutine(MoveTokenStraightToHex(currentShooter, penaltySpot, false, false));
-            yield return shooterMove;
-            moves.Add(StartCoroutine(MoveTokenStraightToHex(currentDefendingGoalkeeper, defendingGoalkeeperHex, false, true)));
-        }
-        else
-        {
-            moves.Add(StartCoroutine(MoveTokenStraightToHex(currentDefendingGoalkeeper, defendingGoalkeeperHex, false, true)));
-            shooterMove = StartCoroutine(MoveTokenStraightToHex(currentShooter, penaltySpot, false, false));
+            if (shooterMustVacateGoalkeeperLine && position.token == currentDefendingGoalkeeper) continue;
+            moves.Add(StartCoroutine(MoveTokenStraightToHex(position.token, position.target, false,
+                position.token == currentDefendingGoalkeeper)));
         }
 
+        Coroutine ballMove = null;
         if (ball != null && ball.GetCurrentHex() != penaltySpot)
-        {
             ballMove = StartCoroutine(MoveBallStraightToHex(penaltySpot));
-        }
 
-        if (!shooterMustVacateGoalkeeperLine && shooterMove != null)
-        {
-            yield return shooterMove;
-        }
+        foreach (Coroutine move in moves) yield return move;
+        if (shooterMustVacateGoalkeeperLine)
+            yield return MoveTokenStraightToHex(currentDefendingGoalkeeper, defendingGoalkeeperHex, false, true);
 
         if (ballMove != null)
         {
@@ -356,11 +324,6 @@ public partial class PenaltyShootoutManager : MonoBehaviour
         }
 
         PlaceBallAtPenaltySpot(onGround: false);
-
-        foreach (Coroutine move in moves)
-        {
-            yield return move;
-        }
 
         transitionInstructionActive = false;
         matchManager.ClearLastTokenChain();
@@ -393,9 +356,14 @@ public partial class PenaltyShootoutManager : MonoBehaviour
         FindAnyObjectByType<GameplayAudioDirector>()?.PlayPenaltyShootoutOutcome(
             $"shootout_{shootoutAudioEventId}_{homeAttempts + awayAttempts}", shooterWasHome, scored);
         previousShooter = currentShooter;
-        previousDefendingGoalkeeper = currentDefendingGoalkeeper;
         currentShooter = null;
         currentDefendingGoalkeeper = null;
+
+        // The ball can finish moving while the result countdown is still visible.
+        // Leave the kick camera and both teams in place until the panel dismisses.
+        var rollPanel = DuelResolutionPanelController.Instance;
+        while (rollPanel != null && rollPanel.IsShowingShotResult(shotManager))
+            yield return null;
 
         if (TryResolveWinner())
         {
@@ -453,7 +421,7 @@ public partial class PenaltyShootoutManager : MonoBehaviour
             yield return celebrationMove;
         }
 
-        yield return new WaitForSeconds(1f);
+        yield return new WaitForSeconds(CelebrationHoldSeconds + WideShotSeconds);
         winnerFlashInstructionActive = false;
         matchManager.MarkPenaltyShootoutComplete();
         ActiveShootout = null;
@@ -897,11 +865,6 @@ public partial class PenaltyShootoutManager : MonoBehaviour
         if (token != null && stagingHexes.TryGetValue(token, out HexCell hex) && hex != null)
         {
             return hex;
-        }
-
-        if (token != null && token.IsGoalKeeper)
-        {
-            return Hex(token.isHomeTeam ? HomeGoalkeeperRestCoordinates : AwayGoalkeeperRestCoordinates);
         }
 
         return token != null ? token.GetCurrentHex() : null;
