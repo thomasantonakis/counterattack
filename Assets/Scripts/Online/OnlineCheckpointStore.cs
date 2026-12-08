@@ -218,7 +218,8 @@ namespace CounterAttack.Online
             bool priorStableCheckpoint = compatibility.Rules == "frontend-rules-v11"
                 && checkpoint.rules is "frontend-rules-v9" or "frontend-rules-v10"
                 || compatibility.Rules == "frontend-rules-v19" && checkpoint.rules == "frontend-rules-v18"
-                || compatibility.Rules == "frontend-rules-v20" && checkpoint.rules is "frontend-rules-v18" or "frontend-rules-v19";
+                || compatibility.Rules == "frontend-rules-v20" && checkpoint.rules is "frontend-rules-v18" or "frontend-rules-v19"
+                || compatibility.Rules == "frontend-rules-v21" && checkpoint.rules is "frontend-rules-v18" or "frontend-rules-v19" or "frontend-rules-v20";
             if (!OnlineProtocolIds.IsValid(checkpoint.protocol) || checkpoint.rules != compatibility.Rules && !priorStableCheckpoint
                 || checkpoint.catalog != compatibility.Catalog)
                 throw new InvalidDataException("This online save requires a different game version or player catalog.");

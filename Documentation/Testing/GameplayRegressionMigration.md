@@ -158,6 +158,12 @@ the legal completed-MP state through the real domain entry point. Assertions and
 gameplay rules are preserved. No legacy tests removed or full suites run; see
 Assets/Editor/FeatureTests/RestartSelectionFeedback/TASKS.md for native evidence.
 
+The outfield restart-taker rule replaces the old goalkeeper-taker expectation
+in the `free_kick_keeper` and `corner_keeper` cases. Both cases verify that
+the goalkeeper can still reposition during setup. These two PlayMode cases and
+all nine focused EditMode cases passed. Compilation was clean. See
+`Assets/Editor/FeatureTests/RestartTakers/Verification.md` for native results.
+
 Seven reported issues add DecisionTimingReportedIssuesPlayModeTests: 8 snapshot
 slot cases, 8 F3-motion cases, 4 tackle ownership/pulse cases and 4 immediate-keeper
 penalty cases. The exhausted/taken snapshots reproduced double advancement before

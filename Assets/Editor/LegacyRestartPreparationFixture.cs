@@ -58,14 +58,25 @@ public sealed partial class GoalkeeperBoxEntryFixture
         var spot = corner ? Hex(18, 12) : Hex(8);
         var start = corner ? Hex(16, 11) : Hex(0, -8);
         var target = corner ? Hex(15, 11) : Hex(2, -8);
-        bool keeperTaker = branch is "corner_keeper" or "free_kick_keeper";
-        var selected = keeperTaker ? homeGK : Token("Selected corner taker", true, false, 7);
+        bool checkKeeperRejection = branch is "corner_keeper" or "free_kick_keeper";
+        var selected = Token("Selected set-piece taker", true, false, 7);
         Place(selected, start);
+        if (checkKeeperRejection) Place(homeGK, corner ? Hex(14, 11) : Hex(1, -8));
         var occupant = branch == "corner_defender" ? defender : attacker;
         if (corner) Place(occupant, spot); else Place(attacker, Hex(8, 1));
         ball.PlaceAtCell(spot);
         if (corner) free.StartFreeKickPreparation(spot);
         else free.StartFreeKickPreparation(restartSpot: spot);
+        if (checkKeeperRejection)
+        {
+            var keeperHex = homeGK.currentHex;
+            input.TryExecuteSyntheticHexClick(keeperHex, "Restart taker rule", out _);
+            yield return null;
+            Assert.That(homeGK.currentHex, Is.SameAs(keeperHex));
+            Assert.That(free.isWaitingForKickerSelection, Is.True);
+            Assert.That(free.IsResolvingSetup, Is.False);
+        }
+
         input.TryExecuteSyntheticHexClick(selected.currentHex, "Legacy migration", out _);
         yield return Until(() => !free.isWaitingForKickerSelection && match.currentState == MatchManager.GameState.FreeKickAttGK,
             "actual restart taker selection and displacement finish before attacking goalkeeper setup");
@@ -83,10 +94,10 @@ public sealed partial class GoalkeeperBoxEntryFixture
             Assert.That(spot.GetNeighbors(grid), Does.Contain(selected.currentHex));
         }
         else Assert.That(selected.currentHex, Is.Not.SameAs(start));
-        if (!keeperTaker) yield break;
-        input.TryExecuteSyntheticHexClick(selected.currentHex, "Legacy migration", out _);
+        if (!checkKeeperRejection) yield break;
+        input.TryExecuteSyntheticHexClick(homeGK.currentHex, "Legacy migration", out _);
         input.TryExecuteSyntheticHexClick(target, "Legacy migration", out _);
-        yield return Until(() => selected.currentHex == target, "selected goalkeeper taker may move while an alternate kicker remains at the restart");
+        yield return Until(() => homeGK.currentHex == target, "the goalkeeper may still move during goalkeeper setup");
         Assert.That(attacker.currentHex, Is.SameAs(corner ? spot : Hex(8, 1)));
     }
 }
