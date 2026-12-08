@@ -183,11 +183,24 @@ public sealed class StadiumCrowdPrototypeEditorTests
             Is.EqualTo(StadiumCrowdReaction.Cheer));
         Assert.That(StadiumCrowdController.ResolveReaction(true, null, 2, 1),
             Is.EqualTo(StadiumCrowdReaction.Leading));
+    }
 
+    [Test]
+    public void FoulProtestHoldsThePoseUntilSupportersSitAtDifferentTimes()
+    {
         using var section = new CrowdRender();
         const StadiumCrowdReaction angry = StadiumCrowdReaction.Angry;
-        Assert.That(ChangedPixels(section.Render(1.1f), section.Render(1.1f, angry)), Is.GreaterThan(25));
-        Assert.That(ChangedPixels(section.Render(1.1f, angry), section.Render(1.3f, angry)), Is.GreaterThan(25));
+        Color32[] seated = section.Render(null);
+        Color32[] held = section.Render(.75f, angry);
+        Color32[] firstFansSitting = section.Render(1.48f, angry);
+        Color32[] moreFansSitting = section.Render(1.86f, angry);
+
+        Assert.That(ChangedPixels(seated, held), Is.GreaterThan(25));
+        Assert.That(ChangedPixels(held, section.Render(1.10f, angry)), Is.LessThan(10));
+        Assert.That(ChangedPixels(held, firstFansSitting), Is.GreaterThan(25));
+        Assert.That(ChangedPixels(firstFansSitting, moreFansSitting), Is.GreaterThan(25));
+        Assert.That(ChangedPixels(seated, moreFansSitting), Is.GreaterThan(25));
+        Assert.That(ChangedPixels(seated, section.Render(2.4f, angry)), Is.LessThan(10));
     }
 
     [Test]

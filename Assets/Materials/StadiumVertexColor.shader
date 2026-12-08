@@ -107,10 +107,16 @@ Shader "CounterAttack/Stadium Vertex Color"
             {
                 float foulRank = frac(sin((spectator + 11.0) * 31.31 + started) * 43758.5453);
                 if (foulRank >= 0.70) return 0.0;
-                float stand = smoothstep(0.0, 0.30, age);
-                float protest = 0.40 + 0.45 * smoothstep(-0.2, 0.8, sin(age * 11.0 + spectator));
-                return float4(stand, gesture < 3.0 ? protest : 0.0,
-                    gesture >= 2.0 ? protest : 0.0, 0.0);
+                float riseStart = variation * 0.15;
+                float rise = smoothstep(riseStart, riseStart + 0.28, age);
+                float armUp = smoothstep(riseStart + 0.06, riseStart + 0.38, age);
+                float sitStart = 1.15 + variation * 0.75;
+                float sit = smoothstep(sitStart, sitStart + 0.42, age);
+                // Keep one arm raised until the fan starts sitting. The pose
+                // blend then lowers the same arm along with the body.
+                bool leftArm = foulRank < 0.35;
+                return float4(rise * (1.0 - sit), leftArm ? armUp : 0.0,
+                    leftArm ? 0.0 : armUp, 0.0);
             }
 
             if (rank >= 0.90) return 0.0;

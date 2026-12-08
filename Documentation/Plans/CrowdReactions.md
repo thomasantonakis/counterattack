@@ -14,7 +14,7 @@ The **Ambient Animation** preview runs the same GPU motion used during matches i
 | --- | --- | --- |
 | Goal celebration and players returning to position | Aim for 97% standing. Mix fast left-arm, right-arm, and both-arm cheers and scattered full-body jumps throughout the cheer. Give each jumper an individual takeoff time and a standing beat after landing. | Continue ordinary crowd activity. |
 | Off-target shot or goalkeeper save | The shooting team's supporters rise and lift both arms, then bring their hands to their heads together before sitting at staggered times. | Continue ordinary or leading-team activity. |
-| Confirmed foul | About 70% stand and protest with sharp arm gestures for a short beat. | Use the same protest target. Goal reactions take priority. |
+| Confirmed foul | About 70% stand and raise one arm. Each supporter holds it up until sitting back down at their own time. | Use the same protest target. Goal reactions take priority. |
 | After the players return, while a team leads | Aim for 60% standing and waving intermittently. Keep some of the spectators who were already standing on their feet through the transition. | Return to ordinary activity. |
 | Throughout the match | Rotate small groups that stand and lift their arms for 3–5 seconds, aiming for about 10% participating at a time during ordinary play. | Apply the same behavior on both sides. During goal and lead reactions, vary gestures within the active group so the percentages do not stack. |
 
