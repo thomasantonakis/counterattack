@@ -122,11 +122,14 @@ namespace CounterAttack.Editor
         [MenuItem("CounterAttack/Room/Crowd Prototype/Goal Cheer")]
         public static void PreviewCheer() => PreviewAnimated(StadiumCrowdReaction.Cheer);
 
-        [MenuItem("CounterAttack/Room/Crowd Prototype/Goal Disappointment")]
+        [MenuItem("CounterAttack/Room/Crowd Prototype/Shot Disappointment")]
         public static void PreviewDisappointment() => PreviewAnimated(StadiumCrowdReaction.Disappointment);
 
         [MenuItem("CounterAttack/Room/Crowd Prototype/Leading Supporters")]
         public static void PreviewLeading() => PreviewAnimated(StadiumCrowdReaction.Leading);
+
+        [MenuItem("CounterAttack/Room/Crowd Prototype/Foul Anger")]
+        public static void PreviewFoulAnger() => PreviewAnimated(StadiumCrowdReaction.Angry);
 
         private static void PreviewAnimated(StadiumCrowdReaction reaction)
         {
@@ -150,7 +153,7 @@ namespace CounterAttack.Editor
             }
 
             double elapsed = EditorApplication.timeSinceStartup - ambientPreviewStarted;
-            float clock = (float)(animatedPreviewReaction == StadiumCrowdReaction.Disappointment
+            float clock = (float)(animatedPreviewReaction is StadiumCrowdReaction.Disappointment or StadiumCrowdReaction.Angry
                 ? elapsed % 5.0 : elapsed);
             SetAmbientPreviewClock(clock, true);
             SceneView.RepaintAll();
@@ -172,8 +175,12 @@ namespace CounterAttack.Editor
             ambientPreviewProperties.SetVector("_CrowdPrototypePose", Vector4.zero);
             ambientPreviewProperties.SetVector(StadiumCrowdController.AmbientId,
                 new Vector4(enabled ? 1f : 0f, clock, 0f, 0f));
-            ambientPreviewProperties.SetVector(StadiumCrowdController.ReactionId,
-                new Vector4(0f, enabled ? (float)animatedPreviewReaction : 0f, 0f, 0f));
+            bool settlingFoul = animatedPreviewReaction == StadiumCrowdReaction.Angry
+                && clock >= StadiumCrowdController.FoulReactionSeconds;
+            Vector4 reaction = settlingFoul
+                ? new Vector4((float)StadiumCrowdReaction.Angry, 0f, StadiumCrowdController.FoulReactionSeconds, 0f)
+                : new Vector4(0f, (float)animatedPreviewReaction, 0f, 0f);
+            ambientPreviewProperties.SetVector(StadiumCrowdController.ReactionId, enabled ? reaction : Vector4.zero);
             ambientPreviewRenderer.SetPropertyBlock(ambientPreviewProperties);
         }
 
@@ -663,7 +670,7 @@ namespace CounterAttack.Editor
                 // Allow the complete standing, arm raise and hop inside the section bounds.
                 mesh.RecalculateBounds();
                 Bounds bounds = mesh.bounds;
-                bounds.Expand(.55f);
+                bounds.Expand(.66f);
                 mesh.bounds = bounds;
             }
             public void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Color color)

@@ -2873,6 +2873,7 @@ public partial class MovementPhaseManager : MonoBehaviour
             if (foul)
             {
                 Debug.Log("Defender committed a foul.");
+                MatchEventAnnouncements.Publish(MatchBannerEvent.Foul, ballCarrier != null ? ballCarrier.playerName : string.Empty);
                 eligibleDefenders.Remove(selectedDefender);
                 defendersTriedToIntercept.Add(selectedDefender);
                 needsReposition = false;
@@ -3320,6 +3321,7 @@ public partial class MovementPhaseManager : MonoBehaviour
 
         foulHex ??= attackerToken.GetCurrentHex();
         GameplayAudioEvents.PublishIncident(MatchManager.Instance, GameplayAudioEvents.IncidentKind.Foul, goalkeeper.isHomeTeam);
+        MatchEventAnnouncements.Publish(MatchBannerEvent.Foul, attackerToken.playerName);
         Debug.Log($"{goalkeeper.name} touches the ball with hands outside the penalty box at {foulHex?.coordinates.ToString() ?? "<unknown>"}. Forced free kick and straight red card.");
         selectedDefender = goalkeeper;
         MarkTokenCurrentHexOccupied(attackerToken);

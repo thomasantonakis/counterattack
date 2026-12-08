@@ -45,8 +45,8 @@ public sealed class StadiumCrowdPrototypeEditorTests
                 Assert.That(handsOnHead[i], Is.Not.EqualTo(raise));
             if (standing[i].w != 1
                 || !mesh.bounds.Contains(vertices[i] + stand + handsOnHead[i])
-                || !mesh.bounds.Contains(vertices[i] + stand + Vector3.up * .045f)
-                || !mesh.bounds.Contains(vertices[i] + stand + raise + Vector3.up * .045f))
+                || !mesh.bounds.Contains(vertices[i] + stand + Vector3.up * .10f)
+                || !mesh.bounds.Contains(vertices[i] + stand + raise + Vector3.up * .10f))
                 Assert.Fail($"Pose data or bounds are invalid at vertex {i}.");
         }
 
@@ -57,8 +57,8 @@ public sealed class StadiumCrowdPrototypeEditorTests
 
     [TestCase(true, true, 1, 2, StadiumCrowdReaction.Cheer)]
     [TestCase(false, false, 1, 1, StadiumCrowdReaction.Cheer)]
-    [TestCase(false, true, 1, 2, StadiumCrowdReaction.Disappointment)]
-    [TestCase(true, false, 2, 1, StadiumCrowdReaction.Disappointment)]
+    [TestCase(false, true, 1, 2, StadiumCrowdReaction.Ambient)]
+    [TestCase(true, false, 2, 1, StadiumCrowdReaction.Ambient)]
     [TestCase(true, null, 2, 1, StadiumCrowdReaction.Leading)]
     [TestCase(false, null, 1, 2, StadiumCrowdReaction.Leading)]
     [TestCase(false, null, 2, 1, StadiumCrowdReaction.Ambient)]
@@ -152,19 +152,119 @@ public sealed class StadiumCrowdPrototypeEditorTests
     {
         using var section = new CrowdRender();
         const StadiumCrowdReaction cheer = StadiumCrowdReaction.Cheer;
-        // The hops have ended by this point, so these changes come from the arms.
-        Assert.That(ChangedPixels(section.Render(2f, cheer), section.Render(2.10f, cheer)),
+        // The first jump window has not opened yet.
+        Assert.That(ChangedPixels(section.Render(.40f, cheer), section.Render(.50f, cheer)),
             Is.GreaterThan(25));
+    }
+
+    [Test]
+    public void CheerJumpsMoveFeetAtDifferentTimesWellIntoTheCelebration()
+    {
+        using var section = new CrowdRender(feetOnly: true);
+        const StadiumCrowdReaction cheer = StadiumCrowdReaction.Cheer;
+        Color32[] planted = section.Render(null);
+        Color32[] jumping = section.Render(1.40f, cheer);
+        Color32[] laterJumps = section.Render(3.48f, cheer);
+
+        Assert.That(ChangedPixels(planted, section.Render(.53f, cheer)), Is.LessThan(10));
+        Assert.That(ChangedPixels(planted, jumping), Is.GreaterThan(25));
+        Assert.That(ChangedPixels(planted, laterJumps), Is.GreaterThan(25));
+        Assert.That(ChangedPixels(jumping, laterJumps), Is.GreaterThan(25));
+    }
+
+    [Test]
+    public void FoulProtestTemporarilyOverridesTheScoreButYieldsToAGoal()
+    {
+        Assert.That(StadiumCrowdController.ResolveReaction(true, null, 2, 1, foulActive: true),
+            Is.EqualTo(StadiumCrowdReaction.Angry));
+        Assert.That(StadiumCrowdController.ResolveReaction(false, null, 2, 1, foulActive: true),
+            Is.EqualTo(StadiumCrowdReaction.Angry));
+        Assert.That(StadiumCrowdController.ResolveReaction(true, true, 2, 1, foulActive: true),
+            Is.EqualTo(StadiumCrowdReaction.Cheer));
+        Assert.That(StadiumCrowdController.ResolveReaction(true, null, 2, 1),
+            Is.EqualTo(StadiumCrowdReaction.Leading));
+
+        using var section = new CrowdRender();
+        const StadiumCrowdReaction angry = StadiumCrowdReaction.Angry;
+        Assert.That(ChangedPixels(section.Render(1.1f), section.Render(1.1f, angry)), Is.GreaterThan(25));
+        Assert.That(ChangedPixels(section.Render(1.1f, angry), section.Render(1.3f, angry)), Is.GreaterThan(25));
+    }
+
+    [Test]
+    public void GuestFoulSequenceIgnoresOtherBannersAndRepeatPublications()
+    {
+        var banners = new OnlineRoomBannerPublication
+        {
+            events = new[]
+            {
+                new OnlineRoomBannerEvent { sequence = 4, kind = MatchBannerEvent.Foul },
+                new OnlineRoomBannerEvent { sequence = 5, kind = MatchBannerEvent.YellowCard },
+                new OnlineRoomBannerEvent { sequence = 6, kind = MatchBannerEvent.Foul },
+                new OnlineRoomBannerEvent { sequence = 7, kind = MatchBannerEvent.Substitution }
+            }
+        };
+        long latest = MatchManager.ResolveOnlineFoulSequence(banners, 4);
+        Assert.That(latest, Is.EqualTo(6));
+        Assert.That(MatchManager.ResolveOnlineFoulSequence(banners, latest), Is.EqualTo(latest));
+        Assert.That(MatchManager.ResolveOnlineFoulSequence(null, latest), Is.EqualTo(latest));
+    }
+
+    [TestCase(GameplayAudioEvents.IncidentKind.OffTarget, true, true)]
+    [TestCase(GameplayAudioEvents.IncidentKind.OffTarget, false, false)]
+    [TestCase(GameplayAudioEvents.IncidentKind.Save, true, false)]
+    [TestCase(GameplayAudioEvents.IncidentKind.Save, false, true)]
+    [TestCase(GameplayAudioEvents.IncidentKind.BlockedShot, false, null)]
+    public void DisappointmentFollowsTheShooterForMissesAndSaves(
+        GameplayAudioEvents.IncidentKind kind, bool incidentTeamHome, bool? shootingTeamHome)
+    {
+        Assert.That(StadiumCrowdController.ShooterForMissedShot(kind, incidentTeamHome), Is.EqualTo(shootingTeamHome));
+        if (shootingTeamHome.HasValue)
+            Assert.That(StadiumCrowdController.ResolveReaction(shootingTeamHome.Value, null, 2, 1, missedShotActive: true),
+                Is.EqualTo(StadiumCrowdReaction.Disappointment));
+    }
+
+    [Test]
+    public void GuestIdentifiesMissesFromTheShootingSideAndSavesFromTheOpposition()
+    {
+        var before = new MatchManager.TeamStats { totalShotsOffTarget = 1, totalAttemptsSaved = 2 };
+        var miss = new MatchManager.TeamStats { totalShotsOffTarget = 2, totalAttemptsSaved = 2 };
+        var save = new MatchManager.TeamStats { totalShotsOffTarget = 1, totalAttemptsSaved = 3 };
+        Assert.That(MatchManager.HasNewMissedShot(before, miss, before, before), Is.True);
+        Assert.That(MatchManager.HasNewMissedShot(before, before, before, save), Is.True);
+        Assert.That(MatchManager.HasNewMissedShot(before, save, before, miss), Is.False);
+        Assert.That(MatchManager.HasNewMissedShot(before, before, before, before), Is.False);
     }
 
     private sealed class CrowdRender : System.IDisposable
     {
-        private readonly Mesh mesh = AssetDatabase.LoadAssetAtPath<Mesh>(RoomStadiumEditorTools.PrototypeMeshPath);
+        private readonly Mesh mesh;
+        private readonly bool ownsMesh;
         private readonly Material material = new Material(Shader.Find("CounterAttack/Stadium Vertex Color"));
         private readonly PreviewRenderUtility preview = new PreviewRenderUtility();
 
-        public CrowdRender()
+        public CrowdRender(bool feetOnly = false)
         {
+            Mesh authored = AssetDatabase.LoadAssetAtPath<Mesh>(RoomStadiumEditorTools.PrototypeMeshPath);
+            ownsMesh = feetOnly;
+            mesh = feetOnly ? Object.Instantiate(authored) : authored;
+            if (feetOnly)
+            {
+                // Render just the planted feet so arm motion cannot satisfy a jump check.
+                var standing = new List<Vector4>();
+                mesh.GetUVs(1, standing);
+                int[] allTriangles = mesh.triangles;
+                var feetTriangles = new List<int>();
+                for (int i = 0; i < allTriangles.Length; i += 3)
+                {
+                    if ((Vector3)standing[allTriangles[i]] != Vector3.zero
+                        || (Vector3)standing[allTriangles[i + 1]] != Vector3.zero
+                        || (Vector3)standing[allTriangles[i + 2]] != Vector3.zero) continue;
+                    feetTriangles.Add(allTriangles[i]);
+                    feetTriangles.Add(allTriangles[i + 1]);
+                    feetTriangles.Add(allTriangles[i + 2]);
+                }
+                mesh.SetTriangles(feetTriangles, 0, calculateBounds: false);
+            }
             Vector3 center = mesh.bounds.center;
             Vector3 towardPitch = new Vector3(-center.x, 0f, -center.z).normalized;
             preview.camera.transform.position = center + towardPitch * 6f + Vector3.up * 2f;
@@ -191,6 +291,7 @@ public sealed class StadiumCrowdPrototypeEditorTests
         {
             preview.Cleanup();
             Object.DestroyImmediate(material);
+            if (ownsMesh) Object.DestroyImmediate(mesh);
         }
     }
 

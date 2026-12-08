@@ -59,7 +59,27 @@ Shader "CounterAttack/Stadium Vertex Color"
             return float4(stand, gesture < 3.0 ? wave : 0.0, gesture >= 2.0 ? wave : 0.0, 0.0);
         }
 
-        float4 ReactionPose(float reaction, float spectator, float clock, float age)
+        float JumpHeight(float spectator, float age, float seed)
+        {
+            // Individual window phases keep launches and landings spread out,
+            // even after the initial standing transition.
+            float phase = frac(sin((spectator + 9.0) * 29.83 + seed) * 43758.5453) * 1.25;
+            float jumpClock = age - 0.55 - phase;
+            if (jumpClock <= 0.0) return 0.0;
+            float window = floor(jumpClock / 1.25);
+            float roll = frac(sin((spectator + 1.0) * 13.41 + window * 71.19 + seed) * 43758.5453);
+            if (roll >= 0.32) return 0.0;
+            float offset = frac(sin((spectator + 31.0) * 51.27 + window * 19.79 + seed) * 43758.5453);
+            float duration = 0.29 + offset * 0.08;
+            float takeoff = 0.03 + offset * 0.69;
+            float progress = saturate((jumpClock - window * 1.25 - takeoff) / duration);
+            float height = 0.063 + (roll / 0.32) * 0.037;
+            // Each arc starts and ends with planted feet and leaves time
+            // standing before that spectator can jump again.
+            return height * (4.0 * progress * (1.0 - progress));
+        }
+
+        float4 ReactionPose(float reaction, float spectator, float clock, float age, float started)
         {
             if (reaction < 0.5) return AmbientPose(spectator, clock + _CrowdAmbient.y * _CrowdAmbient.z);
 
@@ -79,11 +99,18 @@ Shader "CounterAttack/Stadium Vertex Color"
             {
                 if (rank >= 0.97) return 0.0;
                 float wave = 0.66 + 0.34 * sin(age * (12.0 + 5.0 * variation) + spectator);
-                float hopAge = age - 0.22 - variation * 0.8;
-                float hopCount = variation < 0.14 ? 2.0 : 1.0;
-                float hop = variation < 0.30 && hopAge > 0.0 && hopAge < hopCount * 0.27
-                    ? 0.045 * abs(sin(hopAge * (3.141593 / 0.27))) : 0.0;
-                return float4(1.0, gesture < 3.0 ? wave : 0.0, gesture >= 2.0 ? wave : 0.0, hop);
+                float jump = JumpHeight(spectator, age, started + _CrowdAmbient.y * _CrowdAmbient.z);
+                return float4(1.0, gesture < 3.0 ? wave : 0.0, gesture >= 2.0 ? wave : 0.0, jump);
+            }
+
+            if (reaction >= 3.5)
+            {
+                float foulRank = frac(sin((spectator + 11.0) * 31.31 + started) * 43758.5453);
+                if (foulRank >= 0.70) return 0.0;
+                float stand = smoothstep(0.0, 0.30, age);
+                float protest = 0.40 + 0.45 * smoothstep(-0.2, 0.8, sin(age * 11.0 + spectator));
+                return float4(stand, gesture < 3.0 ? protest : 0.0,
+                    gesture >= 2.0 ? protest : 0.0, 0.0);
             }
 
             if (rank >= 0.90) return 0.0;
@@ -101,7 +128,7 @@ Shader "CounterAttack/Stadium Vertex Color"
         {
             float clock = _CrowdAmbient.z > 0.5 ? _Time.y : _CrowdAmbient.y;
             float age = max(0.0, clock - _CrowdReaction.z);
-            float4 next = ReactionPose(_CrowdReaction.y, spectator, clock, age);
+            float4 next = ReactionPose(_CrowdReaction.y, spectator, clock, age, _CrowdReaction.z);
             bool enteringGoal = _CrowdReaction.y >= 1.5;
             float stagger = enteringGoal ? 0.24 : 0.55;
             float blendDuration = enteringGoal ? 0.34 : 0.65;
@@ -110,7 +137,7 @@ Shader "CounterAttack/Stadium Vertex Color"
             float delay = fmod(spectator * 7.0, 19.0) * (stagger / 19.0);
             float blend = smoothstep(delay, delay + blendDuration, age);
             float previousAge = max(0.0, clock - _CrowdReaction.w);
-            float4 previous = ReactionPose(_CrowdReaction.x, spectator, clock, previousAge);
+            float4 previous = ReactionPose(_CrowdReaction.x, spectator, clock, previousAge, _CrowdReaction.w);
             return lerp(previous, next, blend);
         }
         struct Input { fixed4 vertexColor; };

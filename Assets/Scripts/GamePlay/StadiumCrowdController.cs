@@ -16,7 +16,7 @@ public sealed class StadiumCrowdSection
     public Color32[] neutralTrousers;
 }
 
-public enum StadiumCrowdReaction { Ambient, Leading, Cheer, Disappointment }
+public enum StadiumCrowdReaction { Ambient, Leading, Cheer, Disappointment, Angry }
 
 /// <summary>Applies match colours and reactions to authored crowd geometry.</summary>
 public sealed class StadiumCrowdController : MonoBehaviour
@@ -32,7 +32,13 @@ public sealed class StadiumCrowdController : MonoBehaviour
     private bool animatedSupportersHome;
     private MaterialPropertyBlock reactionProperties;
     private StadiumCrowdReaction reaction;
+    public const float FoulReactionSeconds = 2.4f;
     private float reactionStarted;
+    private float foulStarted = float.NegativeInfinity;
+    private long seenOnlineFoulSequence;
+    private const float DisappointmentSeconds = 3.6f;
+    private float missedShotAt = float.NegativeInfinity;
+    private int seenOnlineMissedShotRevision;
     public static readonly int ReactionId = Shader.PropertyToID("_CrowdReaction");
     private static readonly int EnabledId = Shader.PropertyToID("_PaletteEnabled");
     private static readonly int SeatId = Shader.PropertyToID("_SeatColor");
@@ -173,11 +179,49 @@ public sealed class StadiumCrowdController : MonoBehaviour
                 animatedSection = section.spectators;
                 animatedSupportersHome = !(international ? east : IsClubAwaySection(section.section));
                 reactionProperties ??= new MaterialPropertyBlock();
+                seenOnlineMissedShotRevision = OnlineMissedShotRevision(MatchManager.Instance);
             }
             section.spectators.SetPropertyBlock(block);
         }
         applied = true;
     }
+
+    private void OnEnable()
+    {
+        MatchEventAnnouncements.Published += OnMatchAnnouncement;
+        GameplayAudioEvents.IncidentConfirmed += OnIncidentConfirmed;
+    }
+
+    private void OnDisable()
+    {
+        MatchEventAnnouncements.Published -= OnMatchAnnouncement;
+        GameplayAudioEvents.IncidentConfirmed -= OnIncidentConfirmed;
+        foulStarted = missedShotAt = float.NegativeInfinity;
+    }
+
+    private void OnMatchAnnouncement(MatchBannerEvent kind, string detail)
+    {
+        if (kind == MatchBannerEvent.Foul && animatedSection != null && !OnlineRoomSession.IsGuest)
+            foulStarted = Time.timeSinceLevelLoad;
+    }
+
+    private void OnIncidentConfirmed(GameplayAudioEvents.IncidentCue cue)
+    {
+        if (animatedSection == null || OnlineRoomSession.IsGuest || cue.Source != MatchManager.Instance) return;
+        bool? shooterHome = ShooterForMissedShot(cue.Kind, cue.HomeTeam);
+        if (shooterHome == animatedSupportersHome)
+            missedShotAt = Time.timeSinceLevelLoad;
+    }
+
+    public static bool? ShooterForMissedShot(GameplayAudioEvents.IncidentKind kind, bool incidentTeamHome) => kind switch
+    {
+        GameplayAudioEvents.IncidentKind.OffTarget => incidentTeamHome,
+        GameplayAudioEvents.IncidentKind.Save => !incidentTeamHome,
+        _ => null
+    };
+
+    private int OnlineMissedShotRevision(MatchManager match) => animatedSupportersHome
+        ? match?.OnlineReplicaHomeMissedShotRevision ?? 0 : match?.OnlineReplicaAwayMissedShotRevision ?? 0;
 
     private void LateUpdate()
     {
@@ -186,15 +230,31 @@ public sealed class StadiumCrowdController : MonoBehaviour
         var stats = match?.gameData?.stats;
         if (stats == null) return;
 
-        bool? creditedHome = OnlineRoomSession.IsGuest ? match.OnlineReplicaGoalCreditedHome
+        float now = Time.timeSinceLevelLoad;
+        bool guest = OnlineRoomSession.IsGuest;
+        if (guest && match.OnlineReplicaFoulSequence != seenOnlineFoulSequence)
+        {
+            seenOnlineFoulSequence = match.OnlineReplicaFoulSequence;
+            if (seenOnlineFoulSequence > 0) foulStarted = now;
+        }
+        if (guest)
+        {
+            int revision = OnlineMissedShotRevision(match);
+            if (revision > seenOnlineMissedShotRevision) missedShotAt = now;
+            seenOnlineMissedShotRevision = revision;
+        }
+        bool? creditedHome = guest ? match.OnlineReplicaGoalCreditedHome
             : match.goalFlowManager?.IsInstructionExpectingHomeTeam();
         var next = ResolveReaction(animatedSupportersHome, creditedHome,
-            stats.homeTeamStats?.totalGoals ?? 0, stats.awayTeamStats?.totalGoals ?? 0);
-        if (next == reaction) return;
+            stats.homeTeamStats?.totalGoals ?? 0, stats.awayTeamStats?.totalGoals ?? 0,
+            now - foulStarted < FoulReactionSeconds, now - missedShotAt < DisappointmentSeconds);
+        bool newIncident = next == StadiumCrowdReaction.Angry && foulStarted > reactionStarted
+            || next == StadiumCrowdReaction.Disappointment && missedShotAt > reactionStarted;
+        if (next == reaction && !newIncident) return;
 
         animatedSection.GetPropertyBlock(reactionProperties);
         // Built-in shader _Time is relative to the loaded scene.
-        float started = Time.timeSinceLevelLoad;
+        float started = now;
         reactionProperties.SetVector(ReactionId,
             new Vector4((float)reaction, (float)next, started, reactionStarted));
         reactionStarted = started;
@@ -203,10 +263,13 @@ public sealed class StadiumCrowdController : MonoBehaviour
     }
 
     public static StadiumCrowdReaction ResolveReaction(bool supportersHome, bool? creditedHome,
-        int homeGoals, int awayGoals)
+        int homeGoals, int awayGoals, bool foulActive = false, bool missedShotActive = false)
     {
         if (creditedHome.HasValue)
-            return creditedHome.Value == supportersHome ? StadiumCrowdReaction.Cheer : StadiumCrowdReaction.Disappointment;
+            return creditedHome.Value == supportersHome ? StadiumCrowdReaction.Cheer : StadiumCrowdReaction.Ambient;
+
+        if (foulActive) return StadiumCrowdReaction.Angry;
+        if (missedShotActive) return StadiumCrowdReaction.Disappointment;
 
         bool leading = supportersHome ? homeGoals > awayGoals : awayGoals > homeGoals;
         return leading ? StadiumCrowdReaction.Leading : StadiumCrowdReaction.Ambient;
@@ -301,6 +364,9 @@ public sealed class StadiumCrowdController : MonoBehaviour
         animatedSection = null;
         reaction = StadiumCrowdReaction.Ambient;
         reactionStarted = 0f;
+        foulStarted = missedShotAt = float.NegativeInfinity;
+        seenOnlineMissedShotRevision = 0;
+        seenOnlineFoulSequence = MatchManager.Instance?.OnlineReplicaFoulSequence ?? 0;
     }
 
     private void OnDestroy() => ClearColours();

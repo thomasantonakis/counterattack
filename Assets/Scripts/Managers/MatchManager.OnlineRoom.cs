@@ -5,6 +5,11 @@ using UnityEngine;
 public partial class MatchManager
 {
     public bool? OnlineReplicaGoalCreditedHome { get; private set; }
+    public long OnlineReplicaFoulSequence { get; private set; }
+    public int OnlineReplicaHomeMissedShotRevision { get; private set; }
+    public int OnlineReplicaAwayMissedShotRevision { get; private set; }
+    private string onlineReplicaPresentationMatchId;
+    private long onlineReplicaFoulWatermark;
     public GameDebugMonitor OnlineInstructionMonitor {get;set;}
     public MatchEventBannerController OnlineEventBanner { get; set; }
     public PitchLines OnlinePitchLines { get; set; }
@@ -49,12 +54,55 @@ public partial class MatchManager
         };
     }
 
+    public static long ResolveOnlineFoulSequence(OnlineRoomBannerPublication banners, long previous)
+    {
+        if (banners?.events == null) return previous;
+        foreach (var entry in banners.events)
+        {
+            if (entry?.kind == MatchBannerEvent.Foul && entry.sequence > previous)
+                previous = entry.sequence;
+        }
+        return previous;
+    }
+
+    public static bool HasNewMissedShot(TeamStats previousShooting, TeamStats shooting,
+        TeamStats previousOpposition, TeamStats opposition)
+    {
+        return (previousShooting != null && shooting != null
+                && shooting.totalShotsOffTarget > previousShooting.totalShotsOffTarget)
+            || (previousOpposition != null && opposition != null
+                && opposition.totalAttemptsSaved > previousOpposition.totalAttemptsSaved);
+    }
+
     public void ApplyOnlineReplicaMatchState(OnlineGroundPassState state)
     {
         if(!OnlineRoomSession.IsGuest)throw new InvalidOperationException("Only replicas apply published match state");
         if(Enum.TryParse(state.gameState,out GameState parsed))currentState=parsed;
         if(Enum.TryParse(state.possessionTeam,out TeamInAttack attack))teamInAttack=attack;
         OnlineReplicaGoalCreditedHome = ResolveOnlineReplicaGoalTeam(state, OnlineReplicaGoalCreditedHome);
+        if (onlineReplicaPresentationMatchId != state.matchId)
+        {
+            // Establish a baseline for existing banners on a restored match.
+            onlineReplicaPresentationMatchId = state.matchId;
+            onlineReplicaFoulWatermark = ResolveOnlineFoulSequence(state.banners, 0);
+            OnlineReplicaFoulSequence = 0;
+            OnlineReplicaHomeMissedShotRevision = OnlineReplicaAwayMissedShotRevision = 0;
+        }
+        else
+        {
+            long latestFoul = ResolveOnlineFoulSequence(state.banners, onlineReplicaFoulWatermark);
+            if (latestFoul > onlineReplicaFoulWatermark)
+                OnlineReplicaFoulSequence = onlineReplicaFoulWatermark = latestFoul;
+            if (!state.resumePending && !state.matchComplete)
+            {
+                TeamStats previousHome = gameData.stats.homeTeamStats;
+                TeamStats previousAway = gameData.stats.awayTeamStats;
+                if (HasNewMissedShot(previousHome, state.homeStats, previousAway, state.awayStats))
+                    OnlineReplicaHomeMissedShotRevision++;
+                if (HasNewMissedShot(previousAway, state.awayStats, previousHome, state.homeStats))
+                    OnlineReplicaAwayMissedShotRevision++;
+            }
+        }
         isMatchComplete=state.matchComplete;
         gameData.extraTimeOpeningSetup=state.extraTimeOpening==null?null:new MatchOpeningSetup{coinTossWinnerIsHome=state.extraTimeOpening.coinTossWinnerIsHome,homeHasFirstHalfKickoff=state.extraTimeOpening.homeHasFirstHalfKickoff,homeAttacksLeftToRight=state.extraTimeOpening.homeAttacksLeftToRight};
         attackHasPossession=state.attackHasPossession;currentHalf=state.half;currentHalfRegulationSeconds=state.regulationSeconds;isClockRunning=state.clockRunning;
