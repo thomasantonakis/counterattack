@@ -16,7 +16,10 @@ namespace CounterAttack.Editor
         private const string PrefabPath = Folder + "/RoomStadium.prefab";
         private const int Rows = 14;
         private const int Sections = 32;
-        private const int PrototypeSection = 9;
+        private const int PrototypeSection = StadiumCrowdController.AmbientPrototypeSection;
+        private static Renderer ambientPreviewRenderer;
+        private static MaterialPropertyBlock ambientPreviewProperties;
+        private static double ambientPreviewStarted;
         internal const string PrototypeMeshPath =
             Folder + "/Meshes/Lower_Tier_-_14_Rows_Spectators_10.asset";
         private const int RingSegments = 256;
@@ -112,21 +115,75 @@ namespace CounterAttack.Editor
         [MenuItem("CounterAttack/Room/Crowd Prototype/Both Arms and Hop")]
         public static void PreviewHop() => PreviewPose(new Vector4(1, 1, 1, .045f));
 
+        [MenuItem("CounterAttack/Room/Crowd Prototype/Ambient Animation")]
+        public static void PreviewAmbient()
+        {
+            Renderer renderer = GetPrototypeRenderer();
+            StopAmbientPreview();
+            ambientPreviewRenderer = renderer;
+            ambientPreviewProperties = new MaterialPropertyBlock();
+            ambientPreviewStarted = EditorApplication.timeSinceStartup;
+            EditorApplication.update += TickAmbientPreview;
+            AssemblyReloadEvents.beforeAssemblyReload += StopAmbientPreview;
+            TickAmbientPreview();
+        }
+
+        private static void TickAmbientPreview()
+        {
+            if (ambientPreviewRenderer == null || EditorApplication.isPlayingOrWillChangePlaymode)
+            {
+                StopAmbientPreview();
+                return;
+            }
+
+            float clock = (float)((EditorApplication.timeSinceStartup - ambientPreviewStarted) % 40.0);
+            SetAmbientPreviewClock(clock, true);
+            SceneView.RepaintAll();
+        }
+
+        private static void StopAmbientPreview()
+        {
+            EditorApplication.update -= TickAmbientPreview;
+            AssemblyReloadEvents.beforeAssemblyReload -= StopAmbientPreview;
+            if (ambientPreviewRenderer != null)
+                SetAmbientPreviewClock(0f, false);
+            ambientPreviewRenderer = null;
+            ambientPreviewProperties = null;
+        }
+
+        private static void SetAmbientPreviewClock(float clock, bool enabled)
+        {
+            ambientPreviewRenderer.GetPropertyBlock(ambientPreviewProperties);
+            ambientPreviewProperties.SetVector("_CrowdPrototypePose", Vector4.zero);
+            ambientPreviewProperties.SetVector(StadiumCrowdController.AmbientId,
+                new Vector4(enabled ? 1f : 0f, clock, 0f, 0f));
+            ambientPreviewRenderer.SetPropertyBlock(ambientPreviewProperties);
+        }
+
         private static void PreviewPose(Vector4 pose)
+        {
+            Renderer renderer = GetPrototypeRenderer();
+            StopAmbientPreview();
+            var properties = new MaterialPropertyBlock();
+            renderer.GetPropertyBlock(properties);
+            properties.SetVector("_CrowdPrototypePose", pose);
+            properties.SetVector(StadiumCrowdController.AmbientId, Vector4.zero);
+            renderer.SetPropertyBlock(properties);
+            SceneView.RepaintAll();
+        }
+
+        private static Renderer GetPrototypeRenderer()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode)
                 throw new InvalidOperationException("Preview the crowd prototype in Edit Mode.");
 
             var section = GameObject.Find("StadiumCrowd/Lower Tier - 14 Rows/Spectators 10");
-            if (section == null || !section.GetComponent<MeshFilter>().sharedMesh.HasVertexAttribute(VertexAttribute.TexCoord2))
+            var renderer = section != null ? section.GetComponent<Renderer>() : null;
+            if (!StadiumCrowdController.SupportsAmbientPrototype(new StadiumCrowdSection
+                { section = PrototypeSection, spectators = renderer }))
                 throw new InvalidOperationException("Open Room in Edit Mode and bake the crowd prototype first.");
 
-            var renderer = section.GetComponent<Renderer>();
-            var properties = new MaterialPropertyBlock();
-            renderer.GetPropertyBlock(properties);
-            properties.SetVector("_CrowdPrototypePose", pose);
-            renderer.SetPropertyBlock(properties);
-            SceneView.RepaintAll();
+            return renderer;
         }
 
         [MenuItem("CounterAttack/Room/Build Stadium")]

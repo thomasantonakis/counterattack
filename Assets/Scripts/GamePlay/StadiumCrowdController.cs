@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 [Serializable]
 public sealed class StadiumCrowdSection
@@ -27,6 +28,8 @@ public sealed class StadiumCrowdController : MonoBehaviour
     private static readonly int EnabledId = Shader.PropertyToID("_PaletteEnabled");
     private static readonly int SeatId = Shader.PropertyToID("_SeatColor");
     private static readonly int TextureId = Shader.PropertyToID("_OutfitTex");
+    public const int AmbientPrototypeSection = 9;
+    public static readonly int AmbientId = Shader.PropertyToID("_CrowdAmbient");
     private static readonly int WidthId = Shader.PropertyToID("_OutfitWidth");
 
     public IReadOnlyList<StadiumCrowdSection> Sections => sections;
@@ -152,10 +155,26 @@ public sealed class StadiumCrowdController : MonoBehaviour
             block.SetColor(SeatId, seatColour);
             block.SetTexture(TextureId, texture);
             block.SetFloat(WidthId, width);
-            section.spectators.SetPropertyBlock(block);
             section.seats.SetPropertyBlock(block);
+            if (Application.isPlaying && SupportsAmbientPrototype(section))
+            {
+                // Start at a stable, cosmetic phase. The shader clock is driven
+                // by scaled game time, so elapsed motion follows the game clock.
+                block.SetVector(AmbientId, new Vector4(1f, (uint)seed % 40u, 1f, 0f));
+            }
+            section.spectators.SetPropertyBlock(block);
         }
         applied = true;
+    }
+
+    public static bool SupportsAmbientPrototype(StadiumCrowdSection section)
+    {
+        if (section == null || section.upperTier || section.section != AmbientPrototypeSection
+            || section.spectators == null) return false;
+
+        Mesh mesh = section.spectators.GetComponent<MeshFilter>()?.sharedMesh;
+        return mesh != null && mesh.GetVertexAttributeDimension(VertexAttribute.TexCoord1) == 4
+            && mesh.GetVertexAttributeDimension(VertexAttribute.TexCoord2) == 4;
     }
 
     // Exact quotas to the nearest whole spectator, then Fisher-Yates shuffle.
