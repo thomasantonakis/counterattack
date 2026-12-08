@@ -1,7 +1,9 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using CounterAttack.Online;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 [Serializable]
 public sealed class StadiumCrowdSection
@@ -14,7 +16,9 @@ public sealed class StadiumCrowdSection
     public Color32[] neutralTrousers;
 }
 
-/// <summary>Colours authored crowd geometry once per match; never creates scene objects or meshes.</summary>
+public enum StadiumCrowdReaction { Ambient, Leading, Cheer, Disappointment, Angry }
+
+/// <summary>Applies match colours and reactions to authored crowd geometry.</summary>
 public sealed class StadiumCrowdController : MonoBehaviour
 {
     [SerializeField] private StadiumCrowdSection[] sections = Array.Empty<StadiumCrowdSection>();
@@ -24,9 +28,26 @@ public sealed class StadiumCrowdController : MonoBehaviour
     [SerializeField, Range(1, 6)] private int clubAwaySectionCount = 3;
     private readonly List<Texture2D> outfitTextures = new();
     private bool applied;
+    private readonly List<Renderer> animatedSections = new();
+    private MaterialPropertyBlock reactionProperties;
+    private Vector4 homeReaction, awayReaction, neutralReaction;
+    public const float FoulReactionSeconds = 2.4f;
+    private const float DisappointmentSeconds = 3.6f;
+    private float foulStarted = float.NegativeInfinity;
+    private float homeMissedShotAt = float.NegativeInfinity;
+    private float awayMissedShotAt = float.NegativeInfinity;
+    private long seenOnlineFoulSequence;
+    private int seenHomeMissedShot, seenAwayMissedShot;
+
+    public static readonly int ReactionId = Shader.PropertyToID("_CrowdReaction");
+    public static readonly int AwayReactionId = Shader.PropertyToID("_CrowdAwayReaction");
+    public static readonly int NeutralReactionId = Shader.PropertyToID("_CrowdNeutralReaction");
     private static readonly int EnabledId = Shader.PropertyToID("_PaletteEnabled");
     private static readonly int SeatId = Shader.PropertyToID("_SeatColor");
     private static readonly int TextureId = Shader.PropertyToID("_OutfitTex");
+    // The north halfway aisle separates lower sections 03 and 04.
+    public const int AmbientPrototypeSection = 3;
+    public static readonly int AmbientId = Shader.PropertyToID("_CrowdAmbient");
     private static readonly int WidthId = Shader.PropertyToID("_OutfitWidth");
 
     public IReadOnlyList<StadiumCrowdSection> Sections => sections;
@@ -137,12 +158,20 @@ public sealed class StadiumCrowdController : MonoBehaviour
                 filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp,
                 hideFlags = HideFlags.DontSave
             };
+            bool mixed = international && !east && !west;
+            bool awaySection = international ? east : !west && IsClubAwaySection(section.section);
             var pixels = new Color32[width * 2];
             for (int i = 0; i < count; i++)
             {
                 int category = categories[i];
-                pixels[i] = category < palettes.Length ? (Color32)palettes[category].Primary : section.neutralTops[i];
-                pixels[width + i] = category < palettes.Length ? (Color32)palettes[category].Secondary : section.neutralTrousers[i];
+                bool neutral = category == palettes.Length;
+                Color32 top = neutral ? section.neutralTops[i] : (Color32)palettes[category].Primary;
+                Color32 trousers = neutral ? section.neutralTrousers[i] : (Color32)palettes[category].Secondary;
+                // The atlas alpha identifies supporters independently of clothing colour.
+                byte side = neutral ? (byte)0 : awaySection || (mixed && category >= 2) ? (byte)128 : (byte)255;
+                top.a = trousers.a = side;
+                pixels[i] = top;
+                pixels[width + i] = trousers;
             }
             texture.SetPixels32(pixels);
             texture.Apply(false, true);
@@ -152,10 +181,130 @@ public sealed class StadiumCrowdController : MonoBehaviour
             block.SetColor(SeatId, seatColour);
             block.SetTexture(TextureId, texture);
             block.SetFloat(WidthId, width);
-            section.spectators.SetPropertyBlock(block);
             section.seats.SetPropertyBlock(block);
+            if (Application.isPlaying && SupportsCrowdAnimation(section))
+            {
+                uint phase = (uint)seed + (uint)(section.section + (section.upperTier ? 32 : 0)) * 131u;
+                block.SetVector(AmbientId, new Vector4(1f, phase % 149u, 1f, 1f));
+                animatedSections.Add(section.spectators);
+                reactionProperties ??= new MaterialPropertyBlock();
+            }
+            section.spectators.SetPropertyBlock(block);
         }
         applied = true;
+    }
+
+    private void OnEnable()
+    {
+        MatchEventAnnouncements.Published += OnMatchAnnouncement;
+        GameplayAudioEvents.IncidentConfirmed += OnIncidentConfirmed;
+    }
+
+    private void OnDisable()
+    {
+        MatchEventAnnouncements.Published -= OnMatchAnnouncement;
+        GameplayAudioEvents.IncidentConfirmed -= OnIncidentConfirmed;
+        foulStarted = homeMissedShotAt = awayMissedShotAt = float.NegativeInfinity;
+    }
+
+    private void OnMatchAnnouncement(MatchBannerEvent kind, string detail)
+    {
+        if (kind == MatchBannerEvent.Foul && animatedSections.Count != 0 && !OnlineRoomSession.IsGuest)
+            foulStarted = Time.timeSinceLevelLoad;
+    }
+
+    private void OnIncidentConfirmed(GameplayAudioEvents.IncidentCue cue)
+    {
+        if (animatedSections.Count == 0 || OnlineRoomSession.IsGuest || cue.Source != MatchManager.Instance) return;
+        bool? shooterHome = ShooterForMissedShot(cue.Kind, cue.HomeTeam);
+        if (shooterHome == true) homeMissedShotAt = Time.timeSinceLevelLoad;
+        if (shooterHome == false) awayMissedShotAt = Time.timeSinceLevelLoad;
+    }
+
+    public static bool? ShooterForMissedShot(GameplayAudioEvents.IncidentKind kind, bool incidentTeamHome) => kind switch
+    {
+        GameplayAudioEvents.IncidentKind.OffTarget => incidentTeamHome,
+        GameplayAudioEvents.IncidentKind.Save => !incidentTeamHome,
+        _ => null
+    };
+
+    private void LateUpdate()
+    {
+        if (animatedSections.Count == 0) return;
+        MatchManager match = MatchManager.Instance;
+        var stats = match?.gameData?.stats;
+        if (stats == null) return;
+
+        float now = Time.timeSinceLevelLoad;
+        bool guest = OnlineRoomSession.IsGuest;
+        if (guest)
+        {
+            long foul = match.OnlineReplicaFoulSequence;
+            if (foul != seenOnlineFoulSequence && foul > 0) foulStarted = now;
+            seenOnlineFoulSequence = foul;
+            if (match.OnlineReplicaHomeMissedShotRevision > seenHomeMissedShot) homeMissedShotAt = now;
+            if (match.OnlineReplicaAwayMissedShotRevision > seenAwayMissedShot) awayMissedShotAt = now;
+            seenHomeMissedShot = match.OnlineReplicaHomeMissedShotRevision;
+            seenAwayMissedShot = match.OnlineReplicaAwayMissedShotRevision;
+        }
+
+        bool? creditedHome = guest ? match.OnlineReplicaGoalCreditedHome
+            : match.goalFlowManager?.IsInstructionExpectingHomeTeam();
+        int homeGoals = stats.homeTeamStats?.totalGoals ?? 0;
+        int awayGoals = stats.awayTeamStats?.totalGoals ?? 0;
+        bool foulActive = now - foulStarted < FoulReactionSeconds;
+        var nextHome = ResolveReaction(true, creditedHome, homeGoals, awayGoals,
+            foulActive, now - homeMissedShotAt < DisappointmentSeconds);
+        var nextAway = ResolveReaction(false, creditedHome, homeGoals, awayGoals,
+            foulActive, now - awayMissedShotAt < DisappointmentSeconds);
+        var nextNeutral = foulActive && !creditedHome.HasValue ? StadiumCrowdReaction.Angry : StadiumCrowdReaction.Ambient;
+
+        bool changed = SetReaction(ref homeReaction, nextHome, homeMissedShotAt, now);
+        changed |= SetReaction(ref awayReaction, nextAway, awayMissedShotAt, now);
+        changed |= SetReaction(ref neutralReaction, nextNeutral, float.NegativeInfinity, now);
+        if (!changed) return;
+
+        foreach (Renderer renderer in animatedSections)
+        {
+            if (renderer == null) continue;
+            renderer.GetPropertyBlock(reactionProperties);
+            reactionProperties.SetVector(ReactionId, homeReaction);
+            reactionProperties.SetVector(AwayReactionId, awayReaction);
+            reactionProperties.SetVector(NeutralReactionId, neutralReaction);
+            renderer.SetPropertyBlock(reactionProperties);
+        }
+    }
+
+    private bool SetReaction(ref Vector4 reaction, StadiumCrowdReaction next, float missedAt, float now)
+    {
+        bool newIncident = next == StadiumCrowdReaction.Angry && foulStarted > reaction.z
+            || next == StadiumCrowdReaction.Disappointment && missedAt > reaction.z;
+        if ((StadiumCrowdReaction)reaction.y == next && !newIncident) return false;
+
+        // Built-in shader _Time is relative to the loaded scene.
+        reaction = new Vector4(reaction.y, (float)next, now, reaction.z);
+        return true;
+    }
+
+    public static StadiumCrowdReaction ResolveReaction(bool supportersHome, bool? creditedHome,
+        int homeGoals, int awayGoals, bool foulActive = false, bool missedShotActive = false)
+    {
+        if (creditedHome.HasValue)
+            return creditedHome.Value == supportersHome ? StadiumCrowdReaction.Cheer : StadiumCrowdReaction.Ambient;
+
+        if (foulActive) return StadiumCrowdReaction.Angry;
+        if (missedShotActive) return StadiumCrowdReaction.Disappointment;
+
+        bool leading = supportersHome ? homeGoals > awayGoals : awayGoals > homeGoals;
+        return leading ? StadiumCrowdReaction.Leading : StadiumCrowdReaction.Ambient;
+    }
+
+    public static bool SupportsCrowdAnimation(StadiumCrowdSection section)
+    {
+        if (section?.spectators == null) return false;
+        Mesh mesh = section.spectators.GetComponent<MeshFilter>()?.sharedMesh;
+        return mesh != null && mesh.HasVertexAttribute(VertexAttribute.TexCoord1)
+            && mesh.GetVertexAttributeDimension(VertexAttribute.TexCoord1) == 3;
     }
 
     // Exact quotas to the nearest whole spectator, then Fisher-Yates shuffle.
@@ -233,6 +382,12 @@ public sealed class StadiumCrowdController : MonoBehaviour
             if (texture != null) { if (Application.isPlaying) Destroy(texture); else DestroyImmediate(texture); }
         outfitTextures.Clear();
         applied = false;
+        animatedSections.Clear();
+        homeReaction = awayReaction = neutralReaction = Vector4.zero;
+        foulStarted = homeMissedShotAt = awayMissedShotAt = float.NegativeInfinity;
+        seenHomeMissedShot = MatchManager.Instance?.OnlineReplicaHomeMissedShotRevision ?? 0;
+        seenAwayMissedShot = MatchManager.Instance?.OnlineReplicaAwayMissedShotRevision ?? 0;
+        seenOnlineFoulSequence = MatchManager.Instance?.OnlineReplicaFoulSequence ?? 0;
     }
 
     private void OnDestroy() => ClearColours();

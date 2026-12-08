@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-[CreateAssetMenu(menuName = "Counter Attack/Gameplay Audio Library")]
+[CreateAssetMenu(menuName = "CounterAttack/Gameplay Audio Library")]
 public sealed class GameplayAudioLibrary : ScriptableObject
 {
     [Serializable]
