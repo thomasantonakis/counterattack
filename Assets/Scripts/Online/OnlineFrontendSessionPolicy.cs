@@ -85,7 +85,7 @@ namespace CounterAttack.Online
                 text.Append(resource).Append('\n').Append(contents).Append('\n');
             }
             string digest = BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes(text.ToString()))).Replace("-", "");
-            return new OnlineCompatibility(OnlineSessionWire.Version, "frontend-rules-v20", "catalog-" + digest);
+            return new OnlineCompatibility(OnlineSessionWire.Version, "frontend-rules-v21", "catalog-" + digest);
         }
     }
 }

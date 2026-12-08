@@ -12,7 +12,7 @@ public partial class FreeKickManager
         :OnlineSetPieceStage is "select" or "target"?GetEligibleSetupTokensForDecision().Where(OnlineSetPiecePlayer).ToArray():Array.Empty<PlayerToken>();
     private static bool OnlineSetPiecePlayer(PlayerToken player)=>player!=null && player.isPlaying && !player.isSentOff && player.currentHex!=null;
     public HexCell[] OnlineSetPieceTargets=>OnlineSetPieceStage=="target"?GetLegalSetupDestinationsForDecision().Where(h=>h.GetOccupyingToken()==null).ToArray():Array.Empty<HexCell>();
-    public bool OnlineSetPieceCanSkip=>OnlineSetPieceStage=="initial"?(!isCornerKick || GetPotentialKickersAroundBall().Count>0)
+    public bool OnlineSetPieceCanSkip=>OnlineSetPieceStage=="initial"?CanSkipInitialTakerPlacement()
         :OnlineSetPieceStage is "select" or "target" && CanForfeitCurrentInstructionPhase();
     public bool OnlineSetPieceCanShoot=>OnlineSetPieceStage=="execution" && !isCornerKick && IsFreeKickShotAvailable();
     public bool TryExecuteOnlineSetPiece(OnlineSetPieceIntent intent,PlayerToken player=null,HexCell target=null)

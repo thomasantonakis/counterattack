@@ -118,6 +118,12 @@ public partial class FreeKickManager : MonoBehaviour
 
             if (token != null)
             {
+                if (!IsEligibleSetPieceTaker(token))
+                {
+                    Debug.Log("Select an attacking outfield player to take the set piece.");
+                    return;
+                }
+
                 isHandlingKickerSelection = true;
                 StartCoroutine(HandleKickerSelection(token));
             }
@@ -204,6 +210,13 @@ public partial class FreeKickManager : MonoBehaviour
                 if (isHandlingKickerSelection)
                 {
                     Debug.Log("Kicker selection is already being handled. Ignoring additional skip input.");
+                    keyData.Consume(nameof(FreeKickManager));
+                    return;
+                }
+
+                if (!CanSkipInitialTakerPlacement())
+                {
+                    Debug.LogWarning("Select an attacking outfield player to move near the ball before continuing.");
                     keyData.Consume(nameof(FreeKickManager));
                     return;
                 }
@@ -490,6 +503,21 @@ public partial class FreeKickManager : MonoBehaviour
         potentialKickers.AddRange(GetPotentialKickersAroundBall());
     }
 
+    private static bool IsEligibleSetPieceTaker(PlayerToken token)
+    {
+        return token != null && token.isAttacker && !token.IsGoalKeeper;
+    }
+
+    private bool CanSkipInitialTakerPlacement()
+    {
+        if (matchManager.currentState == MatchManager.GameState.FreeKickDefineKicker)
+        {
+            return false;
+        }
+
+        return !isCornerKick || GetPotentialKickersAroundBall().Count > 0;
+    }
+
     private void CalculateDefendersThatNeedToMove()
     {
         shouldDefMoveTokens.Clear();
@@ -518,7 +546,7 @@ public partial class FreeKickManager : MonoBehaviour
         foreach (HexCell hex in nearbyHexes)
         {
             PlayerToken token = hex != null ? hex.GetOccupyingToken() : null;
-            if (token != null && token.isAttacker && !kickers.Contains(token))
+            if (IsEligibleSetPieceTaker(token) && !kickers.Contains(token))
             {
                 kickers.Add(token);
             }
@@ -578,9 +606,9 @@ public partial class FreeKickManager : MonoBehaviour
     private IEnumerator HandleKickerSelection(PlayerToken clickedToken = null)
     {
         yield return null; // to separate the X from Kicker Selection
-        if (clickedToken == null && isCornerKick && GetPotentialKickersAroundBall().Count == 0)
+        if (clickedToken == null && !CanSkipInitialTakerPlacement())
         {
-            Debug.LogWarning("There are no attackers near the ball for the Corner Kick, please click on an Attacker to go take it!");
+            Debug.LogWarning("Select an attacking outfield player to move near the ball before continuing.");
             isHandlingKickerSelection = false;
             yield break;
         }
@@ -588,9 +616,9 @@ public partial class FreeKickManager : MonoBehaviour
         Debug.Log($"Handling kicker selection for {clickedToken?.name}...");
         if (clickedToken != null)
         {
-            if (!clickedToken.isAttacker)
+            if (!IsEligibleSetPieceTaker(clickedToken))
             {
-                Debug.Log($"Click ignored: {clickedToken.name} is a defender and cannot be selected as the kicker.");
+                isHandlingKickerSelection = false;
                 yield break;
             }
             Debug.Log($"Selected {clickedToken.name} as the kicker.");
@@ -632,6 +660,12 @@ public partial class FreeKickManager : MonoBehaviour
             clickedToken != null ? clickedToken.GetCurrentHex() : CurrentSetPieceHex(),
             new Dictionary<string, string> { ["phase"] = "initial_kicker_selection" });
         isHandlingKickerSelection = false;
+        if (matchManager.currentState == MatchManager.GameState.FreeKickDefineKicker)
+        {
+            BeginFinalKickerSelection();
+            yield break;
+        }
+
         // Transition to the first phase
         StartCoroutine(HandleSetupPhase(MatchManager.GameState.FreeKickAttGK, 1));
         yield break;  // Exit early since we already handled the token            
@@ -752,9 +786,9 @@ public partial class FreeKickManager : MonoBehaviour
     {
         if (MatchManager.Instance.currentState == MatchManager.GameState.FreeKickDefineKicker)
         {
-            if (!token.isAttacker)
+            if (!IsEligibleSetPieceTaker(token))
             {
-                Debug.LogWarning($"Token {token.name} is not an attacker. Invalid Selection for a Kicker!");
+                Debug.LogWarning("Select an attacking outfield player to take the set piece.");
                 return;
             }
             else if (!potentialKickers.Contains(token))
@@ -820,7 +854,7 @@ public partial class FreeKickManager : MonoBehaviour
             && !CanMovePotentialKickerDuringSetup(token)
         )
         {
-            Debug.LogWarning($"There must be at least one attacker on the ball or around it. Please select another attacker.");
+            Debug.LogWarning("Keep an attacking outfield player on or near the ball. Select another attacker to move.");
             return;
         }
         if (matchManager.currentState == MatchManager.GameState.FreeKickAttMovement3 && token.isAttacker)
@@ -846,13 +880,6 @@ public partial class FreeKickManager : MonoBehaviour
         if (token == null || !potentialKickers.Contains(token))
         {
             return true;
-        }
-
-        MatchManager.GameState state = matchManager.currentState;
-        bool isAttackingGoalkeeperAdjustment = state == MatchManager.GameState.FreeKickAttGK;
-        if (isAttackingGoalkeeperAdjustment && token.IsGoalKeeper)
-        {
-            return potentialKickers.Any(candidate => candidate != null && candidate != token);
         }
 
         return potentialKickers.Count > 1;
@@ -1190,15 +1217,18 @@ public partial class FreeKickManager : MonoBehaviour
             return;
         }
 
-        Debug.LogError("No attackers are on or touching the ball. Cannot define a set-piece kicker.");
-        isWaitingForFinalKickerSelection = true;
+        // A free kick can skip initial placement and finish setup without an outfield player nearby.
+        // Offer placement here without replaying the setup moves.
+        isWaitingForFinalKickerSelection = false;
+        isWaitingForKickerSelection = true;
+        Debug.Log("Select an attacking outfield player to move near the ball and take the set piece.");
     }
 
     private void SelectKickerAndAdvance(PlayerToken kicker)
     {
-        if (kicker == null)
+        if (!IsEligibleSetPieceTaker(kicker))
         {
-            Debug.LogError("Cannot select a null set-piece kicker.");
+            Debug.LogWarning("Select an attacking outfield player to take the set piece.");
             return;
         }
 
@@ -1659,7 +1689,7 @@ public partial class FreeKickManager : MonoBehaviour
 
         if (isWaitingForKickerSelection)
         {
-            if (!isCornerKick || GetPotentialKickersAroundBall().Count > 0)
+            if (CanSkipInitialTakerPlacement())
             {
                 context.AddKeyActionCandidate(
                     nameof(FreeKickManager),
@@ -1672,8 +1702,8 @@ public partial class FreeKickManager : MonoBehaviour
             }
 
             context.AddActionSummary(isCornerKick
-                ? "Click an attacker to move to the Corner Kick spot"
-                : "Click an attacker to move to the Free Kick spot");
+                ? "Click an attacking outfield player to move to the Corner Kick spot"
+                : "Click an attacking outfield player to move to the Free Kick spot");
             foreach (PlayerToken token in GetEligibleInitialKickersForDecision())
             {
                 AddFreeKickActorCandidate(context, token, "Select initial set-piece taker");
@@ -1731,7 +1761,7 @@ public partial class FreeKickManager : MonoBehaviour
 
         if (isWaitingForFinalKickerSelection)
         {
-            context.AddActionSummary("Click an attacker on or touching the ball to take the set piece");
+            context.AddActionSummary("Click an attacking outfield player on or touching the ball to take the set piece");
             foreach (PlayerToken token in potentialKickers)
             {
                 AddFreeKickActorCandidate(context, token, "Select final set-piece taker");
@@ -1832,7 +1862,7 @@ public partial class FreeKickManager : MonoBehaviour
             tokens = FindObjectsByType<PlayerToken>();
         }
 
-        return tokens.Where(token => token != null && token.isAttacker);
+        return tokens.Where(IsEligibleSetPieceTaker);
     }
 
     private string BuildSetupTokenSelectionSummary()
@@ -1896,7 +1926,7 @@ public partial class FreeKickManager : MonoBehaviour
         MatchManager.GameState state = MatchManager.Instance.currentState;
         if (state == MatchManager.GameState.FreeKickDefineKicker)
         {
-            return token.isAttacker && potentialKickers.Contains(token);
+            return IsEligibleSetPieceTaker(token) && potentialKickers.Contains(token);
         }
 
         string stateName = state.ToString();
@@ -2011,13 +2041,13 @@ public partial class FreeKickManager : MonoBehaviour
 
         if (isWaitingForKickerSelection)
         {
-            if (isCornerKick && GetPotentialKickersAroundBall().Count == 0)
+            if (!CanSkipInitialTakerPlacement())
             {
-                sb.Append("Click on an Attacking Player to Move to the Set Piece Spot as potential Kicker. ");
+                sb.Append("Click an attacking outfield player to move to the set-piece spot. ");
             }
             else
             {
-                sb.Append("Click on an Attacking Player to Move to the Set Piece Spot as potential Kicker, or Press [X] to forfeit option. ");
+                sb.Append("Click an attacking outfield player to move to the set-piece spot, or press [X] to skip placement. ");
             }
         }
         if (isWaitingForSetupPhase)

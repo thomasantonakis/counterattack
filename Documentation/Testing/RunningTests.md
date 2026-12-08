@@ -474,6 +474,11 @@ FinalThirdHover. Latest: 24 new plus 11 affected PlayMode cases passed; compilat
 separately clean. Native paths/limitations are recorded in
 Assets/Editor/FeatureTests/RestartSelectionFeedback/TASKS.md. No full suites ran.
 
+Restart taker eligibility uses the EditMode fixture `RestartTakerEditorTests` in
+`Assets/Editor/FeatureTests/RestartTakers/`. For the two scene-dependent
+checks, run the `free_kick_keeper` and `corner_keeper` cases in
+`Assets/Tests/PlayMode/LegacyRestartPreparationPlayModeTests.cs`.
+
 Seven reported decision-timing issues use DecisionTimingReportedIssuesPlayModeTests
 (category DecisionTimingReportedIssues): SnapshotConsumesOneMove, FinalThirdMotion,
 TacklePanel and PenaltyKeeperImmediately. Run explicit fixture/method filters only.

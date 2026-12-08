@@ -433,13 +433,12 @@ public partial class ThrowInManager : MonoBehaviour
 
     private bool IsTokenEligibleThrower(PlayerToken token)
     {
-        if (token == null)
-        {
-            return false;
-        }
+        return IsOnAwardedTeam(token) && !token.IsGoalKeeper;
+    }
 
-        bool isAwardedHome = awardedTeam == MatchManager.TeamInAttack.Home;
-        return token.isHomeTeam == isAwardedHome;
+    private bool IsOnAwardedTeam(PlayerToken token)
+    {
+        return token != null && token.isHomeTeam == (awardedTeam == MatchManager.TeamInAttack.Home);
     }
 
     private bool IsValidHeaderThrowTarget(HexCell targetHex)
@@ -465,7 +464,7 @@ public partial class ThrowInManager : MonoBehaviour
         return targetToken != null
             && targetToken != selectedThrower
             && targetToken.isAttacker
-            && IsTokenEligibleThrower(targetToken);
+            && IsOnAwardedTeam(targetToken);
     }
 
     private List<HexCell> GetAvailableHeaderThrowTargets()
@@ -582,7 +581,7 @@ public partial class ThrowInManager : MonoBehaviour
         StringBuilder sb = new();
         sb.Append("TI: ");
 
-        if (isWaitingForTakerSelection) sb.Append("Select a player from awarded team to take throw-in, ");
+        if (isWaitingForTakerSelection) sb.Append("Select an outfield player from the awarded team to take the throw-in, ");
         if (isWaitingForOptionalMovementDecision) sb.Append("Press [M] for optional movement phase or [T] to throw now, ");
         if (isWaitingForThrowTypeSelection)
         {
@@ -618,7 +617,7 @@ public partial class ThrowInManager : MonoBehaviour
 
         if (isWaitingForTakerSelection)
         {
-            context.AddActionSummary("Click a player from the awarded team to take the Throw-In");
+            context.AddActionSummary("Click an outfield player from the awarded team to take the Throw-In");
             foreach (PlayerToken token in GetEligibleThrowersForDecision())
             {
                 if (token == null)
