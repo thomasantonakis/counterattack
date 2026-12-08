@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using CounterAttack.Online;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -15,7 +16,9 @@ public sealed class StadiumCrowdSection
     public Color32[] neutralTrousers;
 }
 
-/// <summary>Colours authored crowd geometry once per match; never creates scene objects or meshes.</summary>
+public enum StadiumCrowdReaction { Ambient, Leading, Cheer, Disappointment }
+
+/// <summary>Applies match colours and reactions to authored crowd geometry.</summary>
 public sealed class StadiumCrowdController : MonoBehaviour
 {
     [SerializeField] private StadiumCrowdSection[] sections = Array.Empty<StadiumCrowdSection>();
@@ -25,6 +28,11 @@ public sealed class StadiumCrowdController : MonoBehaviour
     [SerializeField, Range(1, 6)] private int clubAwaySectionCount = 3;
     private readonly List<Texture2D> outfitTextures = new();
     private bool applied;
+    private Renderer animatedSection;
+    private bool animatedSupportersHome;
+    private MaterialPropertyBlock reactionProperties;
+    private StadiumCrowdReaction reaction;
+    public static readonly int ReactionId = Shader.PropertyToID("_CrowdReaction");
     private static readonly int EnabledId = Shader.PropertyToID("_PaletteEnabled");
     private static readonly int SeatId = Shader.PropertyToID("_SeatColor");
     private static readonly int TextureId = Shader.PropertyToID("_OutfitTex");
@@ -161,10 +169,44 @@ public sealed class StadiumCrowdController : MonoBehaviour
                 // Start at a stable, cosmetic phase. The shader clock is driven
                 // by scaled game time, so elapsed motion follows the game clock.
                 block.SetVector(AmbientId, new Vector4(1f, (uint)seed % 40u, 1f, 0f));
+                animatedSection = section.spectators;
+                animatedSupportersHome = !(international ? east : IsClubAwaySection(section.section));
+                reactionProperties ??= new MaterialPropertyBlock();
             }
             section.spectators.SetPropertyBlock(block);
         }
         applied = true;
+    }
+
+    private void LateUpdate()
+    {
+        if (animatedSection == null) return;
+        MatchManager match = MatchManager.Instance;
+        var stats = match?.gameData?.stats;
+        if (stats == null) return;
+
+        bool? creditedHome = OnlineRoomSession.IsGuest ? match.OnlineReplicaGoalCreditedHome
+            : match.goalFlowManager?.IsInstructionExpectingHomeTeam();
+        var next = ResolveReaction(animatedSupportersHome, creditedHome,
+            stats.homeTeamStats?.totalGoals ?? 0, stats.awayTeamStats?.totalGoals ?? 0);
+        if (next == reaction) return;
+
+        animatedSection.GetPropertyBlock(reactionProperties);
+        // Built-in shader _Time is relative to the loaded scene.
+        reactionProperties.SetVector(ReactionId,
+            new Vector4((float)reaction, (float)next, Time.timeSinceLevelLoad, 0f));
+        animatedSection.SetPropertyBlock(reactionProperties);
+        reaction = next;
+    }
+
+    public static StadiumCrowdReaction ResolveReaction(bool supportersHome, bool? creditedHome,
+        int homeGoals, int awayGoals)
+    {
+        if (creditedHome.HasValue)
+            return creditedHome.Value == supportersHome ? StadiumCrowdReaction.Cheer : StadiumCrowdReaction.Disappointment;
+
+        bool leading = supportersHome ? homeGoals > awayGoals : awayGoals > homeGoals;
+        return leading ? StadiumCrowdReaction.Leading : StadiumCrowdReaction.Ambient;
     }
 
     public static bool SupportsAmbientPrototype(StadiumCrowdSection section)
@@ -252,6 +294,8 @@ public sealed class StadiumCrowdController : MonoBehaviour
             if (texture != null) { if (Application.isPlaying) Destroy(texture); else DestroyImmediate(texture); }
         outfitTextures.Clear();
         applied = false;
+        animatedSection = null;
+        reaction = StadiumCrowdReaction.Ambient;
     }
 
     private void OnDestroy() => ClearColours();

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using CounterAttack.Editor;
+using CounterAttack.Online;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -48,13 +49,87 @@ public sealed class StadiumCrowdPrototypeEditorTests
         Assert.That(right, Is.EquivalentTo(planted));
     }
 
-    [Test]
-    public void AmbientShaderMovesDifferentSpectatorsAsTheClockAdvances()
+    [TestCase(true, true, 1, 2, StadiumCrowdReaction.Cheer)]
+    [TestCase(false, false, 1, 1, StadiumCrowdReaction.Cheer)]
+    [TestCase(false, true, 1, 2, StadiumCrowdReaction.Disappointment)]
+    [TestCase(true, false, 2, 1, StadiumCrowdReaction.Disappointment)]
+    [TestCase(true, null, 2, 1, StadiumCrowdReaction.Leading)]
+    [TestCase(false, null, 1, 2, StadiumCrowdReaction.Leading)]
+    [TestCase(false, null, 2, 1, StadiumCrowdReaction.Ambient)]
+    [TestCase(true, null, 1, 1, StadiumCrowdReaction.Ambient)]
+    [TestCase(false, null, 1, 1, StadiumCrowdReaction.Ambient)]
+    public void PicksReactionFromCreditedTeamDuringGoalAndScoreAfterCleanup(
+        bool supportersHome, bool? creditedHome, int homeGoals, int awayGoals, StadiumCrowdReaction expected)
     {
-        Mesh mesh = AssetDatabase.LoadAssetAtPath<Mesh>(RoomStadiumEditorTools.PrototypeMeshPath);
-        var material = new Material(Shader.Find("CounterAttack/Stadium Vertex Color"));
-        var preview = new PreviewRenderUtility();
-        try
+        Assert.That(StadiumCrowdController.ResolveReaction(supportersHome, creditedHome, homeGoals, awayGoals),
+            Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void GuestRetainsTheCreditedTeamDuringGoalReturnAndClearsOnCleanup()
+    {
+        var publication = new OnlineGroundPassState
+        {
+            goalMotion = true,
+            stage = "goal.resolving",
+            instruction = new OnlineInstructionObservation { owner = "Away" }
+        };
+        bool? creditedHome = MatchManager.ResolveOnlineReplicaGoalTeam(publication, null);
+        Assert.That(creditedHome, Is.False);
+
+        publication.stage = "blocked";
+        publication.instruction.owner = "Home";
+        creditedHome = MatchManager.ResolveOnlineReplicaGoalTeam(publication, creditedHome);
+        Assert.That(creditedHome, Is.False);
+
+        publication.goalMotion = false;
+        Assert.That(MatchManager.ResolveOnlineReplicaGoalTeam(publication, creditedHome), Is.Null);
+    }
+
+    [Test]
+    public void AmbientShaderRotatesTheActiveSpectatorsBetweenCycles()
+    {
+        using var section = new CrowdRender();
+        Color32[] seated = section.Render(clock: null);
+        Color32[] first = section.Render(2f);
+        Color32[] later = section.Render(14f);
+        Color32[] nextCycle = section.Render(42f);
+
+        Assert.That(ChangedPixels(seated, first), Is.GreaterThan(25));
+        Assert.That(ChangedPixels(seated, later), Is.GreaterThan(25));
+        Assert.That(ChangedPixels(first, later), Is.GreaterThan(25));
+        Assert.That(ChangedPixels(first, nextCycle), Is.GreaterThan(25));
+        Assert.That(ChangedPixels(first, section.Render(2f)), Is.LessThan(10));
+    }
+
+    [Test]
+    public void GoalShaderBlendsIntoReactionAndSettlesIntoTheLeadingPose()
+    {
+        using var section = new CrowdRender();
+        const float clock = 4f;
+        const StadiumCrowdReaction ambient = StadiumCrowdReaction.Ambient;
+        const StadiumCrowdReaction cheer = StadiumCrowdReaction.Cheer;
+        const StadiumCrowdReaction leading = StadiumCrowdReaction.Leading;
+        Color32[] baseline = section.Render(clock, ambient);
+        Color32[] beginning = section.Render(clock, cheer, ambient, clock);
+        Color32[] cheering = section.Render(clock, cheer);
+        Color32[] disappointment = section.Render(clock, StadiumCrowdReaction.Disappointment);
+        Color32[] settled = section.Render(clock, leading, cheer, clock - 2f);
+        Color32[] steadyLead = section.Render(clock, leading);
+
+        Assert.That(ChangedPixels(baseline, beginning), Is.LessThan(10));
+        Assert.That(ChangedPixels(cheering, disappointment), Is.GreaterThan(25));
+        Assert.That(ChangedPixels(cheering, steadyLead), Is.GreaterThan(25));
+        Assert.That(ChangedPixels(settled, steadyLead), Is.LessThan(10));
+    }
+
+    private sealed class CrowdRender : System.IDisposable
+    {
+        private readonly Mesh mesh = AssetDatabase.LoadAssetAtPath<Mesh>(RoomStadiumEditorTools.PrototypeMeshPath);
+        private readonly Material material = new Material(Shader.Find("CounterAttack/Stadium Vertex Color"));
+        private readonly PreviewRenderUtility preview = new PreviewRenderUtility();
+
+        public CrowdRender()
         {
             Vector3 center = mesh.bounds.center;
             Vector3 towardPitch = new Vector3(-center.x, 0f, -center.z).normalized;
@@ -62,29 +137,23 @@ public sealed class StadiumCrowdPrototypeEditorTests
             preview.camera.transform.LookAt(center);
             preview.camera.orthographic = true;
             preview.camera.orthographicSize = mesh.bounds.size.magnitude * .45f;
-
-            Color32[] Render(Vector4 ambient)
-            {
-                material.SetVector(StadiumCrowdController.AmbientId, ambient);
-                preview.BeginStaticPreview(new Rect(0f, 0f, 320f, 240f));
-                preview.DrawMesh(mesh, Matrix4x4.identity, material, 0);
-                preview.Render();
-                Texture2D texture = preview.EndStaticPreview();
-                try { return texture.GetPixels32(); }
-                finally { Object.DestroyImmediate(texture); }
-            }
-
-            Color32[] seated = Render(Vector4.zero);
-            Color32[] first = Render(new Vector4(1f, 2f, 0f, 0f));
-            Color32[] later = Render(new Vector4(1f, 14f, 0f, 0f));
-            Color32[] nextCycle = Render(new Vector4(1f, 42f, 0f, 0f));
-
-            Assert.That(ChangedPixels(seated, first), Is.GreaterThan(25));
-            Assert.That(ChangedPixels(seated, later), Is.GreaterThan(25));
-            Assert.That(ChangedPixels(first, later), Is.GreaterThan(25));
-            Assert.That(ChangedPixels(first, nextCycle), Is.LessThan(10));
         }
-        finally
+
+        public Color32[] Render(float? clock, StadiumCrowdReaction reaction = StadiumCrowdReaction.Ambient,
+            StadiumCrowdReaction previous = StadiumCrowdReaction.Ambient, float start = 0f)
+        {
+            material.SetVector(StadiumCrowdController.AmbientId,
+                new Vector4(clock.HasValue ? 1f : 0f, clock.GetValueOrDefault(), 0f, 0f));
+            material.SetVector(StadiumCrowdController.ReactionId, new Vector4((float)previous, (float)reaction, start, 0f));
+            preview.BeginStaticPreview(new Rect(0f, 0f, 320f, 240f));
+            preview.DrawMesh(mesh, Matrix4x4.identity, material, 0);
+            preview.Render();
+            Texture2D texture = preview.EndStaticPreview();
+            try { return texture.GetPixels32(); }
+            finally { Object.DestroyImmediate(texture); }
+        }
+
+        public void Dispose()
         {
             preview.Cleanup();
             Object.DestroyImmediate(material);

@@ -20,6 +20,7 @@ namespace CounterAttack.Editor
         private static Renderer ambientPreviewRenderer;
         private static MaterialPropertyBlock ambientPreviewProperties;
         private static double ambientPreviewStarted;
+        private static StadiumCrowdReaction animatedPreviewReaction;
         internal const string PrototypeMeshPath =
             Folder + "/Meshes/Lower_Tier_-_14_Rows_Spectators_10.asset";
         private const int RingSegments = 256;
@@ -116,11 +117,23 @@ namespace CounterAttack.Editor
         public static void PreviewHop() => PreviewPose(new Vector4(1, 1, 1, .045f));
 
         [MenuItem("CounterAttack/Room/Crowd Prototype/Ambient Animation")]
-        public static void PreviewAmbient()
+        public static void PreviewAmbient() => PreviewAnimated(StadiumCrowdReaction.Ambient);
+
+        [MenuItem("CounterAttack/Room/Crowd Prototype/Goal Cheer")]
+        public static void PreviewCheer() => PreviewAnimated(StadiumCrowdReaction.Cheer);
+
+        [MenuItem("CounterAttack/Room/Crowd Prototype/Goal Disappointment")]
+        public static void PreviewDisappointment() => PreviewAnimated(StadiumCrowdReaction.Disappointment);
+
+        [MenuItem("CounterAttack/Room/Crowd Prototype/Leading Supporters")]
+        public static void PreviewLeading() => PreviewAnimated(StadiumCrowdReaction.Leading);
+
+        private static void PreviewAnimated(StadiumCrowdReaction reaction)
         {
             Renderer renderer = GetPrototypeRenderer();
             StopAmbientPreview();
             ambientPreviewRenderer = renderer;
+            animatedPreviewReaction = reaction;
             ambientPreviewProperties = new MaterialPropertyBlock();
             ambientPreviewStarted = EditorApplication.timeSinceStartup;
             EditorApplication.update += TickAmbientPreview;
@@ -136,7 +149,7 @@ namespace CounterAttack.Editor
                 return;
             }
 
-            float clock = (float)((EditorApplication.timeSinceStartup - ambientPreviewStarted) % 40.0);
+            float clock = (float)(EditorApplication.timeSinceStartup - ambientPreviewStarted);
             SetAmbientPreviewClock(clock, true);
             SceneView.RepaintAll();
         }
@@ -157,6 +170,8 @@ namespace CounterAttack.Editor
             ambientPreviewProperties.SetVector("_CrowdPrototypePose", Vector4.zero);
             ambientPreviewProperties.SetVector(StadiumCrowdController.AmbientId,
                 new Vector4(enabled ? 1f : 0f, clock, 0f, 0f));
+            ambientPreviewProperties.SetVector(StadiumCrowdController.ReactionId,
+                new Vector4(0f, enabled ? (float)animatedPreviewReaction : 0f, 0f, 0f));
             ambientPreviewRenderer.SetPropertyBlock(ambientPreviewProperties);
         }
 

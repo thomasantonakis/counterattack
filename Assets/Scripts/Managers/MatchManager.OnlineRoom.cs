@@ -4,6 +4,7 @@ using CounterAttack.Online;
 using UnityEngine;
 public partial class MatchManager
 {
+    public bool? OnlineReplicaGoalCreditedHome { get; private set; }
     public GameDebugMonitor OnlineInstructionMonitor {get;set;}
     public MatchEventBannerController OnlineEventBanner { get; set; }
     public PitchLines OnlinePitchLines { get; set; }
@@ -34,11 +35,26 @@ public partial class MatchManager
         ResolveClockDependencies();
         PlayerToken.SetBallReference(ball);OnGameSettingsLoaded?.Invoke();
     }
+    public static bool? ResolveOnlineReplicaGoalTeam(OnlineGroundPassState publication, bool? previous)
+    {
+        if (!publication.goalMotion || publication.matchComplete) return null;
+        // A shared pause may temporarily publish a blocked decision stage while
+        // the authority's goal presentation is still active.
+        if (publication.stage != "goal.resolving") return previous;
+        return publication.instruction?.owner switch
+        {
+            "Home" => true,
+            "Away" => false,
+            _ => previous
+        };
+    }
+
     public void ApplyOnlineReplicaMatchState(OnlineGroundPassState state)
     {
         if(!OnlineRoomSession.IsGuest)throw new InvalidOperationException("Only replicas apply published match state");
         if(Enum.TryParse(state.gameState,out GameState parsed))currentState=parsed;
         if(Enum.TryParse(state.possessionTeam,out TeamInAttack attack))teamInAttack=attack;
+        OnlineReplicaGoalCreditedHome = ResolveOnlineReplicaGoalTeam(state, OnlineReplicaGoalCreditedHome);
         isMatchComplete=state.matchComplete;
         gameData.extraTimeOpeningSetup=state.extraTimeOpening==null?null:new MatchOpeningSetup{coinTossWinnerIsHome=state.extraTimeOpening.coinTossWinnerIsHome,homeHasFirstHalfKickoff=state.extraTimeOpening.homeHasFirstHalfKickoff,homeAttacksLeftToRight=state.extraTimeOpening.homeAttacksLeftToRight};
         attackHasPossession=state.attackHasPossession;currentHalf=state.half;currentHalfRegulationSeconds=state.regulationSeconds;isClockRunning=state.clockRunning;

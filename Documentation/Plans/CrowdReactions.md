@@ -6,7 +6,7 @@ Prototype after Player v Computer supports a complete match with coherent comput
 
 Lower-tier section 10 has GPU pose data for planted standing, independent arm raises, and a shallow hop. Open Room in Edit Mode and use **CounterAttack > Room > Crowd Prototype** to compare poses. Select **Seated** to reset the preview. The bake checks the section's seated vertices and outfit assignments against the authored mesh before writing the pose data.
 
-The **Ambient Animation** preview runs the same GPU motion used during matches in this section. Small groups rise, wave, and settle over 3–5 seconds, staggered across a 40-second cycle. The fixed poses remain available for inspection. Team-specific selection and match-event reactions are pending.
+The **Ambient Animation** preview runs the same GPU motion used during matches in this section. Small groups rise, wave, and settle over 3–5 seconds, staggered across rotating 40-second cycles. Lower section 10 follows its assigned team for goals and score-based reactions. The prototype menu also previews **Goal Cheer**, **Goal Disappointment**, and **Leading Supporters**. The fixed poses remain available for inspection.
 
 ## Match behavior
 
