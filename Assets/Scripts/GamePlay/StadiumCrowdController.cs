@@ -43,7 +43,8 @@ public sealed class StadiumCrowdController : MonoBehaviour
     private static readonly int EnabledId = Shader.PropertyToID("_PaletteEnabled");
     private static readonly int SeatId = Shader.PropertyToID("_SeatColor");
     private static readonly int TextureId = Shader.PropertyToID("_OutfitTex");
-    public const int AmbientPrototypeSection = 9;
+    // The north halfway aisle separates lower sections 03 and 04.
+    public const int AmbientPrototypeSection = 3;
     public static readonly int AmbientId = Shader.PropertyToID("_CrowdAmbient");
     private static readonly int WidthId = Shader.PropertyToID("_OutfitWidth");
 

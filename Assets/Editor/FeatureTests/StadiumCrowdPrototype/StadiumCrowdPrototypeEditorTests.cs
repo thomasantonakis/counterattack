@@ -9,6 +9,35 @@ using UnityEngine;
 public sealed class StadiumCrowdPrototypeEditorTests
 {
     [Test]
+    public void RoomStadiumUsesTheLowerNorthBlockBesideTheHalfwayAisle()
+    {
+        const string stadiumPath = "Assets/Environment/RoomStadium/RoomStadium.prefab";
+        GameObject stadium = AssetDatabase.LoadAssetAtPath<GameObject>(stadiumPath);
+        Assert.That(stadium, Is.Not.Null);
+        var controller = stadium.GetComponent<StadiumCrowdController>();
+        Assert.That(controller, Is.Not.Null);
+
+        int bakedSections = 0;
+        foreach (var section in controller.Sections)
+        {
+            Mesh mesh = section.spectators.GetComponent<MeshFilter>().sharedMesh;
+            if (!mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord3)) continue;
+
+            bakedSections++;
+            Assert.That(StadiumCrowdController.SupportsAmbientPrototype(section), Is.True);
+            Assert.That(section.spectators.name, Is.EqualTo("Spectators 04"));
+            Assert.That(AssetDatabase.GetAssetPath(mesh), Is.EqualTo(RoomStadiumEditorTools.PrototypeMeshPath));
+            // The stadium bowl uses +Z for north. This block starts at midfield
+            // and stays on the straight touchline, beside the halfway aisle.
+            Assert.That(mesh.bounds.center.z, Is.GreaterThan(0f));
+            Assert.That(mesh.bounds.min.x, Is.InRange(-.2f, .5f));
+            Assert.That(mesh.bounds.center.x, Is.GreaterThan(0f));
+        }
+
+        Assert.That(bakedSections, Is.EqualTo(1));
+    }
+
+    [Test]
     public void AuthoredSectionHasPlantedFeetIndependentArmsAndRoomToHop()
     {
         Mesh mesh = AssetDatabase.LoadAssetAtPath<Mesh>(RoomStadiumEditorTools.PrototypeMeshPath);

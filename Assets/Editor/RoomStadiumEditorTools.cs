@@ -21,8 +21,9 @@ namespace CounterAttack.Editor
         private static MaterialPropertyBlock ambientPreviewProperties;
         private static double ambientPreviewStarted;
         private static StadiumCrowdReaction animatedPreviewReaction;
-        internal const string PrototypeMeshPath =
-            Folder + "/Meshes/Lower_Tier_-_14_Rows_Spectators_10.asset";
+        private static readonly string PrototypeSpectators = $"Spectators {PrototypeSection + 1:00}";
+        internal static readonly string PrototypeMeshPath =
+            Folder + "/Meshes/Lower_Tier_-_14_Rows_" + PrototypeSpectators.Replace(' ', '_') + ".asset";
         private const int RingSegments = 256;
         private const float RowDepth = 0.24f;
         private const float RowRise = 0.105f;
@@ -87,7 +88,7 @@ namespace CounterAttack.Editor
             }
         }
 
-        [MenuItem("CounterAttack/Room/Crowd Prototype/Bake Lower Section 10")]
+        [MenuItem("CounterAttack/Room/Crowd Prototype/Bake Lower Midfield Section")]
         public static void BakeCrowdPrototype()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode)
@@ -201,7 +202,7 @@ namespace CounterAttack.Editor
             if (EditorApplication.isPlayingOrWillChangePlaymode)
                 throw new InvalidOperationException("Preview the crowd prototype in Edit Mode.");
 
-            var section = GameObject.Find("StadiumCrowd/Lower Tier - 14 Rows/Spectators 10");
+            var section = GameObject.Find($"StadiumCrowd/Lower Tier - 14 Rows/{PrototypeSpectators}");
             var renderer = section != null ? section.GetComponent<Renderer>() : null;
             if (!StadiumCrowdController.SupportsAmbientPrototype(new StadiumCrowdSection
                 { section = PrototypeSection, spectators = renderer }))
