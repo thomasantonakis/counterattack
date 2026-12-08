@@ -2,6 +2,12 @@
 
 Prototype after Player v Computer supports a complete match with coherent computer turns. Begin with one stadium section near a goal. Judge the reaction from the usual match camera before expanding to both tiers.
 
+## Prototype
+
+Lower-tier section 10 has GPU pose data for planted standing, independent arm raises, and a shallow hop. Open Room in Edit Mode and use **CounterAttack > Room > Crowd Prototype** to compare poses. Select **Seated** to reset the preview. The bake checks the section's seated vertices and outfit assignments against the authored mesh before writing the pose data.
+
+The prototype previews fixed poses. Timing, supporter selection, and match events are still pending.
+
 ## Match behavior
 
 | When | Scoring or leading supporters | Other supporters |
