@@ -15,12 +15,15 @@ public sealed class StadiumCrowdPrototypeEditorTests
         Assert.That(mesh, Is.Not.Null);
         var standing = new List<Vector4>();
         var gestures = new List<Vector4>();
+        var handsOnHead = new List<Vector3>();
         var outfitRoles = new List<Vector2>();
         mesh.GetUVs(0, outfitRoles);
         mesh.GetUVs(1, standing);
         mesh.GetUVs(2, gestures);
+        mesh.GetUVs(3, handsOnHead);
         Assert.That(standing.Count, Is.EqualTo(mesh.vertexCount));
         Assert.That(gestures.Count, Is.EqualTo(mesh.vertexCount));
+        Assert.That(handsOnHead.Count, Is.EqualTo(mesh.vertexCount));
         Assert.That(outfitRoles.Count, Is.EqualTo(mesh.vertexCount));
 
         var left = new HashSet<int>();
@@ -38,7 +41,10 @@ public sealed class StadiumCrowdPrototypeEditorTests
                 left.Add(id);
             if (gestures[i].w == 2 && raise.y > .05f)
                 right.Add(id);
+            if (gestures[i].w > 0 && handsOnHead[i].y > .05f)
+                Assert.That(handsOnHead[i], Is.Not.EqualTo(raise));
             if (standing[i].w != 1
+                || !mesh.bounds.Contains(vertices[i] + stand + handsOnHead[i])
                 || !mesh.bounds.Contains(vertices[i] + stand + Vector3.up * .045f)
                 || !mesh.bounds.Contains(vertices[i] + stand + raise + Vector3.up * .045f))
                 Assert.Fail($"Pose data or bounds are invalid at vertex {i}.");
@@ -113,7 +119,7 @@ public sealed class StadiumCrowdPrototypeEditorTests
         Color32[] baseline = section.Render(clock, ambient);
         Color32[] beginning = section.Render(clock, cheer, ambient, clock);
         Color32[] cheering = section.Render(clock, cheer);
-        Color32[] disappointment = section.Render(clock, StadiumCrowdReaction.Disappointment);
+        Color32[] disappointment = section.Render(clock, StadiumCrowdReaction.Disappointment, start: clock - 1.5f);
         Color32[] settled = section.Render(clock, leading, cheer, clock - 2f);
         Color32[] steadyLead = section.Render(clock, leading);
 
@@ -121,6 +127,34 @@ public sealed class StadiumCrowdPrototypeEditorTests
         Assert.That(ChangedPixels(cheering, disappointment), Is.GreaterThan(25));
         Assert.That(ChangedPixels(cheering, steadyLead), Is.GreaterThan(25));
         Assert.That(ChangedPixels(settled, steadyLead), Is.LessThan(10));
+    }
+
+    [Test]
+    public void DisappointmentRaisesArmsMovesHandsToHeadsAndSettlesIntoSeats()
+    {
+        using var section = new CrowdRender();
+        const StadiumCrowdReaction disappointment = StadiumCrowdReaction.Disappointment;
+        Color32[] seated = section.Render(null);
+        Color32[] armsUp = section.Render(.85f, disappointment);
+        Color32[] handsOnHeads = section.Render(1.50f, disappointment);
+        Color32[] sitting = section.Render(2.40f, disappointment);
+        Color32[] settled = section.Render(3.60f, disappointment);
+
+        Assert.That(ChangedPixels(seated, armsUp), Is.GreaterThan(25));
+        Assert.That(ChangedPixels(armsUp, handsOnHeads), Is.GreaterThan(25));
+        Assert.That(ChangedPixels(handsOnHeads, sitting), Is.GreaterThan(25));
+        Assert.That(ChangedPixels(sitting, settled), Is.GreaterThan(25));
+        Assert.That(ChangedPixels(seated, settled), Is.LessThan(10));
+    }
+
+    [Test]
+    public void CheeringArmsMoveVisiblyWithinAFractionOfASecond()
+    {
+        using var section = new CrowdRender();
+        const StadiumCrowdReaction cheer = StadiumCrowdReaction.Cheer;
+        // The hops have ended by this point, so these changes come from the arms.
+        Assert.That(ChangedPixels(section.Render(2f, cheer), section.Render(2.10f, cheer)),
+            Is.GreaterThan(25));
     }
 
     private sealed class CrowdRender : System.IDisposable

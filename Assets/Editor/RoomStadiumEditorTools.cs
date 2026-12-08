@@ -149,7 +149,9 @@ namespace CounterAttack.Editor
                 return;
             }
 
-            float clock = (float)(EditorApplication.timeSinceStartup - ambientPreviewStarted);
+            double elapsed = EditorApplication.timeSinceStartup - ambientPreviewStarted;
+            float clock = (float)(animatedPreviewReaction == StadiumCrowdReaction.Disappointment
+                ? elapsed % 5.0 : elapsed);
             SetAmbientPreviewClock(clock, true);
             SceneView.RepaintAll();
         }
@@ -437,11 +439,13 @@ namespace CounterAttack.Editor
                 Vector3 wrist = P(side*.037f,.165f,.082f);
                 Vector3 raisedElbow = P(side*.105f,.317f,.028f) + rise;
                 Vector3 raisedWrist = P(side*.117f,.376f,.066f) + rise;
+                Vector3 headPoseElbow = P(side*.081f,.321f,.026f) + rise;
+                Vector3 headPoseWrist = P(side*.023f,.363f,.022f) + rise;
                 float arm = side < 0f ? 1f : 2f;
                 mesh.PosedBeam(shoulder, elbow, shoulder + rise, elbow + rise,
-                    .026f*scale, shirt, arm, shoulder + rise, raisedElbow);
+                    .026f*scale, shirt, arm, shoulder + rise, raisedElbow, shoulder + rise, headPoseElbow);
                 mesh.PosedBeam(elbow, wrist, elbow + rise, wrist + rise,
-                    .023f*scale, shirt, arm, raisedElbow, raisedWrist);
+                    .023f*scale, shirt, arm, raisedElbow, raisedWrist, headPoseElbow, headPoseWrist);
             }
         }
 
@@ -533,7 +537,7 @@ namespace CounterAttack.Editor
                 asset.colors32 = created.colors32;
                 asset.uv = created.uv;
                 var poseData = new List<Vector4>();
-                for (int channel = 1; channel <= 2; channel++)
+                for (int channel = 1; channel <= 3; channel++)
                 {
                     created.GetUVs(channel, poseData);
                     asset.SetUVs(channel, poseData);
@@ -566,12 +570,14 @@ namespace CounterAttack.Editor
             private readonly List<Vector2> partData=new();
             private readonly List<Vector4> standDeltas;
             private readonly List<Vector4> armDeltas;
+            private readonly List<Vector3> handsOnHeadDeltas;
 
             public Geometry(bool bakePoses = false)
             {
                 if (!bakePoses) return;
                 standDeltas = new List<Vector4>();
                 armDeltas = new List<Vector4>();
+                handsOnHeadDeltas = new List<Vector3>();
             }
 
             public int VertexCount => vertices.Count;
@@ -585,11 +591,13 @@ namespace CounterAttack.Editor
                 {
                     standDeltas.Add(new Vector4(rise.x, rise.y, rise.z, 1));
                     armDeltas.Add(Vector4.zero);
+                    handsOnHeadDeltas.Add(Vector3.zero);
                 }
             }
 
             public void PosedBeam(Vector3 a, Vector3 b, Vector3 standingA, Vector3 standingB,
-                float width, Color color, float arm = 0f, Vector3 raisedA = default, Vector3 raisedB = default)
+                float width, Color color, float arm = 0f, Vector3 raisedA = default, Vector3 raisedB = default,
+                Vector3 headPoseA = default, Vector3 headPoseB = default)
             {
                 int start = VertexCount;
                 Beam(a, b, width, color);
@@ -599,6 +607,7 @@ namespace CounterAttack.Editor
                 Quaternion seatedRotation = Quaternion.FromToRotation(Vector3.up, b - a);
                 Quaternion standingRotation = Quaternion.FromToRotation(Vector3.up, standingB - standingA);
                 Quaternion raisedRotation = Quaternion.FromToRotation(Vector3.up, raisedB - raisedA);
+                Quaternion headPoseRotation = Quaternion.FromToRotation(Vector3.up, headPoseB - headPoseA);
                 Vector3 center = (a + b) * .5f;
                 float length = Vector3.Distance(a, b);
                 for (int i = start; i < VertexCount; i++)
@@ -611,6 +620,8 @@ namespace CounterAttack.Editor
                         : PositionInBeam(local, raisedA, raisedB, raisedRotation) - standing;
                     standDeltas.Add(new Vector4(standDelta.x, standDelta.y, standDelta.z, 1));
                     armDeltas.Add(new Vector4(armDelta.x, armDelta.y, armDelta.z, arm));
+                    handsOnHeadDeltas.Add(arm == 0f ? Vector3.zero
+                        : PositionInBeam(local, headPoseA, headPoseB, headPoseRotation) - standing);
                 }
             }
 
@@ -626,6 +637,7 @@ namespace CounterAttack.Editor
                 {
                     standDeltas.Add(new Vector4(0, 0, 0, 1));
                     armDeltas.Add(Vector4.zero);
+                    handsOnHeadDeltas.Add(Vector3.zero);
                 }
             }
 
@@ -647,6 +659,7 @@ namespace CounterAttack.Editor
                 FillStationaryVertices(VertexCount);
                 mesh.SetUVs(1, standDeltas);
                 mesh.SetUVs(2, armDeltas);
+                mesh.SetUVs(3, handsOnHeadDeltas);
                 // Allow the complete standing, arm raise and hop inside the section bounds.
                 mesh.RecalculateBounds();
                 Bounds bounds = mesh.bounds;

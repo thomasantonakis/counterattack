@@ -8,7 +8,7 @@ Shader "CounterAttack/Stadium Vertex Color"
         _OutfitTex ("Spectator Outfits", 2D) = "white" {}
         [HideInInspector] _CrowdPrototypePose ("Crowd Prototype Pose", Vector) = (0,0,0,0)
         [HideInInspector] _CrowdAmbient ("Crowd Ambient Mode and Clock", Vector) = (0,0,0,0)
-        [HideInInspector] _CrowdReaction ("Crowd Previous Reaction, Reaction, and Start", Vector) = (0,0,0,0)
+        [HideInInspector] _CrowdReaction ("Crowd Reaction Modes and Start Times", Vector) = (0,0,0,0)
         _OutfitWidth ("Outfit Texture Width", Float) = 1
     }
     SubShader
@@ -67,8 +67,6 @@ Shader "CounterAttack/Stadium Vertex Color"
             // Use independently staggered arm motions within the selected group.
             float rank = frac(sin((spectator + _CrowdAmbient.y * _CrowdAmbient.z) * 12.9898) * 43758.5453);
             float variation = frac(sin((spectator + 37.0) * 78.233) * 43758.5453);
-            float delay = variation * 0.55;
-            float elapsed = max(0.0, age - delay);
             float gesture = fmod(spectator + floor(variation * 17.0), 5.0);
             if (reaction < 1.5)
             {
@@ -80,18 +78,23 @@ Shader "CounterAttack/Stadium Vertex Color"
             if (reaction < 2.5)
             {
                 if (rank >= 0.97) return 0.0;
-                float wave = 0.78 + 0.22 * sin(clock * (5.0 + 2.0 * variation) + spectator);
-                float hopLength = variation < 0.07 ? 0.75 : 0.38;
-                float hopAge = elapsed - 0.75;
-                float hop = variation < 0.15 && hopAge > 0.0 && hopAge < hopLength
-                    ? 0.045 * abs(sin(hopAge * (3.141593 / 0.38))) : 0.0;
+                float wave = 0.66 + 0.34 * sin(age * (12.0 + 5.0 * variation) + spectator);
+                float hopAge = age - 0.22 - variation * 0.8;
+                float hopCount = variation < 0.14 ? 2.0 : 1.0;
+                float hop = variation < 0.30 && hopAge > 0.0 && hopAge < hopCount * 0.27
+                    ? 0.045 * abs(sin(hopAge * (3.141593 / 0.27))) : 0.0;
                 return float4(1.0, gesture < 3.0 ? wave : 0.0, gesture >= 2.0 ? wave : 0.0, hop);
             }
 
-            if (rank >= 0.50) return 0.0;
-            float gestureHeight = 0.38 + 0.18 * sin(clock * 2.4 + spectator);
-            return float4(1.0, gesture < 2.0 ? gestureHeight : 0.0,
-                gesture >= 2.0 ? gestureHeight : 0.0, 0.0);
+            if (rank >= 0.90) return 0.0;
+            float riseDelay = variation * 0.22;
+            float rise = smoothstep(riseDelay, riseDelay + 0.45, age);
+            float raise = smoothstep(riseDelay + 0.15, riseDelay + 0.57, age);
+            // Everyone brings both hands to their head on the same beat.
+            float handsOnHead = smoothstep(0.95, 1.25, age);
+            float sitStart = 1.70 + variation * 1.15;
+            float sitting = smoothstep(sitStart, sitStart + 0.60, age);
+            return float4(rise * (1.0 - sitting), raise, raise, -handsOnHead);
         }
 
         float4 AnimatedPose(float spectator)
@@ -99,11 +102,15 @@ Shader "CounterAttack/Stadium Vertex Color"
             float clock = _CrowdAmbient.z > 0.5 ? _Time.y : _CrowdAmbient.y;
             float age = max(0.0, clock - _CrowdReaction.z);
             float4 next = ReactionPose(_CrowdReaction.y, spectator, clock, age);
-            if (age >= 1.2 || _CrowdReaction.x == _CrowdReaction.y) return next;
+            bool enteringGoal = _CrowdReaction.y >= 1.5;
+            float stagger = enteringGoal ? 0.24 : 0.55;
+            float blendDuration = enteringGoal ? 0.34 : 0.65;
+            if (age >= stagger + blendDuration || _CrowdReaction.x == _CrowdReaction.y) return next;
 
-            float delay = fmod(spectator * 7.0, 19.0) * (0.55 / 19.0);
-            float blend = smoothstep(delay, delay + 0.65, age);
-            float4 previous = ReactionPose(_CrowdReaction.x, spectator, clock, age + 2.0);
+            float delay = fmod(spectator * 7.0, 19.0) * (stagger / 19.0);
+            float blend = smoothstep(delay, delay + blendDuration, age);
+            float previousAge = max(0.0, clock - _CrowdReaction.w);
+            float4 previous = ReactionPose(_CrowdReaction.x, spectator, clock, previousAge);
             return lerp(previous, next, blend);
         }
         struct Input { fixed4 vertexColor; };
@@ -120,8 +127,11 @@ Shader "CounterAttack/Stadium Vertex Color"
                 // standing-to-raised offset, with 1 for left and 2 for right.
                 float arm = v.texcoord2.w > 1.5 ? pose.z
                     : (v.texcoord2.w > 0.5 ? pose.y : 0.0);
-                v.vertex.xyz += pose.x * (v.texcoord1.xyz + arm * v.texcoord2.xyz);
-                v.vertex.y += pose.x * pose.w;
+                // UV3 stores the standing-to-hands-on-head offset. A negative
+                // pose.w blends toward that gesture, a positive value is a hop.
+                float3 armOffset = lerp(v.texcoord2.xyz, v.texcoord3.xyz, saturate(-pose.w));
+                v.vertex.xyz += pose.x * (v.texcoord1.xyz + arm * armOffset);
+                v.vertex.y += pose.x * max(0.0, pose.w);
             }
             // Authored UV0: x = spectator index, y = body-part role.
             // Resolve only at vertices; shared scene meshes remain unchanged.

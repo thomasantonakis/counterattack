@@ -6,13 +6,13 @@ Prototype after Player v Computer supports a complete match with coherent comput
 
 Lower-tier section 10 has GPU pose data for planted standing, independent arm raises, and a shallow hop. Open Room in Edit Mode and use **CounterAttack > Room > Crowd Prototype** to compare poses. Select **Seated** to reset the preview. The bake checks the section's seated vertices and outfit assignments against the authored mesh before writing the pose data.
 
-The **Ambient Animation** preview runs the same GPU motion used during matches in this section. Small groups rise, wave, and settle over 3–5 seconds, staggered across rotating 40-second cycles. Lower section 10 follows its assigned team for goals and score-based reactions. The prototype menu also previews **Goal Cheer**, **Goal Disappointment**, and **Leading Supporters**. The fixed poses remain available for inspection.
+The **Ambient Animation** preview runs the same GPU motion used during matches in this section. Small groups rise, wave, and settle over 3–5 seconds, staggered across rotating 40-second cycles. Lower section 10 follows its assigned team for goals and score-based reactions. The prototype menu also previews **Goal Cheer**, **Goal Disappointment**, and **Leading Supporters**. The disappointment preview repeats every five seconds so the full sequence can be inspected. The fixed poses remain available for inspection.
 
 ## Match behavior
 
 | When | Scoring or leading supporters | Other supporters |
 | --- | --- | --- |
-| Goal celebration and players returning to position | Aim for 97% standing. Mix left-arm, right-arm, and both-arm cheers. Give a smaller subset one or two shallow hops. | Aim for 50% standing and lifting one arm. Use slower, shorter gestures to make the reaction visually distinct from cheering. |
+| Goal celebration and players returning to position | Aim for 97% standing. Mix fast left-arm, right-arm, and both-arm cheers with one or two quick, shallow hops from a subset. | Aim for 90% standing and raising both arms. Bring both hands to the head together, then sit back down at staggered times. |
 | After the players return, while a team leads | Aim for 60% standing and waving intermittently. Keep some of the spectators who were already standing on their feet through the transition. | Return to ordinary activity. |
 | Throughout the match | Rotate small groups that stand and lift their arms for 3–5 seconds, aiming for about 10% participating at a time during ordinary play. | Apply the same behavior on both sides. During goal and lead reactions, vary gestures within the active group so the percentages do not stack. |
 

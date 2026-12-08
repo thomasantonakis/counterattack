@@ -32,6 +32,7 @@ public sealed class StadiumCrowdController : MonoBehaviour
     private bool animatedSupportersHome;
     private MaterialPropertyBlock reactionProperties;
     private StadiumCrowdReaction reaction;
+    private float reactionStarted;
     public static readonly int ReactionId = Shader.PropertyToID("_CrowdReaction");
     private static readonly int EnabledId = Shader.PropertyToID("_PaletteEnabled");
     private static readonly int SeatId = Shader.PropertyToID("_SeatColor");
@@ -193,8 +194,10 @@ public sealed class StadiumCrowdController : MonoBehaviour
 
         animatedSection.GetPropertyBlock(reactionProperties);
         // Built-in shader _Time is relative to the loaded scene.
+        float started = Time.timeSinceLevelLoad;
         reactionProperties.SetVector(ReactionId,
-            new Vector4((float)reaction, (float)next, Time.timeSinceLevelLoad, 0f));
+            new Vector4((float)reaction, (float)next, started, reactionStarted));
+        reactionStarted = started;
         animatedSection.SetPropertyBlock(reactionProperties);
         reaction = next;
     }
@@ -216,7 +219,8 @@ public sealed class StadiumCrowdController : MonoBehaviour
 
         Mesh mesh = section.spectators.GetComponent<MeshFilter>()?.sharedMesh;
         return mesh != null && mesh.GetVertexAttributeDimension(VertexAttribute.TexCoord1) == 4
-            && mesh.GetVertexAttributeDimension(VertexAttribute.TexCoord2) == 4;
+            && mesh.GetVertexAttributeDimension(VertexAttribute.TexCoord2) == 4
+            && mesh.HasVertexAttribute(VertexAttribute.TexCoord3);
     }
 
     // Exact quotas to the nearest whole spectator, then Fisher-Yates shuffle.
@@ -296,6 +300,7 @@ public sealed class StadiumCrowdController : MonoBehaviour
         applied = false;
         animatedSection = null;
         reaction = StadiumCrowdReaction.Ambient;
+        reactionStarted = 0f;
     }
 
     private void OnDestroy() => ClearColours();
