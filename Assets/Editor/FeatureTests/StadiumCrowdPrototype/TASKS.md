@@ -8,4 +8,5 @@
 - [x] Add staggered ambient movement in lower section 04 and an Edit Mode preview.
 - [x] Review the ambient animation and rotate the groups and gestures between cycles.
 - [x] Use the credited goal side through the goal return and the current score after cleanup.
-- [ ] Verify both goal directions, an own goal, an equalizer, and a skipped reset in live matches, plus a foul, an off-target shot, and a save. Confirm host and guest reactions before expanding beyond lower section 04.
+- [x] Run `StadiumCrowdRoomPlayModeTests` in the authored Room. One passed, with zero failed or skipped. The test verifies ambient startup, miss/save/foul reactions and reset, and goal cheer through the player return before settling into the leading reaction. Native XML is at `TestResults/GameplayRegression/Runs/20261208T134323805Z/results.xml`.
+- [ ] Check the camera view in live matches, including an own goal, an equalizer, and a skipped reset. Confirm paired host and guest reactions before expanding beyond lower section 04.
