@@ -88,18 +88,27 @@ namespace CounterAttack.Editor
             }
         }
 
-        [MenuItem("CounterAttack/Room/Crowd Prototype/Bake Lower Midfield Section")]
-        public static void BakeCrowdPrototype()
+        [MenuItem("CounterAttack/Room/Bake Stadium Crowd Animation")]
+        public static void BakeCrowdAnimation()
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode)
-                throw new InvalidOperationException("Bake the crowd prototype in Edit Mode.");
+                throw new InvalidOperationException("Bake crowd animation in Edit Mode.");
 
-            Mesh target = AssetDatabase.LoadAssetAtPath<Mesh>(PrototypeMeshPath);
-            if (target == null)
-                throw new InvalidOperationException("Build the stadium before baking the prototype.");
+            const string lower = "Lower_Tier_-_14_Rows";
+            const string upper = "Upper_Tier_-_14_Rows";
+            void Bake(string tier, int section, Geometry geometry)
+            {
+                string path = $"{Folder}/Meshes/{tier}_Spectators_{section + 1:00}.asset";
+                Mesh target = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+                if (target == null)
+                    throw new InvalidOperationException($"Build the stadium before baking {path}.");
+                geometry.BakeAnimationInto(target);
+                AssetDatabase.SaveAssetIfDirty(target);
+            }
 
-            BuildTier(null, 0f, .12f, null, 1024, out _, prototypeTarget: target);
-            AssetDatabase.SaveAssetIfDirty(target);
+            BuildTier(null, 0f, .12f, null, 1024, out _, bakeAnimation: (section, geometry) => Bake(lower, section, geometry));
+            BuildTier(null, Rows * RowDepth + .85f, .12f + Rows * RowRise + .48f, null, 2048, out _,
+                bakeAnimation: (section, geometry) => Bake(upper, section, geometry));
         }
 
         [MenuItem("CounterAttack/Room/Crowd Prototype/Seated")]
@@ -204,9 +213,9 @@ namespace CounterAttack.Editor
 
             var section = GameObject.Find($"StadiumCrowd/Lower Tier - 14 Rows/{PrototypeSpectators}");
             var renderer = section != null ? section.GetComponent<Renderer>() : null;
-            if (!StadiumCrowdController.SupportsAmbientPrototype(new StadiumCrowdSection
+            if (!StadiumCrowdController.SupportsCrowdAnimation(new StadiumCrowdSection
                 { section = PrototypeSection, spectators = renderer }))
-                throw new InvalidOperationException("Open Room in Edit Mode and bake the crowd prototype first.");
+                throw new InvalidOperationException("Open Room in Edit Mode and bake stadium crowd animation first.");
 
             return renderer;
         }
@@ -322,7 +331,7 @@ namespace CounterAttack.Editor
         }
 
         private static void BuildTier(Transform parent, float depth, float height, Material mat, int seed, out int population,
-            List<StadiumCrowdSection> metadata = null, Mesh prototypeTarget = null)
+            List<StadiumCrowdSection> metadata = null, Action<int, Geometry> bakeAnimation = null)
         {
             var structure = new Geometry();
             for (int row = 0; row < Rows; row++)
@@ -331,7 +340,7 @@ namespace CounterAttack.Editor
                 RingSurface(structure, d, d + RowDepth, h, Concrete);
                 RingWall(structure, d + RowDepth, h, h + RowRise, Riser);
             }
-            if (prototypeTarget == null)
+            if (bakeAnimation == null)
                 SaveGeometry(parent.name + " Concrete", structure, parent, mat);
             population = 0;
             var rng = new System.Random(seed);
@@ -348,7 +357,7 @@ namespace CounterAttack.Editor
             int seatIndex = 0;
             for (int section = 0; section < Sections; section++)
             {
-                var people = new Geometry(depth == 0f && section == PrototypeSection);
+                var people = new Geometry(bakePoses: true);
                 var seats = new Geometry();
                 var tops = new List<Color32>();
                 var trousers = new List<Color32>();
@@ -372,18 +381,20 @@ namespace CounterAttack.Editor
                         Vector3 p = Point(t,d,h);
                         Vector3 inward = -Outward(t,d);
                         Quaternion q = Quaternion.LookRotation(inward,Vector3.up);
-                        seats.Box(p + Vector3.up * .10f, new Vector3(.12f,.025f,.12f), SeatBlue, q);
-                        seats.Box(p + Vector3.up * .18f - inward*.052f,new Vector3(.12f,.14f,.025f),SeatBlue,q);
+                        if (bakeAnimation == null)
+                        {
+                            seats.Box(p + Vector3.up * .10f, new Vector3(.12f,.025f,.12f), SeatBlue, q);
+                            seats.Box(p + Vector3.up * .18f - inward*.052f,new Vector3(.12f,.14f,.025f),SeatBlue,q);
+                        }
                         if (occupancy[seatIndex++] != 0) continue;
                         Spectator(people, p, q, rng, tops, trousers, hairstyles[population]);
                         population++;
                     }
                 }
-                if (prototypeTarget != null)
+                if (bakeAnimation != null)
                 {
-                    if (section != PrototypeSection) continue;
-                    people.BakePrototypeInto(prototypeTarget);
-                    return;
+                    bakeAnimation(section, people);
+                    continue;
                 }
 
                 var seatRenderer = SaveGeometry($"Seats {section+1:00}", seats, parent, mat);
@@ -544,12 +555,9 @@ namespace CounterAttack.Editor
                 asset.normals = created.normals;
                 asset.colors32 = created.colors32;
                 asset.uv = created.uv;
-                var poseData = new List<Vector4>();
-                for (int channel = 1; channel <= 3; channel++)
-                {
-                    created.GetUVs(channel, poseData);
-                    asset.SetUVs(channel, poseData);
-                }
+                var poseData = new List<Vector3>();
+                created.GetUVs(1, poseData);
+                asset.SetUVs(1, poseData);
                 asset.triangles = created.triangles;
                 asset.bounds = created.bounds;
                 asset.UploadMeshData(false);
@@ -570,22 +578,38 @@ namespace CounterAttack.Editor
             EnsureFolder(parent); AssetDatabase.CreateFolder(parent,path.Substring(split+1));
         }
 
+        // A Float32 stores three 8-bit signed offsets exactly. Using one UV
+        // channel for all three poses keeps the extra mesh data to 12 bytes per vertex.
+        private const float PoseOffsetStep = .003f;
+        private static float PackPoseOffset(Vector3 delta)
+        {
+            int x = Mathf.RoundToInt(delta.x / PoseOffsetStep) + 128;
+            int y = Mathf.RoundToInt(delta.y / PoseOffsetStep) + 128;
+            int z = Mathf.RoundToInt(delta.z / PoseOffsetStep) + 128;
+            if ((uint)x > 255 || (uint)y > 255 || (uint)z > 255)
+                throw new InvalidOperationException($"Crowd pose offset is out of range: {delta}.");
+            return x + (y << 8) + (z << 16);
+        }
+
+        internal static Vector3 UnpackPoseOffset(float packed)
+        {
+            int bits = (int)Mathf.Abs(packed);
+            return new Vector3((bits & 255) - 128, ((bits >> 8) & 255) - 128, ((bits >> 16) & 255) - 128)
+                * PoseOffsetStep;
+        }
+
         private sealed class Geometry
         {
             private readonly List<Vector3> vertices=new();
             private readonly List<int> triangles=new();
             private readonly List<Color32> colors=new();
             private readonly List<Vector2> partData=new();
-            private readonly List<Vector4> standDeltas;
-            private readonly List<Vector4> armDeltas;
-            private readonly List<Vector3> handsOnHeadDeltas;
+            private readonly List<Vector3> poseData;
 
             public Geometry(bool bakePoses = false)
             {
                 if (!bakePoses) return;
-                standDeltas = new List<Vector4>();
-                armDeltas = new List<Vector4>();
-                handsOnHeadDeltas = new List<Vector3>();
+                poseData = new List<Vector3>();
             }
 
             public int VertexCount => vertices.Count;
@@ -593,14 +617,11 @@ namespace CounterAttack.Editor
 
             public void RecordPose(int start, Vector3 rise)
             {
-                if (standDeltas == null) return;
+                if (poseData == null) return;
                 FillStationaryVertices(start);
+                float standing = PackPoseOffset(rise);
                 for (int i = start; i < vertices.Count; i++)
-                {
-                    standDeltas.Add(new Vector4(rise.x, rise.y, rise.z, 1));
-                    armDeltas.Add(Vector4.zero);
-                    handsOnHeadDeltas.Add(Vector3.zero);
-                }
+                    poseData.Add(new Vector3(standing, 0f, 0f));
             }
 
             public void PosedBeam(Vector3 a, Vector3 b, Vector3 standingA, Vector3 standingB,
@@ -609,7 +630,7 @@ namespace CounterAttack.Editor
             {
                 int start = VertexCount;
                 Beam(a, b, width, color);
-                if (standDeltas == null) return;
+                if (poseData == null) return;
 
                 FillStationaryVertices(start);
                 Quaternion seatedRotation = Quaternion.FromToRotation(Vector3.up, b - a);
@@ -626,10 +647,11 @@ namespace CounterAttack.Editor
                     Vector3 standDelta = standing - vertices[i];
                     Vector3 armDelta = arm == 0f ? Vector3.zero
                         : PositionInBeam(local, raisedA, raisedB, raisedRotation) - standing;
-                    standDeltas.Add(new Vector4(standDelta.x, standDelta.y, standDelta.z, 1));
-                    armDeltas.Add(new Vector4(armDelta.x, armDelta.y, armDelta.z, arm));
-                    handsOnHeadDeltas.Add(arm == 0f ? Vector3.zero
-                        : PositionInBeam(local, headPoseA, headPoseB, headPoseRotation) - standing);
+                    float standingOffset = PackPoseOffset(standDelta);
+                    float raisedOffset = arm == 0f ? 0f : PackPoseOffset(armDelta) * (arm == 1f ? -1f : 1f);
+                    float headOffset = arm == 0f ? 0f
+                        : PackPoseOffset(PositionInBeam(local, headPoseA, headPoseB, headPoseRotation) - standing);
+                    poseData.Add(new Vector3(standingOffset, raisedOffset, headOffset));
                 }
             }
 
@@ -641,21 +663,18 @@ namespace CounterAttack.Editor
 
             private void FillStationaryVertices(int end)
             {
-                while (standDeltas.Count < end)
-                {
-                    standDeltas.Add(new Vector4(0, 0, 0, 1));
-                    armDeltas.Add(Vector4.zero);
-                    handsOnHeadDeltas.Add(Vector3.zero);
-                }
+                var stationary = new Vector3(PackPoseOffset(Vector3.zero), 0f, 0f);
+                while (poseData.Count < end)
+                    poseData.Add(stationary);
             }
 
-            public void BakePrototypeInto(Mesh target)
+            public void BakeAnimationInto(Mesh target)
             {
                 var oldRoles = new List<Vector2>();
                 target.GetUVs(0, oldRoles);
                 if (!vertices.ToArray().AsSpan().SequenceEqual(target.vertices)
                     || !partData.ToArray().AsSpan().SequenceEqual(oldRoles.ToArray()))
-                    throw new InvalidOperationException("Prototype geometry no longer matches the authored spectator mesh.");
+                    throw new InvalidOperationException($"Regenerated vertices or outfits do not match {target.name}.");
 
                 ApplyPoseData(target);
                 EditorUtility.SetDirty(target);
@@ -663,11 +682,12 @@ namespace CounterAttack.Editor
 
             private void ApplyPoseData(Mesh mesh)
             {
-                if (standDeltas == null) return;
+                if (poseData == null) return;
                 FillStationaryVertices(VertexCount);
-                mesh.SetUVs(1, standDeltas);
-                mesh.SetUVs(2, armDeltas);
-                mesh.SetUVs(3, handsOnHeadDeltas);
+                mesh.SetUVs(1, poseData);
+                // Replace the prototype's previous, uncompressed channels.
+                mesh.SetUVs(2, Array.Empty<Vector4>());
+                mesh.SetUVs(3, Array.Empty<Vector4>());
                 // Allow the complete standing, arm raise and hop inside the section bounds.
                 mesh.RecalculateBounds();
                 Bounds bounds = mesh.bounds;

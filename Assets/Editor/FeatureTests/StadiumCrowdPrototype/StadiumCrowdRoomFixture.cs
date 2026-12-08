@@ -18,19 +18,28 @@ public sealed partial class OnlineFullRoomSceneFixture
         Assert.That(crowd, Is.Not.Null);
         yield return WaitForCrowd(() => crowd.HasAppliedColours, "startup");
 
-        var section = crowd.Sections.Single(StadiumCrowdController.SupportsAmbientPrototype);
+        var homeEnd = crowd.Sections.Single(section => !section.upperTier && section.section == 26);
+        var awayEnd = crowd.Sections.Single(section => section.upperTier && section.section == 9);
         var properties = new MaterialPropertyBlock();
-        StadiumCrowdReaction CurrentReaction()
+        StadiumCrowdReaction CurrentReaction(StadiumCrowdSection section, int reactionId)
         {
             section.spectators.GetPropertyBlock(properties);
-            return (StadiumCrowdReaction)properties.GetVector(StadiumCrowdController.ReactionId).y;
+            return (StadiumCrowdReaction)properties.GetVector(reactionId).y;
         }
 
-        IEnumerator Expect(StadiumCrowdReaction reaction)
-            => WaitForCrowd(() => CurrentReaction() == reaction, reaction.ToString());
+        StadiumCrowdReaction Home() => CurrentReaction(homeEnd, StadiumCrowdController.ReactionId);
+        StadiumCrowdReaction Away() => CurrentReaction(awayEnd, StadiumCrowdController.AwayReactionId);
 
-        Assert.That(CurrentReaction(), Is.EqualTo(StadiumCrowdReaction.Ambient));
-        Assert.That(properties.GetVector(StadiumCrowdController.AmbientId).x, Is.EqualTo(1f));
+        IEnumerator Expect(StadiumCrowdReaction home, StadiumCrowdReaction away = StadiumCrowdReaction.Ambient)
+            => WaitForCrowd(() => Home() == home && Away() == away, $"home {home}, away {away}");
+
+        foreach (var section in crowd.Sections)
+        {
+            section.spectators.GetPropertyBlock(properties);
+            Assert.That(properties.GetVector(StadiumCrowdController.AmbientId).x, Is.EqualTo(1f), section.spectators.name);
+        }
+        Assert.That(Home(), Is.EqualTo(StadiumCrowdReaction.Ambient));
+        Assert.That(Away(), Is.EqualTo(StadiumCrowdReaction.Ambient));
         var shooter = board.tokens.First(token => token.isHomeTeam && token.jerseyNumber == 9);
         var keeper = board.tokens.First(token => !token.isHomeTeam && token.IsGoalKeeper);
 
@@ -44,7 +53,9 @@ public sealed partial class OnlineFullRoomSceneFixture
 
         match.gameData.gameLog.LogEvent(shooter, MatchManager.ActionType.GroundDuelWon,
             connectedToken: keeper, tackleType: "foul");
-        yield return Expect(StadiumCrowdReaction.Angry);
+        yield return Expect(StadiumCrowdReaction.Angry, StadiumCrowdReaction.Angry);
+        Assert.That(CurrentReaction(awayEnd, StadiumCrowdController.NeutralReactionId),
+            Is.EqualTo(StadiumCrowdReaction.Angry));
         yield return Expect(StadiumCrowdReaction.Ambient);
 
         var goalFlow = match.goalFlowManager;
@@ -56,7 +67,8 @@ public sealed partial class OnlineFullRoomSceneFixture
         yield return Expect(StadiumCrowdReaction.Cheer);
         yield return WaitForCrowd(() => !goalFlow.ShouldFlashInstructionColors() && goalFlow.isActivated,
             "players returning after the goal");
-        Assert.That(CurrentReaction(), Is.EqualTo(StadiumCrowdReaction.Cheer));
+        Assert.That(Home(), Is.EqualTo(StadiumCrowdReaction.Cheer));
+        Assert.That(Away(), Is.EqualTo(StadiumCrowdReaction.Ambient));
         yield return Expect(StadiumCrowdReaction.Leading);
         Assert.That(goalFlow.isActivated, Is.False);
     }

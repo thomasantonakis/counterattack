@@ -9,32 +9,25 @@ using UnityEngine;
 public sealed class StadiumCrowdPrototypeEditorTests
 {
     [Test]
-    public void RoomStadiumUsesTheLowerNorthBlockBesideTheHalfwayAisle()
+    public void BothStadiumTiersHavePackedPosesOnEverySpectatorSection()
     {
         const string stadiumPath = "Assets/Environment/RoomStadium/RoomStadium.prefab";
         GameObject stadium = AssetDatabase.LoadAssetAtPath<GameObject>(stadiumPath);
         Assert.That(stadium, Is.Not.Null);
         var controller = stadium.GetComponent<StadiumCrowdController>();
         Assert.That(controller, Is.Not.Null);
-
-        int bakedSections = 0;
+        int lower = 0, upper = 0;
         foreach (var section in controller.Sections)
         {
+            Assert.That(StadiumCrowdController.SupportsCrowdAnimation(section), Is.True, section.spectators.name);
             Mesh mesh = section.spectators.GetComponent<MeshFilter>().sharedMesh;
-            if (!mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord3)) continue;
-
-            bakedSections++;
-            Assert.That(StadiumCrowdController.SupportsAmbientPrototype(section), Is.True);
-            Assert.That(section.spectators.name, Is.EqualTo("Spectators 04"));
-            Assert.That(AssetDatabase.GetAssetPath(mesh), Is.EqualTo(RoomStadiumEditorTools.PrototypeMeshPath));
-            // The stadium bowl uses +Z for north. This block starts at midfield
-            // and stays on the straight touchline, beside the halfway aisle.
-            Assert.That(mesh.bounds.center.z, Is.GreaterThan(0f));
-            Assert.That(mesh.bounds.min.x, Is.InRange(-.2f, .5f));
-            Assert.That(mesh.bounds.center.x, Is.GreaterThan(0f));
+            Assert.That(mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord2), Is.False);
+            Assert.That(mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord3), Is.False);
+            if (section.upperTier) upper++; else lower++;
         }
 
-        Assert.That(bakedSections, Is.EqualTo(1));
+        Assert.That(lower, Is.EqualTo(32));
+        Assert.That(upper, Is.EqualTo(32));
     }
 
     [Test]
@@ -42,17 +35,11 @@ public sealed class StadiumCrowdPrototypeEditorTests
     {
         Mesh mesh = AssetDatabase.LoadAssetAtPath<Mesh>(RoomStadiumEditorTools.PrototypeMeshPath);
         Assert.That(mesh, Is.Not.Null);
-        var standing = new List<Vector4>();
-        var gestures = new List<Vector4>();
-        var handsOnHead = new List<Vector3>();
+        var poses = new List<Vector3>();
         var outfitRoles = new List<Vector2>();
         mesh.GetUVs(0, outfitRoles);
-        mesh.GetUVs(1, standing);
-        mesh.GetUVs(2, gestures);
-        mesh.GetUVs(3, handsOnHead);
-        Assert.That(standing.Count, Is.EqualTo(mesh.vertexCount));
-        Assert.That(gestures.Count, Is.EqualTo(mesh.vertexCount));
-        Assert.That(handsOnHead.Count, Is.EqualTo(mesh.vertexCount));
+        mesh.GetUVs(1, poses);
+        Assert.That(poses.Count, Is.EqualTo(mesh.vertexCount));
         Assert.That(outfitRoles.Count, Is.EqualTo(mesh.vertexCount));
 
         var left = new HashSet<int>();
@@ -62,19 +49,15 @@ public sealed class StadiumCrowdPrototypeEditorTests
         for (int i = 0; i < vertices.Length; i++)
         {
             int id = (int)outfitRoles[i].x;
-            Vector3 stand = standing[i];
-            Vector3 raise = gestures[i];
-            if (stand == Vector3.zero)
-                planted.Add(id);
-            if (gestures[i].w == 1 && raise.y > .05f)
-                left.Add(id);
-            if (gestures[i].w == 2 && raise.y > .05f)
-                right.Add(id);
-            if (gestures[i].w > 0 && handsOnHead[i].y > .05f)
-                Assert.That(handsOnHead[i], Is.Not.EqualTo(raise));
-            if (standing[i].w != 1
-                || !mesh.bounds.Contains(vertices[i] + stand + handsOnHead[i])
-                || !mesh.bounds.Contains(vertices[i] + stand + Vector3.up * .10f)
+            Vector3 stand = RoomStadiumEditorTools.UnpackPoseOffset(poses[i].x);
+            float arm = poses[i].y;
+            Vector3 raise = arm == 0f ? Vector3.zero : RoomStadiumEditorTools.UnpackPoseOffset(arm);
+            Vector3 head = arm == 0f ? Vector3.zero : RoomStadiumEditorTools.UnpackPoseOffset(poses[i].z);
+            if (stand == Vector3.zero) planted.Add(id);
+            if (arm < 0f && raise.y > .05f) left.Add(id);
+            if (arm > 0f && raise.y > .05f) right.Add(id);
+            if (arm != 0f && head.y > .05f) Assert.That(head, Is.Not.EqualTo(raise));
+            if (!mesh.bounds.Contains(vertices[i] + stand + head)
                 || !mesh.bounds.Contains(vertices[i] + stand + raise + Vector3.up * .10f))
                 Assert.Fail($"Pose data or bounds are invalid at vertex {i}.");
         }
@@ -277,12 +260,29 @@ public sealed class StadiumCrowdPrototypeEditorTests
         Assert.That(MatchManager.HasNewMissedShot(before, before, before, before), Is.False);
     }
 
+    [Test]
+    public void OutfitAtlasSelectsHomeAwayAndNeutralShaderReactions()
+    {
+        using var section = new CrowdRender();
+        const StadiumCrowdReaction cheer = StadiumCrowdReaction.Cheer;
+        const StadiumCrowdReaction angry = StadiumCrowdReaction.Angry;
+        Color32[] neutral = section.Render(1f, cheer, supporterSide: 0);
+        Color32[] away = section.Render(1f, cheer, supporterSide: 128);
+        Color32[] home = section.Render(1f, cheer, supporterSide: 255);
+
+        Assert.That(ChangedPixels(neutral, away), Is.LessThan(10));
+        Assert.That(ChangedPixels(home, away), Is.GreaterThan(25));
+        Assert.That(ChangedPixels(home, section.Render(1f, supporterSide: 128, away: cheer)), Is.LessThan(10));
+        Assert.That(ChangedPixels(neutral, section.Render(1f, supporterSide: 0, neutral: angry)), Is.GreaterThan(25));
+    }
+
     private sealed class CrowdRender : System.IDisposable
     {
         private readonly Mesh mesh;
         private readonly bool ownsMesh;
         private readonly Material material = new Material(Shader.Find("CounterAttack/Stadium Vertex Color"));
         private readonly PreviewRenderUtility preview = new PreviewRenderUtility();
+        private Texture2D outfit;
 
         public CrowdRender(bool feetOnly = false)
         {
@@ -292,15 +292,15 @@ public sealed class StadiumCrowdPrototypeEditorTests
             if (feetOnly)
             {
                 // Render just the planted feet so arm motion cannot satisfy a jump check.
-                var standing = new List<Vector4>();
+                var standing = new List<Vector3>();
                 mesh.GetUVs(1, standing);
                 int[] allTriangles = mesh.triangles;
                 var feetTriangles = new List<int>();
                 for (int i = 0; i < allTriangles.Length; i += 3)
                 {
-                    if ((Vector3)standing[allTriangles[i]] != Vector3.zero
-                        || (Vector3)standing[allTriangles[i + 1]] != Vector3.zero
-                        || (Vector3)standing[allTriangles[i + 2]] != Vector3.zero) continue;
+                    if (RoomStadiumEditorTools.UnpackPoseOffset(standing[allTriangles[i]].x) != Vector3.zero
+                        || RoomStadiumEditorTools.UnpackPoseOffset(standing[allTriangles[i + 1]].x) != Vector3.zero
+                        || RoomStadiumEditorTools.UnpackPoseOffset(standing[allTriangles[i + 2]].x) != Vector3.zero) continue;
                     feetTriangles.Add(allTriangles[i]);
                     feetTriangles.Add(allTriangles[i + 1]);
                     feetTriangles.Add(allTriangles[i + 2]);
@@ -316,11 +316,24 @@ public sealed class StadiumCrowdPrototypeEditorTests
         }
 
         public Color32[] Render(float? clock, StadiumCrowdReaction reaction = StadiumCrowdReaction.Ambient,
-            StadiumCrowdReaction previous = StadiumCrowdReaction.Ambient, float start = 0f)
+            StadiumCrowdReaction previous = StadiumCrowdReaction.Ambient, float start = 0f,
+            byte? supporterSide = null, StadiumCrowdReaction away = StadiumCrowdReaction.Ambient,
+            StadiumCrowdReaction neutral = StadiumCrowdReaction.Ambient)
         {
+            if (supporterSide.HasValue)
+            {
+                outfit ??= new Texture2D(1, 2, TextureFormat.RGBA32, false, true) { filterMode = FilterMode.Point };
+                var colour = new Color32(210, 210, 210, supporterSide.Value);
+                outfit.SetPixels32(new[] { colour, colour });
+                outfit.Apply();
+                material.SetTexture("_OutfitTex", outfit);
+            }
+            material.SetFloat("_PaletteEnabled", supporterSide.HasValue ? 1f : 0f);
             material.SetVector(StadiumCrowdController.AmbientId,
-                new Vector4(clock.HasValue ? 1f : 0f, clock.GetValueOrDefault(), 0f, 0f));
+                new Vector4(clock.HasValue ? 1f : 0f, clock.GetValueOrDefault(), 0f, supporterSide.HasValue ? 1f : 0f));
             material.SetVector(StadiumCrowdController.ReactionId, new Vector4((float)previous, (float)reaction, start, 0f));
+            material.SetVector(StadiumCrowdController.AwayReactionId, new Vector4(0f, (float)away, start, 0f));
+            material.SetVector(StadiumCrowdController.NeutralReactionId, new Vector4(0f, (float)neutral, start, 0f));
             preview.BeginStaticPreview(new Rect(0f, 0f, 320f, 240f));
             preview.DrawMesh(mesh, Matrix4x4.identity, material, 0);
             preview.Render();
@@ -334,6 +347,7 @@ public sealed class StadiumCrowdPrototypeEditorTests
             preview.Cleanup();
             Object.DestroyImmediate(material);
             if (ownsMesh) Object.DestroyImmediate(mesh);
+            if (outfit != null) Object.DestroyImmediate(outfit);
         }
     }
 

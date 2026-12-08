@@ -1,12 +1,8 @@
 # Stadium crowd reactions
 
-Prototype after Player v Computer supports a complete match with coherent computer turns. Begin with one lower stadium section beside the north end of the halfway line. Judge the reaction from the usual match camera before expanding to both tiers.
+Room's crowd animation runs across all 64 spectator sections in both stadium tiers. The **CounterAttack > Room > Crowd Prototype** menu keeps the lower north midfield section available for isolated previews. Select **Seated** to reset a preview.
 
-## Prototype
-
-Lower-tier section 04, immediately east of the north halfway aisle, has GPU pose data for planted standing, independent arm raises, and a shallow hop. Open Room in Edit Mode and use **CounterAttack > Room > Crowd Prototype** to compare poses. Select **Seated** to reset the preview. The bake checks the section's seated vertices and outfit assignments against the authored mesh before writing the pose data.
-
-The **Ambient Animation** preview runs the same GPU motion used during matches in this section. Small groups rise, wave, and settle over 3–5 seconds, staggered across rotating 40-second cycles. Lower section 04 follows its assigned team for goals and score-based reactions. The prototype menu also previews **Goal Cheer**, **Shot Disappointment**, **Leading Supporters**, and **Foul Anger**. The disappointment preview repeats every five seconds so the full sequence can be inspected. The fixed poses remain available for inspection.
+The stadium bake adds a 12-byte packed pose channel per spectator vertex, about 46 MiB across both tiers. Match outfit colours still determine what spectators wear. The same allocation identifies home, away, and neutral spectators, so a mixed stand can show both reactions at once. Neutral spectators join foul protests and otherwise follow the ambient loop.
 
 ## Match behavior
 

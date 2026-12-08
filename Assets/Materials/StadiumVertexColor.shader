@@ -9,6 +9,8 @@ Shader "CounterAttack/Stadium Vertex Color"
         [HideInInspector] _CrowdPrototypePose ("Crowd Prototype Pose", Vector) = (0,0,0,0)
         [HideInInspector] _CrowdAmbient ("Crowd Ambient Mode and Clock", Vector) = (0,0,0,0)
         [HideInInspector] _CrowdReaction ("Crowd Reaction Modes and Start Times", Vector) = (0,0,0,0)
+        [HideInInspector] _CrowdAwayReaction ("Away Crowd Reaction", Vector) = (0,0,0,0)
+        [HideInInspector] _CrowdNeutralReaction ("Neutral Crowd Reaction", Vector) = (0,0,0,0)
         _OutfitWidth ("Outfit Texture Width", Float) = 1
     }
     SubShader
@@ -24,7 +26,7 @@ Shader "CounterAttack/Stadium Vertex Color"
         sampler2D _OutfitTex;
         float4 _CrowdPrototypePose;
         float4 _CrowdAmbient;
-        float4 _CrowdReaction;
+        float4 _CrowdReaction, _CrowdAwayReaction, _CrowdNeutralReaction;
 
         float AmbientStart(float cluster, float cycle)
         {
@@ -130,50 +132,68 @@ Shader "CounterAttack/Stadium Vertex Color"
             return float4(rise * (1.0 - sitting), raise, raise, -handsOnHead);
         }
 
-        float4 AnimatedPose(float spectator)
+        float4 AnimatedPose(float spectator, float4 reaction)
         {
             float clock = _CrowdAmbient.z > 0.5 ? _Time.y : _CrowdAmbient.y;
-            float age = max(0.0, clock - _CrowdReaction.z);
-            float4 next = ReactionPose(_CrowdReaction.y, spectator, clock, age, _CrowdReaction.z);
-            bool enteringGoal = _CrowdReaction.y >= 1.5;
+            float age = max(0.0, clock - reaction.z);
+            float4 next = ReactionPose(reaction.y, spectator, clock, age, reaction.z);
+            bool enteringGoal = reaction.y >= 1.5;
             float stagger = enteringGoal ? 0.24 : 0.55;
             float blendDuration = enteringGoal ? 0.34 : 0.65;
-            if (age >= stagger + blendDuration || _CrowdReaction.x == _CrowdReaction.y) return next;
+            if (age >= stagger + blendDuration || reaction.x == reaction.y) return next;
 
             float delay = fmod(spectator * 7.0, 19.0) * (stagger / 19.0);
             float blend = smoothstep(delay, delay + blendDuration, age);
-            float previousAge = max(0.0, clock - _CrowdReaction.w);
-            float4 previous = ReactionPose(_CrowdReaction.x, spectator, clock, previousAge, _CrowdReaction.w);
+            float previousAge = max(0.0, clock - reaction.w);
+            float4 previous = ReactionPose(reaction.x, spectator, clock, previousAge, reaction.w);
             return lerp(previous, next, blend);
         }
+        float3 UnpackPoseOffset(float packed)
+        {
+            float upper = floor(packed / 256.0);
+            float3 offsets = float3(packed - upper * 256.0, fmod(upper, 256.0), floor(upper / 256.0));
+            return (offsets - 128.0) * 0.003;
+        }
+
         struct Input { fixed4 vertexColor; };
         void vert(inout appdata_full v, out Input o)
         {
             UNITY_INITIALIZE_OUTPUT(Input, o);
             o.vertexColor = v.color;
-            float4 pose = _CrowdPrototypePose;
-            if (_CrowdAmbient.x > 0.5 && v.texcoord1.w > 0.5)
-                pose = AnimatedPose(v.texcoord.x);
-            if (v.texcoord1.w > 0.5 && pose.x > 0.0)
+            // UV0 carries the spectator ID and outfit role. The atlas alpha
+            // identifies the spectator's team even on skin and hair vertices.
+            float role = v.texcoord.y;
+            bool animated = _CrowdAmbient.x > 0.5 && v.texcoord1.x > 1.0;
+            bool useTeams = animated && _CrowdAmbient.w > 0.5;
+            if (_PaletteEnabled > 0.5 && role > 2.5) o.vertexColor = _SeatColor;
+            float side = 1.0;
+            if (_PaletteEnabled > 0.5 && role < 2.5 && (role > 0.5 || useTeams))
             {
-                // UV1 stores the seated-to-standing offset. UV2 stores the
-                // standing-to-raised offset, with 1 for left and 2 for right.
-                float arm = v.texcoord2.w > 1.5 ? pose.z
-                    : (v.texcoord2.w > 0.5 ? pose.y : 0.0);
-                // UV3 stores the standing-to-hands-on-head offset. A negative
-                // pose.w blends toward that gesture, a positive value is a hop.
-                float3 armOffset = lerp(v.texcoord2.xyz, v.texcoord3.xyz, saturate(-pose.w));
-                v.vertex.xyz += pose.x * (v.texcoord1.xyz + arm * armOffset);
-                v.vertex.y += pose.x * max(0.0, pose.w);
+                fixed4 outfit = tex2Dlod(_OutfitTex, float4((v.texcoord.x + 0.5) / _OutfitWidth,
+                    role > 1.5 ? 0.75 : 0.25, 0, 0));
+                if (role > 0.5) o.vertexColor = outfit;
+                side = outfit.a;
             }
-            // Authored UV0: x = spectator index, y = body-part role.
-            // Resolve only at vertices; shared scene meshes remain unchanged.
-            if (_PaletteEnabled > 0.5)
+
+            float4 reaction = _CrowdReaction;
+            if (useTeams && side < .75)
+                reaction = side < .25 ? _CrowdNeutralReaction : _CrowdAwayReaction;
+            float4 pose = animated ? AnimatedPose(v.texcoord.x, reaction) : _CrowdPrototypePose;
+            if (v.texcoord1.x > 1.0 && pose.x > 0.0)
             {
-                if (v.texcoord.y > 2.5) o.vertexColor = _SeatColor;
-                else if (v.texcoord.y > 0.5)
-                    o.vertexColor = tex2Dlod(_OutfitTex, float4((v.texcoord.x + 0.5) / _OutfitWidth,
-                        v.texcoord.y > 1.5 ? 0.75 : 0.25, 0, 0));
+                // Three packed offsets in UV1. The raised-arm offset sign
+                // encodes the arm, while its magnitude encodes the offset.
+                float3 displacement = UnpackPoseOffset(v.texcoord1.x);
+                float armCode = v.texcoord1.y;
+                float arm = armCode < 0.0 ? pose.y : pose.z;
+                if (armCode != 0.0 && arm > 0.0)
+                {
+                    float3 raised = UnpackPoseOffset(abs(armCode));
+                    float3 head = UnpackPoseOffset(v.texcoord1.z);
+                    displacement += arm * lerp(raised, head, saturate(-pose.w));
+                }
+                v.vertex.xyz += pose.x * displacement;
+                v.vertex.y += pose.x * max(0.0, pose.w);
             }
         }
         void surf(Input IN, inout SurfaceOutput o)
