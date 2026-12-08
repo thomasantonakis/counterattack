@@ -579,7 +579,7 @@ public partial class MovementPhaseManager : MonoBehaviour
             return;
         }
 
-        if (ShouldShowEasyRepositionHover())
+        if (CanShowRepositionHover())
         {
             HexCell nextHoveredRepositionHex = repositionHexes.Contains(hex) ? hex : null;
             if (hoveredRepositionHex != nextHoveredRepositionHex)
@@ -597,7 +597,7 @@ public partial class MovementPhaseManager : MonoBehaviour
             RefreshRepositionHighlights();
         }
 
-        if (!ShouldShowEasyMovementThreats())
+        if (!CanShowMovementDestinationHover())
         {
             if (hoveredMovementHex != null)
             {
@@ -1418,7 +1418,7 @@ public partial class MovementPhaseManager : MonoBehaviour
                 // Retrieve the distance and ZOI data for the current hex
                 var (hexDistance, enteredZOI) = distanceData[hex];
 
-                bool isHoveredMovementDestination = hoveredMovementHex == hex && ShouldShowEasyMovementThreats();
+                bool isHoveredMovementDestination = hoveredMovementHex == hex && CanShowMovementDestinationHover() && token == selectedToken;
 
                 // Highlight the hex based on ZOI entry and range
                 if (hexDistance <= movementRange && hex.isInGoal == 0)
@@ -1550,7 +1550,7 @@ public partial class MovementPhaseManager : MonoBehaviour
             return;
         }
 
-        if (!ShouldShowEasyMovementThreats())
+        if (!CanShowMovementDestinationHover())
         {
             return;
         }
@@ -1567,9 +1567,12 @@ public partial class MovementPhaseManager : MonoBehaviour
     }
 
     private bool ShouldShowEasyMovementThreats()
+        => MatchManager.Instance?.difficulty_level < 3 && CanShowMovementDestinationHover();
+
+    private bool CanShowMovementDestinationHover()
     {
         return MatchManager.Instance != null
-            && MatchManager.Instance.difficulty_level < 3
+            && finalThirdManager?.isActivated != true
             && isActivated
             && isAwaitingHexDestination
             && selectedToken != null
@@ -3430,10 +3433,9 @@ public partial class MovementPhaseManager : MonoBehaviour
         }
     }
 
-    private bool ShouldShowEasyRepositionHover()
+    private bool CanShowRepositionHover()
     {
         return MatchManager.Instance != null
-            && MatchManager.Instance.difficulty_level < 3
             && isActivated
             && isWaitingForReposition
             && !IsResolvingReposition
@@ -5321,7 +5323,7 @@ public partial class MovementPhaseManager : MonoBehaviour
     {
         return isActivated
             && MatchManager.Instance != null
-            && MatchManager.Instance.difficulty_level != 3
+            && MatchManager.Instance.difficulty_level == 1
             && !isWaitingForInterceptionDiceRoll
             && !isWaitingForReposition
             && !isWaitingForTackleRoll

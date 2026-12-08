@@ -44,6 +44,25 @@ public sealed partial class GameplayAudioDirector : MonoBehaviour
     private readonly ChantState homeChantState = new ChantState();
     private readonly ChantState awayChantState = new ChantState();
     private bool paused;
+    private bool? pendingPostGoalChantHome;
+    private HexCell lastWallaHex;
+    private int wallaAttackSide;
+    private float wallaIntensity = GameplayAudioConfig.ChatterIntensity;
+
+    private static int AttackingSide(MatchManager match) =>
+        (match.teamInAttack == MatchManager.TeamInAttack.Home ? match.homeTeamDirection : match.awayTeamDirection)
+            == MatchManager.TeamAttackingDirection.LeftToRight ? 1 : -1;
+
+    private void ObserveWalla(MatchManager match)
+    {
+        HexCell hex = match?.ball?.GetCurrentHex();
+        int side = hex != null && match.attackHasPossession ? AttackingSide(match) : 0;
+        if (side != wallaAttackSide) wallaIntensity = GameplayAudioConfig.ChatterIntensity;
+        if (hex != null && lastWallaHex != null && lastWallaHex != hex)
+            wallaIntensity = GameplayAudioConfig.WallaIntensity(side, hex.isInFinalThird, hex.isInPenaltyBox);
+        lastWallaHex = hex;
+        wallaAttackSide = side;
+    }
     private GameplayAudioPool gamePool;
     private string diceWiggleRollId;
 
@@ -84,6 +103,7 @@ public sealed partial class GameplayAudioDirector : MonoBehaviour
         if (paused && music != null && !music.isPlaying && GameplayAudioPreferences.Local.Gain(GameplayAudioCategory.Music) > 0f)
             Play(music, GameplayAudioPool.PauseMusic, false,
                 GameplayAudioConfig.PoolGain(GameplayAudioPool.PauseMusic) * GameplayAudioPreferences.Local.Gain(GameplayAudioCategory.Music));
+        ObserveWalla(stadiumActive ? MatchManager.Instance : null);
         ObserveMatchAudioState();
         SyncDiceWiggleWaitAudio();
         AdvanceAudio(Time.unscaledDeltaTime);
@@ -118,6 +138,12 @@ public sealed partial class GameplayAudioDirector : MonoBehaviour
         awayLoop?.Tick(delta, gain);
         TickChant(homeChant, homeChantState, true, delta, gain);
         TickChant(awayChant, awayChantState, false, delta, gain);
+        if (pendingPostGoalChantHome is bool scoringHome
+            && !IsPlaying(scoringHome ? homeChant : awayChant))
+        {
+            pendingPostGoalChantHome = null;
+            TryStartChant(scoringHome, GameplayAudioPool.PostGoalChant);
+        }
         TickPreparation(delta, gain);
         PlayPendingSubstitutions();
         RefreshReactionVolumes(gain);
@@ -141,7 +167,7 @@ public sealed partial class GameplayAudioDirector : MonoBehaviour
     public bool PlayReaction(string incidentId, GameplayAudioConfig.CrowdReaction reaction)
     {
         if (string.IsNullOrWhiteSpace(incidentId) || !Policy.AcceptEvent("crowd:" + incidentId) || !stadiumActive) return false;
-        FadeChantsForEvent();
+        if (reaction.Priority == GameplayAudioConfig.GoalPriority) FadeChantsForEvent();
         preparationSuppressed = preparing;
         StopPreparation();
         bool home = PlayStand(homeReaction, reaction.Home.Pool, true, reaction.Home.Intensity, reaction.Priority, reaction.FillRemaining);
@@ -152,7 +178,6 @@ public sealed partial class GameplayAudioDirector : MonoBehaviour
     public bool PlayWhistle(string incidentId)
     {
         if (string.IsNullOrWhiteSpace(incidentId) || !Policy.AcceptEvent("whistle:" + incidentId) || !stadiumActive) return false;
-        FadeChantsForEvent();
         bool played = Play(whistle, GameplayAudioPool.Whistle, false,
             GameplayAudioPreferences.Local.Gain(GameplayAudioCategory.Stadium) * GameplayAudioConfig.CrowdOutputGain);
         if (played) whistleIntensity = 1f;
@@ -161,14 +186,27 @@ public sealed partial class GameplayAudioDirector : MonoBehaviour
 
     public bool TryPlayChant(bool home)
     {
-        if (paused || !stadiumActive || preparing || IsPlaying(homeReaction) || IsPlaying(awayReaction)) return false;
+        MatchManager match = MatchManager.Instance;
+        if (!stadiumActive || preparing || penaltyPreparing || IsPlaying(homeReaction) || IsPlaying(awayReaction)
+            || (match != null && match.ball?.GetCurrentHex()?.isInPenaltyBox == AttackingSide(match))) return false;
+        return TryStartChant(home, GameplayAudioPool.Chant);
+    }
+
+    private bool TryStartChant(bool home, GameplayAudioPool pool)
+    {
+        if (paused || !stadiumActive) return false;
         AudioSource source = home ? homeChant : awayChant;
         if (source == null || source.isPlaying) return false;
         float gain = GameplayAudioPreferences.Local.Gain(GameplayAudioCategory.Stadium);
-        if (!Play(source, GameplayAudioPool.Chant, false,
-            GameplayAudioConfig.StandGain(home, GameplayAudioConfig.ChantIntensity, gain, CurrentMatchType) * GameplayAudioConfig.CrowdOutputGain)) return false;
+        if (gain <= 0f || library == null) return false;
+        AudioClip clip = Policy.Pick(pool, library.Get(pool), source.clip);
+        if (clip == null) return false;
+        source.clip = clip;
+        source.loop = false;
+        source.volume = 0f;
+        source.Play();
         ChantState state = home ? homeChantState : awayChantState;
-        state.Envelope = 1f;
+        state.Envelope = 0f;
         state.Fading = false;
         state.WasPlaying = true;
         state.NextAt = float.PositiveInfinity;
@@ -283,9 +321,9 @@ public sealed partial class GameplayAudioDirector : MonoBehaviour
     {
         if (paused || !stadiumActive) return;
         homeLoop ??= new GameplayAudioChatterLoop(homeChatter, homeChatterNext, true,
-            previous => SelectWalla(previous, awayLoop), Policy.NextWallaIntensity, () => CurrentMatchType);
+            previous => SelectWalla(previous, awayLoop), () => wallaIntensity, () => CurrentMatchType, clip => library?.CrowdClipGain(clip) ?? 1f);
         awayLoop ??= new GameplayAudioChatterLoop(awayChatter, awayChatterNext, false,
-            previous => SelectWalla(previous, homeLoop), Policy.NextWallaIntensity, () => CurrentMatchType);
+            previous => SelectWalla(previous, homeLoop), () => wallaIntensity, () => CurrentMatchType, clip => library?.CrowdClipGain(clip) ?? 1f);
         homeLoop.Start();
         awayLoop.Start();
     }
@@ -300,6 +338,7 @@ public sealed partial class GameplayAudioDirector : MonoBehaviour
 
     private void FadeChantsForEvent()
     {
+        pendingPostGoalChantHome = null;
         if (IsPlaying(homeChant)) homeChantState.Fading = true;
         if (IsPlaying(awayChant)) awayChantState.Fading = true;
     }
@@ -309,11 +348,17 @@ public sealed partial class GameplayAudioDirector : MonoBehaviour
         if (source == null) return;
         if (state.Fading)
         {
-            state.Envelope = Mathf.MoveTowards(state.Envelope, 0f, delta / GameplayAudioConfig.ChantFadeSeconds);
+            state.Envelope = Mathf.MoveTowards(state.Envelope, 0f, delta / GameplayAudioConfig.ChantInterruptionSeconds);
             if (state.Envelope <= 0f) { source.Stop(); state.Fading = false; }
         }
+        else if (IsPlaying(source))
+        {
+            float fade = Mathf.Min(GameplayAudioConfig.ChantFadeSeconds, source.clip.length * 0.5f);
+            float naturalTail = Mathf.Clamp01((source.clip.length - source.time) / fade);
+            state.Envelope = Mathf.Min(naturalTail, Mathf.MoveTowards(state.Envelope, 1f, delta / fade));
+        }
         source.volume = GameplayAudioConfig.StandGain(home, GameplayAudioConfig.ChantIntensity, gain, CurrentMatchType) *
-            GameplayAudioConfig.CrowdOutputGain * state.Envelope;
+            GameplayAudioConfig.CrowdOutputGain * state.Envelope * (library?.CrowdClipGain(source.clip) ?? 1f);
         if (state.WasPlaying && !source.isPlaying)
         {
             state.NextAt = Time.unscaledTime + Policy.NextChantDelay();
@@ -354,6 +399,7 @@ public sealed partial class GameplayAudioDirector : MonoBehaviour
     private void StopAll()
     {
         pendingSnapshotId = null;
+        pendingPostGoalChantHome = null;
         homeLoop?.Stop(); awayLoop?.Stop();
         Stop(homeChatterNext); Stop(awayChatterNext); Stop(homeChant); Stop(awayChant);
         homeChantState.WasPlaying = awayChantState.WasPlaying = false;

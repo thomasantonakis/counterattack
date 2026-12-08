@@ -378,8 +378,10 @@ public class PlayerTokenVisuals : MonoBehaviour
     private static Material GetOrCreateDecalMaterial(TokenStyleDefinition style)
     {
         string cacheKey = style.GetCacheKey();
-        if (SharedDecalMaterials.TryGetValue(cacheKey, out Material material))
+        if (SharedDecalMaterials.TryGetValue(cacheKey, out Material material) && material != null)
         {
+            if (material.mainTexture == null)
+                material.mainTexture = TokenFacePreviewUtility.GetOrCreateFaceTexture(style);
             return material;
         }
 

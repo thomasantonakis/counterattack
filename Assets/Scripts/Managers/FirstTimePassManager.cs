@@ -133,13 +133,13 @@ public partial class FirstTimePassManager : MonoBehaviour
             return;
         }
 
-        if (difficulty == 2
+        if (difficulty >= 2
             && selectedToken != null
             && (isWaitingForAttackerMove || isWaitingForDefenderMove)
             && hoveredMovementHex != hex)
         {
             hoveredMovementHex = hex;
-            UpdateMediumModeMovementHover(hex);
+            UpdateMovementDestinationHighlights(hex);
         }
     }
 
@@ -551,7 +551,7 @@ public partial class FirstTimePassManager : MonoBehaviour
             }
             RestoreConfirmedFtpMovementHighlights();
             isWaitingForAttackerMove = true;
-            if (difficulty == 2) UpdateMediumModeMovementHover(null);
+            if (difficulty >= 2) UpdateMovementDestinationHighlights(null);
         }
         else
         {
@@ -598,7 +598,7 @@ public partial class FirstTimePassManager : MonoBehaviour
             }
             RestoreConfirmedFtpMovementHighlights();
             isWaitingForDefenderMove = true;
-            if (difficulty == 2) UpdateMediumModeMovementHover(null);
+            if (difficulty >= 2) UpdateMovementDestinationHighlights(null);
         }
         else
         {
@@ -631,6 +631,10 @@ public partial class FirstTimePassManager : MonoBehaviour
         return GetValidFtpMovementDestinations(token);
     }
 
+    internal bool IsFirstTimePassTargetLegalForHover(HexCell target)
+        => ball?.GetCurrentHex() is HexCell origin && IsPlausibleFirstTimePassDecisionTarget(target)
+            && GroundPassCommon.IsLegalTarget(origin, target, ball.PhysicalRadius, FtpMaxDistance, hexGrid.GetDefenderHexes());
+
     public IReadOnlyList<HexCell> GetLegalFirstTimePassTargetsForDecisionPreview()
     {
         var origin = ball != null ? ball.GetCurrentHex() : null;
@@ -646,7 +650,7 @@ public partial class FirstTimePassManager : MonoBehaviour
             .ToList();
     }
 
-    private void UpdateMediumModeMovementHover(HexCell hoveredHex)
+    private void UpdateMovementDestinationHighlights(HexCell hoveredHex)
     {
         hexGrid.ClearHighlightedHexes();
         RestoreConfirmedFtpMovementHighlights();

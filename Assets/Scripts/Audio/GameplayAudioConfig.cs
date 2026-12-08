@@ -8,19 +8,24 @@ public enum GameplayAudioPool
     DuelWon, DuelLost, DefensiveShotRelief, OpponentError, FoulReaction,
     KickOff, HalfTime, FullTime, HomeSubstitution, AwaySubstitution,
     DoubleAwaySubstitution, InjurySubstitution, SnapshotAvailable, SetPiecePreparation,
-    MenuSelect, MenuAdvance, MenuBack, DiceWiggle,
+    MenuSelect, MenuAdvance, MenuBack, DiceWiggle, PostGoalChant,
     None = -1
 }
 
 /// <summary>All mix/timing defaults. Clip choices are authored in GameplayAudioLibrary.</summary>
 public static class GameplayAudioConfig
 {
-    public const float HomeShare = 0.7f;
-    public const float AwayShare = 0.3f;
+    public const float HomeShare = 0.6f;
+    public const float AwayShare = 0.4f;
     public const float InternationalStandShare = 0.5f;
-    public const float ChatterMinIntensity = 0.4f;
-    public const float ChatterMaxIntensity = 0.5f;
-    public const float ChatterIntensity = 0.45f;
+    public const float ChatterIntensity = 0.75f;
+    public const float FinalThirdChatterIntensity = 0.85f;
+    public const float PenaltyBoxChatterIntensity = 0.95f;
+
+    public static float WallaIntensity(int attackingSide, int finalThird, int penaltyBox) =>
+        attackingSide == 0 ? ChatterIntensity :
+        penaltyBox == attackingSide ? PenaltyBoxChatterIntensity :
+        finalThird == attackingSide ? FinalThirdChatterIntensity : ChatterIntensity;
     public const float ReactionIntensity = 0.5f;
     public const float SnapshotIntensity = 0.8f;
     public const float SnapshotClipGainDb = 6f;
@@ -29,8 +34,9 @@ public static class GameplayAudioConfig
     public const float ChantIntensity = 0.45f;
     public const float SetPieceIntensity = 0.5f;
     public const float ChatterCrossfadeSeconds = 2f;
-    public const float ChatterFadeSeconds = 0.35f;
-    public const float ChantFadeSeconds = 0.35f;
+    public const float ChatterFadeSeconds = 2f;
+    public const float ChantFadeSeconds = 2.5f;
+    public const float ChantInterruptionSeconds = 1f;
     // Uniform output trim preserves stand/layer ratios and leaves room for fade overlaps.
     public const float CrowdOutputGain = 0.75f;
     public const float ChantMinIntervalSeconds = 25f;
@@ -83,15 +89,17 @@ public static class GameplayAudioConfig
     }
 
     // Remaining incident rows deliberately await agreement and suitable clip pools.
-    public static CrowdReaction Goal(bool homeScored) => new CrowdReaction(
+    public static CrowdReaction Goal(bool homeScored) => Goal(homeScored, fillRemaining: false);
+
+    private static CrowdReaction Goal(bool homeScored, bool fillRemaining) => new CrowdReaction(
         new StandReaction(homeScored ? GameplayAudioPool.Cheer : GameplayAudioPool.Groan,
             GoalIntensity),
         new StandReaction(homeScored ? GameplayAudioPool.Groan : GameplayAudioPool.Cheer,
-            GoalIntensity), GoalPriority, fillRemaining: true);
+            GoalIntensity), GoalPriority, fillRemaining);
 
     public static CrowdReaction PenaltyShootoutOutcome(bool shooterHome, bool scored)
     {
-        if (scored) return Goal(shooterHome);
+        if (scored) return Goal(shooterHome, fillRemaining: true);
         GameplayAudioPool home = shooterHome ? GameplayAudioPool.Groan : GameplayAudioPool.Cheer;
         GameplayAudioPool away = shooterHome ? GameplayAudioPool.Cheer : GameplayAudioPool.Groan;
         return new CrowdReaction(new StandReaction(home, GoalIntensity),
@@ -128,7 +136,12 @@ public static class GameplayAudioConfig
             : kind == GameplayAudioEvents.IncidentKind.Foul ? FoulPriority
             : kind == GameplayAudioEvents.IncidentKind.OffTarget || kind == GameplayAudioEvents.IncidentKind.BlockedShot
                 || kind == GameplayAudioEvents.IncidentKind.Save ? ShotOutcomePriority : IncidentPriority;
-        float intensity = kind == GameplayAudioEvents.IncidentKind.SnapshotAvailable ? SnapshotIntensity : ReactionIntensity;
+        float intensity = kind switch
+        {
+            GameplayAudioEvents.IncidentKind.SnapshotAvailable => SnapshotIntensity,
+            GameplayAudioEvents.IncidentKind.OffTarget or GameplayAudioEvents.IncidentKind.Save => GoalIntensity,
+            _ => ReactionIntensity
+        };
         return new CrowdReaction(new StandReaction(homeTeam ? team : opponent, intensity),
             new StandReaction(homeTeam ? opponent : team, intensity), priority);
     }

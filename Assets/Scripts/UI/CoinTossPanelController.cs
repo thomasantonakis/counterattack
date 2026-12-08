@@ -123,6 +123,33 @@ public sealed partial class CoinTossPanelController : MonoBehaviour
         }
     }
 
+    internal static void RegisterRoomTiming(DecisionTimingRegistration registration)
+    {
+        var panel = ActiveRoomPanel;
+        var decision = panel?.Decision;
+        if (decision == null || decision.IsComplete) return;
+        registration.Scope(nameof(CoinTossPanelController), decision.ChoosingHome);
+        registration.Decision(DecisionKind.CoinTossChoice, true, phase: panel.Purpose.ToString(),
+            fallback: panel.ApplyTimeoutChoice);
+    }
+
+    private void ApplyTimeoutChoice()
+    {
+        bool chooseRight = Decision.CanChooseKickoff && Random.Range(0, 2) == 1;
+        if (FullOnlineRoom)
+        {
+            TryExecuteOnline(chooseRight ? "coin.right" : "coin.left");
+        }
+        else if (chooseRight)
+        {
+            ChooseRightToLeft();
+        }
+        else
+        {
+            ChooseLeftToRight();
+        }
+    }
+
     private void RefreshChoices()
     {
         string chooser = DraftOrderPanelController.TeamName(settings, Decision.ChoosingHome);

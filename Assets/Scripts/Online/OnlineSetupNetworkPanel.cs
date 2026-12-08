@@ -86,6 +86,7 @@ namespace CounterAttack.Online
                 Bind(session);
                 session.Host(settings, relayOnly != null && relayOnly.isOn);
                 if (session.Client == null) BindEarlySetup();
+                MenuAudioPlayer.Play(GameplayAudioPool.MenuAdvance);
             }
             catch(Exception connectionError){startError=connectionError.Message;Show(startError);bound?.Close();}
         }
@@ -98,7 +99,13 @@ namespace CounterAttack.Online
                 return;
             }
             startError=null;
-            try{var session=Instantiate(sessionPrefab);Bind(session);session.Join(code,relayOnly!=null && relayOnly.isOn);}
+            try
+            {
+                var session = Instantiate(sessionPrefab);
+                Bind(session);
+                session.Join(code, relayOnly != null && relayOnly.isOn);
+                if (!joining) MenuAudioPlayer.Play(GameplayAudioPool.MenuAdvance);
+            }
             catch(Exception connectionError){startError=connectionError.Message;Show(startError);bound?.Close();}
         }
         private void Bind(OnlineFrontendSession session)
@@ -130,7 +137,13 @@ namespace CounterAttack.Online
                 return;
             }
             startError = null;
-            if(bound!=null){bound.Close();view.Unbind();GuardLocalSave();}
+            if (bound != null)
+            {
+                MenuAudioPlayer.Play(GameplayAudioPool.MenuBack);
+                bound.Close();
+                view.Unbind();
+                GuardLocalSave();
+            }
         }
         public void CopyLobbyCode()
         {if(bound?.LobbyCode!=null)GUIUtility.systemCopyBuffer=bound.LobbyCode;}

@@ -4,19 +4,24 @@ Source: the user listened to the imported recordings and supplied these assignme
 
 ## Updated mix rules
 
-Home/away shares are now 70%/30%. Each stand continuously crossfades its base Walla
-with approximately 2 s overlap, at 40–50% of that stand's share. Chants add 30%,
-play once, and wait for that stand's next chant slot. Match event reactions add
-50% of the relevant stand's share while Walla continues. Goals fill each stand's
-remaining budget above Walla and the fading chant, recalculated through crossfades.
-This supersedes earlier 100% goal / 60% reaction levels and bed fade-out rules.
-An active chant fades out when an event arrives, is discarded and waits for its
-stand's next slot. This ambient runtime is now implemented with two Walla sources
-per stand and separate chant voices. Chant slots wait 45–90 seconds after finish;
-fade-out defaults to 0.35 seconds. A common 0.75 output trim preserves ratios and
-leaves headroom. Selected incident hooks are implemented. Fouls use the penalised stand; duels use
-both stands. Preparation loops use both stands; substitutions announce after resume.
-Injury/pass and committed-shot anticipation decisions remain pending.
+Regular matches use 60/40 home and away shares. International matches use 50/50.
+Each stand crossfades its walla over approximately 2 seconds. The walla sits at
+75% of each stand's share, rises to 85% on attacking entry into the final third,
+and rises to 95% in the attacking penalty box. The 0.75 crowd output trim still
+applies. Clip-specific gains level-match the 7 wallas and 26 chants using active
+RMS with source headroom.
+
+Regular chant starts wait for the ball to leave the attacking penalty box.
+Chants fade in and out over 2.5 seconds and play through routine match events.
+Goals, saves, misses and penalty awards interrupt chants with a 1-second fade.
+Goals, saves and misses use full stand reaction gain. Penalty awards play a
+one-shot from SetPiecePreparation at full crowd gain.
+
+When the scorer's team walks back for kickoff, that stand starts a chant from
+PostGoalChant. It can play through kickoff to its normal ending or an interrupting
+event. The pool contains the Celtic recording of Just Can't Get Enough, the
+Northern Ireland recording of Will Grigg's on Fire and the Michigan recording
+identified as Seven Nation Army.
 
 | Proposed pool | Clips | Status / use |
 | --- | ---: | --- |
@@ -119,15 +124,15 @@ was removed with UVR-MDX-NET-Inst_HQ_3.
 | `Assets/Audio/Prepared/Chant_vkbrTSNdOVA_05m50_to_07m10.wav` | `vkbrTSNdOVA`, 5:50–7:10 | 80 s |
 | `Assets/Audio/Prepared/Chant_vkbrTSNdOVA_00m25_to_01m09.wav` | `vkbrTSNdOVA`, 0:25–1:09 | 44 s |
 | `Assets/Audio/Prepared/Chant_Ok5Lj1OUmFE_05m40_to_06m20.wav` | `Ok5Lj1OUmFE`, 5:40–6:20 | 40 s |
-| `Assets/Audio/Prepared/Chant_TspYx7EaF5A_Full.wav` | `TspYx7EaF5A`, full video | 80 s |
+| `Assets/Audio/Prepared/Chant_JustCantGetEnough_Celtic.wav` | `TspYx7EaF5A`, full video | 80 s |
 | `Assets/Audio/Prepared/Chant_qWYLGNnBuLo_Full.wav` | `qWYLGNnBuLo`, full video | 119.9 s |
-| `Assets/Audio/Prepared/Chant_xQfYcqcacfk_VocalsSeparated.wav` | `xQfYcqcacfk`, full video, vocals stem | 20 s |
+| `Assets/Audio/Prepared/Chant_SevenNationArmy_Michigan_Vocals.wav` | `xQfYcqcacfk`, full video, vocals stem | 20 s |
 | `Assets/Audio/Prepared/Chant_AV46Q76dJGU_Full.wav` | `AV46Q76dJGU`, full Short | 24 s |
 | `Assets/Audio/Prepared/Chant_QzOcB7RBR7w_Full.wav` | `QzOcB7RBR7w`, full video | 31.5 s |
 | `Assets/Audio/Prepared/Chant_fo0_xqpzzPY_00m08_to_00m26.wav` | `fo0_xqpzzPY`, 0:08–0:26 | 18 s |
 | `Assets/Audio/Prepared/Chant_c_cjRBM5pf8_01m46_to_02m25.wav` | `c_cjRBM5pf8`, 1:46–2:25 | 39 s |
 | `Assets/Audio/Prepared/Chant_ecgpMCsDJVk_00m00_to_01m00.wav` | `ecgpMCsDJVk`, 0:00–1:00 | 60 s |
-| `Assets/Audio/Prepared/Chant_vNf2l9SuHHA_Full.wav` | `vNf2l9SuHHA`, full video | 75 s |
+| `Assets/Audio/Prepared/Chant_WillGriggsOnFire_NorthernIreland.wav` | `vNf2l9SuHHA`, full video | 75 s |
 | `Assets/Audio/Prepared/Chant_vUYytZI6Lvs_Full.wav` | `vUYytZI6Lvs`, full video | 89.7 s |
 | `Assets/Audio/Prepared/Chant_7defDCYKhV4_00m35_to_01m00.wav` | `7defDCYKhV4`, 0:35 to end | 25.07 s |
 

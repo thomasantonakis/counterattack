@@ -327,6 +327,7 @@ public class GoalFlowManager : MonoBehaviour
         }
 
         instructionPhase = GoalInstructionPhase.Reset;
+        GameplayAudioEvents.PublishIncident(MatchManager.Instance, GameplayAudioEvents.IncidentKind.PostGoalReturn, scoringTeamIsHome);
         Debug.Log("Waited for 1 second, going back!");
         // 6️⃣ Move attackers back to their reset positions
         yield return StartCoroutine(MovePlayersToHexes(attackers, attackerResetHexes, false, false, true));

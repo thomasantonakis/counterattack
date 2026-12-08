@@ -40,6 +40,9 @@ namespace CounterAttack.Online
 
     public sealed class OnlineCheckpointStore
     {
+        internal static readonly Guid AutosaveSlot = new("24343350-2b9c-4813-b8e9-3c268968dddb");
+        internal const string AutosaveName = "Autosave";
+        private const string AutosaveFile = "autosave.json";
         private static readonly object WriteGate = new();
         private readonly string directory;
         internal string FolderPath => directory;
@@ -91,7 +94,9 @@ namespace CounterAttack.Online
             {
                 try
                 {
-                    if (!Guid.TryParseExact(Path.GetFileNameWithoutExtension(path), "N", out var slot))
+                    Guid slot;
+                    if (Path.GetFileName(path) == AutosaveFile) slot = AutosaveSlot;
+                    else if (!Guid.TryParseExact(Path.GetFileNameWithoutExtension(path), "N", out slot) || slot == AutosaveSlot)
                     {
                         unreadable++;
                         continue;
@@ -121,12 +126,21 @@ namespace CounterAttack.Online
 
         public Guid Save(OnlineCheckpoint checkpoint, Guid? selectedSlot = null)
         {
+            if (selectedSlot == AutosaveSlot)
+                throw new ArgumentException("The autosave slot is reserved.", nameof(selectedSlot));
+            return Write(checkpoint, selectedSlot, autosave: false);
+        }
+
+        internal void SaveAutosave(OnlineCheckpoint checkpoint) => Write(checkpoint, AutosaveSlot, autosave: true);
+
+        private Guid Write(OnlineCheckpoint checkpoint, Guid? selectedSlot, bool autosave)
+        {
             lock (WriteGate)
             {
                 Validate(checkpoint);
                 var slot = selectedSlot ?? Guid.NewGuid();
                 string destination = SlotPath(slot);
-                if (selectedSlot.HasValue)
+                if (selectedSlot.HasValue && !autosave)
                 {
                     var previous = Load(slot);
                     if (previous.matchId != checkpoint.matchId || previous.hostAccount != checkpoint.hostAccount
@@ -144,7 +158,7 @@ namespace CounterAttack.Online
                             writer.Write(JsonConvert.SerializeObject(checkpoint, Formatting.Indented));
                         stream.Flush(flushToDisk: true);
                     }
-                    publish(temporary, destination, selectedSlot.HasValue);
+                    publish(temporary, destination, File.Exists(destination));
                 }
                 finally
                 {
@@ -188,7 +202,7 @@ namespace CounterAttack.Online
         private string SlotPath(Guid slot)
         {
             if (slot == Guid.Empty) throw new ArgumentException("An online save slot is required.", nameof(slot));
-            return Path.Combine(directory, slot.ToString("N") + ".json");
+            return Path.Combine(directory, slot == AutosaveSlot ? AutosaveFile : slot.ToString("N") + ".json");
         }
 
         private void Validate(OnlineCheckpoint checkpoint)
@@ -202,7 +216,10 @@ namespace CounterAttack.Online
                 throw new InvalidDataException("This online save has invalid checkpoint metadata.");
 
             bool priorStableCheckpoint = compatibility.Rules == "frontend-rules-v11"
-                && checkpoint.rules is "frontend-rules-v9" or "frontend-rules-v10";
+                && checkpoint.rules is "frontend-rules-v9" or "frontend-rules-v10"
+                || compatibility.Rules == "frontend-rules-v19" && checkpoint.rules == "frontend-rules-v18"
+                || compatibility.Rules == "frontend-rules-v20" && checkpoint.rules is "frontend-rules-v18" or "frontend-rules-v19"
+                || compatibility.Rules == "frontend-rules-v21" && checkpoint.rules is "frontend-rules-v18" or "frontend-rules-v19" or "frontend-rules-v20";
             if (!OnlineProtocolIds.IsValid(checkpoint.protocol) || checkpoint.rules != compatibility.Rules && !priorStableCheckpoint
                 || checkpoint.catalog != compatibility.Catalog)
                 throw new InvalidDataException("This online save requires a different game version or player catalog.");

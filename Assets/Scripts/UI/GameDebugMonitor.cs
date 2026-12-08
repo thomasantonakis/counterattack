@@ -51,6 +51,7 @@ public partial class GameDebugMonitor : MonoBehaviour
     private static readonly Color NeutralInstructionColor = Color.white;
     private static readonly Color NeutralInstructionPanelColor = new Color(0f, 0f, 0f, 1f);
     private Image instructionPanelImage;
+    internal RectTransform InstructionPanelRect => instructionPanelImage != null ? instructionPanelImage.rectTransform : null;
     private Image decisionMakingPanelImage;
     private GameObject decisionMakingPanelObject;
     private TokenKitInstructionPalette homeInstructionPalette;
@@ -67,33 +68,12 @@ public partial class GameDebugMonitor : MonoBehaviour
         Instance = this;
     }
 
-    private void OnEnable()
-    {
-        GameInputManager.OnKeyPress += OnKeyReceived;
-    }
-
-    private void OnDisable()
-    {
-        GameInputManager.OnKeyPress -= OnKeyReceived;
-    }
-
     private void OnDestroy()
     {
         if (Instance == this)
         {
             Instance = null;
         }
-    }
-
-    private void OnKeyReceived(KeyPressData key)
-    {
-        // Example: toggle monitor with Ctrl+Tab
-        if (key.ctrl && key.key == KeyCode.Tab)
-        {
-            isVisible = !isVisible;
-            Debug.Log($"🪧 GameDebugMonitor visibility toggled: {isVisible}");
-        }
-
     }
 
     void Update()

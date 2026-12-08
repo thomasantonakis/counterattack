@@ -162,20 +162,21 @@ From the cloned repository, in each new terminal/session:
 PROJECT_ROOT="$(git rev-parse --show-toplevel)"
 unity pipeline editors --format json
 unity status --project-path "$PROJECT_ROOT" --format json
-unity command editor_status --project-path "$PROJECT_ROOT" --caller codex --skill unity-cli --format json
-unity command list_open_scenes --project-path "$PROJECT_ROOT" --caller codex --skill unity-cli --format json
+unity command editor status --project-path "$PROJECT_ROOT" --caller codex --skill unity-cli --format json
+unity command scene list_open --project-path "$PROJECT_ROOT" --caller codex --skill unity-cli --format json
 ```
 
 Success means the instance points at this checkout, is `ready`, and reports no
-compilation/reload in progress. `editor_status` should say Play Mode is stopped
+compilation/reload in progress. `editor status` should say Play Mode is stopped
 before automated tests. This branch already pins `com.unity.pipeline` in Packages;
 allow Unity Package Manager to restore it. Do NOT reinstall/upgrade Pipeline
-merely because the connection is absent. The source machine used Pipeline
-0.8.0-exp.1 and CLI 1.0.0-beta.17; current CLI may suggest newer command names.
+merely because the connection is absent. The tooling on `master` uses Pipeline
+1.0.1 and grouped CLI commands. Use the instructions from the branch you have
+checked out for older EOS proofs.
 
 `unity pipeline editors` is the current discovery command; older instructions
-may mention the removed `unity pipeline list`. Use `unity command --group-by flat`
-with the project/metadata flags above to inspect this Editor's command schemas.
+may mention the removed `unity pipeline list`. Use `unity command pipeline list_commands` with the project and metadata flags
+above to inspect this Editor's command schemas.
 
 If no server connects, first inspect compilation/Safe Mode, allow imports to
 finish, and manually start/restart the Pipeline server using its installed Editor
@@ -243,29 +244,28 @@ open, Play Mode stopped and no pending tests:
 
 ```sh
 PROJECT_ROOT="$(git rev-parse --show-toplevel)"
-unity command recompile --project-path "$PROJECT_ROOT" --caller codex --skill unity-cli --format json
-unity command recompile_status --project-path "$PROJECT_ROOT" --caller codex --skill unity-cli --format json
-unity command editor_status --project-path "$PROJECT_ROOT" --caller codex --skill unity-cli --format json
-unity command list_open_scenes --project-path "$PROJECT_ROOT" --caller codex --skill unity-cli --format json
+unity command script recompile --project-path "$PROJECT_ROOT" --caller codex --skill unity-cli --format json
+unity command script recompile_status --project-path "$PROJECT_ROOT" --caller codex --skill unity-cli --format json
+unity command editor status --project-path "$PROJECT_ROOT" --caller codex --skill unity-cli --format json
+unity command scene list_open --project-path "$PROJECT_ROOT" --caller codex --skill unity-cli --format json
 ```
 
-With the pinned Pipeline 0.8.0-exp.1, the top-level `unity recompile` CLI may
-look for an unavailable `script recompile` name. The direct `unity command
-recompile` above succeeded on this Mac; verify `recompile_status` is
-`up_to_date` with no errors before tests.
+Verify `script recompile_status` is `completed` or `up_to_date` with no
+errors before tests. Pipeline 1.0 writes command results directly to stdout
+and reports failures through the command exit code.
 
 If any loaded scene is dirty, save through the Editor, then recheck it is clean:
 
 ```sh
-unity command save_all --project-path "$PROJECT_ROOT" --caller codex --skill unity-cli --format json
-unity command list_open_scenes --project-path "$PROJECT_ROOT" --caller codex --skill unity-cli --format json
+unity command editor save_all --project-path "$PROJECT_ROOT" --caller codex --skill unity-cli --format json
+unity command scene list_open --project-path "$PROJECT_ROOT" --caller codex --skill unity-cli --format json
 ```
 
 After compilation/reload completes and scenes are clean, run ONLY this fixture:
 
 ```sh
-unity command run_tests --mode editor --filter OnlineMatchProtocolEditorTests --filter_type testName --async_tests true --project-path "$PROJECT_ROOT" --caller codex --skill unity-cli --format json
-unity command test_status --project-path "$PROJECT_ROOT" --caller codex --skill unity-cli --format json
+unity command test run --mode editor --filter OnlineMatchProtocolEditorTests --filter-type testName --async-tests true --project-path "$PROJECT_ROOT" --caller codex --skill unity-cli --format json
+unity command test status --project-path "$PROJECT_ROOT" --caller codex --skill unity-cli --format json
 ```
 
 Poll status until completed; `running` is not a verdict. Expected baseline is

@@ -52,9 +52,6 @@ public sealed class GameplayAudioPolicy
         return selected;
     }
 
-    public float NextWallaIntensity() => Mathf.Lerp(GameplayAudioConfig.ChatterMinIntensity,
-        GameplayAudioConfig.ChatterMaxIntensity, (float)random.NextDouble());
-
     public float NextChantDelay() => Mathf.Lerp(GameplayAudioConfig.ChantMinIntervalSeconds,
         GameplayAudioConfig.ChantMaxIntervalSeconds, (float)random.NextDouble());
 

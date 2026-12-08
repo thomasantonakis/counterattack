@@ -45,7 +45,7 @@ public sealed partial class GoalkeeperBoxEntryFixture
                 if (shown)
                 {
                     Assert.That(reaction.clip, Is.SameAs(audio.Director.library.Get(GameplayAudioPool.OpponentError)[0]));
-                    Assert.That(reaction.volume, Is.EqualTo((penalisedHome ? 0.3f : 0.7f) * 0.5f * GameplayAudioConfig.CrowdOutputGain).Within(0.0001f));
+                    Assert.That(reaction.volume, Is.EqualTo((penalisedHome ? 0.4f : 0.6f) * 0.5f * GameplayAudioConfig.CrowdOutputGain).Within(0.0001f));
                 }
                 Assert.That(offender.isBooked || offender.isSentOff, Is.EqualTo(shown));
                 Assert.That(offender.isSentOff, Is.EqualTo(card == "second_yellow" || card == "straight_red"));

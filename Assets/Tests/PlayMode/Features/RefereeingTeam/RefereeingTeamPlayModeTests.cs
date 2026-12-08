@@ -28,6 +28,12 @@ public sealed class RefereeingTeamPlayModeTests
         => (IEnumerator)FixtureType.GetMethod("RunRefereeRestartTracking").Invoke(fixture, new object[] { action });
 
     [UnityTest]
+    [Category("ShootoutOfficialsPositions")]
+    public IEnumerator KeepersSwapStationsMirroredFromTheAssistant([Values(false, true)] bool eastGoal)
+        => (IEnumerator)FixtureType.GetMethod("RunShootoutKeeperStations").Invoke(fixture, new object[] { eastGoal });
+
+    [UnityTest]
+    [Category("ShootoutOfficialsPositions")]
     public IEnumerator OfficialsStageAndCelebrateAtEitherGoal([Values(false, true)] bool eastGoal)
         => (IEnumerator)FixtureType.GetMethod("RunRefereeingTeamShootout").Invoke(fixture, new object[] { eastGoal });
 }

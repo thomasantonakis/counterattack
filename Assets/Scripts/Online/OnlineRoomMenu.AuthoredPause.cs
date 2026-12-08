@@ -27,6 +27,7 @@ namespace CounterAttack.Online
                 () => OnlineFrontendSession.Current?.Close()));
             roomPause.editSettings.onClick.AddListener(() =>
             {
+                MenuAudioPlayer.Play(GameplayAudioPool.MenuAdvance);
                 settingsOpen = true;
                 RefreshRoomPause();
             });
@@ -62,6 +63,7 @@ namespace CounterAttack.Online
 
         private void CloseRoomSettings()
         {
+            if (settingsOpen) MenuAudioPlayer.Play(GameplayAudioPool.MenuBack);
             settingsOpen = false;
             RefreshRoomPause();
         }
@@ -81,6 +83,9 @@ namespace CounterAttack.Online
                     settingOptions[i] = OnlineRoomSettings.Options((OnlineRoomSettings.Field)i, board.match.gameData.gameSettings).ToArray();
                     field.ClearOptions();
                     field.AddOptions(settingOptions[i].Select(option => option.label).ToList());
+                    if (i >= (int)OnlineRoomSettings.Field.HomeKit)
+                        KitDropdownPreview.BindById(field, settingOptions[i].Select(option => option.value),
+                            i >= (int)OnlineRoomSettings.Field.HomeKeeper);
                     field.SetValueWithoutNotify(Math.Max(0, Array.FindIndex(settingOptions[i], option => option.value == values[i])));
                     field.RefreshShownValue();
                 }

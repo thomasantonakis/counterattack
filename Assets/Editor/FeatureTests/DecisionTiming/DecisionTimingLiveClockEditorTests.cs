@@ -20,19 +20,19 @@ public sealed class DecisionTimingLiveClockEditorTests
         Register(true);
         var child = t.Current;
         t.Advance(2);
-        Assert.That(child.remaining, Is.EqualTo(3));
+        Assert.That(child.remaining, Is.EqualTo(6));
         var saved = t.Capture();
         Assert.That(saved.decisions.Find(d => d.key == "phase").remaining, Is.EqualTo(58));
         Assert.That(saved.decisions.Find(d => d.key == "opponent").remaining, Is.EqualTo(90));
         Register(true);
         Assert.That(t.Current.id, Is.EqualTo(child.id));
         t.Paused = true; t.Advance(100); t.Paused = false;
-        Assert.That(t.Current.remaining, Is.EqualTo(3));
-        t.Advance(3); Assert.That(t.HoldsMatchClock, Is.True);
+        Assert.That(t.Current.remaining, Is.EqualTo(6));
+        t.Advance(6); Assert.That(t.HoldsMatchClock, Is.True);
         Register(false);
         Assert.That(t.HoldsMatchClock, Is.False, "ending the choice releases its own expiry");
-        Assert.That(t.Current.remaining, Is.EqualTo(55));
-        t.Advance(1); Assert.That(t.Current.remaining, Is.EqualTo(54), "phase is charged once after the choice ends");
+        Assert.That(t.Current.remaining, Is.EqualTo(52));
+        t.Advance(1); Assert.That(t.Current.remaining, Is.EqualTo(51), "phase is charged once after the choice ends");
     }
 
     [Test] public void ConcurrentPhaseExpirySurvivesChoiceCompletionAndRestore()
@@ -46,7 +46,7 @@ public sealed class DecisionTimingLiveClockEditorTests
         var restored = new DecisionTimingService(); restored.Restore(t.Capture());
         restored.BeginRegistration(); restored.Register("phase", DecisionKind.AttackingMovement, "Home", 3, true, true);
         restored.Register("choice", DecisionKind.SnapshotOrForfeitPace, "Home", 3, true); restored.EndRegistration();
-        Assert.That(restored.Current.remaining, Is.EqualTo(4));
+        Assert.That(restored.Current.remaining, Is.EqualTo(7));
         restored.BeginRegistration(); restored.Register("phase", DecisionKind.AttackingMovement, "Home", 3, true); restored.EndRegistration();
         Assert.That(restored.HoldsMatchClock, Is.True);
         Assert.That(restored.Current.remaining, Is.Zero);

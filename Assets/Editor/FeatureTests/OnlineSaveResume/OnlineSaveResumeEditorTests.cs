@@ -147,6 +147,24 @@ public sealed class OnlineSaveResumeEditorTests
         Assert.That(OnlineFrontendSessionPolicy.Compatibility().Catalog, Is.Not.EqualTo(previousCatalog));
     }
 
+    [TestCase("frontend-rules-v18")]
+    [TestCase("frontend-rules-v19")]
+    [Category("KitPerceptualClashes")]
+    public void KitClashChangeKeepsExistingCheckpointsReadable(string priorRules)
+    {
+        var compatibility = OnlineFrontendSessionPolicy.CheckpointCompatibility();
+        var checkpoint = Checkpoint();
+        checkpoint.rules = priorRules;
+        checkpoint.protocol = compatibility.Protocol;
+        checkpoint.catalog = compatibility.Catalog;
+        var previous = new OnlineCheckpointStore(directory,
+            new OnlineCompatibility(checkpoint.protocol, checkpoint.rules, checkpoint.catalog));
+        var slot = previous.Save(checkpoint);
+
+        var current = new OnlineCheckpointStore(directory, compatibility);
+        Assert.That(current.Load(slot).matchId, Is.EqualTo(checkpoint.matchId));
+    }
+
     [Test]
     public void ResumeBootstrapRequiresTheAuthenticatedPeerAndMatchingAcknowledgement()
     {

@@ -1,5 +1,13 @@
 # Running gameplay regressions
 
+For Experienced decision timeouts, use EditMode fixture
+`ExperiencedTimeoutEditorTests` and PlayMode fixture `ExperiencedTimeoutPlayModeTests`.
+They cover the 500 ms fallback buffer, clock release, pass-target expiry and
+Final Third movement already underway or awaiting a destination. Experienced
+Final Third phases start with 10 seconds per eligible player and accept legal
+input during the 500 ms grace period. See the
+[verification checklist](../../Assets/Editor/FeatureTests/ExperiencedTimeouts/Verification.md).
+
 For offline kit entitlements, use EditMode fixture `OfflineDlcEnforcementTests`
 under `Assets/Editor/FeatureTests/OfflineDlcEnforcement/`. It verifies base-game
 campaign creation, CPU kit rendering with DLC unowned, and rejection of locked
@@ -123,11 +131,14 @@ select ordering (8), paused substitution reconciliation (4), first-kick outcomes
 deterministic dice and fresh inert guests, with no external EOS peer required.
 Use focused method filters serially for iteration; retain native XML/progress.
 
-For guest shootout presentation, use PlayMode category
-`OnlineGuestShootoutPresentation` in
-`Assets/Tests/PlayMode/Features/OnlineGuestShootoutPresentation/`. It covers
-the current shooter and goalkeeper cards, the authored dice panel drag handle,
-and local position restoration across a pause and the next kick.
+For penalty walk-ups and dice panel framing, use PlayMode fixture
+`PenaltyShootoutCinematographyPlayModeTests` in
+`Assets/Tests/PlayMode/Features/PenaltyShootoutCinematography/`. It covers
+the halfway lineup, both managers confirming, and the locked kick view and
+docked roll panel for both goals on the host and guest. It also checks that
+walk-ups and the winner’s celebration wait for the result panel to close. For guest contestant
+cards, use `OnlineGuestShootoutPresentation` in
+`Assets/Tests/PlayMode/Features/OnlineGuestShootoutPresentation/`.
 
 For in-flight full Room snapshot continuity, run EditMode fixture
 `OnlineSnapshotPoseEditorTests` (9 cases) and PlayMode fixture
@@ -394,6 +405,11 @@ pre-match dice. Match dice audio: `GameplayDiceAudioPlayModeTests` under
 pending listening checks are in the respective feature TASKS.md files and
 `Documentation/Plans/UiAudio.md`. No whole gameplay suites were run.
 
+For multiplayer menu audio, run `OnlineMenuAudioPlayModeTests` under
+`Assets/Tests/PlayMode/Features/OnlineMenuAudio/` (category `OnlineMenuAudio`).
+It exercises lobby and checkpoint navigation, online draft paging, and the
+Room pause menu and Rules Viewer using their authored controls.
+
 Recovery audio: run only `GameplayRecoveryAudioPlayModeTests` (category
 `GameplayRecoveryAudio`) under `Assets/Tests/PlayMode/Features/GameplayAudio/Recovery/`.
 Latest: 41 passed, zero failed/skipped; Editor compilation clean. Native artifact
@@ -432,6 +448,11 @@ pending actual-clip listening: `Assets/Editor/FeatureTests/GameplayAudio/Inciden
 The revised 70/30 mix and goals filling remaining stand gain additionally passed
 the 23 EditMode and six existing ambience playback cases, without whole suites.
 
+For the stadium mix revision, use PlayMode fixture `GameplayStadiumMixPlayModeTests`
+under `Assets/Tests/PlayMode/Features/GameplayAudio/StadiumMix/`. See the
+[verification checklist](../../Assets/Editor/FeatureTests/GameplayAudio/StadiumMix/Verification.md)
+for test scope and packaged listening checks.
+
 Gameplay audio uses `GameplayAudioEditorTests` under
 `Assets/Editor/FeatureTests/GameplayAudio/` and
 `GameplayAudioPlaybackPlayModeTests` under
@@ -452,6 +473,11 @@ Method filters: ThrowSelectionTiming, PostHeaderMovementTiming, CornerTargets,
 FinalThirdHover. Latest: 24 new plus 11 affected PlayMode cases passed; compilation
 separately clean. Native paths/limitations are recorded in
 Assets/Editor/FeatureTests/RestartSelectionFeedback/TASKS.md. No full suites ran.
+
+Restart taker eligibility uses the EditMode fixture `RestartTakerEditorTests` in
+`Assets/Editor/FeatureTests/RestartTakers/`. For the two scene-dependent
+checks, run the `free_kick_keeper` and `corner_keeper` cases in
+`Assets/Tests/PlayMode/LegacyRestartPreparationPlayModeTests.cs`.
 
 Seven reported decision-timing issues use DecisionTimingReportedIssuesPlayModeTests
 (category DecisionTimingReportedIssues): SnapshotConsumesOneMove, FinalThirdMotion,
@@ -635,7 +661,7 @@ PlayMode execution. Native cases build and clean up their own deterministic boar
 they do not use a mutable live save as their fixture.
 
 Before starting tests, finish compilation/reload, save dirty loaded scenes through
-Unity CLI `save_all`, and verify their dirty flags are clear. Check after reload:
+Unity CLI `editor save_all`, and verify their dirty flags are clear. Check after reload:
 editor initialization can modify Room. A pending scene-save dialog blocks test
 startup and can make CLI commands time out; resolve an already-open dialog manually
 with Save before continuing.

@@ -9,6 +9,7 @@ namespace CounterAttack.Online
         public const double SilenceSeconds=15,RetrySeconds=2,RecoverySeconds=300;
         public bool Recovering {get;private set;}
         public bool Expired {get;private set;}
+        internal double? SecondsRemaining => Recovering && !Expired ? Math.Max(0, recoverUntil - clock()) : null;
         private readonly OnlineSessionChannel channel;
         private readonly Func<double> clock;
         private readonly Action discardUnsent;

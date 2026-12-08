@@ -21,6 +21,7 @@ public sealed class DuelPlayerPanelFields
 public sealed class DuelCheckPanelFields
 {
     public RectTransform column;
+    public LooseDirectionCompass compass;
     public TMP_Text rule;
     public TMP_Text result;
     public DuelDieView die;
@@ -94,6 +95,8 @@ public sealed class DuelResolutionPanelController : MonoBehaviour
     private int foulThreshold;
     private float closeAt;
     private bool expanded;
+    private bool shootoutDocked;
+    private RectTransform shootoutScoreboard;
     private bool rememberedPosition;
     private Vector2 lastDraggedPosition;
     private string matchKey;
@@ -123,9 +126,9 @@ public sealed class DuelResolutionPanelController : MonoBehaviour
     private static bool waitForEscapeRelease;
     private static int reservedEscapeFrame = -1;
     public bool IsOpen => stage != Stage.Closed && !looseBallSuspended;
-    internal bool CanDragPanel => IsOpen || CounterAttack.Online.OnlineRoomSession.IsGuest
+    internal bool CanDragPanel => !shootoutDocked && (IsOpen || CounterAttack.Online.OnlineRoomSession.IsGuest
         && visuals != null && visuals.activeInHierarchy
-        && visuals.TryGetComponent(out CanvasGroup overlay) && overlay.blocksRaycasts;
+        && visuals.TryGetComponent(out CanvasGroup overlay) && overlay.blocksRaycasts);
     public bool IsComplete => stage == Stage.Complete;
     public bool DribblerOnLeft => dribblerView == leftPlayer;
     public bool HasSceneBindings => visuals != null && panel != null && title != null && outcome != null
@@ -364,6 +367,9 @@ public sealed class DuelResolutionPanelController : MonoBehaviour
         return true;
     }
 
+    internal bool IsShowingShotResult(ShotManager shot) =>
+        shot != null && singleOwner == shot && IsComplete && visuals.activeInHierarchy;
+
     public bool IsShotComparisonFor(ShotManager manager)
         => IsOpen && singleOwner == manager && shotComparison;
 
@@ -472,7 +478,7 @@ public sealed class DuelResolutionPanelController : MonoBehaviour
     }
 
     public bool BeginLooseBall(MonoBehaviour manager, Func<bool> waiting, PlayerToken token, bool direction,
-        bool inaccuracy = false)
+        bool inaccuracy = false, bool showCompass = true)
     {
         if (looseBallContent == null || looseBallPlayer == null || !LooseRollBound(looseDirection)
             || !LooseRollBound(looseDistance)) return false;
@@ -517,7 +523,11 @@ public sealed class DuelResolutionPanelController : MonoBehaviour
             activeDistance.column.gameObject.SetActive(true);
             activeDirection.die.Clear();
             activeDistance.die.Clear();
-            activeDirection.result.text = "Awaiting roll";
+            if (showCompass && activeDirection.compass != null)
+                activeDirection.compass.Begin();
+            else
+                activeDirection.compass?.Hide();
+            activeDirection.result.text = showCompass && activeDirection.compass != null ? "" : "Awaiting roll";
             activeDistance.result.text = "Pending";
             activeDirection.die.Begin(false);
             footer.text = "Press [R] — direction roll";
@@ -570,13 +580,19 @@ public sealed class DuelResolutionPanelController : MonoBehaviour
         // Scatter has no jackpot outcome. Legacy/scripted jackpot inputs normalize to numeric six.
         view.die.Resolve(roll.roll, false);
         string face = $"Roll {roll.roll}";
-        view.result.text = $"{face}\n{result}";
+        if (direction && view.compass != null && view.compass.gameObject.activeSelf)
+        {
+            view.compass.Resolve(roll.roll);
+            view.result.text = "";
+        }
+        else
+            view.result.text = $"{face}\n{result}";
         if (direction)
         {
             looseDirectionPending = false;
             footer.text = "Preparing distance roll…";
             // The manager clears its direction wait and enters the distance wait next.
-            // The panel stays open with the direction die and text intact throughout.
+            // The panel stays open with the direction result intact throughout.
             return EmptyPresentation();
         }
         if (continueWithMovement)
@@ -1070,6 +1086,17 @@ public sealed class DuelResolutionPanelController : MonoBehaviour
         FitAndClamp();
     }
 
+    internal void SetShootoutDock(bool docked)
+    {
+        if (shootoutDocked != docked)
+        {
+            shootoutDocked = docked;
+            shootoutScoreboard = docked ? FindAnyObjectByType<ScoreboardManager>()?.transform as RectTransform : null;
+            if (!docked) RestorePanelPosition();
+        }
+        if (docked && visuals != null && visuals.activeInHierarchy) FitAndClamp();
+    }
+
     public void FitAndClamp()
     {
         if (panel == null || panel.parent is not RectTransform bounds) return;
@@ -1106,6 +1133,28 @@ public sealed class DuelResolutionPanelController : MonoBehaviour
         // Reserve the same scale for both states so expansion cannot move or resize existing content.
         float scale = Mathf.Max(.001f, Mathf.Min(1f, bounds.rect.width * .5f / Mathf.Max(1f, preferredWidth),
             bounds.rect.height * .96f / maximumHeight));
+        if (shootoutDocked)
+        {
+            Rect area = bounds.rect;
+            float gap = area.height * .015f;
+            float left = area.xMin + gap;
+            if (shootoutScoreboard != null && shootoutScoreboard.gameObject.activeInHierarchy)
+            {
+                Vector3 scoreboardRight = shootoutScoreboard.TransformPoint(shootoutScoreboard.rect.max);
+                left = Mathf.Max(left, bounds.InverseTransformPoint(scoreboardRight).x + gap);
+            }
+
+            // Give the roll the top third and keep it beside the scoreboard.
+            float right = area.xMax - gap;
+            scale = Mathf.Max(.001f, Mathf.Min(scale,
+                (area.height / 3f - 2f * gap) / height, (right - left) / width));
+            float halfWidth = width * scale * .5f;
+            float centerX = Mathf.Clamp(area.center.x, left + halfWidth, right - halfWidth);
+            panel.localScale = Vector3.one * scale;
+            panel.anchoredPosition = new Vector2(centerX - area.center.x, area.yMax - gap - area.center.y);
+            return;
+        }
+
         panel.localScale = Vector3.one * scale;
         float horizontalLimit = Mathf.Max(0f, (bounds.rect.width - width * scale) * .5f);
         float screenTop = bounds.rect.height * .5f;

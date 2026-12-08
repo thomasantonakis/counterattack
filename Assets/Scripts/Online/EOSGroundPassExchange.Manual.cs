@@ -31,6 +31,7 @@ namespace CounterAttack.Online
             void Publish(OnlineGroundPassState state, string status)
             {
                 Send(new OnlineGroundPassMessage { kind = "state", state = state, status = status,
+                    recoveryPoint = board.nativePause?.RecoveryPoint,
                     connectionGeneration = recovery.Generation, peerNonce = nonce });
             }
             void Dispatch(string connection, OnlineGroundPassMessage command, bool local)
@@ -56,7 +57,6 @@ namespace CounterAttack.Online
                     { transportUnavailable = false; recovery.TransportLost(guestConnection, recovery.Generation); board.controls.SetConnected(false); }
                     recovery.Tick();
                     if (recovery.State != OnlinePeerState.Connected) finishingSnapshot = null;
-                    if (finishingSnapshot == null) board.match.AdvanceOnlineAuthorityTime(Time.unscaledDeltaTime);
                     while (messages.Count > 0)
                     {
                         var message = messages.Dequeue();
@@ -104,8 +104,11 @@ namespace CounterAttack.Online
                         }
                         else throw new EOSProofFailure("Unexpected manual host message");
                     }
+                    // Apply input already received this frame before expiry can commit a fallback.
+                    if (finishingSnapshot == null) board.match.AdvanceOnlineAuthorityTime(Time.unscaledDeltaTime);
                     var state = finishingSnapshot ?? pause.Capture(authority);
                     if (board.liveFullRoom) latestHostRoomState = state;
+                    board.nativePause?.TickAutosave(state);
                     if (ready && finishingSnapshot == null && CompletedManualAction(state))
                     {
                         finishingSnapshot = state;
@@ -132,7 +135,8 @@ namespace CounterAttack.Online
                     }
                     board.Display(state, board.liveFullRoom?$"Online match | {protocol.HostTeam} authority":"Authority Away | enter target X/Z; Home chooses the pass");
                     var boundary = state.revision + ":" + state.sharedPauseRevision + ":" + state.connectionHeld
-                        + ":" + state.stage + ":" + state.owner + ":" + state.rollSequence;
+                        + ":" + state.stage + ":" + state.owner + ":" + state.rollSequence
+                        + ":" + board.match.DecisionTiming.IsFallbackGraceActive;
                     // Commit/hold/owner changes go immediately. Budget and clock
                     // refreshes are bounded to four full snapshots per second;
                     // presentation has its own lighter twenty-Hz lane.
@@ -191,7 +195,7 @@ namespace CounterAttack.Online
             double reportDeadline = double.PositiveInfinity;
             long terminalPublication = 0;
             OnlineFullTimeReport.Receiver report = null;
-            bool reportResolved = false, terminalConfirmed = false;
+            bool reportResolved = false, terminalConfirmed = false, waitingForHost = false;
             void SendCurrent(OnlineGroundPassMessage message)
             { message.peerNonce = nonce; message.connectionGeneration = generation; Send(message); }
             void Local(OnlineGroundPassMessage command) => SendCurrent(command);
@@ -218,6 +222,7 @@ namespace CounterAttack.Online
                         lastHost = RecoveryNow;
                         if (message.status == "rejoin-required")
                         {
+                            waitingForHost = true;
                             board.controls.SetConnected(false); nonce = Guid.NewGuid().ToString("N"); generation = 0; heartbeat = 0; doneSent = false;
                             terminalConfirmed = false;
                             terminalPublication = 0;
@@ -230,6 +235,9 @@ namespace CounterAttack.Online
                             EOSProofCheck.Require(replica.Apply(incoming),
                                 $"Manual guest rejected state {incoming?.publicationSequence}, revision {incoming?.revision}, " +
                                 $"phase {incoming?.gameState}/{incoming?.stage}, pause revision {incoming?.sharedPauseRevision}");
+                            if (board.nativePause != null)
+                                board.nativePause.RecoveryPoint = message.recoveryPoint;
+                            waitingForHost = incoming.connectionHeld || message.status == "resync";
                             board.Display(replica.State, board.liveFullRoom?$"Online match | {localTeam} replica":"Replica Home | Start, enter X/Z, preview then confirm");
                             terminalConfirmed = CompletedManualAction(incoming) && !incoming.connectionHeld && message.status != "resync";
                             if (board.usesNativeRoom && CompletedManualAction(incoming)
@@ -274,6 +282,7 @@ namespace CounterAttack.Online
                     var state = replica.State;
                     if (transportUnavailable || RecoveryNow - lastHost >= 5)
                     {
+                        if (state != null && !CompletedManualAction(state)) waitingForHost = true;
                         board.controls.SetConnected(false);
                         if (RecoveryNow >= nextRejoin)
                         {
@@ -283,6 +292,7 @@ namespace CounterAttack.Online
                             SendCurrent(new OnlineGroundPassMessage { kind = "hello" }); lastHost = RecoveryNow; nextRejoin = RecoveryNow + 1;
                         }
                     }
+                    board.nativePause?.SetWaitingForHost(waitingForHost);
                     if (generation > 0 && state != null && !state.connectionHeld && board.pointers != null && RecoveryNow >= nextPointer)
                     {
                         SendCurrent(new OnlineGroundPassMessage { kind = "pointer", pointer = board.pointers.CaptureLocal(), sequence = ++pointerSequence });

@@ -158,6 +158,12 @@ the legal completed-MP state through the real domain entry point. Assertions and
 gameplay rules are preserved. No legacy tests removed or full suites run; see
 Assets/Editor/FeatureTests/RestartSelectionFeedback/TASKS.md for native evidence.
 
+The outfield restart-taker rule replaces the old goalkeeper-taker expectation
+in the `free_kick_keeper` and `corner_keeper` cases. Both cases verify that
+the goalkeeper can still reposition during setup. These two PlayMode cases and
+all nine focused EditMode cases passed. Compilation was clean. See
+`Assets/Editor/FeatureTests/RestartTakers/Verification.md` for native results.
+
 Seven reported issues add DecisionTimingReportedIssuesPlayModeTests: 8 snapshot
 slot cases, 8 F3-motion cases, 4 tackle ownership/pulse cases and 4 immediate-keeper
 penalty cases. The exhausted/taken snapshots reproduced double advancement before
@@ -569,6 +575,17 @@ Final strengthened Shot audit was cancelled at the user's handoff request:15pass
 Final Third activation assertion before keeper goal-kick preparation completes.
 No production gameplay changed in that audit. Preserve pending test-only changes
 and read SessionHandoff.md before any new work. Do not rerun full suites automatically.
+
+### Penalty shootout cinematography — 2026-12-06
+
+`PenaltyShootoutCinematographyPlayModeTests` replaces the guest shootout drag
+case with host and guest framing checks in both directions. The fixture verifies
+the halfway lineup before agreement, the held kick camera, and the roll panel's
+position through the shooter roll, save and next shooter.
+Unity compilation reported zero errors. The focused PlayMode run passed 2 cases
+with zero failures or skips. Native results are in
+`TestResults/GameplayRegression/Runs/20261206T213617532Z/results.xml`.
+The packaged walk-up, celebration, wide shot and menu version await visual review.
 
 ### Shootout roll panel flow — 2026-11-07
 

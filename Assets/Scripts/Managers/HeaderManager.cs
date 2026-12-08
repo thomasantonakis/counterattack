@@ -2061,6 +2061,12 @@ public partial class HeaderManager : MonoBehaviour
         {
             if (hex == null || !headerTargetThreatByHex.ContainsKey(hex)) continue;
 
+            if (MatchManager.Instance?.difficulty_level == 3 && hoveredHeaderTargetHex != hex)
+            {
+                hex.ResetHighlight();
+                continue;
+            }
+
             string highlightReason = hoveredHeaderTargetHex == hex
                 ? "HeaderTargetHover"
                 : headerTargetThreatByHex[hex] ? "HeaderTargetRisk" : "HeaderTargetFree";

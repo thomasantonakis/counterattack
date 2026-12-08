@@ -38,11 +38,11 @@ public partial class GoalKeeperManager : MonoBehaviour
 
     private void OnHoverReceived(PlayerToken token, HexCell hex)
     {
-        if (!isActivated || MatchManager.Instance == null || MatchManager.Instance.difficulty_level >= 3)
+        if (!isActivated || IsResolvingMove)
         {
             if (hoveredGKMoveHex != null)
             {
-                hoveredGKMoveHex.HighlightHex("PaceAvailable");
+                if (hexGrid.highlightedHexes.Contains(hoveredGKMoveHex)) hoveredGKMoveHex.HighlightHex("PaceAvailable");
                 hoveredGKMoveHex = null;
             }
 

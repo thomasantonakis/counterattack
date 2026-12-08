@@ -66,8 +66,10 @@ public static class TokenKitCatalog
     private const int FacePatternSampleTextureSize = 32;
     private const float FaceInnerRadius = 0.85f;
     public const float KitComponentClashThreshold = 77f;
-    private const float BodySimilarityWeight = 2f / 3f;
-    private const float TopFaceSimilarityWeight = 1f / 3f;
+    private const float BodySimilarityWeight = 0.75f;
+    private const float TopFaceSimilarityWeight = 1f - BodySimilarityWeight;
+    private const float BodyPerceptualFalloff = 24f;
+    private const float BodyChromaDifferenceWeight = 0.2f;
     private const float SharedWhiteTopFaceWeight = 0.20f;
     private const float WhiteishLuminanceThreshold = 0.78f;
     private const float WhiteishChromaThreshold = 0.16f;
@@ -283,7 +285,7 @@ public static class TokenKitCatalog
         TokenStyleDefinition styleA = presetA.Style;
         TokenStyleDefinition styleB = presetB.Style;
 
-        float bodyScore = GetColorSimilarity(styleA.bodyColor, styleB.bodyColor);
+        float bodyScore = GetBodyColorSimilarity(styleA.bodyColor, styleB.bodyColor);
         float faceMeanScore = GetColorSimilarity(GetAverageFaceColor(styleA), GetAverageFaceColor(styleB));
         float topFaceScore = Mathf.Min(
             GetTopFaceSimilarity(styleA, styleB, faceMeanScore),
@@ -860,10 +862,47 @@ public static class TokenKitCatalog
             "Red");
     }
 
-    internal static float GetColorSimilarity(Color a, Color b)
+    private static float GetBodyColorSimilarity(Color a, Color b)
     {
-        float normalizedDistance = Mathf.Clamp01(GetColorDistance(a, b));
-        float closeness = 1f - normalizedDistance;
+        Vector3 labA = ToOklab(a);
+        Vector3 labB = ToOklab(b);
+        Vector2 chromaticA = new Vector2(labA.y, labA.z);
+        Vector2 chromaticB = new Vector2(labB.y, labB.z);
+        float chromaA = chromaticA.magnitude;
+        float chromaB = chromaticB.magnitude;
+        float lightnessDelta = labA.x - labB.x;
+        float chromaDelta = chromaA - chromaB;
+        float hueDistanceSquared = Mathf.Max(0f, (chromaticA - chromaticB).sqrMagnitude - chromaDelta * chromaDelta);
+
+        // Saturation differences between two colored bodies matter less than hue or
+        // lightness. Keep the chroma difference when one body is nearly neutral.
+        float chromaWeight = Mathf.Lerp(1f, BodyChromaDifferenceWeight, Mathf.InverseLerp(0.02f, 0.08f, Mathf.Min(chromaA, chromaB)));
+        float weightedChromaDelta = chromaWeight * chromaDelta;
+        float distanceSquared = lightnessDelta * lightnessDelta + hueDistanceSquared + weightedChromaDelta * weightedChromaDelta;
+        float perceptualScore = 100f * Mathf.Exp(-BodyPerceptualFalloff * distanceSquared);
+        return Mathf.Max(GetColorSimilarity(a, b), perceptualScore);
+    }
+
+    // Convert kit colors from sRGB using Björn Ottosson's Oklab matrices.
+    private static Vector3 ToOklab(Color color)
+    {
+        Color linear = color.linear;
+        const float cubeRoot = 1f / 3f;
+        float l = Mathf.Pow(0.4122214708f * linear.r + 0.5363325363f * linear.g + 0.0514459929f * linear.b, cubeRoot);
+        float m = Mathf.Pow(0.2119034982f * linear.r + 0.6806995451f * linear.g + 0.1073969566f * linear.b, cubeRoot);
+        float s = Mathf.Pow(0.0883024619f * linear.r + 0.2817188376f * linear.g + 0.6299787005f * linear.b, cubeRoot);
+        return new Vector3(
+            0.2104542553f * l + 0.7936177850f * m - 0.0040720468f * s,
+            1.9779984951f * l - 2.4285922050f * m + 0.4505937099f * s,
+            0.0259040371f * l + 0.7827717662f * m - 0.8086757660f * s);
+    }
+
+    internal static float GetColorSimilarity(Color a, Color b) =>
+        SimilarityFromDistance(GetColorDistance(a, b));
+
+    private static float SimilarityFromDistance(float distance)
+    {
+        float closeness = 1f - Mathf.Clamp01(distance);
         return closeness * closeness * 100f;
     }
 

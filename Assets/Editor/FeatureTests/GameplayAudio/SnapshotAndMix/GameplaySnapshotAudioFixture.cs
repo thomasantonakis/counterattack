@@ -29,7 +29,7 @@ public sealed partial class GoalkeeperBoxEntryFixture
             var source = home ? audio.Director.homeReaction : audio.Director.awayReaction;
             Assert.That(source.isPlaying, Is.True, "An actual movement snapshot offer must trigger the urging clip.");
             Assert.That(source.clip, Is.SameAs(audio.Director.library.Get(GameplayAudioPool.SnapshotAvailable)[0]));
-            Assert.That(source.volume, Is.EqualTo((home ? 0.7f : 0.3f) * 0.8f * Mathf.Pow(10f, 6f / 20f) * 0.75f).Within(0.0001f));
+            Assert.That(source.volume, Is.EqualTo((home ? 0.6f : 0.4f) * 0.8f * Mathf.Pow(10f, 6f / 20f) * 0.75f).Within(0.0001f));
             source.time = 1f;
             yield return null;
             audio.Director.ObserveMatchAudioState();
@@ -80,24 +80,25 @@ public sealed partial class GoalkeeperBoxEntryFixture
         Board(1);
         match.gameData.gameSettings.matchType = matchType;
         match.gameData.gameSettings.includeInternationals = matchType == "Club";
-        float homeShare = matchType == "International" ? 0.5f : 0.7f;
-        float awayShare = matchType == "International" ? 0.5f : 0.3f;
+        float homeShare = matchType == "International" ? 0.5f : 0.6f;
+        float awayShare = matchType == "International" ? 0.5f : 0.4f;
         using (var audio = new GoalAudioRig(root.transform))
         {
             yield return null;
             audio.Director.AdvanceAudio(GameplayAudioConfig.ChatterFadeSeconds);
             Assert.That(audio.Director.homeChatter.volume + audio.Director.homeChatterNext.volume,
-                Is.InRange(homeShare * 0.4f * 0.75f, homeShare * 0.5f * 0.75f));
+                Is.EqualTo(homeShare * 0.75f * 0.75f).Within(0.0001f));
             Assert.That(audio.Director.awayChatter.volume + audio.Director.awayChatterNext.volume,
-                Is.InRange(awayShare * 0.4f * 0.75f, awayShare * 0.5f * 0.75f));
+                Is.EqualTo(awayShare * 0.75f * 0.75f).Within(0.0001f));
             Assert.That(audio.Director.TryPlayChant(true) && audio.Director.TryPlayChant(false), Is.True);
+            audio.Director.AdvanceAudio(GameplayAudioConfig.ChantFadeSeconds);
             Assert.That(audio.Director.homeChant.volume, Is.EqualTo(homeShare * GameplayAudioConfig.ChantIntensity * GameplayAudioConfig.CrowdOutputGain).Within(0.0001f));
             Assert.That(audio.Director.awayChant.volume, Is.EqualTo(awayShare * GameplayAudioConfig.ChantIntensity * GameplayAudioConfig.CrowdOutputGain).Within(0.0001f));
             Assert.That(audio.Director.PlayGoal("Owned mixed-share goal", homeScored), Is.True);
             audio.Director.AdvanceAudio(GameplayAudioConfig.ChantFadeSeconds);
-            Assert.That(audio.Director.homeReaction.volume + audio.Director.homeChatter.volume + audio.Director.homeChatterNext.volume,
+            Assert.That(audio.Director.homeReaction.volume,
                 Is.EqualTo(homeShare * 0.75f).Within(0.0001f));
-            Assert.That(audio.Director.awayReaction.volume + audio.Director.awayChatter.volume + audio.Director.awayChatterNext.volume,
+            Assert.That(audio.Director.awayReaction.volume,
                 Is.EqualTo(awayShare * 0.75f).Within(0.0001f));
             audio.Director.SetPaused(true); audio.Director.SetPaused(false);
             match.currentState = MatchManager.GameState.FreeKickKickerSelect;

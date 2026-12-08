@@ -159,23 +159,29 @@ public sealed class HeaderChallengePresentationEditorTests
         Assert.That(ui.BeginRecovery(loose, token), Is.False, "Cancelled history must not reopen a stale continuation.");
     }
 
-    [Test]
+    [Test, Category("LooseDirectionCompass")]
     public void ScatterHasNoJackpotsAndCosmeticPresentationDoesNotAdvanceGameplayRandomness()
     {
         var ui = Panel();
         var header = Component<HeaderManager>("Header manager", false);
         var loose = Component<LooseBallManager>("Loose manager", false);
         SetField(ui, "owner", header); SetProperty(ui, "IsOpen", true);
+        var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/LooseDirectionCompass.prefab");
+        ui.direction.compass = Object.Instantiate(prefab, ui.direction.die.transform).GetComponent<LooseDirectionCompass>();
         string randomBefore = JsonUtility.ToJson(UnityEngine.Random.state);
         ui.TransferScatter(header, loose);
         ui.BeginScatter(loose, true);
+        Assert.That(ui.direction.compass.isActiveAndEnabled, Is.True);
         var display = ui.ResolveScatter(loose,
             new GameplayDiceRollResult { roll = 4, isJackpot = true, jackpotEnabled = false }, "North", true);
         Assert.That(display.MoveNext(), Is.False);
         Assert.That(ui.direction.die.ShowsJackpot, Is.False);
         Assert.That(ui.direction.die.DisplayedRoll, Is.EqualTo(4));
         ui.BeginScatter(loose, false);
-        Assert.That(ui.direction.result.text, Does.Contain("North"));
+        Assert.That(ui.direction.result.text, Is.Empty);
+        Assert.That(ui.direction.compass.gameObject.activeSelf, Is.True);
+        Assert.That(ui.direction.compass.enabled, Is.False);
+        Assert.That(ui.direction.compass.transform.GetChild(0).localRotation, Is.EqualTo(Quaternion.identity));
         Assert.That(JsonUtility.ToJson(UnityEngine.Random.state), Is.EqualTo(randomBefore));
     }
 
@@ -612,6 +618,7 @@ public sealed class HeaderChallengePresentationEditorTests
     [TestCase(false, false, true)]
     [TestCase(true, false, false)]
     [TestCase(true, true, true)]
+    [Category("LooseDirectionCompass")]
     public void ShotScatterRetainsItsOriginAndUsesDefenderTeam(bool handling, bool corner, bool defendingHome)
     {
         var scene = EditorSceneManager.OpenPreviewScene("Assets/Scenes/Room.unity");
@@ -683,7 +690,9 @@ public sealed class HeaderChallengePresentationEditorTests
             {
                 loose.isWaitingForDirectionRoll = false; loose.isWaitingForDistanceRoll = true;
                 Assert.That(panel.BeginLooseBall(loose, () => loose.isWaitingForDistanceRoll, keeper, false), Is.True);
-                Assert.That(panel.continuationDirection.result.text, Does.Contain("North"));
+                Assert.That(panel.continuationDirection.result.text, Is.Empty);
+                Assert.That(panel.continuationDirection.compass.gameObject.activeSelf, Is.True);
+                Assert.That(panel.continuationDirection.compass.enabled, Is.False);
                 var movement = panel.ResolveLooseBallRoll(loose, new GameplayDiceRollResult { roll = 2 }, "2 hexes", false,
                     continueWithMovement: true);
                 Assert.That(movement.MoveNext(), Is.False, "Shot loose balls continue without the five-second scatter countdown.");
@@ -694,7 +703,9 @@ public sealed class HeaderChallengePresentationEditorTests
                 Assert.That(panel.BeginLooseBallRecovery(loose, () => loose.isWaitingForInterceptionRoll, keeper), Is.True);
                 Assert.That(panel.looseRecoveryPlayer.attribute.text, Is.EqualTo("Saving 5"));
                 Assert.That(panel.title.text, Is.EqualTo(originTitle));
-                Assert.That(panel.continuationDirection.result.text, Does.Contain("North"));
+                Assert.That(panel.continuationDirection.result.text, Is.Empty);
+                Assert.That(panel.continuationDirection.compass.gameObject.activeSelf, Is.True);
+                Assert.That(panel.continuationDirection.compass.enabled, Is.False);
                 panel.CancelSingle(loose);
             }
         }

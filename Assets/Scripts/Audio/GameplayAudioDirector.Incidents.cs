@@ -13,6 +13,7 @@ public sealed partial class GameplayAudioDirector
     private GameplayAudioChatterLoop awayPreparationLoop;
     private bool preparing;
     private bool preparationSuppressed;
+    private bool penaltyPreparing;
     private bool snapshotWasAvailable;
     private PlayerToken snapshotOwner;
     private string pendingSnapshotId;
@@ -52,6 +53,13 @@ public sealed partial class GameplayAudioDirector
             else { pendingAwaySubs = Mathf.Min(4, pendingAwaySubs + 1); pendingAwayInjury |= cue.Injury; }
             return;
         }
+        if (cue.Kind == GameplayAudioEvents.IncidentKind.PostGoalReturn)
+        {
+            if (!paused) pendingPostGoalChantHome = cue.HomeTeam;
+            return;
+        }
+        if (cue.Kind is GameplayAudioEvents.IncidentKind.OffTarget or GameplayAudioEvents.IncidentKind.Save)
+            FadeChantsForEvent();
         switch (cue.Kind)
         {
             case GameplayAudioEvents.IncidentKind.KickOff:
@@ -69,7 +77,6 @@ public sealed partial class GameplayAudioDirector
     {
         if (!Policy.AcceptEvent("stadium:" + id)) return false;
         if (!GameplayAudioPolicy.CanReplace(priority, IsPlaying(whistle), stadiumCuePriority)) return false;
-        FadeChantsForEvent();
         StopPreparation();
         if (!Play(whistle, pool, false, GameplayAudioConfig.ReactionIntensity *
             GameplayAudioPreferences.Local.Gain(GameplayAudioCategory.Stadium) * GameplayAudioConfig.CrowdOutputGain)) return false;
@@ -90,8 +97,21 @@ public sealed partial class GameplayAudioDirector
             return;
         }
         string state = match.currentState.ToString();
+        bool penaltySetup = state.StartsWith("Penalty", System.StringComparison.Ordinal)
+            && !state.StartsWith("PenaltyShootout", System.StringComparison.Ordinal) && state != "PenaltyExecution";
+        if (!paused && penaltySetup && !penaltyPreparing)
+        {
+            FadeChantsForEvent();
+            StopPreparation();
+            float gain = GameplayAudioPreferences.Local.Gain(GameplayAudioCategory.Stadium);
+            if (Play(whistle, GameplayAudioPool.SetPiecePreparation, false, gain * GameplayAudioConfig.CrowdOutputGain))
+            {
+                whistleIntensity = 1f;
+                stadiumCuePriority = GameplayAudioConfig.GoalPriority;
+            }
+        }
+        if (!paused || !penaltySetup) penaltyPreparing = penaltySetup;
         bool wantsPreparation = (state.StartsWith("FreeKick", System.StringComparison.Ordinal) && state != "FreeKickExecution")
-            || (state.StartsWith("Penalty", System.StringComparison.Ordinal) && !state.StartsWith("PenaltyShootout", System.StringComparison.Ordinal) && state != "PenaltyExecution")
             || match.currentState == MatchManager.GameState.WaitingForThrowInTaker
             || match.currentState == MatchManager.GameState.WaitingForGoalKickFinalThirds
             || match.currentState == MatchManager.GameState.GoalKick;
@@ -152,7 +172,6 @@ public sealed partial class GameplayAudioDirector
 
     private void StartPreparation()
     {
-        FadeChantsForEvent();
         homePreparationLoop ??= new GameplayAudioChatterLoop(homePreparation, homePreparationNext, true,
             previous => Policy.Pick(GameplayAudioPool.SetPiecePreparation, library?.Get(GameplayAudioPool.SetPiecePreparation), previous),
             () => GameplayAudioConfig.SetPieceIntensity, () => CurrentMatchType);
@@ -188,7 +207,6 @@ public sealed partial class GameplayAudioDirector
         if (home) { pendingHomeSubs = 0; pendingHomeInjury = false; }
         else { pendingAwaySubs = 0; pendingAwayInjury = false; }
         float gain = GameplayAudioPreferences.Local.Gain(GameplayAudioCategory.Stadium);
-        FadeChantsForEvent();
         Play(announcements, pool, false, GameplayAudioConfig.ReactionIntensity * gain * GameplayAudioConfig.CrowdOutputGain);
         if (injury) PlayReaction(System.Guid.NewGuid().ToString("N"),
             GameplayAudioConfig.Incident(GameplayAudioEvents.IncidentKind.InjurySubstitution, home));

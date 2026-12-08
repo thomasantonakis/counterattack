@@ -149,6 +149,7 @@ namespace CounterAttack.Online
             }
         }
 
+        internal double? RecoverySecondsRemaining => recovery?.SecondsRemaining;
         internal OnlineConnectionReading CaptureConnection() => channel.Latency.CaptureConnection();
         internal bool PeerLeftPregame => roomLaunch == null && PeerDeparted;
         internal bool PeerDeparted => !stop && channel?.PeerLeft == true;
@@ -281,6 +282,7 @@ namespace CounterAttack.Online
 
         internal void LeaveSpectating()
         {
+            MenuAudioPlayer.Play(GameplayAudioPool.MenuBack);
             Close();
             SceneManager.LoadScene(OnlineModeMenu.SceneName);
         }

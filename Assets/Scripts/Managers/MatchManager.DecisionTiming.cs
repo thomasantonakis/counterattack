@@ -7,10 +7,10 @@ public partial class MatchManager
     private DecisionTimingService decisionTiming;
     private UnityEngine.Object timingRollManager;
     private bool executingTimingRoll;
+    private bool timingFallbackAppliedThisTick;
     private int timingCompletedActions = -1;
     private HeaderManager timingHeader;
     private ThrowInManager timingThrowIn;
-    private PenaltyShootoutManager timingShootout;
     public int TimingRollSequence { get; private set; }
     private int onlineAuthorityScopes;
     public bool IsOnlineAuthorityControlled => onlineAuthorityScopes > 0;
@@ -50,19 +50,31 @@ public partial class MatchManager
             timing.ClearUnresolvedChoices();
             timingCompletedActions = totalCompletedActions;
         }
-        timing.Paused = isPauseMenuOpen || RoomInputOwnership.IntroActive || CoinTossPanelController.IsRoomVisible;
+        timing.HasCommandAuthority = !CounterAttack.Online.OnlineRoomSession.IsGuest;
+        bool coinToss = CoinTossPanelController.IsRoomVisible;
+        timing.Paused = isPauseMenuOpen || RoomInputOwnership.IntroActive && !coinToss
+            || CounterAttack.Online.OnlineRoomSession.Current?.ResumePending == true
+            || coinToss && difficulty_level != 3;
         timing.BlockingResult = HeaderChallengePanelController.IsMatchClockHeld
             || DuelResolutionPanelController.IsMatchClockHeld || StoppageActionsPanelController.IsMatchClockHeld;
         timing.AutomaticResult = TimingResultBlocked && !timing.BlockingResult;
         timing.ContinuationInProgress = movementPhaseManager?.isPlayerMoving == true
-            || movementPhaseManager?.IsResolvingReposition == true;
-        // Tactical allowances protect running match time. Built-in stoppages do not
-        // need their own budget, but an interrupted live allowance is not refilled.
+            || movementPhaseManager?.IsResolvingReposition == true
+            || finalThirdManager?.IsTimingMoveInProgress == true;
+        // Experienced restart decisions can have a budget while regulation time is stopped.
+        // An interrupted live allowance keeps its existing balance.
         timing.GameClockStopped = !isClockRunning || isHalfExpired || isMatchComplete
             || isHalfTimeFlowRunning || isPauseMenuOpen || RoomInputOwnership.IntroActive
             || CoinTossPanelController.IsRoomVisible || IsClockPausedForCurrentState();
         timing.BeginRegistration();
         var r = new DecisionTimingRegistration(this, timing);
+        if (coinToss)
+        {
+            CoinTossPanelController.RegisterRoomTiming(r);
+            r.ApplyRoll();
+            timing.EndRegistration();
+            return;
+        }
         r.Scope(nameof(MatchManager), teamInAttack == TeamInAttack.Home);
         bool available = groundBallManager?.isAvailable == true || movementPhaseManager?.isAvailable == true
             || highPassManager?.isAvailable == true || longBallManager?.isAvailable == true || firstTimePassManager?.isAvailable == true;
@@ -81,13 +93,15 @@ public partial class MatchManager
             && finalThirdManager?.isActivated != true && freeKickManager?.isActivated != true
             && movementPhaseManager?.goalKeeperManager?.IsWaitingForPickupChoice != true;
         r.SharedActionSelection = sharedSelection;
-        r.Decision(currentState == GameState.GoalKick ? DecisionKind.GoalKickActionSelection : DecisionKind.SelectNextAction,
-            (sharedSelection || available && !activated) && !isMatchComplete && !isHalfTimeFlowRunning);
-        kickoffManager?.RegisterTiming(r);
+        bool goalKick = currentState == GameState.GoalKick;
+        Action fallback = goalKick
+            ? groundBallManager?.isAvailable == true ? () => TriggerStandardPass() : null
+            : movementPhaseManager?.isAvailable == true ? TriggerMovement : null;
+        r.Decision(goalKick ? DecisionKind.GoalKickActionSelection : DecisionKind.SelectNextAction,
+            (sharedSelection || available && !activated) && !isMatchComplete && !isHalfTimeFlowRunning,
+            fallback: fallback);
         freeKickManager?.RegisterTiming(r);
         penaltyKickManager?.RegisterTiming(r);
-        if (timingShootout == null) timingShootout = FindAnyObjectByType<PenaltyShootoutManager>();
-        timingShootout?.RegisterTiming(r);
         movementPhaseManager?.RegisterTiming(r);
         groundBallManager?.RegisterTiming(r);
         firstTimePassManager?.RegisterTiming(r);
@@ -118,6 +132,8 @@ public partial class MatchManager
     {
         RefreshDecisionTiming();
         DecisionTiming.Advance(seconds);
+        timingFallbackAppliedThisTick = DecisionTiming.AdvanceFallback(seconds);
+        if (timingFallbackAppliedThisTick) RefreshDecisionTiming();
     }
 
     // Both physical/AI roll handlers and elapsed-time authority enter here. The claimed

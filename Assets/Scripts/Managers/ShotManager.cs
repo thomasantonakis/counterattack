@@ -846,7 +846,7 @@ public partial class ShotManager : MonoBehaviour
 
     private void OnHoverReceived(PlayerToken token, HexCell hex)
     {
-        if (isActivated && isWaitingforBlockerMovement && MatchManager.Instance != null && MatchManager.Instance.difficulty_level < 3)
+        if (isActivated && isWaitingforBlockerMovement && !IsMovingSnapshotBlocker)
         {
             HexCell nextHoveredBlockerHex = hexGrid.highlightedHexes.Contains(hex) ? hex : null;
             if (hoveredSnapshotBlockerMovementHex != nextHoveredBlockerHex)
@@ -4193,7 +4193,7 @@ public partial class ShotManager : MonoBehaviour
             looseBallManager.directionRoll = 240885;
             looseBallManager.isWaitingForDirectionRoll = true;
             SingleRollResolutionPresentation.LooseBall(looseBallManager,
-                () => looseBallManager.isWaitingForDirectionRoll, gkToken, true);
+                () => looseBallManager.isWaitingForDirectionRoll, gkToken, true, showCompass: false);
             Debug.Log($"Penalty shootout save tie. Loose ball starts from {saveHex?.coordinates}. Press [R] for direction.");
             while (looseBallManager.isWaitingForDirectionRoll)
             {
