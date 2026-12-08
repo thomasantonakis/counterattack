@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 
 /// <summary>Editable music catalog and scene assignments. Clips use their imported asset names.</summary>
-[CreateAssetMenu(menuName = "Counter Attack/Music Library")]
+[CreateAssetMenu(menuName = "CounterAttack/Music Library")]
 public sealed class MusicLibrary : ScriptableObject
 {
     public enum RepeatMode { Once, RepeatTrack, RepeatPlaylist }

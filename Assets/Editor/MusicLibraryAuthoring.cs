@@ -10,7 +10,7 @@ public static class MusicLibraryAuthoring
 {
     public const string LibraryPath = "Assets/Resources/CounterAttackMusicLibrary.asset";
 
-    [MenuItem("Counter Attack/Audio/Refresh Music Library")]
+    [MenuItem("CounterAttack/Audio/Refresh Music Library")]
     public static void Refresh()
     {
         AssetDatabase.Refresh();
