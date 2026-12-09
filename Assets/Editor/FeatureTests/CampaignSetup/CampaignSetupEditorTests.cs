@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
@@ -149,6 +150,8 @@ public sealed class CampaignSetupEditorTests
             var teamName = (TMP_InputField)fields.FindProperty("teamName").objectReferenceValue;
             Assert.That(teamName.transform.parent.GetSiblingIndex(), Is.Zero);
             Assert.That(((TMP_Text)teamName.placeholder).text, Is.EqualTo("Team Name*"));
+            var common = (RectTransform)teamName.transform.parent.parent;
+            var commonLayout = common.GetComponent<VerticalLayoutGroup>();
             var status = (TMP_Text)fields.FindProperty("status").objectReferenceValue;
             var cupSummary = (TMP_Text)fields.FindProperty("seasonCupSummary").objectReferenceValue;
             var initialize = typeof(CampaignSetupMenu).GetMethod("Initialize", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -194,15 +197,18 @@ public sealed class CampaignSetupEditorTests
             foreach (string field in new[] { "homeKit", "awayKit", "thirdKit" })
                 Assert.That(Dropdown(field).gameObject.activeInHierarchy, Is.False, field);
             Assert.That(Dropdown("goalkeeperKit").gameObject.activeInHierarchy, Is.True);
+            Assert.That(teamName.transform.parent.gameObject.activeSelf, Is.False);
+            Canvas.ForceUpdateCanvases();
+            LayoutRebuilder.ForceRebuildLayoutImmediate(common);
+            var firstVisibleRow = common.Cast<RectTransform>().First(row => row.gameObject.activeSelf);
+            float firstRowTop = common.InverseTransformPoint(firstVisibleRow.TransformPoint(firstVisibleRow.rect.max)).y;
+            Assert.That(common.rect.yMax - firstRowTop, Is.EqualTo(commonLayout.padding.top).Within(0.1f));
             Assert.That(Dropdown("internationalTeam").options.Select(option => option.text), Is.EqualTo(
                 CreateNewGameManager.LoadWorldCupNationalities().Distinct().OrderBy(name => name, StringComparer.OrdinalIgnoreCase)));
             Assert.That(Dropdown("matchTieBreaker").options.Select(option => option.text),
                 Is.EqualTo(new[] { "Extra Time and Penalties", "Penalties" }));
             ChooseOption("internationalTeam", "USA");
             Assert.That(teamName.text, Is.Empty);
-            draft.onClick.Invoke();
-            Assert.That(status.text, Is.EqualTo("Enter your team name."));
-            teamName.text = "  Counterattack FC  ";
             draft.onClick.Invoke();
             Assert.That(status.text, Is.EqualTo("Choose a goalkeeper kit."));
             var home = TokenKitCatalog.GetPresetByIdOrAlias("usa");
@@ -214,16 +220,17 @@ public sealed class CampaignSetupEditorTests
             draft.onClick.Invoke();
             Assert.That(menu.ValidatedSetup, Is.Not.Null, status.text);
             Assert.That(menu.ValidatedSetup.InternationalTeam, Is.EqualTo("USA"));
-            Assert.That(menu.ValidatedSetup.TeamName, Is.EqualTo("Counterattack FC"));
+            Assert.That(menu.ValidatedSetup.TeamName, Is.EqualTo("USA"));
             Assert.That(menu.ValidatedSetup.HomeKitId, Is.EqualTo("usa"));
             Assert.That(menu.ValidatedSetup.AwayKitId, Is.EqualTo("usaa"));
             Assert.That(menu.ValidatedSetup.ThirdKitId, Is.Null);
+            VerifyWorldCupSave(menu.ValidatedSetup);
             foreach (string field in new[] { "nationalHomePreview", "nationalAwayPreview" })
                 Assert.That(((RawImage)fields.FindProperty(field).FindPropertyRelative("face").objectReferenceValue).texture, Is.Not.Null);
 
             Initialize(CampaignFormat.Season, 26);
             Assert.That(draft.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("Go to Draft"));
-            teamName.text = "Counterattack FC";
+            Assert.That(teamName.transform.parent.gameObject.activeSelf, Is.True);
             Assert.That(Dropdown("internationalTeam").gameObject.activeInHierarchy, Is.False);
             Assert.That(Dropdown("thirdKit").gameObject.activeInHierarchy, Is.True);
             Dropdown("teamCount").value = 20;
@@ -242,6 +249,10 @@ public sealed class CampaignSetupEditorTests
             Assert.That(awayGoals.value, Is.Zero);
 
             draft.onClick.Invoke();
+            Assert.That(status.text, Is.EqualTo("Enter your team name."));
+            teamName.text = "Counterattack FC";
+
+            draft.onClick.Invoke();
             Assert.That(status.text, Does.Contain("Choose home"));
             Assert.That(menu.ValidatedSetup, Is.Null);
 
@@ -254,7 +265,6 @@ public sealed class CampaignSetupEditorTests
             ChooseKit("goalkeeperKit", "gk1");
 
             Canvas.ForceUpdateCanvases();
-            var common = (RectTransform)GameObject.Find("CommonSettings").transform.Find("List");
             var competition = (RectTransform)GameObject.Find("CompetitionSettings").transform.Find("List");
             LayoutRebuilder.ForceRebuildLayoutImmediate(common);
             LayoutRebuilder.ForceRebuildLayoutImmediate(competition);
@@ -318,6 +328,28 @@ public sealed class CampaignSetupEditorTests
                 EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             else
                 EditorSceneManager.OpenScene(originalPath, OpenSceneMode.Single);
+        }
+    }
+
+    private static void VerifyWorldCupSave(CampaignSetup setup)
+    {
+        string folder = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store = new CampaignSaveStore(folder);
+            Guid slot = store.Create(setup, null, out _);
+            CampaignSave loaded = store.Load(slot);
+
+            Assert.That(loaded.Setup.TeamName, Is.EqualTo("USA"));
+            Assert.That(loaded.Setup.InternationalTeam, Is.EqualTo("USA"));
+            Assert.That(loaded.Calendar.Teams[0], Is.EqualTo("USA"));
+            Assert.That(loaded.Calendar.Teams, Has.Length.EqualTo(16));
+            Assert.That(loaded.Calendar.Teams.Concat(loaded.Calendar.ExcludedCountries),
+                Is.EquivalentTo(CreateNewGameManager.LoadWorldCupNationalities().Distinct()));
+        }
+        finally
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
         }
     }
 

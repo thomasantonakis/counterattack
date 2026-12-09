@@ -153,6 +153,7 @@ public sealed class CampaignSetupMenu : MonoBehaviour
         teamCount.interactable = teamCounts.Length > 1;
 
         bool worldCup = IsWorldCup;
+        SetRowVisible(teamName, !worldCup);
         draftActionLabel.text = worldCup ? "Confirm Setup" : "Go to Draft";
         SetOptions(leagueSchedule, worldCup
             ? new[] { "Single Round Robin" } : new[] { "Single Round Robin", "Double Round Robin" });
@@ -254,11 +255,12 @@ public sealed class CampaignSetupMenu : MonoBehaviour
     public void GoToDraft()
     {
         var kits = SelectedKits();
+        string nation = IsWorldCup ? internationalTeams[internationalTeam.value] : null;
         var setup = new CampaignSetup
         {
             Format = format,
             TeamCount = SelectedTeamCount,
-            TeamName = teamName.text.Trim(),
+            TeamName = nation ?? teamName.text.Trim(),
             LeagueSchedule = CampaignSetupRules.HasLeagueStage(format) ? (CampaignLeagueSchedule)leagueSchedule.value : null,
             KnockoutSchedule = CampaignSetupRules.HasKnockoutStage(format) ? (CampaignKnockoutSchedule)knockoutSchedule.value : null,
             AwayGoals = awayGoals.value == 1,
@@ -267,7 +269,7 @@ public sealed class CampaignSetupMenu : MonoBehaviour
             MatchTieBreaker = CampaignSetupRules.HasKnockoutStage(format) ? (CampaignMatchTieBreaker)matchTieBreaker.value : null,
             PlayerAssistance = playerAssistance.value + 1,
             AIDifficulty = aiDifficulty.options[aiDifficulty.value].text,
-            InternationalTeam = IsWorldCup ? internationalTeams[internationalTeam.value] : null,
+            InternationalTeam = nation,
             HomeKitId = kits[0]?.Id,
             AwayKitId = kits[1]?.Id,
             ThirdKitId = kits[2]?.Id,
@@ -383,8 +385,8 @@ public sealed class CampaignSetupMenu : MonoBehaviour
             KitDropdownPreview.Refresh(dropdown);
     }
 
-    private static void SetRowVisible(TMP_Dropdown dropdown, bool visible) =>
-        dropdown.transform.parent.gameObject.SetActive(visible);
+    private static void SetRowVisible(Selectable control, bool visible) =>
+        control.transform.parent.gameObject.SetActive(visible);
 
     private static void SetOptions(TMP_Dropdown dropdown, IEnumerable<string> options, int selected = 0)
     {
