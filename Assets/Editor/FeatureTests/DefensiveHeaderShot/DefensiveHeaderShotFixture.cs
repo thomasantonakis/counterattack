@@ -23,6 +23,18 @@ public sealed partial class GoalkeeperBoxEntryFixture
         attacker.heading = 2;
         defender.heading = 6;
         awayGK.aerial = 6;
+        PlayerToken secondAttacker = null;
+        PlayerToken secondDefender = null;
+        if (outcome == "four-player")
+        {
+            secondAttacker = Token("Second attacker", true, false, 3);
+            Place(secondAttacker, Hex(13 * goalSide, -1));
+            secondDefender = Token("Second defender", false, false, 4);
+            Place(secondDefender, Hex(14 * goalSide));
+            homeGK.handling = 4;
+            homeGK.saving = 8;
+            EnableForAuthoredPresentation(shot);
+        }
         ball.PlaceAtCell(landing);
         match.SetLastToken(passer);
         match.SetHangingPass("aerial");
@@ -55,6 +67,12 @@ public sealed partial class GoalkeeperBoxEntryFixture
             Assert.That(header.attEligibleToHead, Is.EquivalentTo(new[] { attacker, homeGK }));
             LegacyKey("A");
         }
+        else if (secondAttacker != null)
+        {
+            yield return Until(() => header.isWaitingForAttackerSelection, "both original attackers may jump");
+            Assert.That(header.attEligibleToHead, Is.EquivalentTo(new[] { attacker, secondAttacker }));
+            LegacyKey("A");
+        }
         else if (atOriginalAttackingEnd)
         {
             yield return Until(() => header.isWaitingForHeaderAtGoal, "original attack can declare a shot");
@@ -64,6 +82,8 @@ public sealed partial class GoalkeeperBoxEntryFixture
         yield return Until(() => header.isWaitingForDefenderSelection, "defense can nominate");
         var winner = outcome == "catch" ? awayGK : defender;
         input.TryExecuteSyntheticHexClick(winner.currentHex, "Defensive header", out _);
+        if (secondDefender != null)
+            input.TryExecuteSyntheticHexClick(secondDefender.currentHex, "Second defender jumps", out _);
         LegacyKey("Return");
         yield return Until(() => header.isWaitingForHeaderRoll && header.tokenRolling == attacker, "original attacker rolls");
         header.PerformHeaderRoll(1);
@@ -72,15 +92,28 @@ public sealed partial class GoalkeeperBoxEntryFixture
             yield return Until(() => header.isWaitingForHeaderRoll && header.tokenRolling == homeGK, "original keeper jumps");
             header.PerformHeaderRoll(2);
         }
+        if (secondAttacker != null)
+        {
+            yield return Until(() => header.isWaitingForHeaderRoll && header.tokenRolling == secondAttacker, "second attacker rolls");
+            header.PerformHeaderRoll(2);
+        }
         yield return Until(() => header.isWaitingForHeaderRoll && header.tokenRolling == winner, "defender rolls");
         int winningRoll = outcome == "miss" ? 1 : 4;
         header.PerformHeaderRoll(winningRoll);
+        if (secondDefender != null)
+        {
+            yield return Until(() => header.isWaitingForHeaderRoll && header.tokenRolling == secondDefender, "second defender rolls");
+            header.PerformHeaderRoll(2);
+        }
 
         yield return Until(() => header.isWaitingForHeaderAtGoal || header.isWaitingForHeaderTargetSelection
             || shot.isWaitingForSaveandHoldScenario, "winning header advances");
         Assert.That(match.teamInAttack, Is.EqualTo(MatchManager.TeamInAttack.Away));
         Assert.That(match.LastTokenToTouchTheBallOnPurpose, Is.SameAs(winner));
         Assert.That(match.gameData.stats.awayTeamStats.totalPossessionWon, Is.EqualTo(1));
+        var winnerStats = match.gameData.stats.GetPlayerStats(winner);
+        Assert.That(winnerStats.aerialChallengesInvolved, Is.EqualTo(1));
+        Assert.That(winnerStats.aerialChallengesWon, Is.EqualTo(1));
         if (outcome == "catch")
         {
             Assert.That(shot.isWaitingForSaveandHoldScenario, Is.True);
@@ -109,12 +142,26 @@ public sealed partial class GoalkeeperBoxEntryFixture
             Assert.That(header.challengeWinner, Is.SameAs(winner));
             Assert.That(match.gameData.stats.awayTeamStats.totalShots, Is.Zero);
         }
-        else if (outcome == "save")
+        else if (outcome is "save" or "four-player")
         {
             yield return Until(() => shot.isWaitingForGKDiceRoll, "keeper who stayed back can save");
             Assert.That(shot.totalShotPower, Is.EqualTo(defender.heading + winningRoll));
             Assert.That(match.gameData.stats.awayTeamStats.totalShotsOnTarget, Is.EqualTo(1));
             Assert.That(goal.isActivated, Is.False);
+            Assert.That(winnerStats.shotsAttempted, Is.EqualTo(1));
+            Assert.That(winnerStats.shotsOnTarget, Is.EqualTo(1));
+            if (secondDefender != null)
+            {
+                Assert.That(match.gameData.stats.GetPlayerStats(secondDefender).shotsAttempted, Is.Zero);
+                shot.PerformGKHeaderSave(5);
+                yield return Until(() => shot.isWaitingforHandlingTest, "the keeper beats the winning header");
+                shot.StartCoroutine(shot.ResolveHandlingTest(1));
+                yield return Until(() => shot.isWaitingForSaveandHoldScenario, "keeper holds the saved header");
+                Assert.That(match.gameData.stats.GetPlayerStats(homeGK).attemptsSaved, Is.EqualTo(1));
+                Assert.That(winnerStats.shotsOnTarget, Is.EqualTo(1));
+                Assert.That(winnerStats.shotsBlocked, Is.Zero);
+                Assert.That(winnerStats.goals, Is.Zero);
+            }
         }
         else if (outcome == "keeper-jumped")
         {

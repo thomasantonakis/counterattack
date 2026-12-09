@@ -24,7 +24,7 @@ public sealed class DefensiveHeaderShotPlayModeTests
 
     [UnityTest]
     public IEnumerator DefensiveWinContinues(
-        [Values(1, -1)] int side, [Values("save", "keeper-jumped", "miss", "pass", "wrong-end", "catch")] string outcome)
+        [Values(1, -1)] int side, [Values("save", "keeper-jumped", "miss", "pass", "wrong-end", "catch", "four-player")] string outcome)
         => (IEnumerator)Bridge.GetMethod("RunDefensiveHeaderShot").Invoke(fixture, new object[] { side, outcome });
 
     [UnityTest]
