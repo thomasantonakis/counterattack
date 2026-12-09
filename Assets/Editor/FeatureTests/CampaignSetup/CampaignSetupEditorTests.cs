@@ -225,8 +225,7 @@ public sealed class CampaignSetupEditorTests
             Assert.That(menu.ValidatedSetup.AwayKitId, Is.EqualTo("usaa"));
             Assert.That(menu.ValidatedSetup.ThirdKitId, Is.Null);
             VerifyWorldCupSave(menu.ValidatedSetup);
-            foreach (string field in new[] { "nationalHomePreview", "nationalAwayPreview" })
-                Assert.That(((RawImage)fields.FindProperty(field).FindPropertyRelative("face").objectReferenceValue).texture, Is.Not.Null);
+            VerifyWorldCupKitPreviews(Dropdown("internationalTeam"));
 
             Initialize(CampaignFormat.Season, 26);
             Assert.That(draft.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("Go to Draft"));
@@ -328,6 +327,56 @@ public sealed class CampaignSetupEditorTests
                 EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             else
                 EditorSceneManager.OpenScene(originalPath, OpenSceneMode.Single);
+        }
+    }
+
+    private static void VerifyWorldCupKitPreviews(TMP_Dropdown dropdown)
+    {
+        var preview = dropdown.GetComponent<NationalKitDropdownPreview>();
+        var fields = new SerializedObject(preview);
+        var outsideHome = (RawImage)fields.FindProperty("outsideHome").objectReferenceValue;
+        var outsideAway = (RawImage)fields.FindProperty("outsideAway").objectReferenceValue;
+        Assert.That(outsideHome.texture, Is.InstanceOf<RenderTexture>());
+        Assert.That(outsideAway.texture, Is.InstanceOf<RenderTexture>().And.Not.SameAs(outsideHome.texture));
+        Assert.That(((RenderTexture)outsideHome.texture).IsCreated(), Is.True);
+        Assert.That(((RenderTexture)outsideAway.texture).IsCreated(), Is.True);
+        Assert.That(outsideHome.transform.parent.GetSiblingIndex(), Is.LessThan(dropdown.transform.GetSiblingIndex()));
+        Assert.That(outsideAway.transform.parent.GetSiblingIndex(), Is.LessThan(dropdown.transform.GetSiblingIndex()));
+
+        const string homeName = "HomeKitThumbnail";
+        const string awayName = "AwayKitThumbnail";
+        Texture Face(Transform parent, string name) =>
+            parent.Find(name).GetComponentInChildren<RawImage>().texture;
+        var home = TokenKitCatalog.GetPresetByIdOrAlias("usa");
+        var away = TokenKitCatalog.GetPresetByIdOrAlias("usaa");
+        var homeTexture = TokenFacePreviewUtility.GetOrCreateFaceTexture(home.Style);
+        var awayTexture = TokenFacePreviewUtility.GetOrCreateFaceTexture(away.Style);
+        Assert.That(dropdown.captionText.text, Is.EqualTo("USA"));
+        Assert.That(Face(dropdown.transform, homeName), Is.SameAs(homeTexture));
+        Assert.That(Face(dropdown.transform, awayName), Is.SameAs(awayTexture));
+
+        // Use the authored TMP template and its item copies without running its Play Mode fade.
+        var popup = UnityEngine.Object.Instantiate(dropdown.template, dropdown.transform, false);
+        try
+        {
+            popup.name = "Dropdown List";
+            popup.gameObject.SetActive(true);
+            var content = popup.Find("Viewport/Content");
+            var item = content.GetChild(0);
+            for (int i = 0; i < dropdown.options.Count; i++)
+                UnityEngine.Object.Instantiate(item, content, false);
+            typeof(NationalKitDropdownPreview).GetMethod("LateUpdate", BindingFlags.Instance | BindingFlags.NonPublic)
+                .Invoke(preview, null);
+            var usa = content.GetChild(dropdown.value + 1);
+            Assert.That(Face(usa, homeName), Is.SameAs(homeTexture));
+            Assert.That(Face(usa, awayName), Is.SameAs(awayTexture));
+            var france = content.GetChild(dropdown.options.FindIndex(option => option.text == "France") + 1);
+            Assert.That(Face(france, homeName), Is.Not.Null.And.Not.SameAs(homeTexture));
+            Assert.That(Face(france, awayName), Is.Not.Null.And.Not.SameAs(awayTexture));
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(popup.gameObject);
         }
     }
 

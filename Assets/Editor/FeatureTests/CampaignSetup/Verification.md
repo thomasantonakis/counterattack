@@ -15,3 +15,11 @@ For 0.15.15, Unity compiled cleanly and the focused
 case passed with 0 failures and 0 skips. It verified the compacted World Cup form,
 goalkeeper kit validation, and all 16 national team names after a save round-trip.
 Native results are in `TestResults/GameplayRegression/Runs/20261209T172251312Z/results.xml`.
+
+The Play As preview follow-up compiled cleanly and the same EditMode case passed
+with 0 failures and 0 skips. It checked the selected thumbnail pair, cloned option
+rows, and independent 3D render targets to the left of the dropdown. Native results
+are in `TestResults/GameplayRegression/Runs/20261209T172951689Z/results.xml`.
+In the packaged player, open Play As, scroll through the countries, and choose a
+different nation. Check that the open and closed rows show the home and away
+thumbnails and that the two 3D tokens update together.
