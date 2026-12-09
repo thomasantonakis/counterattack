@@ -29,3 +29,9 @@ with 0 failures and 0 skips. It checked the displayed image tint, sampled opaque
 token pixels in both render targets, and opened the real 480-unit TMP popup while
 confirming the closed picker matches the goalkeeper dropdown. Native results
 are in `TestResults/GameplayRegression/Runs/20261209T173402767Z/results.xml`.
+
+The default-kit follow-up compiled cleanly and the same EditMode case passed
+with 0 failures and 0 skips. It checked Ajax, Juventus, Betis and Orange in
+League, Knockout Cup, Group and Knockout Cup, and Season, plus multiple seeded
+World Cup starts with compatible goalkeeper defaults and editable kit choices.
+Native results are in `TestResults/GameplayRegression/Runs/20261209T173916756Z/results.xml`.

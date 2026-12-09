@@ -183,13 +183,20 @@ public sealed class CampaignSetupMenu : MonoBehaviour
             internationalKitOptions = internationalTeams.Select(CampaignSetupRules.InternationalKits).ToArray();
             internationalPreview = internationalTeam.GetComponent<NationalKitDropdownPreview>();
             internationalPreview.Bind(internationalKitOptions);
-            int defaultNation = Math.Max(0, Array.IndexOf(internationalTeams, "France"));
+            int defaultNation = UnityEngine.Random.Range(0, internationalTeams.Length);
             SetOptions(internationalTeam, internationalTeams.Select(name => OfflineContentAccess.Label(name, OfflineContentAccess.InternationalTeams)).ToArray(), defaultNation);
             OnInternationalTeamChanged(defaultNation);
+            SelectDefaultKit(3, "gk3");
         }
         else
-            RefreshPreviews();
+        {
+            SelectDefaultKit(3, "gk3");
+            SelectDefaultKit(0, "Ajax");
+            SelectDefaultKit(1, "Juventus");
+            SelectDefaultKit(2, "Betis");
+        }
 
+        RefreshPreviews();
         status.text = CapacityStatus();
     }
 
@@ -206,14 +213,35 @@ public sealed class CampaignSetupMenu : MonoBehaviour
         status.text = CapacityStatus();
     }
 
+    private void SelectDefaultKit(int slot, string preferredId)
+    {
+        var kits = SelectedKits();
+        var options = kitOptions[slot];
+        var preferred = TokenKitCatalog.GetPresetByIdOrAlias(preferredId);
+        foreach (var kit in options.OrderByDescending(option => option == preferred))
+        {
+            if (!OfflineContentAccess.CanSelect(kit.EntitlementId)) continue;
+
+            kits[slot] = kit;
+            if (FindKitClash(kits).Length > 0) continue;
+
+            int value = Array.IndexOf(options, kit) + 1;
+            kitDropdowns[slot].SetValueWithoutNotify(value);
+            acceptedKitValues[slot] = value;
+            return;
+        }
+    }
+
+    private string FindKitClash(TokenKitPreset[] kits) => IsWorldCup
+        ? CampaignSetupRules.FindWorldCupGoalkeeperClash(kits[0], kits[1], kits[3])
+        : CampaignSetupRules.FindKitClash(kits);
+
     public void OnKitChanged(int index)
     {
         var kits = SelectedKits();
         string conflict = OfflineContentAccess.KitError(SelectedKit(index));
         if (conflict.Length == 0)
-            conflict = IsWorldCup
-                ? CampaignSetupRules.FindWorldCupGoalkeeperClash(kits[0], kits[1], kits[3])
-                : CampaignSetupRules.FindKitClash(kits);
+            conflict = FindKitClash(kits);
         if (conflict.Length != 0)
         {
             kitDropdowns[index].SetValueWithoutNotify(acceptedKitValues[index]);
