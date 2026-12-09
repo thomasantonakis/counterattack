@@ -133,21 +133,31 @@ public static class RoomSaveService
     }
 
     public static bool SaveInPlace(MatchManager matchManager, out string savedPath, out string message)
+        => SaveInPlace(matchManager, out savedPath, out message, out _);
+
+    public static bool SaveInPlace(MatchManager matchManager, out string savedPath, out string message,
+        out bool needsName)
     {
         savedPath = string.Empty;
+        needsName = false;
         if (CounterAttack.Online.OnlineRoomSession.IsGuest) { message = "Online replicas cannot write match saves."; return false; }
         if (CounterAttack.Online.OnlineRoomSession.Current?.HasInitialData==true) { message = "Online match persistence belongs to the session, not a local save slot."; return false; }
         ApplicationManager.EnsureInstanceExists();
         string activePath = ApplicationManager.Instance.GetLastSavedFilePath();
-        if (string.IsNullOrWhiteSpace(activePath))
-        {
-            message = "No active save file is selected for this match.";
-            return false;
-        }
 
         try
         {
-            return SaveToPath(matchManager, ResolveManualSavePath(activePath), overwrite: true, out savedPath, out message);
+            string checkpointPath = string.IsNullOrWhiteSpace(activePath) ? null : ResolveManualSavePath(activePath);
+            // Older manual checkpoints have a snapshot but predate the saveKind field.
+            if (checkpointPath == null || IsProtectedSavePath(checkpointPath) || !File.Exists(checkpointPath)
+                || ReadSummaryMetadata(checkpointPath)["runtimeSnapshot"] is not JObject)
+            {
+                needsName = true;
+                message = "Enter a save name.";
+                return false;
+            }
+
+            return SaveToPath(matchManager, checkpointPath, overwrite: true, out savedPath, out message);
         }
         catch (Exception ex)
         {

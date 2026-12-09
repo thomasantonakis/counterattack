@@ -69,6 +69,7 @@ public class PauseMenuManager : MonoBehaviour
     private readonly System.Collections.Generic.List<int> tacticalNoteDecisionIds = new();
 
     private bool isPaused = false;
+    private bool leaveAfterNamedSave;
     private bool isSaveAvailable = false;
     private TMP_Text saveMatchLabel;
     private TMP_Text saveMatchAsLabel;
@@ -130,6 +131,12 @@ public class PauseMenuManager : MonoBehaviour
         // Toggle the pause menu when the Escape key is pressed
         if (Input.GetKeyUp(KeyCode.Escape))
         {
+            if (saveAsOverlay != null && saveAsOverlay.activeSelf)
+            {
+                OnSaveAsCancelButtonClicked();
+                return;
+            }
+
             if (tacticalNoteOverlay != null && tacticalNoteOverlay.activeSelf)
             {
                 CloseTacticalNoteOverlay();
@@ -419,7 +426,7 @@ public class PauseMenuManager : MonoBehaviour
 
     public void SaveMatch()
     {
-        if (TrySaveMatch(out string message))
+        if (TrySaveMatch(out string message, out bool needsName))
         {
             Debug.Log(message);
             ShowPauseSaveStatus(message, isError: false);
@@ -427,23 +434,32 @@ public class PauseMenuManager : MonoBehaviour
             return;
         }
 
+        if (needsName)
+        {
+            SaveMatchAs();
+            return;
+        }
+
         Debug.LogWarning(message);
         ShowPauseSaveStatus(message, isError: true);
     }
 
-    private bool TrySaveMatch(out string message)
+    private bool TrySaveMatch(out string message, out bool needsName)
     {
+        needsName = false;
         RefreshSaveButtonAvailability();
         if (isSaveAvailable)
             return CampaignRoomMatch.IsActive
                 ? CampaignRoomMatch.Save(MatchManager.Instance, out message)
-                : RoomSaveService.SaveInPlace(MatchManager.Instance, out _, out message);
+                : RoomSaveService.SaveInPlace(MatchManager.Instance, out _, out message, out needsName);
 
         message = saveUnavailableReason;
         return false;
     }
 
-    public void SaveMatchAs()
+    public void SaveMatchAs() => OpenSaveNamePanel(leaveAfterSave: false);
+
+    private void OpenSaveNamePanel(bool leaveAfterSave)
     {
         if (CampaignRoomMatch.IsActive) return;
         RefreshSaveButtonAvailability();
@@ -459,6 +475,7 @@ public class PauseMenuManager : MonoBehaviour
             return;
         }
 
+        leaveAfterNamedSave = leaveAfterSave;
         saveNameInput.SetTextWithoutNotify(BuildDefaultSaveAsName());
         UpdateSaveAsPreview(saveNameInput.text);
         saveModalStatusText.text = string.Empty;
@@ -505,7 +522,8 @@ public class PauseMenuManager : MonoBehaviour
             Debug.Log(message);
             saveAsOverlay.SetActive(false);
             ShowPauseSaveStatus(message, isError: false);
-            ResumeGame();
+            if (leaveAfterNamedSave) LeaveMatch();
+            else ResumeGame();
             return;
         }
 
@@ -1514,8 +1532,15 @@ public class PauseMenuManager : MonoBehaviour
 
     private void SaveAndLeaveMatch()
     {
-        if (!TrySaveMatch(out string message))
+        if (!TrySaveMatch(out string message, out bool needsName))
         {
+            if (needsName)
+            {
+                leaveMatchConfirmation.Close(playBackCue: false);
+                OpenSaveNamePanel(leaveAfterSave: true);
+                return;
+            }
+
             Debug.LogWarning(message);
             leaveMatchConfirmation.ShowError(message);
             return;
