@@ -14,7 +14,7 @@ Use the distance stick to judge how far the header can travel.
 
 If the [goalkeeper](goalkeeper) loses a duel against an attacker and no defending player can win the header, the attacker scores a goal! Aerial Ability also gets a penalty of -1 in the second Hex away.
 
-If the goalkeeper wins a legal catch inside their own penalty area they [save and hold](goalkeeper). Outside their own box they use Heading 0, and a win must be headed away as an ordinary headed pass.
+If the goalkeeper wins a legal catch inside their own penalty area they [save and hold](goalkeeper). Outside their own box they use Heading 0, and a win follows the outfield headed-shot or headed-pass rules.
 
 
 In all instances, follow the [Loose Ball](loose_ball) instructions if there is a tie. A [loose ball](loose_ball) from a Header cannot hit players that were involved in the Headed Challenge.
@@ -31,7 +31,7 @@ In a Heading Duel in which a Shot has been declared by the Attacker, if the best
 
 Headed passes cannot be intercepted and there cannot be 2 consecutive headed passes.
 
-If the defender wins the headed duel, the ball has to be headed away.
+If the defender wins the headed duel, their team gains possession. When the ball is in heading range of the goal they now attack, the winner may head at goal or play a headed pass. Otherwise, they play a headed pass.
 
 Use the distance stick to judge how far it can travel. No interceptions are possible. The team that headed the ball is now the attacking team. Start counting from **THE BALL**, not the winner of the headed challenge.
 
@@ -61,7 +61,7 @@ Receiving a header at feet avoids the immediate catch risk and grants eligibilit
 10. Defence rolls with all declared players, including the GK if nominated. The best combined score wins. In this digital edition, a goalkeeper tied for their team's best defensive score takes priority; other ties retain the first rolled player. A keeper outside their own penalty area uses Heading 0 and heads the ball away on a win; only a legal catch inside their own penalty area uses Aerial Ability and leads to Save and Hold.
 11. Compare the attack's best combined score with the defence's.
 - **Attack Wins**: If GK was not involved in challenge, GK tries to save on the hex that Attack heads to. If GK was involved in challenge, it's a GOAL.
-- **Defence wins**. Play a headed pass from the ball, to the available distance, without interceptions along the airborne path. At its final hex the ball drops to the ground; eligible defenders whose ZOI covers that hex may attempt an interception. Players who jumped or are otherwise ineligible cannot attempt it. Beware of the pass back to the GK. If the GK won a legal own-box catch, attract the ball and continue as [Save and Hold](goalkeeper); a GK winning outside their own box instead heads the ball away with the ordinary headed-pass continuation.
+- **Defence wins**. Their team gains possession. If the ball is in heading range of the goal they now attack, the winner may click a raised goal-line hex to shoot or press **H** to play a headed pass. A shot uses the winning roll and score. A natural 1 misses. For an on-target shot, the opposing goalkeeper may attempt a save if they can reach the path and did not jump in the duel. Otherwise, the shot scores. When a shot is unavailable or the winner chooses a pass, play a headed pass from the ball, to the available distance, without interceptions along the airborne path. At its final hex the ball drops to the ground; eligible defenders whose ZOI covers that hex may attempt an interception. Players who jumped or are otherwise ineligible cannot attempt it. Beware of the pass back to the GK. If the GK won a legal own-box catch, attract the ball and continue as [Save and Hold](goalkeeper); a GK winning outside their own box instead heads the ball away with the ordinary headed-pass continuation.
 - **There is a TIE**. Follow [Loose Ball](loose_ball) instructions, players involved in the Aerial challenge cannot stop the ball. If the ball lands on a player that jumped, move it one Hex further away. If the Ball hits a player that has not jumped, continue play as "Any other Scenario". If the ball does not hit a player, check if it stopped in a defender's ZOI, and possibly attempt to gain it. If not, attacking team should start a [Movement Phase](movement_phase).
 
 

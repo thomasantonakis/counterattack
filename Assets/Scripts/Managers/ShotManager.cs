@@ -2018,6 +2018,17 @@ public partial class ShotManager : MonoBehaviour
         }
     }
 
+    internal float CalculateResolvedHeaderExpectedGoals(int power, HexCell target)
+    {
+        PlayerToken keeper = hexGrid.GetDefendingGK();
+        HexCell keeperHex = keeper?.GetCurrentHex();
+        HexCell saveTarget = GetClosestGKSaveHexOnPath(ball.GetCurrentHex().HeadingPaths[target], keeperHex);
+        if (saveTarget == null) return 1f;
+
+        int penalty = HexGridUtils.GetHexStepDistance(keeperHex, saveTarget) == 3 ? -1 : 0;
+        return ExpectedStatsCalculator.CalculateKeeperConcedeProbability(power, keeper.saving, penalty);
+    }
+
     public async void ProcessHeaderAtGoal(PlayerToken attacker, int attackerTotalScore, HexCell headerTargetHex,
         int attackerHeaderRoll = 0, int attackerHeaderModifier = 0, float? headerExpectedGoals = null)
     {
@@ -2033,7 +2044,7 @@ public partial class ShotManager : MonoBehaviour
 
         // Find the defending GK and their hex
         PlayerToken defendingGK = hexGrid.GetDefendingGK();
-        HexCell gkHex = defendingGK.GetCurrentHex();
+        HexCell gkHex = defendingGK?.GetCurrentHex();
 
         // Find the saveHex closest to the GK, preferring the GK's own hex when it is on the path.
         // TODO: Retrieve the path from the JSON

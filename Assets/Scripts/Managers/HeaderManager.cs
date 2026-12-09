@@ -1761,38 +1761,11 @@ public partial class HeaderManager : MonoBehaviour
                 ReassessOffsideAfterHeaderWinner("high_pass_header_challenge_won");
                 if (headerAtGoalDeclared)
                 {
-                    float headerXGoals = LogExpectedHeaderGoal(bestAttacker, requireNaturalRollAboveOne: true, includeGoalkeeperSave: !defenderWillJump.Contains(hexGrid.GetDefendingGK()));
-                    if (bestAttackerRoll > 1) // Header at goal ON target
-                    {
-                        if (defenderWillJump.Contains(hexGrid.GetDefendingGK())) // GK is in the challenge and was defeated
-                        {
-                            Debug.Log($"{bestAttacker.name} (Attack) wins the header and scores a GOAL!.");
-                            MatchManager.Instance.gameData.gameLog.LogEvent(bestAttacker, MatchManager.ActionType.ShotAttempt, shotType: "header");
-                            MatchManager.Instance.gameData.gameLog.LogEvent(bestAttacker, MatchManager.ActionType.ShotOnTarget);
-                            MatchManager.Instance.gameData.gameLog.LogEvent(bestAttacker, MatchManager.ActionType.GoalScored);
-                            yield return StartCoroutine(groundBallManager.HandleGroundBallMovement(headerAtGoalTarget, bestAttackerRoll));
-                            goalFlowManager.StartGoalFlow(bestAttacker);
-                            CleanUpHeader();
-                            ResetHeader();
-                        }
-                        else // TODO: GK was not in the challenge and can attempt to save
-                        {
-                            MatchManager.Instance.gameData.gameLog.LogEvent(bestAttacker, MatchManager.ActionType.ShotAttempt, shotType: "header");
-                            shotManager.ProcessHeaderAtGoal(bestAttacker, bestAttackerScore, headerAtGoalTarget,
-                                bestAttackerRoll, GetHeaderPenalty(bestAttacker), headerXGoals);
-                            CleanUpHeader();
-                        }
-                    }
-                    else // Header At goal OFF Target
-                    {
-                        MatchManager.Instance.gameData.gameLog.LogEvent(bestAttacker, MatchManager.ActionType.ShotAttempt, shotType: "header");
-                        MatchManager.Instance.gameData.gameLog.LogEvent(bestAttacker, MatchManager.ActionType.ShotOffTarget);
-                        yield return StartCoroutine(FailedLob());
-                        Debug.Log("off target");
-                        StartCoroutine(outOfBoundsManager.HandleGoalKickOrCorner(bestAttacker.GetCurrentHex(), GetAttackingGoalLineSide(), "inaccuracy", bestAttacker));
-                        CleanUpHeader();
-                        ResetHeader();
-                    }
+                    bool keeperJumped = defenderWillJump.Contains(hexGrid.GetDefendingGK());
+                    float headerXGoals = LogExpectedHeaderGoal(bestAttacker, requireNaturalRollAboveOne: true,
+                        includeGoalkeeperSave: !keeperJumped);
+                    yield return ResolveWinningHeaderShot(bestAttacker, bestAttackerScore, bestAttackerRoll,
+                        keeperJumped, headerXGoals);
                 }
                 else // Headed Pass (regardless of headedShot range)
                 {
@@ -1808,19 +1781,20 @@ public partial class HeaderManager : MonoBehaviour
             {
                 // TODO: if headerAtGoalDeclared log a header at goal?
                 challengeWinner = bestDefender;
+                bool keeperCaught = UsesAerialAbility(bestDefender);
                 if (headerChallengePanel != null)
-                    yield return headerChallengePanel.Finish(this, bestDefender, UsesAerialAbility(bestDefender)
-                        ? "Goalkeeper wins · Save and hold follows" : "Defense wins · Possession changes · Headed pass follows", false);
+                    yield return headerChallengePanel.Finish(this, bestDefender, keeperCaught
+                        ? "Goalkeeper wins · Save and hold follows" : "Defense wins · Possession changes", false);
                 if (presentationVersion != challengePresentationVersion) yield break;
                 MatchManager.Instance.gameData.gameLog.LogEvent(bestDefender, MatchManager.ActionType.AerialChallengeWon, connectedToken: bestAttacker);
                 LogExpectedHeaderRecoveriesForDefenders();
                 MatchManager.Instance.gameData.gameLog.LogEvent(bestDefender, MatchManager.ActionType.BallRecovery, recoveryType: "header", connectedToken: bestAttacker);
                 MatchManager.Instance.SetLastToken(bestDefender);
                 MatchManager.Instance.ClearOffsideForLegalCollection(bestDefender, "high_pass_header_defender_won");
-                if (UsesAerialAbility(bestDefender))
+                MatchManager.Instance.ChangePossession();
+                ReassessOffsideAfterHeaderWinner("high_pass_header_defender_won");
+                if (keeperCaught)
                 {
-                    MatchManager.Instance.ChangePossession();
-                    ReassessOffsideAfterHeaderWinner("high_pass_header_defender_won");
                     yield return StartCoroutine(groundBallManager.HandleGroundBallMovement(bestDefender.GetCurrentHex())); // Move the ball to the GK's Hex
                     Debug.Log($"{bestDefender.name} (DefenseGK) wins the Aerial Challenge. Switching possession. SaveandHoldScenario");
                     shotManager.isActivated = true;
@@ -1829,11 +1803,19 @@ public partial class HeaderManager : MonoBehaviour
                 }
                 else
                 {
-                    Debug.Log($"{bestDefender.name} (Defense) wins the header. Switching possession. Click on a Highlighted Hex to play a Headed Pass.");
-                    MatchManager.Instance.ChangePossession();
-                    ReassessOffsideAfterHeaderWinner("high_pass_header_defender_won");
-                    HighlightHexesForHeader(ball.GetCurrentHex(), 6);
-                    StartCoroutine(WaitForHeaderTargetSelection());
+                    yield return WaitForHeadAtGoalDecision();
+                    if (presentationVersion != challengePresentationVersion) yield break;
+
+                    if (headerAtGoalDeclared)
+                    {
+                        bool keeperJumped = attackerWillJump.Contains(hexGrid.GetDefendingGK());
+                        yield return ResolveWinningHeaderShot(bestDefender, bestDefenderScore, bestDefenderRoll, keeperJumped);
+                    }
+                    else
+                    {
+                        HighlightHexesForHeader(ball.GetCurrentHex(), 6);
+                        StartCoroutine(WaitForHeaderTargetSelection());
+                    }
                 }
             }
             else if (bestDefenderScore == bestAttackerScore)
@@ -1917,6 +1899,47 @@ public partial class HeaderManager : MonoBehaviour
         isWaitingForHeaderRoll = false; // Proceed to the next token
     }
     
+    private IEnumerator ResolveWinningHeaderShot(PlayerToken shooter, int score, int roll, bool keeperJumped,
+        float? expectedGoals = null)
+    {
+        var gameLog = MatchManager.Instance.gameData.gameLog;
+        if (!expectedGoals.HasValue)
+        {
+            // This shot is chosen after the duel. Its roll and power are already known.
+            expectedGoals = roll <= 1 ? 0f : keeperJumped ? 1f
+                : shotManager.CalculateResolvedHeaderExpectedGoals(score, headerAtGoalTarget);
+            gameLog.LogExpectedGoal(shooter, expectedGoals.Value, "header");
+        }
+
+        gameLog.LogEvent(shooter, MatchManager.ActionType.ShotAttempt, shotType: "header");
+        if (roll <= 1)
+        {
+            gameLog.LogEvent(shooter, MatchManager.ActionType.ShotOffTarget);
+            yield return StartCoroutine(FailedLob());
+            StartCoroutine(outOfBoundsManager.HandleGoalKickOrCorner(
+                shooter.GetCurrentHex(), GetAttackingGoalLineSide(), "inaccuracy", shooter));
+            CleanUpHeader();
+            ResetHeader();
+            yield break;
+        }
+
+        if (keeperJumped)
+        {
+            gameLog.LogEvent(shooter, MatchManager.ActionType.ShotOnTarget);
+            gameLog.LogEvent(shooter, MatchManager.ActionType.GoalScored);
+            yield return StartCoroutine(groundBallManager.HandleGroundBallMovement(headerAtGoalTarget, roll, allowGKBoxMove: false));
+            goalFlowManager.StartGoalFlow(shooter, headerAtGoalTarget);
+            CleanUpHeader();
+            ResetHeader();
+        }
+        else
+        {
+            shotManager.ProcessHeaderAtGoal(shooter, score, headerAtGoalTarget, roll,
+                GetHeaderPenalty(shooter), expectedGoals);
+            CleanUpHeader();
+        }
+    }
+
     private IEnumerator FailedLob()
     {
         HexCell shooterHex = ball.GetCurrentHex();

@@ -969,3 +969,10 @@ control in both attacking directions, including scorer attribution when a failed
 control scatters directly into either goal. Run the EditMode category
 `UnchallengedHeaderShotCompatibility` to verify that an existing online
 checkpoint loads after the rules version bump.
+
+## Defensive headers at goal
+
+Run `DefensiveHeaderShotPlayModeTests` for the post-duel shot or pass choice,
+winning score, keeper participation, miss and catch continuations, plus online
+decision ownership in both attacking directions. Run the EditMode category
+`DefensiveHeaderShotCompatibility` for rules-v22 checkpoint compatibility.
