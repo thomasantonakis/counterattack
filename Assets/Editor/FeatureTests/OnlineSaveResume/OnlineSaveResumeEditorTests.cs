@@ -149,8 +149,10 @@ public sealed class OnlineSaveResumeEditorTests
 
     [TestCase("frontend-rules-v18")]
     [TestCase("frontend-rules-v19")]
+    [TestCase("frontend-rules-v21", Category = "UnchallengedHeaderShotCompatibility")]
+    [TestCase("frontend-rules-v22", Category = "DefensiveHeaderShotCompatibility")]
     [Category("KitPerceptualClashes")]
-    public void KitClashChangeKeepsExistingCheckpointsReadable(string priorRules)
+    public void StableRulesUpdatesKeepExistingCheckpointsReadable(string priorRules)
     {
         var compatibility = OnlineFrontendSessionPolicy.CheckpointCompatibility();
         var checkpoint = Checkpoint();
