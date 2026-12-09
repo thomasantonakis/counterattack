@@ -960,3 +960,11 @@ matchday boundary, shared confirmation overlay, and both restart paths in each
 drafted format. The World Cup case checks the completed campaign screen. The
 [verification checklist](../../Assets/Editor/FeatureTests/CampaignSeasonRestart/Verification.md)
 covers roster continuity, draft cancellation, and separate campaign saves.
+
+## Unchallenged headed shots
+
+Run `UnchallengedHeaderShotPlayModeTests` to check the goal-target preview,
+one- and two-attacker shots, the nomination limit, headed passes and ball
+control in both attacking directions. Run the EditMode category
+`UnchallengedHeaderShotCompatibility` to verify that an existing online
+checkpoint loads after the rules version bump.

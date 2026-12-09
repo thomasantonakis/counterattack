@@ -108,7 +108,6 @@ public partial class HeaderManager : MonoBehaviour
         GameInputManager.OnKeyPress -= OnKeyReceived;
         hoveredHeaderTargetHex = null;
         headerTargetThreatByHex.Clear();
-        ClearHeaderAtGoalTargets();
     }
 
     private void OnClickReceived(PlayerToken token, HexCell hex)
@@ -708,23 +707,25 @@ public partial class HeaderManager : MonoBehaviour
         // and Attackers have decided to Head
         if (attackFreeHeader && !hasEligibleDefenders && isWaitingForControlOrHeaderDecision)
         {
+            isWaitingForControlOrHeaderDecision = false;
+            int version = challengePresentationVersion;
+            await helperFunctions.StartCoroutineAndWait(WaitForHeadAtGoalDecision());
+            if (version != challengePresentationVersion) return;
+
             if (attEligibleToHead.Count == 1)
             {
-                attackerWillJump.Add(attEligibleToHead[0]);
-                isWaitingForControlOrHeaderDecision = false;
-                Debug.Log($"Automatically selected attacker: {attEligibleToHead[0].name}");
-                await helperFunctions.StartCoroutineAndWait(WaitForHeadAtGoalDecision());
-                StartCoroutine(ResolveHeaderChallenge());
-                return;
+                AddAttackerToHeaderSelection(attEligibleToHead[0]);
+                if (attackerWillJump.Count > 0) StartCoroutine(ResolveHeaderChallenge());
             }
             else
             {
-                isWaitingForControlOrHeaderDecision = false;
-                Debug.Log($"More than one attackers are eligible to take the free Header. Please select exactly one attacker.");
-                iswaitingForChallengeWinnerSelection = true;
+                // A headed shot can use the normal one- or two-attacker nominations.
+                // A free headed pass still needs a single player to direct it.
+                isWaitingForAttackerSelection = headerAtGoalDeclared;
+                iswaitingForChallengeWinnerSelection = !headerAtGoalDeclared;
                 HighlightCandidateTokenHexes(attEligibleToHead);
-                return;
             }
+            return;
         }
         // This is a normally contested header with candidates from both
         if (hasEligibleAttackers && hasEligibleDefenders)
@@ -733,9 +734,9 @@ public partial class HeaderManager : MonoBehaviour
             {
                 attackerWillJump.Add(attEligibleToHead[0]);
                 Debug.Log($"Automatically selected attacker: {attEligibleToHead[0].name}");
+                int version = challengePresentationVersion;
                 await helperFunctions.StartCoroutineAndWait(WaitForHeadAtGoalDecision());
-                // Check if there are eligible defenders
-                StartDefenseHeaderSelection();
+                if (version == challengePresentationVersion) StartDefenseHeaderSelection();
                 return;
             }
             else
@@ -907,7 +908,11 @@ public partial class HeaderManager : MonoBehaviour
             Debug.Log("Attack header selection confirmed.");
             isWaitingForAttackerSelection = false;
             hexGrid.ClearHighlightedHexes();
-            await helperFunctions.StartCoroutineAndWait(WaitForHeadAtGoalDecision());
+            int version = challengePresentationVersion;
+            if (!headerAtGoalDeclared)
+                await helperFunctions.StartCoroutineAndWait(WaitForHeadAtGoalDecision());
+            if (version != challengePresentationVersion) return;
+
             if (hasEligibleDefenders)
             {
                 StartDefenseHeaderSelection();
@@ -2552,6 +2557,8 @@ public partial class HeaderManager : MonoBehaviour
     private void CancelHeaderChallengePresentation()
     {
         challengePresentationVersion++;
+        isWaitingForHeaderAtGoal = false;
+        ClearHeaderAtGoalTargets();
         isWaitingForHeaderRoll = false;
         isWaitingForInterceptionRoll = false;
         headerChallengePanel?.Cancel(this);
@@ -2585,7 +2592,6 @@ public partial class HeaderManager : MonoBehaviour
         attackControlBall = false;
         headerAtGoalDeclared = false;
         headerAtGoalTarget = null;
-        ClearHeaderAtGoalTargets();
         hexGrid.ClearHighlightedHexes();
     }
     

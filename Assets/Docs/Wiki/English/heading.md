@@ -21,6 +21,8 @@ In all instances, follow the [Loose Ball](loose_ball) instructions if there is a
 
 ## Headed Attempts at Goal
 
+For an unchallenged high pass, including a corner, choose **Header**. If the ball lands on a hex that allows a header toward the attacking goal, click a raised, highlighted goal-line hex to shoot or press **H** to play a headed pass. From other hexes, continue directly to a headed pass. Use one eligible attacker for a pass or up to two for a shot. Each nominated shooter rolls, and the highest heading score determines the shot. If the attacker with the best score rolled a natural 1, the shot misses. Otherwise, the goalkeeper can attempt a save if they can reach the shot path.
+
 Headed attempts at goal cannot be blocked or intercepted by defenders. If the attacker has won a duel with a defender, the goalkeeper now rolls to attempt a [save](shooting). The attacker does not re-roll. Start counting Hexes from **THE BALL**, not the winner of the headed challenge.
 In a Heading Duel in which a Shot has been declared by the Attacker, if the best score has been achieved by an Attacker with a dice roll of 1 (ex. H6 + Roll 1 vs. H3 + Roll 3), only then is the Headed shot an automatic miss OFF TARGET. All challenging Defensive players still need to roll to determine if they win the duel.
 
