@@ -72,7 +72,7 @@ In the Advanced Rules you do not always have to head the ball after a high pass 
 If the ball's final target is not on your player, but still in range for an unmarked header, you can still try it. Attempting a Control 2 hexes away from your player incurs a -1 dice penalty.
 
 - If you are successful, continue play as if you had just won a tackle, and by **attracting** the ball to your Hex (if needed)
-- If you are unsuccessful, follow the Loose Ball instructions, starting from the Player.
+- If you are unsuccessful, follow the Loose Ball instructions, starting from the player who attempted control. That player is the last player to touch the ball. If the scatter goes straight in, credit them with the goal or charge them with an own goal, depending on which goal the ball enters.
 
 
 # Extra Notes

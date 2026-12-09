@@ -26,4 +26,9 @@ public sealed class UnchallengedHeaderShotPlayModeTests
     public IEnumerator FreeHeaderContinues(
         [Values(1, -1)] int side, [Values("shot-one", "shot-two", "pass", "control", "out-of-range", "cancel")] string outcome)
         => (IEnumerator)Bridge.GetMethod("RunUnchallengedHeaderShot").Invoke(fixture, new object[] { side, outcome });
+
+    [UnityTest]
+    public IEnumerator FailedControlScatterCreditsController(
+        [Values(1, -1)] int side, [Values(false, true)] bool ownGoal)
+        => (IEnumerator)Bridge.GetMethod("RunFailedControlScatterGoal").Invoke(fixture, new object[] { side, ownGoal });
 }

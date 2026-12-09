@@ -121,4 +121,60 @@ public sealed partial class GoalkeeperBoxEntryFixture
         Assert.That(header.challengeWinner, Is.SameAs(selected));
         Assert.That(header.isWaitingForHeaderRoll, Is.False);
     }
+
+    public IEnumerator RunFailedControlScatterGoal(int side, bool ownGoal)
+    {
+        Board(side);
+        var header = match.shotManager.headerManager;
+        int goalSide = ownGoal ? -side : side;
+        var controllerHex = Hex(18 * goalSide);
+        var goalHex = Hex(19 * goalSide);
+        Place(attacker, controllerHex);
+        Place(homeGK, Hex(-5 * side, 6));
+        Place(awayGK, Hex(5 * side, 6));
+        var passer = Token("High passer", true, false, 2);
+        Place(passer, Hex(10 * goalSide));
+        ball.PlaceAtCell(controllerHex);
+        match.SetLastToken(passer);
+        match.SetHangingPass("aerial");
+        match.ClearLiveActionAvailabilityForStopPlay();
+        EnableForAuthoredPresentation(header);
+
+        var statsHost = Child("Inactive scorer display dependency");
+        match.matchStatsUI = statsHost.AddComponent<MatchStatsUI>();
+        match.matchStatsUI.enabled = false;
+        var goal = Add<GoalFlowManager>();
+        goal.hexGrid = grid;
+        goal.playerTokenManager = match.playerTokenManager;
+        goal.movementPhaseManager = movement;
+        loose.goalFlowManager = goal;
+        match.goalFlowManager = goal;
+        Invoke(goal, "BindPitchPositions");
+
+        yield return header.StartCoroutine(header.FindEligibleHeaderTokens(controllerHex));
+        Assert.That(header.isWaitingForControlOrHeaderDecision, Is.True);
+        LegacyKey("B");
+        yield return Until(() => header.isWaitingForControlRoll, "the only eligible attacker controls");
+        Assert.That(header.challengeWinner, Is.SameAs(attacker));
+        Assert.That(match.LastTokenToTouchTheBallOnPurpose, Is.SameAs(passer), "Selection alone is not a touch.");
+
+        _ = header.PerformControlRoll(1);
+        yield return Until(() => loose.isWaitingForDirectionRoll, "failed control starts the scatter");
+        Assert.That(match.LastTokenToTouchTheBallOnPurpose, Is.SameAs(attacker));
+        int direction = Enumerable.Range(0, 6)
+            .Single(index => loose.CalculateDirectionalTarget(controllerHex, index, 1) == goalHex);
+        loose.PerformDirectionRoll(direction + 1);
+        yield return Until(() => loose.isWaitingForDistanceRoll, "scatter is ready for distance");
+        loose.PerformDistanceRoll(1);
+        yield return Until(() => !loose.isActivated, "scatter enters the goal and completes");
+
+        Assert.That(goal.LastCompletedGoalHex, Is.SameAs(goalHex));
+        Assert.That(match.gameData.stats.homeTeamStats.totalGoals, Is.EqualTo(ownGoal ? 0 : 1));
+        Assert.That(match.gameData.stats.awayTeamStats.totalGoals, Is.EqualTo(ownGoal ? 1 : 0));
+        Assert.That(match.gameData.stats.GetPlayerStats(passer).goals, Is.Zero);
+        Assert.That(match.gameData.stats.GetPlayerStats(attacker).goals, Is.EqualTo(ownGoal ? 0 : 1));
+        var goalEvent = (ownGoal ? match.awayScorers : match.homeScorers).Single();
+        Assert.That(goalEvent.scorerKey, Is.EqualTo(MatchManager.GetStableTokenKey(attacker)));
+        if (ownGoal) Assert.That(goalEvent.scorer, Does.EndWith("(OG)"));
+    }
 }

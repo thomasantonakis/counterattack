@@ -965,6 +965,7 @@ covers roster continuity, draft cancellation, and separate campaign saves.
 
 Run `UnchallengedHeaderShotPlayModeTests` to check the goal-target preview,
 one- and two-attacker shots, the nomination limit, headed passes and ball
-control in both attacking directions. Run the EditMode category
+control in both attacking directions, including scorer attribution when a failed
+control scatters directly into either goal. Run the EditMode category
 `UnchallengedHeaderShotCompatibility` to verify that an existing online
 checkpoint loads after the rules version bump.

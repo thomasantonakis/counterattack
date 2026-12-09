@@ -2030,8 +2030,9 @@ public partial class HeaderManager : MonoBehaviour
                 () =>
                 {
                     continuedImmediately = true;
+                    MatchManager.Instance.SetLastToken(failedControlToken);
                     MatchManager.Instance.SetHangingPass("control");
-                    // This control branch is a deliberate collection attempt, never a shot spill.
+                    // A failed control scatters from the player's attempted touch.
                     StartCoroutine(looseBallManager.ResolveLooseBall(failedControlToken, LooseBallSourceType.GroundDeflection,
                         presentationContext: LooseBallPresentationContext.Standalone));
                 });
