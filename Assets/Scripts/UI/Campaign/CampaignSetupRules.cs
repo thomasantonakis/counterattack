@@ -161,10 +161,13 @@ public static class CampaignSetupRules
 
         if (setup.AwayGoals && setup.KnockoutSchedule != CampaignKnockoutSchedule.HomeAndAway)
             return "Away goals are available only for Home & Away ties.";
-        if (string.IsNullOrWhiteSpace(setup.TeamName))
-            return "Enter your team name.";
-        if (setup.TeamName.Length > 20)
-            return "Team names can use up to 20 characters.";
+        if (setup.Format != CampaignFormat.WorldCup)
+        {
+            if (string.IsNullOrWhiteSpace(setup.TeamName))
+                return "Enter your team name.";
+            if (setup.TeamName.Length > 20)
+                return "Team names can use up to 20 characters.";
+        }
         if (setup.PlayerAssistance < 1 || setup.PlayerAssistance > 3)
             return "Choose a player assistance level.";
         if (setup.AIDifficulty != CreateNewGameManager.AIDifficultyUltraHardLabel)

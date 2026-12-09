@@ -31,25 +31,13 @@ public sealed class CampaignSetupMenu : MonoBehaviour
     [SerializeField] private TMP_Dropdown thirdKit;
     [SerializeField] private TMP_Dropdown goalkeeperKit;
 
-    [SerializeField] private JerseyPreview nationalHomePreview;
-    [SerializeField] private JerseyPreview nationalAwayPreview;
-
-    [Serializable]
-    private sealed class JerseyPreview
-    {
-        [SerializeField] private RawImage face;
-        [SerializeField] private TMP_Text number;
-
-        public void Render(TokenKitPreset kit, int jerseyNumber) =>
-            TokenFaceUiRenderer.Render(face, number, kit?.Style, jerseyNumber,
-                CreateNewGameManager.PreviewPlainNumberFontSize, CreateNewGameManager.PreviewVerticalNumberFontSize);
-    }
-
     private CampaignFormat format;
     private int capacity;
     private int[] teamCounts;
     private string[] internationalTeams;
+    private (TokenKitPreset Home, TokenKitPreset Away)[] internationalKitOptions;
     private (TokenKitPreset Home, TokenKitPreset Away) internationalKits;
+    private NationalKitDropdownPreview internationalPreview;
     private bool IsWorldCup => format == CampaignFormat.WorldCup;
     private TMP_Dropdown[] kitDropdowns;
     private TokenKitPreset[][] kitOptions;
@@ -153,6 +141,7 @@ public sealed class CampaignSetupMenu : MonoBehaviour
         teamCount.interactable = teamCounts.Length > 1;
 
         bool worldCup = IsWorldCup;
+        SetRowVisible(teamName, !worldCup);
         draftActionLabel.text = worldCup ? "Confirm Setup" : "Go to Draft";
         SetOptions(leagueSchedule, worldCup
             ? new[] { "Single Round Robin" } : new[] { "Single Round Robin", "Double Round Robin" });
@@ -191,13 +180,23 @@ public sealed class CampaignSetupMenu : MonoBehaviour
         if (worldCup)
         {
             internationalTeams = CreateNewGameManager.LoadInternationalTeamNames();
-            int defaultNation = Math.Max(0, Array.IndexOf(internationalTeams, "France"));
+            internationalKitOptions = internationalTeams.Select(CampaignSetupRules.InternationalKits).ToArray();
+            internationalPreview = internationalTeam.GetComponent<NationalKitDropdownPreview>();
+            internationalPreview.Bind(internationalKitOptions);
+            int defaultNation = UnityEngine.Random.Range(0, internationalTeams.Length);
             SetOptions(internationalTeam, internationalTeams.Select(name => OfflineContentAccess.Label(name, OfflineContentAccess.InternationalTeams)).ToArray(), defaultNation);
             OnInternationalTeamChanged(defaultNation);
+            SelectDefaultKit(3, "gk3");
         }
         else
-            RefreshPreviews();
+        {
+            SelectDefaultKit(3, "gk3");
+            SelectDefaultKit(0, "Ajax");
+            SelectDefaultKit(1, "Juventus");
+            SelectDefaultKit(2, "Betis");
+        }
 
+        RefreshPreviews();
         status.text = CapacityStatus();
     }
 
@@ -214,14 +213,35 @@ public sealed class CampaignSetupMenu : MonoBehaviour
         status.text = CapacityStatus();
     }
 
+    private void SelectDefaultKit(int slot, string preferredId)
+    {
+        var kits = SelectedKits();
+        var options = kitOptions[slot];
+        var preferred = TokenKitCatalog.GetPresetByIdOrAlias(preferredId);
+        foreach (var kit in options.OrderByDescending(option => option == preferred))
+        {
+            if (!OfflineContentAccess.CanSelect(kit.EntitlementId)) continue;
+
+            kits[slot] = kit;
+            if (FindKitClash(kits).Length > 0) continue;
+
+            int value = Array.IndexOf(options, kit) + 1;
+            kitDropdowns[slot].SetValueWithoutNotify(value);
+            acceptedKitValues[slot] = value;
+            return;
+        }
+    }
+
+    private string FindKitClash(TokenKitPreset[] kits) => IsWorldCup
+        ? CampaignSetupRules.FindWorldCupGoalkeeperClash(kits[0], kits[1], kits[3])
+        : CampaignSetupRules.FindKitClash(kits);
+
     public void OnKitChanged(int index)
     {
         var kits = SelectedKits();
         string conflict = OfflineContentAccess.KitError(SelectedKit(index));
         if (conflict.Length == 0)
-            conflict = IsWorldCup
-                ? CampaignSetupRules.FindWorldCupGoalkeeperClash(kits[0], kits[1], kits[3])
-                : CampaignSetupRules.FindKitClash(kits);
+            conflict = FindKitClash(kits);
         if (conflict.Length != 0)
         {
             kitDropdowns[index].SetValueWithoutNotify(acceptedKitValues[index]);
@@ -237,7 +257,8 @@ public sealed class CampaignSetupMenu : MonoBehaviour
 
     public void OnInternationalTeamChanged(int index)
     {
-        internationalKits = CampaignSetupRules.InternationalKits(internationalTeams[index]);
+        internationalKits = internationalKitOptions[index];
+        internationalPreview.Select(index);
         var keeper = SelectedKit(3);
         string conflict = CampaignSetupRules.FindWorldCupGoalkeeperClash(internationalKits.Home, internationalKits.Away, keeper);
         if (conflict.Length > 0)
@@ -254,11 +275,12 @@ public sealed class CampaignSetupMenu : MonoBehaviour
     public void GoToDraft()
     {
         var kits = SelectedKits();
+        string nation = IsWorldCup ? internationalTeams[internationalTeam.value] : null;
         var setup = new CampaignSetup
         {
             Format = format,
             TeamCount = SelectedTeamCount,
-            TeamName = teamName.text.Trim(),
+            TeamName = nation ?? teamName.text.Trim(),
             LeagueSchedule = CampaignSetupRules.HasLeagueStage(format) ? (CampaignLeagueSchedule)leagueSchedule.value : null,
             KnockoutSchedule = CampaignSetupRules.HasKnockoutStage(format) ? (CampaignKnockoutSchedule)knockoutSchedule.value : null,
             AwayGoals = awayGoals.value == 1,
@@ -267,7 +289,7 @@ public sealed class CampaignSetupMenu : MonoBehaviour
             MatchTieBreaker = CampaignSetupRules.HasKnockoutStage(format) ? (CampaignMatchTieBreaker)matchTieBreaker.value : null,
             PlayerAssistance = playerAssistance.value + 1,
             AIDifficulty = aiDifficulty.options[aiDifficulty.value].text,
-            InternationalTeam = IsWorldCup ? internationalTeams[internationalTeam.value] : null,
+            InternationalTeam = nation,
             HomeKitId = kits[0]?.Id,
             AwayKitId = kits[1]?.Id,
             ThirdKitId = kits[2]?.Id,
@@ -373,18 +395,12 @@ public sealed class CampaignSetupMenu : MonoBehaviour
 
     private void RefreshPreviews()
     {
-        if (IsWorldCup)
-        {
-            nationalHomePreview.Render(internationalKits.Home, 10);
-            nationalAwayPreview.Render(internationalKits.Away, 10);
-        }
-
         foreach (var dropdown in kitDropdowns)
             KitDropdownPreview.Refresh(dropdown);
     }
 
-    private static void SetRowVisible(TMP_Dropdown dropdown, bool visible) =>
-        dropdown.transform.parent.gameObject.SetActive(visible);
+    private static void SetRowVisible(Selectable control, bool visible) =>
+        control.transform.parent.gameObject.SetActive(visible);
 
     private static void SetOptions(TMP_Dropdown dropdown, IEnumerable<string> options, int selected = 0)
     {
