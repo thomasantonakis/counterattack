@@ -12,7 +12,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using Object = UnityEngine.Object;
 
-public sealed class RulesViewerPlayModeFixture
+public sealed partial class RulesViewerPlayModeFixture
 {
     private Scene scene, original;
     private RulesViewer viewer;
@@ -22,7 +22,7 @@ public sealed class RulesViewerPlayModeFixture
     private EventSystem previousEventSystem;
     private readonly Dictionary<FieldInfo, object> session = new();
 
-    public IEnumerator Run(string scenario)
+    private GameObject OpenIsolated(string scenario)
     {
         original = SceneManager.GetActiveScene(); previousMatch = MatchManager.Instance; timeScale = Time.timeScale;
         foreach (var field in typeof(RulesViewer).GetFields(BindingFlags.Static | BindingFlags.NonPublic))
@@ -43,6 +43,12 @@ public sealed class RulesViewerPlayModeFixture
         var root = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(RulesViewerEditorTools.PrefabPath));
         viewer = root.GetComponent<RulesViewer>();
         RulesViewer.OpenRules();
+        return root;
+    }
+
+    public IEnumerator Run(string scenario)
+    {
+        var root = OpenIsolated(scenario);
         yield return null;
         Assert.That(viewer.surface.activeSelf, Is.True);
         Assert.That(RulesViewer.IsOpen, Is.True);
@@ -102,8 +108,8 @@ public sealed class RulesViewerPlayModeFixture
         var firstChar = linkedText.text.textInfo.characterInfo[linkInfo.linkTextfirstCharacterIndex];
         Vector3 local = (firstChar.bottomLeft + firstChar.topRight) * .5f;
         Vector2 screen = RectTransformUtility.WorldToScreenPoint(null, linkedText.text.transform.TransformPoint(local));
-        viewer.OnPointerClick(new PointerEventData(EventSystem.current) { position = screen, button = PointerEventData.InputButton.Left });
-        yield return null;
+        viewer.OnPointerClick(new PointerEventData(EventSystem.current) { position = screen, button = PointerEventData.InputButton.Left, clickCount = 1 });
+        yield return new WaitForSecondsRealtime(.35f);
         Assert.That(viewer.article.verticalNormalizedPosition, Is.LessThan(shooting));
         viewer.search.text = "not-a-rule-927385"; yield return null;
         Assert.That(viewer.matchCount.text, Is.EqualTo("No matches"));

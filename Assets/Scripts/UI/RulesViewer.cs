@@ -21,7 +21,7 @@ public sealed class RulesViewer : MonoBehaviour, IPointerClickHandler
     }
 
     public GameObject surface;
-    public ScrollRect article;
+    public RulesArticleScroll article;
     public ScrollRect resultsScroll;
     public TMP_InputField search;
     public TMP_Text matchCount;
@@ -42,6 +42,10 @@ public sealed class RulesViewer : MonoBehaviour, IPointerClickHandler
     private float observedPosition;
     private float scrollSettlesAt;
     private bool pendingScroll;
+    private string pendingLink;
+    private float followLinkAt;
+    private Vector2 lastArticleClick;
+    private int articleClickCount;
     private bool restoreSearchFocus;
     private bool consumeSearchEscapeRelease;
 
@@ -120,6 +124,8 @@ public sealed class RulesViewer : MonoBehaviour, IPointerClickHandler
         savedPosition = article.verticalNormalizedPosition;
         CaptureScroll(true);
         savedQuery = search.text;
+        ResetArticleClicks();
+        article.ClearSelection();
         surface.SetActive(false);
         IsOpen = false;
         restoreSearchFocus = false;
@@ -139,6 +145,10 @@ public sealed class RulesViewer : MonoBehaviour, IPointerClickHandler
     void Update()
     {
         if (!IsOpen) return;
+        if (!search.isFocused && Input.GetKeyDown(KeyCode.C)
+            && (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)
+                || Input.GetKey(KeyCode.LeftCommand) || Input.GetKey(KeyCode.RightCommand)))
+            article.CopySelection();
         if (Input.GetKeyUp(KeyCode.Escape))
         {
             escapeReleaseFrame = Time.frameCount;
@@ -154,7 +164,15 @@ public sealed class RulesViewer : MonoBehaviour, IPointerClickHandler
 
     void LateUpdate()
     {
-        if (!restoreSearchFocus || !IsOpen) return;
+        if (!IsOpen) return;
+        if (pendingLink != null && Time.unscaledTime >= followLinkAt)
+        {
+            string target = pendingLink;
+            CancelPendingLink();
+            Navigate(target);
+        }
+
+        if (!restoreSearchFocus) return;
         restoreSearchFocus = false;
         search.ActivateInputField();
     }
@@ -162,16 +180,50 @@ public sealed class RulesViewer : MonoBehaviour, IPointerClickHandler
     public void OnPointerClick(PointerEventData pointer)
     {
         if (!IsOpen || pointer.button != PointerEventData.InputButton.Left) return;
-        var camera = article.GetComponentInParent<Canvas>().worldCamera;
+        Camera camera = pointer.pressEventCamera;
         if (!RectTransformUtility.RectangleContainsScreenPoint(article.viewport, pointer.position, camera)) return;
-        foreach (Entry entry in entries)
+
+        CancelPendingLink();
+        articleClickCount = IsRepeatedArticleClick(pointer) ? articleClickCount + 1 : 1;
+        lastArticleClick = pointer.position;
+        if (article.TryHitText(pointer.position, camera, out int block, out int character))
         {
-            int link = TMP_TextUtilities.FindIntersectingLink(entry.text, pointer.position, camera);
-            if (link < 0) continue;
-            Navigate(entry.text.textInfo.linkInfo[link].GetLinkID());
-            return;
+            if (articleClickCount >= 2)
+            {
+                article.SelectClick(block, character, articleClickCount);
+                return;
+            }
+
+            TMP_Text text = entries[block].text;
+            int link = TMP_TextUtilities.FindIntersectingLink(text, pointer.position, camera);
+            if (link >= 0)
+            {
+                pendingLink = text.textInfo.linkInfo[link].GetLinkID();
+                followLinkAt = Time.unscaledTime + RulesArticleScroll.MultiClickInterval;
+            }
         }
+
+        article.ClearSelection();
     }
+
+    internal void CancelLinkOnRepeatedPress(PointerEventData pointer)
+    {
+        if (IsRepeatedArticleClick(pointer)) CancelPendingLink();
+    }
+
+    internal void ResetArticleClicks()
+    {
+        CancelPendingLink();
+        articleClickCount = 0;
+    }
+
+    private bool IsRepeatedArticleClick(PointerEventData pointer)
+    {
+        int threshold = EventSystem.current != null ? EventSystem.current.pixelDragThreshold : 5;
+        return pointer.clickCount > 1 && (pointer.position - lastArticleClick).sqrMagnitude <= threshold * threshold;
+    }
+
+    private void CancelPendingLink() => pendingLink = null;
 
     public void Navigate(string target)
     {
