@@ -118,9 +118,12 @@ public static class RulesViewerEditorTools
             var sidebarLayout = sidebar.AddComponent<VerticalLayoutGroup>(); sidebarLayout.padding = new RectOffset(10,10,10,10); sidebarLayout.spacing = 10;
             sidebarLayout.childControlWidth = sidebarLayout.childControlHeight = true; sidebarLayout.childForceExpandHeight = false;
             Label("ContentsTitle", sidebar.transform, "CONTENTS", 19).gameObject.AddComponent<LayoutElement>().preferredHeight = 28;
-            ScrollRect contents = Scroll("Contents", sidebar.transform); contents.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1;
-            viewer.resultsScroll = Scroll("SearchResults", sidebar.transform); viewer.resultsScroll.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1;
-            viewer.article = Scroll("Article", surface.transform); Stretch(viewer.article.gameObject, 340, 110, 20, 24);
+            ScrollRect contents = Scroll<ScrollRect>("Contents", sidebar.transform); contents.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1;
+            viewer.resultsScroll = Scroll<ScrollRect>("SearchResults", sidebar.transform); viewer.resultsScroll.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1;
+            viewer.article = Scroll<RulesArticleScroll>("Article", surface.transform); Stretch(viewer.article.gameObject, 340, 110, 20, 24);
+            var selection = viewer.article.content.gameObject.AddComponent<RulesSelectionHighlight>();
+            selection.color = new Color32(27, 105, 166, 255);
+            selection.raycastTarget = false;
             viewer.article.content.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(24, 30, 16, 32);
             var entries = new List<RulesViewer.Entry>();
             foreach (RulesDocument.Block block in blocks)
@@ -296,10 +299,10 @@ public static class RulesViewerEditorTools
         return input;
     }
 
-    private static ScrollRect Scroll(string name, Transform parent)
+    private static T Scroll<T>(string name, Transform parent) where T : ScrollRect
     {
         var go = Panel(name, parent, new Color32(12, 31, 51, 255));
-        var scroll = go.AddComponent<ScrollRect>(); scroll.horizontal = false; scroll.movementType = ScrollRect.MovementType.Clamped; scroll.scrollSensitivity = 45;
+        var scroll = go.AddComponent<T>(); scroll.horizontal = false; scroll.movementType = ScrollRect.MovementType.Clamped; scroll.scrollSensitivity = 45;
         var viewport = Panel("Viewport", go.transform, Color.white); Stretch(viewport, 0,0,12,0); viewport.AddComponent<Mask>().showMaskGraphic = false;
         var content = Node("Content", viewport.transform); var rect = (RectTransform)content.transform;
         rect.anchorMin = new Vector2(0,1); rect.anchorMax = Vector2.one; rect.pivot = new Vector2(.5f,1); rect.sizeDelta = Vector2.zero;
