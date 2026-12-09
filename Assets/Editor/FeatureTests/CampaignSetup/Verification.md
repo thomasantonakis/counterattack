@@ -23,3 +23,9 @@ are in `TestResults/GameplayRegression/Runs/20261209T172951689Z/results.xml`.
 In the packaged player, open Play As, scroll through the countries, and choose a
 different nation. Check that the open and closed rows show the home and away
 thumbnails and that the two 3D tokens update together.
+
+The visibility and height fix compiled cleanly and the same EditMode case passed
+with 0 failures and 0 skips. It checked the displayed image tint, sampled opaque
+token pixels in both render targets, and opened the real 480-unit TMP popup while
+confirming the closed picker matches the goalkeeper dropdown. Native results
+are in `TestResults/GameplayRegression/Runs/20261209T173402767Z/results.xml`.

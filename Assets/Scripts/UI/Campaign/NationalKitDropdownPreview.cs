@@ -64,6 +64,7 @@ public sealed class NationalKitDropdownPreview : MonoBehaviour
         if (target == null) target = tokenPreview.CreateTarget();
         tokenPreview.Render(kit.Style, "10", target);
         image.texture = target;
+        image.color = Color.white;
     }
 
     private void OnDestroy()

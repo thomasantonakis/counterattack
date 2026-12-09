@@ -225,7 +225,7 @@ public sealed class CampaignSetupEditorTests
             Assert.That(menu.ValidatedSetup.AwayKitId, Is.EqualTo("usaa"));
             Assert.That(menu.ValidatedSetup.ThirdKitId, Is.Null);
             VerifyWorldCupSave(menu.ValidatedSetup);
-            VerifyWorldCupKitPreviews(Dropdown("internationalTeam"));
+            VerifyWorldCupKitPreviews(Dropdown("internationalTeam"), Dropdown("goalkeeperKit"));
 
             Initialize(CampaignFormat.Season, 26);
             Assert.That(draft.GetComponentInChildren<TMP_Text>().text, Is.EqualTo("Go to Draft"));
@@ -330,7 +330,7 @@ public sealed class CampaignSetupEditorTests
         }
     }
 
-    private static void VerifyWorldCupKitPreviews(TMP_Dropdown dropdown)
+    private static void VerifyWorldCupKitPreviews(TMP_Dropdown dropdown, TMP_Dropdown goalkeeperKit)
     {
         var preview = dropdown.GetComponent<NationalKitDropdownPreview>();
         var fields = new SerializedObject(preview);
@@ -338,8 +338,12 @@ public sealed class CampaignSetupEditorTests
         var outsideAway = (RawImage)fields.FindProperty("outsideAway").objectReferenceValue;
         Assert.That(outsideHome.texture, Is.InstanceOf<RenderTexture>());
         Assert.That(outsideAway.texture, Is.InstanceOf<RenderTexture>().And.Not.SameAs(outsideHome.texture));
-        Assert.That(((RenderTexture)outsideHome.texture).IsCreated(), Is.True);
-        Assert.That(((RenderTexture)outsideAway.texture).IsCreated(), Is.True);
+        AssertVisibleToken(outsideHome);
+        AssertVisibleToken(outsideAway);
+        Canvas.ForceUpdateCanvases();
+        Assert.That(((RectTransform)dropdown.transform).rect.height,
+            Is.EqualTo(((RectTransform)goalkeeperKit.transform).rect.height).Within(0.1f));
+        Assert.That(dropdown.template.rect.height, Is.EqualTo(480f).Within(0.1f));
         Assert.That(outsideHome.transform.parent.GetSiblingIndex(), Is.LessThan(dropdown.transform.GetSiblingIndex()));
         Assert.That(outsideAway.transform.parent.GetSiblingIndex(), Is.LessThan(dropdown.transform.GetSiblingIndex()));
 
@@ -355,16 +359,18 @@ public sealed class CampaignSetupEditorTests
         Assert.That(Face(dropdown.transform, homeName), Is.SameAs(homeTexture));
         Assert.That(Face(dropdown.transform, awayName), Is.SameAs(awayTexture));
 
-        // Use the authored TMP template and its item copies without running its Play Mode fade.
-        var popup = UnityEngine.Object.Instantiate(dropdown.template, dropdown.transform, false);
+        // TMP initializes the menu's popup tween in Start, which Edit Mode skips.
+        const BindingFlags privateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
+        typeof(TMP_Dropdown).GetMethod("Start", privateInstance).Invoke(dropdown, null);
         try
         {
-            popup.name = "Dropdown List";
-            popup.gameObject.SetActive(true);
+            dropdown.Show();
+            Canvas.ForceUpdateCanvases();
+            var popup = (RectTransform)dropdown.transform.Find("Dropdown List");
+            Assert.That(popup, Is.Not.Null);
+            Assert.That(popup.rect.height, Is.EqualTo(480f).Within(0.1f));
             var content = popup.Find("Viewport/Content");
-            var item = content.GetChild(0);
-            for (int i = 0; i < dropdown.options.Count; i++)
-                UnityEngine.Object.Instantiate(item, content, false);
+            Assert.That(content.childCount, Is.EqualTo(dropdown.options.Count + 1));
             typeof(NationalKitDropdownPreview).GetMethod("LateUpdate", BindingFlags.Instance | BindingFlags.NonPublic)
                 .Invoke(preview, null);
             var usa = content.GetChild(dropdown.value + 1);
@@ -376,7 +382,35 @@ public sealed class CampaignSetupEditorTests
         }
         finally
         {
-            UnityEngine.Object.DestroyImmediate(popup.gameObject);
+            // TMP normally defers destruction until the end of a Play Mode frame.
+            foreach (string fieldName in new[] { "m_Dropdown", "m_Blocker" })
+            {
+                var field = typeof(TMP_Dropdown).GetField(fieldName, privateInstance);
+                var generated = (GameObject)field.GetValue(dropdown);
+                field.SetValue(dropdown, null);
+                if (generated != null) UnityEngine.Object.DestroyImmediate(generated);
+            }
+        }
+    }
+
+    private static void AssertVisibleToken(RawImage image)
+    {
+        Assert.That(image.isActiveAndEnabled, Is.True);
+        Assert.That(image.color, Is.EqualTo(Color.white));
+        var target = (RenderTexture)image.texture;
+        Assert.That(target.IsCreated(), Is.True);
+        var previous = RenderTexture.active;
+        var sample = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+        try
+        {
+            RenderTexture.active = target;
+            sample.ReadPixels(new Rect(target.width / 2, target.height / 7, 1, 1), 0, 0);
+            Assert.That(sample.GetPixel(0, 0).a, Is.GreaterThan(.9f));
+        }
+        finally
+        {
+            RenderTexture.active = previous;
+            UnityEngine.Object.DestroyImmediate(sample);
         }
     }
 
