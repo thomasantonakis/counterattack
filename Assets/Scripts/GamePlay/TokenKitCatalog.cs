@@ -59,6 +59,74 @@ public readonly struct TokenKitSimilarityBreakdown
 
 public static class TokenKitCatalog
 {
+    // IDs and names persisted by earlier catalogs. Keep compatibility here so
+    // the current kit definitions only describe the kits available today.
+    private static readonly IReadOnlyDictionary<string, string> LegacyKitIds =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["021"] = "Liverpool",
+        ["022"] = "Everton",
+        ["026"] = "Norwich",
+        ["027"] = "Bilbao",
+        ["028"] = "Olympiacos",
+        ["028a"] = "Olympiacos Inv",
+        ["029"] = "Real",
+        ["031"] = "Wolves",
+        ["037"] = "Haag",
+        ["042"] = "Fiorentina",
+        ["046"] = "Sassuolo",
+        ["048"] = "Leverkusen",
+        ["049"] = "Werder",
+        ["050"] = "Eintracht",
+        ["054"] = "Leipzig",
+        ["059"] = "Torino",
+        ["062"] = "Villarreal",
+        ["064"] = "Rangers",
+        ["066"] = "Groningen",
+        ["068"] = "Atleti",
+        ["069"] = "Betis",
+        ["072"] = "Osasuna",
+        ["074"] = "Sevilla",
+        ["075"] = "Valencia",
+        ["076"] = "Valladolid",
+        ["080"] = "Gremio",
+        ["087"] = "Barcelona",
+        ["089"] = "Vitesse",
+        ["090"] = "Milan",
+        ["091"] = "Palermo",
+        ["092"] = "Inter",
+        ["093"] = "Zwolle",
+        ["094"] = "Partick",
+        ["095"] = "Celtic",
+        ["097"] = "Sporting",
+        ["098"] = "Porto",
+        ["102"] = "Lecce",
+        ["105"] = "BlackWhite",
+        ["109"] = "BlackYellow",
+        ["115"] = "Inter Inv",
+        ["117"] = "Milan Inv",
+        ["129"] = "Athinaikos",
+        ["131"] = "Brondby",
+        ["139"] = "Inter Miami",
+        ["163"] = "Napoli",
+        ["173"] = "Palmeiras",
+        ["201"] = "Arsenal",
+        ["203"] = "Dortmund",
+        ["210"] = "River",
+        ["210away"] = "RiverAway",
+        ["211"] = "Boca",
+        ["211a"] = "Boca Away",
+        ["211aa"] = "Boca 3rd",
+        ["212"] = "Ajax",
+        ["220"] = "Roma away",
+        ["221"] = "Roma",
+        ["Groningen Horiz"] = "Groningen H",
+        ["juve"] = "Juventus",
+        ["juvea"] = "Juventus inv",
+        ["R&W"] = "Olympiacos",
+        ["Red and White Stripes"] = "Olympiacos",
+    };
+
     // Similarity scores are percentages from 0 to 100.
     public const float ClashThreshold = 77f;
     private const int FaceAverageSampleTextureSize = 64;
@@ -215,6 +283,12 @@ public static class TokenKitCatalog
         if (preset != null)
         {
             return preset;
+        }
+
+        if (LegacyKitIds.TryGetValue(normalizedValue, out var currentId))
+        {
+            preset = FindPreset(activePresets, currentId);
+            if (preset != null) return preset;
         }
 
         return FindPreset(LegacyFallbackPresets, normalizedValue);

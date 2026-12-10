@@ -1947,8 +1947,10 @@ public partial class CreateNewGameManager : MonoBehaviour
             return;
         }
 
+        bool waitingForOnlineSetup = ApplicationManager.Instance?.SelectedRoomGameMode == ApplicationManager.OnlineGameMode
+            && CounterAttack.Online.OnlineFrontendSession.Current?.Client == null;
         createGameButton.interactable = requestedCreateGameButtonEnabled
-            && AreTeamNamesValid();
+            && !waitingForOnlineSetup && AreTeamNamesValid();
     }
 
     private bool AreTeamNamesValid()

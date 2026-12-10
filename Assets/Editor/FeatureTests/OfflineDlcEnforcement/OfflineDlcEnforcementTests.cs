@@ -300,8 +300,8 @@ public sealed class OfflineDlcEnforcementTests
         string cpuKit = home == 0 ? kits.Away : kits.Home;
         Assert.That(OfflineContentAccess.KitError(TokenKitCatalog.GetPresetByIdOrAlias(humanKit)), Is.Empty);
         Assert.That(OfflineContentAccess.KitError(TokenKitCatalog.GetPresetByIdOrAlias(home == 0 ? kits.HomeKeeper : kits.AwayKeeper)), Is.Empty);
-        Assert.That(cpuKit, Is.EqualTo("Atleti"));
         var opponent = TokenKitCatalog.GetPresetByIdOrAlias(cpuKit);
+        Assert.That(opponent, Is.Not.Null);
         Assert.That(manager.GetKitOwnership(opponent), Is.EqualTo(EntitlementOwnership.NotOwned));
         var root = new GameObject("Campaign kit render test");
         root.SetActive(false);

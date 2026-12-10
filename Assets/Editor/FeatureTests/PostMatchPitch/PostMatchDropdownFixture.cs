@@ -24,7 +24,9 @@ public static class PostMatchDropdownFixture
             report.ShowReport(data, true);
             report.ShowPitch();
             yield return null;
-            foreach (var dropdown in panel.GetComponentsInChildren<PostMatchDropdown>(true))
+            // Switching the view to Recovery spots hides the heatmap filters.
+            foreach (var dropdown in panel.GetComponentsInChildren<PostMatchDropdown>(true)
+                .OrderBy(dropdown => dropdown.name == "ViewDropdown"))
             {
                 dropdown.Show();
                 yield return null;

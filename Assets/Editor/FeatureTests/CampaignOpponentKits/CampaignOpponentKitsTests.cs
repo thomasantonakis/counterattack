@@ -75,6 +75,8 @@ public sealed class CampaignOpponentKitsTests
     [TestCase("028", "Olympiacos")]
     [TestCase("220", "Roma away")]
     [TestCase("221", "Roma")]
+    [TestCase("059", "Torino")]
+    [TestCase(" Groningen Horiz ", "Groningen H")]
     [TestCase("Roma", "Roma")]
     [TestCase("Roma away", "Roma away")]
     [TestCase("169", "169")]

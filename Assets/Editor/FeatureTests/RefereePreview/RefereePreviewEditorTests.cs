@@ -162,8 +162,6 @@ public sealed class RefereePreviewEditorTests
         var card = Find<RefereePreviewCard>(scene);
         var background = panel.GetComponent<Image>();
         var name = panel.transform.Find("RefereeName").GetComponent<TMP_Text>();
-        var yellow = background.color;
-        var yellowText = name.color;
         var badge = panel.transform.Find("LeniencyBadge").GetComponent<Image>();
         var cardFace = card.GetComponent<RawImage>();
         var cardTexture = cardFace.texture;
@@ -209,8 +207,7 @@ public sealed class RefereePreviewEditorTests
         }
 
         ApplyKits("021", "sco", "gk2", "gk3");
-        Assert.That(background.color, Is.EqualTo(yellow));
-        Assert.That(name.color, Is.EqualTo(yellowText));
+        AssertKitPalette("gk6");
         ApplyKits("021", "bra", "gk2", "gk3");
         AssertKitPalette("gk4");
         ApplyKits("bra", "021", TokenKitCatalog.GetPresetByIdOrAlias("gk4").DisplayName, "gk3");
@@ -220,8 +217,7 @@ public sealed class RefereePreviewEditorTests
         ApplyKits("021", "sco", "gk2", "gk6");
         AssertKitPalette("gk4");
         ApplyKits("021", "sco", "gk2", "gk3");
-        Assert.That(background.color, Is.EqualTo(yellow));
-        Assert.That(name.color, Is.EqualTo(yellowText));
+        AssertKitPalette("gk6");
     }
 
     private static Scene Open(string name) => EditorSceneManager.OpenScene($"Assets/Scenes/{name}.unity", OpenSceneMode.Single);

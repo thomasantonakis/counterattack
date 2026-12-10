@@ -192,6 +192,8 @@ public sealed partial class GoalkeeperBoxEntryFixture : IDisposable
             if (branch == "header_recovery")
             {
                 var header = match.shotManager.headerManager;
+                // This fixture begins at the interception inside an active header.
+                header.isActivated = true;
                 header.interceptingDefenders = new List<HexCell> { target };
                 flow = HeaderRecovery(header);
             }

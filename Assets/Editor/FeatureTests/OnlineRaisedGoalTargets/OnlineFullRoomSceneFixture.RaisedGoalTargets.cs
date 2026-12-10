@@ -285,7 +285,7 @@ public sealed partial class OnlineFullRoomSceneFixture
 
             void ShowPublic(OnlineGroundPassState state, long sequence, Vector3Int? hover)
             {
-                object[] args = { state, data.gameSettings, protocol.MatchId, sequence, null, hover };
+                object[] args = { state, data.gameSettings, protocol.MatchId, sequence, null, hover, null, null, null, null };
                 Assert.That(encode.Invoke(null, args), Is.True);
                 foreach (var packet in stream.Encode((byte[])args[4])) stream.Receive(packet, packet.Length);
                 Assert.That(stream.Latest["legalActions"], Is.Null);

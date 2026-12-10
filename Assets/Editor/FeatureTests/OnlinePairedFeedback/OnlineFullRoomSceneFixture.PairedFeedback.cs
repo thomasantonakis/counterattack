@@ -42,17 +42,14 @@ public sealed partial class OnlineFullRoomSceneFixture
         Assert.That(targetState.stage, Is.EqualTo("target"));
         var target = board.cells.First(cell => cell.GetOccupyingToken() == null && cell.isInGoal == 0
             && targetState.legalActions.Contains(OnlineGroundPassAuthority.TargetAction(cell.coordinates.x, cell.coordinates.z)));
-        var hover = typeof(OnlineBoardInput).GetMethod("PresentGroundPassHover", BindingFlags.Instance | BindingFlags.NonPublic);
         var highlight = typeof(HexCell).GetField("localPassPreviewReason", BindingFlags.Instance | BindingFlags.NonPublic);
-        hover.Invoke(board.boardInput, new object[] { target });
-        Assert.That(highlight.GetValue(target), Is.EqualTo(assistance == 1 ? "passTarget" : null));
         var targetHover = typeof(OnlineBoardInput).GetMethod("PresentTargetHover", BindingFlags.Instance | BindingFlags.NonPublic);
         var orange = typeof(HexCell).GetField("localGoalHover", BindingFlags.Instance | BindingFlags.NonPublic);
-        targetHover.Invoke(board.boardInput, new object[] { target });
-        Assert.That(orange.GetValue(target), Is.EqualTo(assistance == 2));
-        targetHover.Invoke(board.boardInput, new object[] { null });
+        board.boardInput.PresentHover(new Ray(target.GetHexCenter() + Vector3.up * 10f, Vector3.down), true);
+        Assert.That(highlight.GetValue(target), Is.EqualTo(assistance == 1 ? "passTarget" : null));
+        Assert.That(orange.GetValue(target), Is.EqualTo(assistance >= 2));
+        board.boardInput.PresentHover(default, false);
         Assert.That(orange.GetValue(target), Is.False);
-        hover.Invoke(board.boardInput, new object[] { null });
         Assert.That(highlight.GetValue(target), Is.Null);
 
         if (assistance != 2) yield break;

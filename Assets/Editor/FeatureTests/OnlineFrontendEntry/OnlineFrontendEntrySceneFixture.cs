@@ -57,11 +57,27 @@ public sealed class OnlineFrontendEntrySceneFixture
                 yield return RunHostSetup(onlineMenu, early: branch == "host-early-setup");
                 yield break;
             }
-            onlineMenu.Host();
+            if (branch is "host-cancel" or "host-retry")
+            {
+                yield return VerifyNativeHostLobby(onlineMenu, retry: branch == "host-retry");
+                yield break;
+            }
+            if (branch is "save-guard" or "persistent-lifetime")
+            {
+                app.SetSelectedRoomGameMode(ApplicationManager.OnlineGameMode);
+                yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/CreateNewGameScene.unity",
+                    new LoadSceneParameters(LoadSceneMode.Single));
+            }
+            else
+            {
+                StageHostedLobby(onlineMenu, OnlineSetupAgreementEditorTests.Valid());
+                yield return null;
+                onlineMenu.continueButton.onClick.Invoke();
+            }
         }
         yield return null;yield return null;
         var panel=Object.FindAnyObjectByType<OnlineSetupNetworkPanel>();Assert.That(panel,Is.Not.Null);
-        Assert.That(panel.panel.activeSelf,Is.EqualTo(branch!="offline"));
+        Assert.That(panel.panel.activeSelf,Is.EqualTo(branch is "save-guard" or "persistent-lifetime"));
         Assert.That(app.LastSavedFileName,Is.EqualTo(previousSave));Assert.That(app.HasExplicitSaveContext,Is.EqualTo(previousExplicit));
         if(branch=="offline")
         {
@@ -78,38 +94,9 @@ public sealed class OnlineFrontendEntrySceneFixture
         Assert.That(PlayerPrefs.GetString(ReturnKey),Is.EqualTo("Draft"),"Online entry must not restore or consume an offline draft");
         if(branch=="save-guard")
         {
+            panel.setup.ApplyOnlineSetupSettings(OnlineSetupAgreementEditorTests.Valid());
             panel.setup.SaveGameSettingsToJson();Assert.That(SceneManager.GetActiveScene().name,Is.EqualTo("CreateNewGameScene"));
             Assert.That(OnlineFrontendSession.Current,Is.Null);Assert.That(panel.connectionStatus.text,Does.Contain("Start an online session"));
-        }
-        if (branch == "host-cancel" || branch == "host-retry")
-        {
-            string firstLobby = null;
-            for (int attempt = 0; attempt < (branch == "host-retry" ? 2 : 1); attempt++)
-            {
-                bool previousBackground=Application.runInBackground;
-                panel.setup.ApplyOnlineSetupSettings(OnlineSetupAgreementEditorTests.Valid());
-                panel.hostButton.onClick.Invoke();var session=OnlineFrontendSession.Current;
-                Assert.That(session,Is.Not.Null);Assert.That(session.Hosting,Is.True);Assert.That(Application.runInBackground,Is.True);
-                double deadline=Time.realtimeSinceStartupAsDouble+65;
-                while(session.Busy && session.LobbyCode==null && Time.realtimeSinceStartupAsDouble<deadline)yield return null;
-                Assert.That(session.Error,Is.Null,session.Error);Assert.That(session.Busy,Is.True);
-                Assert.That(OnlineFrontendSessionPolicy.ValidLobbyCode(session.LobbyCode),Is.True,"Native lobby creation must complete");
-                Assert.That(session.Client,Is.Null,"No remote manager has authenticated yet");
-                if (attempt == 0) firstLobby = session.LobbyCode;
-                else Assert.That(session.LobbyCode, Is.Not.EqualTo(firstLobby), "Retry must create a fresh lobby");
-                string directory=session.RunDirectory;panel.leaveButton.onClick.Invoke();
-                deadline=Time.realtimeSinceStartupAsDouble+15;
-                while(OnlineFrontendSession.Current!=null && Time.realtimeSinceStartupAsDouble<deadline)yield return null;
-                Assert.That(OnlineFrontendSession.Current,Is.Null,"Cancel must dispose the lobby/session without waiting for a guest");
-                Assert.That(Application.runInBackground,Is.EqualTo(previousBackground));
-                string report=System.IO.File.ReadAllText(System.IO.Path.Combine(directory,"frontend-session-report.json"));
-                var json=Newtonsoft.Json.Linq.JObject.Parse(report);
-                Assert.That((string)json["status"],Is.EqualTo("closed"));Assert.That((string)json["routingPolicy"],Is.EqualTo("AllowRelays"));
-                string evidence=SessionState.GetString("CounterAttack.FrameworkResultDirectory","");
-                if(!string.IsNullOrEmpty(evidence))System.IO.File.WriteAllText(System.IO.Path.Combine(evidence,"frontend-session-report.json"),report);
-                Assert.That(SceneManager.GetActiveScene().name,Is.EqualTo("CreateNewGameScene"));
-                Assert.That(panel.setup.createGameButton.interactable,Is.False);
-            }
         }
         if(branch=="persistent-lifetime")
         {
@@ -126,6 +113,42 @@ public sealed class OnlineFrontendEntrySceneFixture
             Assert.That(SceneManager.GetActiveScene().name,Is.EqualTo(OnlineModeMenu.SceneName));
         }
         Assert.That(app.LastSavedFileName,Is.EqualTo(previousSave));Assert.That(app.HasExplicitSaveContext,Is.EqualTo(previousExplicit));
+    }
+
+    private static IEnumerator VerifyNativeHostLobby(OnlineModeMenu menu, bool retry)
+    {
+        string firstLobby = null;
+        for (int attempt = 0; attempt < (retry ? 2 : 1); attempt++)
+        {
+            bool previousBackground=Application.runInBackground;
+            menu.Host();var session=OnlineFrontendSession.Current;
+            Assert.That(session,Is.Not.Null);Assert.That(session.Hosting,Is.True);Assert.That(Application.runInBackground,Is.True);
+            double deadline=Time.realtimeSinceStartupAsDouble+65;
+            while(session.Busy && session.LobbyCode==null && Time.realtimeSinceStartupAsDouble<deadline)yield return null;
+            Assert.That(session.Error,Is.Null,session.Error);Assert.That(session.Busy,Is.True);
+            Assert.That(OnlineFrontendSessionPolicy.ValidLobbyCode(session.LobbyCode),Is.True,"Native lobby creation must complete");
+            Assert.That(session.Client,Is.Null,"No remote manager has authenticated yet");
+            if (attempt == 0) firstLobby = session.LobbyCode;
+            else Assert.That(session.LobbyCode, Is.Not.EqualTo(firstLobby), "Retry must create a fresh lobby");
+            string directory=session.RunDirectory;menu.Back();
+            deadline=Time.realtimeSinceStartupAsDouble+15;
+            while(OnlineFrontendSession.Current!=null && Time.realtimeSinceStartupAsDouble<deadline)yield return null;
+            Assert.That(OnlineFrontendSession.Current,Is.Null,"Cancel must dispose the lobby/session without waiting for a guest");
+            Assert.That(Application.runInBackground,Is.EqualTo(previousBackground));
+            string report=System.IO.File.ReadAllText(System.IO.Path.Combine(directory,"frontend-session-report.json"));
+            var json=Newtonsoft.Json.Linq.JObject.Parse(report);
+            Assert.That((string)json["status"],Is.EqualTo("closed"));Assert.That((string)json["routingPolicy"],Is.EqualTo("AllowRelays"));
+            string evidence=SessionState.GetString("CounterAttack.FrameworkResultDirectory","");
+            if(!string.IsNullOrEmpty(evidence))System.IO.File.WriteAllText(System.IO.Path.Combine(evidence,"frontend-session-report.json"),report);
+            Assert.That(SceneManager.GetActiveScene().name,Is.EqualTo("MainMenu"));
+            if (retry && attempt == 0)
+            {
+                yield return EditorSceneManager.LoadSceneAsyncInPlayMode($"Assets/Scenes/{OnlineModeMenu.SceneName}.unity",
+                    new LoadSceneParameters(LoadSceneMode.Single));
+                menu = Object.FindAnyObjectByType<OnlineModeMenu>();
+                Assert.That(menu, Is.Not.Null);
+            }
+        }
     }
 
     private static IEnumerator VerifyJoinCodeInput(OnlineModeMenu menu)
@@ -156,21 +179,32 @@ public sealed class OnlineFrontendEntrySceneFixture
         Assert.That(menu.joinButton.interactable, Is.False);
         Paste("00a7f29G");
         Assert.That(menu.joinButton.interactable, Is.False);
+        Paste(" 00a7f29c ");
+        Assert.That(menu.joinButton.interactable, Is.True);
+        Assert.That(OnlineModeMenu.TryReadLobbyCode(field.text, out var pastedCode), Is.True);
+        Assert.That(pastedCode, Is.EqualTo("00A7F29C"));
         Paste("00a7f29c");
         Assert.That(menu.joinButton.interactable, Is.True);
         Assert.That(OnlineModeMenu.TryReadLobbyCode(field.text, out var code), Is.True);
         Assert.That(code, Is.EqualTo("00A7F29C"));
     }
 
-    private static IEnumerator RunHostSetup(OnlineModeMenu menu, bool early)
+    private static OnlineFrontendSession StageHostedLobby(OnlineModeMenu menu, GameSettings initial)
     {
         const BindingFlags privateFields = BindingFlags.Instance | BindingFlags.NonPublic;
         var session = Object.Instantiate(menu.sessionPrefab);
-        var initial = OnlineSetupAgreementEditorTests.Valid();
         typeof(OnlineFrontendSession).GetProperty(nameof(session.Hosting)).SetValue(session, true);
         typeof(OnlineFrontendSession).GetProperty(nameof(session.LobbyCode)).SetValue(session, "00A7F29C");
         typeof(OnlineFrontendSession).GetField("initial", privateFields).SetValue(session, initial);
         typeof(OnlineModeMenu).GetField("hostedSession", privateFields).SetValue(menu, session);
+        return session;
+    }
+
+    private static IEnumerator RunHostSetup(OnlineModeMenu menu, bool early)
+    {
+        const BindingFlags privateFields = BindingFlags.Instance | BindingFlags.NonPublic;
+        var initial = OnlineSetupAgreementEditorTests.Valid();
+        var session = StageHostedLobby(menu, initial);
         yield return null;
 
         Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo(OnlineModeMenu.SceneName));
@@ -185,14 +219,19 @@ public sealed class OnlineFrontendEntrySceneFixture
             var panel = Object.FindAnyObjectByType<OnlineSetupNetworkPanel>();
             Assert.That(panel.setup.homeTeamInputField.text, Is.EqualTo(initial.homeTeamName));
             Assert.That(panel.setup.createGameButton.interactable, Is.False);
+            panel.setup.homeTeamInputField.text = "Edited while waiting";
+            Assert.That(panel.setup.createGameButton.interactable, Is.False,
+                "Local team-name validation must not enable online confirmation before setup connects.");
             panel.setup.homeTeamInputField.SetTextWithoutNotify("Early Home");
         }
 
         var compatibility = OnlineFrontendSessionPolicy.Compatibility();
         var protocol = OnlineFrontendSessionPolicy.CreateMatchProtocol("host-setup-test", "home", "away", compatibility);
-        Assert.That(protocol.BindAuthenticatedAccount("home", "host", compatibility), Is.True);
+        Assert.That(protocol.BindAuthenticatedAccount("home", "frontend-host", compatibility), Is.True);
         Assert.That(protocol.BindAuthenticatedAccount("away", "guest", compatibility), Is.True);
-        var channel = new OnlineSetupHostChannel(protocol, "host", "away", initial, () => Time.realtimeSinceStartupAsDouble);
+        var channelFactory = typeof(OnlineFrontendSession).GetMethod("CreateHostSetupChannel", privateFields);
+        var channel = (OnlineSetupHostChannel)channelFactory.Invoke(session,
+            new object[] { protocol, "away", (System.Func<double>)(() => Time.realtimeSinceStartupAsDouble) });
         channel.Begin();
         typeof(OnlineFrontendSession).GetField("channel", privateFields).SetValue(session, channel);
         var clientAvailable = (System.Action<OnlineSetupClient>)typeof(OnlineFrontendSession)

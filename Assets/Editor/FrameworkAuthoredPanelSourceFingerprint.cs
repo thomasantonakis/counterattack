@@ -54,7 +54,14 @@ public static class FrameworkAuthoredPanelSourceFingerprint
                 {
                     string transform = child.Groups[1].Value;
                     pending.Push(transform);
-                    if (documents.TryGetValue(transform, out string childDocument)) pending.Push(Reference(childDocument, "m_GameObject"));
+                    if (documents.TryGetValue(transform, out string childDocument))
+                    {
+                        // Stripped prefab transforms inherit their GameObject from the source prefab.
+                        // Their prefab instance is followed below so scene overrides remain hashed.
+                        bool stripped = childDocument.AsSpan(0, childDocument.IndexOf('\n')).EndsWith(" stripped".AsSpan(), StringComparison.Ordinal);
+                        string gameObject = Reference(childDocument, "m_GameObject", required: !stripped);
+                        if (gameObject != null) pending.Push(gameObject);
+                    }
                 }
             }
             string prefab = Reference(document, "m_PrefabInstance", required: false);

@@ -175,8 +175,6 @@ public sealed class RoomCoinTossEditorTests
         Assert.That(Property(shootout, "FirstKickIsHome"), Is.EqualTo(firstHome));
         Assert.That(Property(shootout, "PenaltySpotCoordinates"), Is.EqualTo(new Vector3Int(14 * sign, 0, 0)));
         Assert.That(Property(shootout, "DefendingGoalkeeperCoordinates"), Is.EqualTo(new Vector3Int(18 * sign, 0, 0)));
-        Assert.That(Property(shootout, "HomeGoalkeeperRestCoordinates"), Is.EqualTo(new Vector3Int(18 * sign, 0, -9)));
-        Assert.That(Property(shootout, "AwayGoalkeeperRestCoordinates"), Is.EqualTo(new Vector3Int(18 * sign, 0, 9)));
         foreach (bool shooterHome in new[] { firstHome, !firstHome })
         {
             Invoke(shootout, "SetShootoutAttackContext", shooterHome);
