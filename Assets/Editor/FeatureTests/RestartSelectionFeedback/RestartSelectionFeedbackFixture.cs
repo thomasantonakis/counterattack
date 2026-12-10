@@ -16,12 +16,20 @@ public sealed partial class GoalkeeperBoxEntryFixture
         Assert.That(throwIn.isWaitingForThrowTypeSelection, Is.True);
         match.AdvanceDecisionTiming(3);
         Assert.That(match.DecisionTiming.GameClockStopped, Is.True);
-        Assert.That(match.DecisionTiming.Current, Is.Null, "throw type choice belongs to the built-in stopped state");
+        if (difficulty == 3)
+        {
+            Assert.That(match.DecisionTiming.Current.kind, Is.EqualTo(DecisionKind.ThrowInActionSelection));
+            Assert.That(match.DecisionTiming.Current.remaining,
+                Is.EqualTo(DecisionTimingConfig.GetBudget(DecisionKind.ThrowInActionSelection, difficulty) - 3));
+        }
+        else Assert.That(match.DecisionTiming.Current, Is.Null);
         LegacyKey(head ? "C" : "P"); match.RefreshDecisionTiming();
         if (head || difficulty < 3)
         {
             Assert.That(match.currentState, Is.EqualTo(MatchManager.GameState.WaitingForThrowInTaker));
-            Assert.That(match.DecisionTiming.Current, Is.Null);
+            if (difficulty == 3)
+                Assert.That(match.DecisionTiming.Current.kind, Is.EqualTo(DecisionKind.ThrowInTarget));
+            else Assert.That(match.DecisionTiming.Current, Is.Null);
             Assert.That(match.DecisionTiming.GameClockStopped, Is.True);
         }
         else

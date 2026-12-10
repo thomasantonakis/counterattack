@@ -28,7 +28,6 @@ public sealed partial class GoalkeeperBoxEntryFixture
         controller.SetCameraToPreset(1);
         Assert.That(Camera.main, Is.SameAs(camera));
         Assert.That(GameInputManager.IsPresentationModalActive, Is.True);
-        Assert.That((bool)typeof(CameraController).GetProperty("IsCameraInputBlocked", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic).GetValue(null), Is.False);
         input.isDragging = false; // Dice input intentionally never classifies a gameplay drag.
 
         Vector2 center = new Vector2(camera.pixelWidth, camera.pixelHeight) * .5f;

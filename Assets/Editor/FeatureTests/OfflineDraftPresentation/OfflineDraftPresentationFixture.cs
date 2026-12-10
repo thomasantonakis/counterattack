@@ -72,7 +72,8 @@ public sealed class OfflineDraftPresentationFixture
             yield return null;
         Assert.That(panel.IsAwaitingAwayRoll, Is.True);
         Assert.That(panel.homeDie.DisplayedRoll, Is.InRange(1, 6));
-        Assert.That(panel.footer.text, Does.Contain("Auto-roll in 5s"));
+        Assert.That(panel.footer.text, Does.Contain(kickoff && mode == ApplicationManager.SinglePlayerGameMode
+            ? "CPU rolling" : "Auto-roll in 5s"));
         deadline = Time.realtimeSinceStartup + 7f;
         while (panel.IsAwaitingAwayRoll && Time.realtimeSinceStartup < deadline)
             yield return null;

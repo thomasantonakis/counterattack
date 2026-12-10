@@ -146,7 +146,7 @@ public sealed partial class GoalkeeperBoxEntryFixture
                 {
                     controller.SetCameraToPreset(slot);
                     Assert.That(envelope.ContainsFrustum(camera, camera.transform.position, camera.transform.rotation), Is.True, $"preset {slot}, aspect {aspect}");
-                    if (slot <= 2) AssertPitchFits(controller, camera);
+                    if (slot <= 2) AssertHalfwayLineCentered(controller, camera);
                 });
             }
         }
@@ -203,16 +203,26 @@ public sealed partial class GoalkeeperBoxEntryFixture
         }
     }
 
-    private static void AssertPitchFits(CameraController controller, Camera camera)
+    private static void AssertHalfwayLineCentered(CameraController controller, Camera camera)
     {
         Bounds bounds = (Bounds)typeof(CameraController).GetField("pitchBounds", Private).GetValue(controller);
-        Rect available = (Rect)Invoke(controller, "GetAvailableViewport", camera);
-        for (int i = 0; i < 8; i++)
+        var stats = (RectTransform)typeof(CameraController).GetField("sidePanel", Private).GetValue(controller);
+        float rightEdge = camera.pixelRect.xMax;
+        if (stats != null && stats.gameObject.activeInHierarchy)
         {
-            Vector3 point = bounds.center + Vector3.Scale(bounds.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
-            Vector3 viewport = camera.WorldToViewportPoint(point);
-            Assert.That(viewport.x, Is.InRange(available.xMin - .001f, available.xMax + .001f), "Pitch width must fit beside the panel.");
-            Assert.That(viewport.y, Is.InRange(available.yMin - .001f, available.yMax + .001f), $"Pitch height must fit with its margin. position={camera.transform.position}, rotation={camera.transform.eulerAngles}, aspect={camera.aspect}, shift={camera.projectionMatrix[0, 2]}, bounds={bounds}, viewport={available}");
+            var corners = new Vector3[4];
+            stats.GetWorldCorners(corners);
+            var canvas = stats.GetComponentInParent<Canvas>().rootCanvas;
+            var uiCamera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+            rightEdge = Mathf.Clamp(RectTransformUtility.WorldToScreenPoint(uiCamera, corners[0]).x,
+                camera.pixelRect.xMin, camera.pixelRect.xMax);
+        }
+        float center = (camera.pixelRect.xMin + rightEdge) / 2f;
+        foreach (float z in new[] { bounds.min.z, bounds.center.z, bounds.max.z })
+        {
+            var screen = camera.WorldToScreenPoint(new Vector3(0, bounds.center.y, z));
+            Assert.That(screen.z, Is.Positive);
+            Assert.That(screen.x, Is.EqualTo(center).Within(1f), "The halfway line is centered in the view beside Match Stats.");
         }
     }
 

@@ -270,6 +270,8 @@ public sealed partial class OnlineFullRoomSceneFixture
         Assert.That(board.boardInput.TryKey(KeyCode.Return), Is.False);
         VerifyLocalPresentation(board);
         yield return VerifyNativePointer(board);
+        home = pause.Capture(authority);
+        Assert.That(home.owner, Is.EqualTo("Home"));
         var command = OnlineGroundPassMessage.Command(home, 1, OnlineGroundPassAuthority.KickoffConfirmAction).ToCommand();
         Assert.That(authority.Submit("a", command).Status, Is.EqualTo(OnlineCommandStatus.WrongTeam));
         Assert.That(authority.Submit("h", command).Status, Is.EqualTo(OnlineCommandStatus.Accepted));
@@ -315,9 +317,7 @@ public sealed partial class OnlineFullRoomSceneFixture
         Assert.That(board.instructionMonitor.instructionText.color, Is.EqualTo(palette.Secondary));
         var background = (Image)typeof(GameDebugMonitor).GetField("instructionPanelImage", BindingFlags.NonPublic | BindingFlags.Instance)
             .GetValue(board.instructionMonitor);
-        var backgroundColor = palette.Primary;
-        backgroundColor.a = .82f;
-        Assert.That(background.color, Is.EqualTo(backgroundColor));
+        Assert.That(background.color, Is.EqualTo(palette.Primary));
     }
 
     private static void VerifyLocalPresentation(OnlineGroundPassBoard board)

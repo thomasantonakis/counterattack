@@ -186,9 +186,11 @@ public sealed partial class OnlineDraftSceneFixture
         yield return null;
         yield return null;
         Assert.That(view.sourceUi.draftTurnText.text, Is.EqualTo("Managers choose outfielders"));
-        Assert.That(view.sourceUi.draftBatchText.text, Is.EqualTo("outfielders"));
-        Assert.That(view.poolTable.activeSelf || view.localPoolDragPreview.gameObject.activeSelf, Is.False);
-        Assert.That(view.poolFilters.All(input => !input.interactable), Is.True);
+        Assert.That(view.sourceUi.draftBatchText.text, Does.StartWith("outfielders · ").And.Contain("available · Page 1 /"));
+        Assert.That(view.poolTable.activeSelf, Is.True);
+        Assert.That(view.poolFilters.All(input => input.interactable), Is.True);
+        Assert.That(view.localPoolDragPreview.gameObject.activeSelf, Is.False);
+        Assert.That(view.Client, Is.Null, "Browsing a published pool must not enable draft commands.");
         Assert.That(view.homeSlots[0].transform.Find("ContentWrapper/PlayerNameInSlot").GetComponent<TMP_Text>().text,
             Is.EqualTo(keeper.name));
     }

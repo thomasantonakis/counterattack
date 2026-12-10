@@ -128,7 +128,11 @@ public sealed partial class OnlineFullRoomSceneFixture
         foreach (var cell in cells) Assert.That(cell.transform.position.y, Is.GreaterThanOrEqualTo(.03f));
         var numbers = status.GetComponentsInChildren<MovementPhaseMovedTokenSlotView>(false)
             .Select(SlotNumber).ToArray();
-        Assert.That(numbers, Does.Contain("7").And.Contain("8").And.Contain("9"));
+        Assert.That(numbers, Does.Contain("7").And.Contain("8"));
+        var nextMovementSection = (RectTransform)new UnityEditor.SerializedObject(status)
+            .FindProperty("stunnedNextSection").objectReferenceValue;
+        Assert.That(nextMovementSection.GetComponentsInChildren<MovementPhaseMovedTokenSlotView>(false)
+            .Select(SlotNumber), Does.Contain("9"));
         ApplyPublication(replica, board, hovered);
         foreach (var cell in cells)
         {
@@ -444,6 +448,9 @@ public sealed partial class OnlineFullRoomSceneFixture
         var replica = new OnlineGroundPassReplica(protocol.MatchId, board.tokens.Select(OnlineRollPublication.ActorId),
             OnlineFullRoomBootstrap.Catalog);
 
+        typeof(KickoffManager).GetMethod("DeactivateSetup", BindingFlags.Instance | BindingFlags.NonPublic)
+            .Invoke(board.match.kickoffManager, null);
+        board.match.StartMatch();
         AcceptThroughWire(pause.Capture(authority));
         typeof(MatchManager).GetMethod("BeginHalfEndFlow", BindingFlags.Instance | BindingFlags.NonPublic)
             .Invoke(board.match, null);
@@ -453,15 +460,12 @@ public sealed partial class OnlineFullRoomSceneFixture
         AcceptThroughWire(initial);
         AcceptThroughWire(pause.Capture(authority));
 
-        OnlineGroundPassState countdown;
-        float deadline = Time.realtimeSinceStartup + 3f;
-        do
-        {
-            yield return null;
-            countdown = pause.Capture(authority);
-        } while (countdown.coin.rollSeconds == initial.coin.rollSeconds && Time.realtimeSinceStartup < deadline);
-
-        Assert.That(countdown.coin.rollSeconds, Is.InRange(1, 4));
+        // Advance the clock sample in the same frame so other Room systems cannot
+        // create a separate decision boundary while this publication is compared.
+        typeof(CoinTossPanelController).GetField("lastOnlineTick", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(board.match.coinTossPanel, Time.unscaledTime - 1.1f);
+        var countdown = pause.Capture(authority);
+        Assert.That(countdown.coin.rollSeconds, Is.EqualTo(4));
         Assert.That(countdown.revision, Is.EqualTo(initial.revision));
         Assert.That(countdown.decisionId, Is.EqualTo(initial.decisionId));
         AcceptThroughWire(countdown);

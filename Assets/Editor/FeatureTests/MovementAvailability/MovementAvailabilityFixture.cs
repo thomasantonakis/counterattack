@@ -54,7 +54,9 @@ public sealed partial class GoalkeeperBoxEntryFixture
         Check(attacker, closer, homeGK);
         yield return Move(closer, attacker, homeGK);
         movement.ForfeitTeamMovementPhase();
-        Check();
+        Assert.That(movement.isActivated, Is.False);
+        Assert.That(match.finalThirdManager.isActivated, Is.True);
+        Check(homeGK, jumped);
     }
 }
 

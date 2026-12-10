@@ -75,6 +75,7 @@ public static class CampaignMatchDaySceneFixture
 
             var play = (Button)view.FindProperty("menuButtons").GetArrayElementAtIndex((int)CampaignHubMenu.Page.Play).objectReferenceValue;
             play.onClick.Invoke();
+            yield return CampaignMatchResumeSceneFixture.CompletePrematch(hub, fixture.HomeTeam == 0, capture: false);
             Assert.That(CampaignRoomMatch.IsActive, Is.True);
             string roomPath = app.GetLastSavedFilePath();
             Assert.That(roomPath, Does.StartWith(Path.Combine(Application.temporaryCachePath, "CampaignMatches") + Path.DirectorySeparatorChar));
@@ -120,7 +121,8 @@ public static class CampaignMatchDaySceneFixture
             string[] fixtureCells = { saved.Calendar.Teams[fixture.HomeTeam.Value], fixture.HomeGoals.Value.ToString(),
                 "-", fixture.AwayGoals.Value.ToString(), saved.Calendar.Teams[fixture.AwayTeam.Value] };
             var reportRow = schedule.GetComponentsInChildren<CampaignFixtureReportRow>()
-                .Single(row => row.GetComponentsInChildren<TMP_Text>().Select(text => text.text).SequenceEqual(fixtureCells));
+                .Single(row => row.GetComponentsInChildren<TMP_Text>().Take(fixtureCells.Length)
+                    .Select(text => text.text).SequenceEqual(fixtureCells));
             Assert.That(schedule.transform.Find("Fixture Report").gameObject.activeSelf, Is.False);
             reportRow.OnPointerClick(new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current));
             var report = schedule.transform.Find("Fixture Report");
@@ -193,10 +195,12 @@ public static class CampaignMatchDaySceneFixture
 
             hub.ShowPage((int)CampaignHubMenu.Page.Rosters);
             Assert.That(squad.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "Suspension"), Is.True);
+            Assert.That(squad.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "Consecutive"), Is.True);
             var columns = view.FindProperty("rosterStatistics");
             Assert.That(((TMP_Text)columns.GetArrayElementAtIndex(0).objectReferenceValue).text, Does.Contain("1"));
             hub.ShowPage((int)CampaignHubMenu.Page.Lineup);
-            Assert.That(squad.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "Consecutive"), Is.True);
+            Assert.That(squad.GetComponentsInChildren<CampaignFormationSlot>(), Is.Not.Empty);
+            Assert.That(squad.GetComponentsInChildren<TMP_Text>().Any(text => text.text == "Consecutive"), Is.False);
             hub.ShowPage((int)CampaignHubMenu.Page.Schedule);
             hub.AdvanceMatchDay();
             AssertSchedule(hub, saved, 1);

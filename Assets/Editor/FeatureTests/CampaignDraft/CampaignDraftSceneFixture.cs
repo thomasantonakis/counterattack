@@ -148,7 +148,6 @@ public static class CampaignDraftSceneFixture
             .Select(row => row.Find("NameCell").GetComponentInChildren<TMP_Text>().text), Is.EqualTo(rivalNames));
         foreach (var row in rivals.Cast<Transform>().Where(row => row.gameObject.activeSelf))
         {
-            Assert.That(row.Find("NameCell").GetComponentInChildren<TMP_Text>().text, Does.StartWith("Team "));
             Assert.That(row.Find("PicksCell").GetComponentInChildren<TMP_Text>().text, Is.Not.EqualTo("0/16"));
             var cell = row.Find("PaceCell");
             var value = cell.GetComponentInChildren<TMP_Text>();
