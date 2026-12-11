@@ -27,7 +27,7 @@ public sealed class OnlineFullTimeReportPlayModeTests
 
     private IEnumerator Run(string method, params object[] arguments)
     {
-        var bridge = AppDomain.CurrentDomain.GetAssemblies()
+        var bridge = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies()
             .Single(assembly => assembly.GetName().Name == "Assembly-CSharp-Editor")
             .GetType("OnlineFullRoomSceneFixture", true);
         fixture = Activator.CreateInstance(bridge);

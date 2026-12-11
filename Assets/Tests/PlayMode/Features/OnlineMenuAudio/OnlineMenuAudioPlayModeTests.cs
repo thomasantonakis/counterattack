@@ -12,7 +12,7 @@ public sealed class OnlineMenuAudioPlayModeTests
 
     private IEnumerator Run(string fixtureName, string method)
     {
-        bridge = AppDomain.CurrentDomain.GetAssemblies().Single(a => a.GetName().Name == "Assembly-CSharp-Editor")
+        bridge = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies().Single(a => a.GetName().Name == "Assembly-CSharp-Editor")
             .GetType(fixtureName, throwOnError: true);
         fixture = Activator.CreateInstance(bridge);
         return (IEnumerator)bridge.GetMethod(method).Invoke(fixture, null);

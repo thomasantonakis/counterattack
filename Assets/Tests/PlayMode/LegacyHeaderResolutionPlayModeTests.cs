@@ -8,7 +8,7 @@ using UnityEngine.TestTools;
 public sealed class LegacyHeaderResolutionPlayModeTests
 {
     private object board;
-    private static Type Bridge => AppDomain.CurrentDomain.GetAssemblies()
+    private static Type Bridge => UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies()
         .Single(a => a.GetName().Name == "Assembly-CSharp-Editor").GetType("GoalkeeperBoxEntryFixture", true);
     public static IEnumerable<string> Scenarios => new[] { "attack_space", "defense_player", "defense_space", "tie/one", "tie/two",
         "scatter_offer", "scatter_recover", "scatter_miss", "scatter_defender", "scatter_attacker", "scatter_jumper/one", "scatter_jumper/two" };

@@ -8,7 +8,7 @@ using UnityEngine.TestTools;
 public sealed class LegacyFirstTimePassPlayModeTests
 {
     private object board;
-    private static Type Bridge => AppDomain.CurrentDomain.GetAssemblies()
+    private static Type Bridge => UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies()
         .Single(a => a.GetName().Name == "Assembly-CSharp-Editor").GetType("GoalkeeperBoxEntryFixture", true);
     public static IEnumerable<string> Scenarios => new[] {
         "to_space", "to_player", "easy_hover", "hard_commit", "auto_recovery", "zoi_recovery", "excluded_passer",

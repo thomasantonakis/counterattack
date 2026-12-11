@@ -7,7 +7,7 @@ using UnityEngine.TestTools;
 public sealed class OnlineRoomMenuPlayModeTests
 {
     private object fixture;
-    private static Type Bridge=>AppDomain.CurrentDomain.GetAssemblies().Single(a=>a.GetName().Name=="Assembly-CSharp-Editor").GetType("OnlineFullRoomSceneFixture",true);
+    private static Type Bridge=>UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies().Single(a=>a.GetName().Name=="Assembly-CSharp-Editor").GetType("OnlineFullRoomSceneFixture",true);
     [SetUp] public void Setup()=>fixture=Activator.CreateInstance(Bridge);
     [UnityTearDown] public IEnumerator Cleanup(){if(fixture!=null)yield return (IEnumerator)Bridge.GetMethod("Cleanup").Invoke(fixture,null);fixture=null;}
     [UnityTest] public IEnumerator AuthoredMenuRespectsPauseOwnership([Values(false,true)]bool guest,[Values(false,true)]bool own)

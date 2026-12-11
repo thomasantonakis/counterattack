@@ -8,7 +8,7 @@ using UnityEngine.TestTools;
 public sealed class FixtureLightingPlayModeTests
 {
     private object rig;
-    private static Type Bridge => AppDomain.CurrentDomain.GetAssemblies()
+    private static Type Bridge => UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies()
         .Single(a => a.GetName().Name == "Assembly-CSharp-Editor").GetType("FixtureLightingRuntimeFixture",true);
     [SetUp] public void SetUp() => rig = Activator.CreateInstance(Bridge);
     [UnityTearDown] public IEnumerator TearDown()

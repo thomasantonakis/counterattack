@@ -10,7 +10,7 @@ public sealed class PostMatchDropdownPlayModeTests
     [UnityTest]
     public IEnumerator EachMenuOpensAllOptionsWithoutScrollingAndSupportsSelectionAndReopening()
     {
-        var fixture = AppDomain.CurrentDomain.GetAssemblies().Single(a => a.GetName().Name == "Assembly-CSharp-Editor").GetType("PostMatchDropdownFixture", true);
+        var fixture = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies().Single(a => a.GetName().Name == "Assembly-CSharp-Editor").GetType("PostMatchDropdownFixture", true);
         return (IEnumerator)fixture.GetMethod("Run").Invoke(null, null);
     }
 }

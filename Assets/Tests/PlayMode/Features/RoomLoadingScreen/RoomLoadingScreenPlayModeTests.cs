@@ -29,6 +29,6 @@ public sealed class RoomLoadingScreenPlayModeTests
     }
 
     private static Type EditorFixture(string name) =>
-        AppDomain.CurrentDomain.GetAssemblies().Single(assembly => assembly.GetName().Name == "Assembly-CSharp-Editor")
+        UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies().Single(assembly => assembly.GetName().Name == "Assembly-CSharp-Editor")
             .GetType(name, throwOnError: true);
 }

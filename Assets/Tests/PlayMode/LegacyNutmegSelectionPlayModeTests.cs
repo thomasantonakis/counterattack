@@ -8,7 +8,7 @@ using UnityEngine.TestTools;
 public sealed class LegacyNutmegSelectionPlayModeTests
 {
     private object board;
-    private static Type Bridge => AppDomain.CurrentDomain.GetAssemblies()
+    private static Type Bridge => UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies()
         .Single(a => a.GetName().Name == "Assembly-CSharp-Editor").GetType("GoalkeeperBoxEntryFixture", true);
     public static IEnumerable<string> Scenarios => new[] { "reject", "select",
         "stationary/1/key", "stationary/1/click", "stationary/2/key", "stationary/2/click", "stationary/3/key", "stationary/3/click" };

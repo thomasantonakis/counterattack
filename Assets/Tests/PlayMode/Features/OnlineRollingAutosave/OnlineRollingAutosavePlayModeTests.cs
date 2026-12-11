@@ -12,7 +12,7 @@ public sealed class OnlineRollingAutosavePlayModeTests
     [UnityTest]
     public IEnumerator HostRollsRecoveryCheckpointAndResumesIt([Values(true, false)] bool homeAttacks)
     {
-        var bridge = AppDomain.CurrentDomain.GetAssemblies()
+        var bridge = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies()
             .Single(assembly => assembly.GetName().Name == "Assembly-CSharp-Editor")
             .GetType("OnlineFullRoomSceneFixture", true);
         fixture = Activator.CreateInstance(bridge);

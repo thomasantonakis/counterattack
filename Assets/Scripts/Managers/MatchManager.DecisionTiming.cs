@@ -125,7 +125,7 @@ public partial class MatchManager
             && movementPhaseManager?.isActivated == true
             ? movementPhaseManager.isWaitingForSnapshotDecision ? "Snapshot, move or forfeit pace" : "Move or forfeit pace"
             : null;
-        ValidateTimingCoverage();
+        if (Application.isEditor || Debug.isDebugBuild) ValidateTimingCoverage();
     }
 
     public void AdvanceDecisionTiming(float seconds)
@@ -161,7 +161,6 @@ public partial class MatchManager
     }
     private string lastUnclassifiedTimingWait;
     private static readonly Dictionary<Type, System.Reflection.FieldInfo[]> TimingWaitFields = new();
-    [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
     private void ValidateTimingCoverage()
     {
         if (DecisionTiming.GameClockStopped || DecisionTiming.Current != null || DecisionTiming.HasPendingRoll || TimingResultBlocked || DecisionTiming.Paused

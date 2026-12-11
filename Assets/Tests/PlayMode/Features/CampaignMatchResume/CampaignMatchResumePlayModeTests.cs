@@ -8,7 +8,7 @@ public sealed class CampaignMatchResumePlayModeTests
     [UnityTest]
     public IEnumerator MatchCheckpointSurvivesResumeRestartAndSimulation()
     {
-        var fixture = AppDomain.CurrentDomain.GetAssemblies()
+        var fixture = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies()
             .Single(assembly => assembly.GetName().Name == "Assembly-CSharp-Editor")
             .GetType("CampaignMatchResumeSceneFixture", throwOnError: true);
         return (IEnumerator)fixture.GetMethod(nameof(MatchCheckpointSurvivesResumeRestartAndSimulation))

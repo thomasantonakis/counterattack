@@ -15,7 +15,7 @@ public sealed class OnlineTargetHoverPlayModeTests
             "corner-ground", "corner-high", "quick-throw", "goalkeeper-kick", "goal-kick-ground",
             "throw-feet", "throw-head", "novice-ground", "novice-ftp", "novice-quick-throw")] string mode)
     {
-        var bridge = AppDomain.CurrentDomain.GetAssemblies().Single(assembly => assembly.GetName().Name == "Assembly-CSharp-Editor")
+        var bridge = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies().Single(assembly => assembly.GetName().Name == "Assembly-CSharp-Editor")
             .GetType("OnlineFullRoomSceneFixture", true);
         fixture = Activator.CreateInstance(bridge);
         yield return (IEnumerator)bridge.GetMethod("RunSharedPassTargetHover").Invoke(fixture, new object[] { mode });

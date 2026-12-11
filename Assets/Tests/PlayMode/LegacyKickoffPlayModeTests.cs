@@ -8,7 +8,7 @@ using UnityEngine.TestTools;
 public sealed class LegacyKickoffPlayModeTests
 {
     private object board;
-    private static Type Bridge => AppDomain.CurrentDomain.GetAssemblies()
+    private static Type Bridge => UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies()
         .Single(a => a.GetName().Name == "Assembly-CSharp-Editor").GetType("GoalkeeperBoxEntryFixture", true);
     public static IEnumerable<string> Scenarios => new[] { "basic", "ignored_input" };
     [SetUp] public void SetUp() => board = Activator.CreateInstance(Bridge);

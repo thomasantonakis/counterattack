@@ -15,7 +15,7 @@ public sealed class CampaignMatchDayPlayModeTests
 
     private static IEnumerator Run(string name)
     {
-        var fixture = AppDomain.CurrentDomain.GetAssemblies()
+        var fixture = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies()
             .Single(assembly => assembly.GetName().Name == "Assembly-CSharp-Editor")
             .GetType("CampaignMatchDaySceneFixture", throwOnError: true);
         return (IEnumerator)fixture.GetMethod(name).Invoke(null, null);

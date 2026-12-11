@@ -14,7 +14,7 @@ public sealed class CampaignDraftPlayModeTests
 
     private static IEnumerator Run(string method)
     {
-        var fixture = AppDomain.CurrentDomain.GetAssemblies()
+        var fixture = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies()
             .Single(assembly => assembly.GetName().Name == "Assembly-CSharp-Editor")
             .GetType("CampaignDraftSceneFixture", throwOnError: true);
         return (IEnumerator)fixture.GetMethod(method).Invoke(null, null);

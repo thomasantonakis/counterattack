@@ -25,7 +25,7 @@ public sealed class OnlineRaisedGoalTargetsPlayModeTests
 
     private IEnumerator Run(string method, params object[] arguments)
     {
-        var bridge = AppDomain.CurrentDomain.GetAssemblies().Single(assembly => assembly.GetName().Name == "Assembly-CSharp-Editor")
+        var bridge = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies().Single(assembly => assembly.GetName().Name == "Assembly-CSharp-Editor")
             .GetType("OnlineFullRoomSceneFixture", true);
         fixture = Activator.CreateInstance(bridge);
         return (IEnumerator)bridge.GetMethod(method).Invoke(fixture, arguments);

@@ -8,7 +8,7 @@ public sealed class CampaignLockedFixtureSettingsPlayModeTests
     [UnityTest]
     public IEnumerator TieBreakerCannotBeChangedFromPauseBeforeOrAfterResume()
     {
-        var fixture = AppDomain.CurrentDomain.GetAssemblies()
+        var fixture = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies()
             .Single(assembly => assembly.GetName().Name == "Assembly-CSharp-Editor")
             .GetType("CampaignMatchResumeSceneFixture", throwOnError: true);
         return (IEnumerator)fixture.GetMethod(nameof(TieBreakerCannotBeChangedFromPauseBeforeOrAfterResume))

@@ -8,7 +8,7 @@ using UnityEngine.TestTools;
 public sealed class OnlineSharedPausePlayModeTests
 {
     private object fixture;
-    private static Type Bridge => AppDomain.CurrentDomain.GetAssemblies().Single(a => a.GetName().Name == "Assembly-CSharp-Editor")
+    private static Type Bridge => UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies().Single(a => a.GetName().Name == "Assembly-CSharp-Editor")
         .GetType("GoalkeeperBoxEntryFixture", true);
     [SetUp] public void SetUp() => fixture = Activator.CreateInstance(Bridge);
     [UnityTearDown] public IEnumerator TearDown()
@@ -27,7 +27,7 @@ public sealed class OnlineSharedPausePresentationPlayModeTests
 {
     [UnityTest] public IEnumerator AuthoredRequesterAndPassivePauseViewsAreIndependentOfStats()
     {
-        var bridge = AppDomain.CurrentDomain.GetAssemblies().Single(a => a.GetName().Name == "Assembly-CSharp-Editor")
+        var bridge = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies().Single(a => a.GetName().Name == "Assembly-CSharp-Editor")
             .GetType("OnlineSharedPauseSceneFixture", true);
         return (IEnumerator)bridge.GetMethod("Run").Invoke(Activator.CreateInstance(bridge), null);
     }

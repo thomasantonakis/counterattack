@@ -7,7 +7,7 @@ using UnityEngine.TestTools;
 public sealed class MovementOpeningSavePlayModeTests
 {
     private object board;
-    private static Type Fixture => AppDomain.CurrentDomain.GetAssemblies()
+    private static Type Fixture => UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies()
         .Single(assembly => assembly.GetName().Name == "Assembly-CSharp-Editor")
         .GetType("GoalkeeperBoxEntryFixture", throwOnError: true);
 
