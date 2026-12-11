@@ -567,6 +567,8 @@ public sealed partial class GoalkeeperBoxEntryFixture : IDisposable
         if (material != null) Object.DestroyImmediate(material);
         restoreAuthoredPanelState?.Invoke();
         restoreAuthoredPanelState = null;
+        foreach (var camera in displacedMainCameras)
+            if (camera != null) camera.enabled = true;
         MatchManager.Instance = previousMatch;
         typeof(PlayerToken).GetField("ball", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, previousBall);
         UnityEngine.Random.state = random;

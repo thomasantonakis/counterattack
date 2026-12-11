@@ -27,7 +27,7 @@ public sealed partial class GoalkeeperBoxEntryFixture
         ball.PlaceAtCell(attacker.currentHex); match.SetLastToken(attacker);
         match.isClockRunning = true;
         AttachAuthoredPanels(); EnableForAuthoredPresentation(movement); EnableForAuthoredPresentation(loose);
-        if (timingManualReview) duelPanel.resultSeconds = .1f;
+        if (timingManualReview) duelPanel.resultSeconds = 1f;
         movement.ActivateMovementPhase();
         movement.CommitToAction();
         if (!nutmeg) movement.ForfeitTeamMovementPhase();
@@ -80,7 +80,7 @@ public sealed partial class GoalkeeperBoxEntryFixture
             yield return Until(() => duelPanel.IsComplete, "duel result ready for manual hold");
             LegacyKey("Return");
             Assert.That(duelPanel.IsResultHeld, Is.True);
-            yield return new WaitForSecondsRealtime(.25f);
+            yield return new WaitForSecondsRealtime(duelPanel.resultSeconds + .1f);
             float possession = match.gameData.stats.homeTeamStats.totalPossessionSeconds;
             match.AdvanceDecisionTiming(100);
             Invoke(match, "AdvanceMatchTime", 10f);
@@ -89,10 +89,14 @@ public sealed partial class GoalkeeperBoxEntryFixture
             Assert.That(parent.remaining, Is.EqualTo(remaining));
             Assert.That(match.DecisionTiming.BlockingResult, Is.True);
             Assert.That(match.gameData.stats.homeTeamStats.totalPossessionSeconds, Is.EqualTo(possession));
+            LegacyKey("A"); LegacyKey("F");
+            Assert.That(duelPanel.IsOpen && duelPanel.IsResultHeld, Is.True,
+                "Unrelated keys must not bypass the result gate.");
             LegacyKey("Return");
             Assert.That(duelPanel.IsResultHeld, Is.False);
+            yield return Until(() => !duelPanel.IsOpen, "resumed duel result expires and releases the gate");
         }
-        yield return DismissLegacyDuel(false);
+        else yield return DismissLegacyDuel(false);
         yield return Until(() => movement.isWaitingForReposition, "attacker wins and receives reposition input");
         match.RefreshDecisionTiming();
         var child = match.DecisionTiming.Current;
