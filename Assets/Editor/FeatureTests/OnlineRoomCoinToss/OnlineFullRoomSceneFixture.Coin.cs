@@ -11,7 +11,7 @@ public sealed partial class OnlineFullRoomSceneFixture
 {
     private IEnumerator RunRoomCoin(OnlineGroundPassBoard board,OnlineMatchProtocol protocol,MatchManager.GameData data,bool penalties,bool winnerHome,bool takeFirst,bool chooseRight,bool retie,bool checkLegacy=false)
     {
-        var match=board.match;match.currentHalf=2;match.gameData.gameSettings.numberOfHalfs=2;match.gameData.gameSettings.tiebreaker=penalties?"Penalties":"Extra Time and Penalties";
+        var match=board.match;match.currentHalf=2;match.gameData.gameSettings.numberOfHalfs=2;match.gameData.gameSettings.tiebreaker=penalties?"Penalties":"Extra Time & Penalties";
         typeof(MatchManager).GetMethod("BeginHalfEndFlow",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(match,null);
         var authority=new OnlineGroundPassAuthority(match,protocol);OnlineGroundPassState state=null;
         float deadline=Time.realtimeSinceStartup+8;
@@ -111,7 +111,7 @@ public sealed partial class OnlineFullRoomSceneFixture
     }
     private IEnumerator RunNormalOnlineHalf(OnlineGroundPassBoard board,OnlineMatchProtocol protocol,int half)
     {
-        var match=board.match;match.currentHalf=half;match.gameData.gameSettings.numberOfHalfs=2;match.gameData.gameSettings.tiebreaker="Extra Time and Penalties";
+        var match=board.match;match.currentHalf=half;match.gameData.gameSettings.numberOfHalfs=2;match.gameData.gameSettings.tiebreaker="Extra Time & Penalties";
         if(half==3)match.gameData.extraTimeOpeningSetup=match.gameData.openingSetup;
         var direction=match.homeTeamDirection;bool firstHome=match.gameData.openingSetup.homeHasFirstHalfKickoff;
         typeof(MatchManager).GetMethod("BeginHalfEndFlow",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(match,null);

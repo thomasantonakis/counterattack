@@ -288,7 +288,7 @@ public sealed partial class OnlineFullRoomSceneFixture
         Assert.That(view.saveAsOverlay.activeSelf, Is.True);
         view.saveNameInput.text = "After kickoff pass";
         view.saveAsSaveButton.onClick.Invoke();
-        Assert.That(view.pauseSaveStatusText.text, Is.EqualTo("Saved After kickoff pass."));
+        Assert.That(view.pauseSaveStatusText.text, Is.EqualTo("Saved After kickoff pass."), view.saveModalStatusText.text);
 
         string saved = Directory.GetFiles(slotFolder, "*.json").Single(path => path != autosavePath);
         var slot = System.Guid.ParseExact(Path.GetFileNameWithoutExtension(saved), "N");

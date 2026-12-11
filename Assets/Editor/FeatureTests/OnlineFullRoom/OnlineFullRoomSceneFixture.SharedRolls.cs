@@ -41,8 +41,9 @@ public sealed partial class OnlineFullRoomSceneFixture
         void Local(OnlineGroundPassMessage message)
         {
             Assert.That(message.kind, Is.EqualTo("control"));
-            ack = message.ToCommand();
-            var reply = pause.Submit("a", ack);
+            var command = message.ToCommand();
+            ack ??= command;
+            var reply = pause.Submit("a", command);
             Assert.That(reply.Status, Is.EqualTo(OnlineCommandStatus.Accepted));
             board.controls.Reply(new OnlineGroundPassMessage { status = reply.Status.ToString() });
         }
@@ -57,10 +58,14 @@ public sealed partial class OnlineFullRoomSceneFixture
             Assert.That(continuations, Is.Zero);
             Assert.That(pause.Submit("a", ack).Status, Is.EqualTo(OnlineCommandStatus.Duplicate));
             board.controls.Escape();
+            Assert.That(pause.IsPaused, Is.True, "Escape opens the shared pause after the local roll result has been dismissed.");
+            board.Display(pause.Capture(authority), "Paused after local result dismissal");
+            board.controls.Escape();
             Assert.That(pause.IsPaused, Is.False);
+            Assert.That(continuations, Is.Zero);
             if (!timeout)
             {
-                var peerAck = new OnlineMatchCommand(resolved.matchId, 1, resolved.sharedPauseRevision, "shared-pause", ack.ActionId);
+                var peerAck = new OnlineMatchCommand(resolved.matchId, 1, pause.Revision, "shared-pause", ack.ActionId);
                 Assert.That(pause.Submit("h", peerAck).Status, Is.EqualTo(OnlineCommandStatus.Accepted));
                 Assert.That(match.stoppageActionsPanel.IsOpen, Is.False);
             }
@@ -69,7 +74,7 @@ public sealed partial class OnlineFullRoomSceneFixture
             while (continuations == 0 && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.That(continuations, Is.EqualTo(1));
             Assert.That(match.stoppageActionsPanel.IsOpen, Is.False);
-            var lateAck = new OnlineMatchCommand(resolved.matchId, 2, resolved.sharedPauseRevision, "shared-pause", ack.ActionId);
+            var lateAck = new OnlineMatchCommand(resolved.matchId, 2, pause.Revision, "shared-pause", ack.ActionId);
             Assert.That(pause.Submit("h", lateAck).Status, Is.EqualTo(OnlineCommandStatus.IllegalAction));
         }
         finally { board.controls.Requested -= Local; }

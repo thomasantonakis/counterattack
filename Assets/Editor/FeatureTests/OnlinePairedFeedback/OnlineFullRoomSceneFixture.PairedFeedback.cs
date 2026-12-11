@@ -42,17 +42,14 @@ public sealed partial class OnlineFullRoomSceneFixture
         Assert.That(targetState.stage, Is.EqualTo("target"));
         var target = board.cells.First(cell => cell.GetOccupyingToken() == null && cell.isInGoal == 0
             && targetState.legalActions.Contains(OnlineGroundPassAuthority.TargetAction(cell.coordinates.x, cell.coordinates.z)));
-        var hover = typeof(OnlineBoardInput).GetMethod("PresentGroundPassHover", BindingFlags.Instance | BindingFlags.NonPublic);
         var highlight = typeof(HexCell).GetField("localPassPreviewReason", BindingFlags.Instance | BindingFlags.NonPublic);
-        hover.Invoke(board.boardInput, new object[] { target });
-        Assert.That(highlight.GetValue(target), Is.EqualTo(assistance == 1 ? "passTarget" : null));
         var targetHover = typeof(OnlineBoardInput).GetMethod("PresentTargetHover", BindingFlags.Instance | BindingFlags.NonPublic);
         var orange = typeof(HexCell).GetField("localGoalHover", BindingFlags.Instance | BindingFlags.NonPublic);
-        targetHover.Invoke(board.boardInput, new object[] { target });
-        Assert.That(orange.GetValue(target), Is.EqualTo(assistance == 2));
-        targetHover.Invoke(board.boardInput, new object[] { null });
+        board.boardInput.PresentHover(new Ray(target.GetHexCenter() + Vector3.up * 10f, Vector3.down), true);
+        Assert.That(highlight.GetValue(target), Is.EqualTo(assistance == 1 ? "passTarget" : null));
+        Assert.That(orange.GetValue(target), Is.EqualTo(assistance >= 2));
+        board.boardInput.PresentHover(default, false);
         Assert.That(orange.GetValue(target), Is.False);
-        hover.Invoke(board.boardInput, new object[] { null });
         Assert.That(highlight.GetValue(target), Is.Null);
 
         if (assistance != 2) yield break;
@@ -131,7 +128,11 @@ public sealed partial class OnlineFullRoomSceneFixture
         foreach (var cell in cells) Assert.That(cell.transform.position.y, Is.GreaterThanOrEqualTo(.03f));
         var numbers = status.GetComponentsInChildren<MovementPhaseMovedTokenSlotView>(false)
             .Select(SlotNumber).ToArray();
-        Assert.That(numbers, Does.Contain("7").And.Contain("8").And.Contain("9"));
+        Assert.That(numbers, Does.Contain("7").And.Contain("8"));
+        var nextMovementSection = (RectTransform)new UnityEditor.SerializedObject(status)
+            .FindProperty("stunnedNextSection").objectReferenceValue;
+        Assert.That(nextMovementSection.GetComponentsInChildren<MovementPhaseMovedTokenSlotView>(false)
+            .Select(SlotNumber), Does.Contain("9"));
         ApplyPublication(replica, board, hovered);
         foreach (var cell in cells)
         {
@@ -447,6 +448,9 @@ public sealed partial class OnlineFullRoomSceneFixture
         var replica = new OnlineGroundPassReplica(protocol.MatchId, board.tokens.Select(OnlineRollPublication.ActorId),
             OnlineFullRoomBootstrap.Catalog);
 
+        typeof(KickoffManager).GetMethod("DeactivateSetup", BindingFlags.Instance | BindingFlags.NonPublic)
+            .Invoke(board.match.kickoffManager, null);
+        board.match.StartMatch();
         AcceptThroughWire(pause.Capture(authority));
         typeof(MatchManager).GetMethod("BeginHalfEndFlow", BindingFlags.Instance | BindingFlags.NonPublic)
             .Invoke(board.match, null);
@@ -456,15 +460,12 @@ public sealed partial class OnlineFullRoomSceneFixture
         AcceptThroughWire(initial);
         AcceptThroughWire(pause.Capture(authority));
 
-        OnlineGroundPassState countdown;
-        float deadline = Time.realtimeSinceStartup + 3f;
-        do
-        {
-            yield return null;
-            countdown = pause.Capture(authority);
-        } while (countdown.coin.rollSeconds == initial.coin.rollSeconds && Time.realtimeSinceStartup < deadline);
-
-        Assert.That(countdown.coin.rollSeconds, Is.InRange(1, 4));
+        // Advance the clock sample in the same frame so other Room systems cannot
+        // create a separate decision boundary while this publication is compared.
+        typeof(CoinTossPanelController).GetField("lastOnlineTick", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(board.match.coinTossPanel, Time.unscaledTime - 1.1f);
+        var countdown = pause.Capture(authority);
+        Assert.That(countdown.coin.rollSeconds, Is.EqualTo(4));
         Assert.That(countdown.revision, Is.EqualTo(initial.revision));
         Assert.That(countdown.decisionId, Is.EqualTo(initial.decisionId));
         AcceptThroughWire(countdown);

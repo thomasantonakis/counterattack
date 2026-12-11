@@ -61,7 +61,7 @@ public static partial class CampaignMatchResumeSceneFixture
             int.TryParse(slot.transform.Find("ContentWrapper/Jersey#").GetComponent<TMP_Text>().text, out int jersey) ? jersey : 0;
     }
 
-    private static IEnumerator CompletePrematch(CampaignHubMenu hub, bool humanHome, bool capture)
+    internal static IEnumerator CompletePrematch(CampaignHubMenu hub, bool humanHome, bool capture)
     {
         var panel = Field<CampaignPrematchPanel>(hub, "prematch");
         Assert.That(panel.gameObject.activeInHierarchy, Is.True);

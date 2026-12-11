@@ -242,7 +242,7 @@ public sealed class PostMatchPitchEditorTests
             report.ShowReport(Data(Boundary(1, 4, Token("Home:1", -10))), true);
             report.ShowPitch();
             var dropdowns = root.GetComponentsInChildren<PostMatchDropdown>(true);
-            Assert.That(dropdowns.Length, Is.EqualTo(3));
+            Assert.That(dropdowns.Length, Is.EqualTo(4));
             Assert.That(dropdowns.Select(d => d.transform.parent.parent).Distinct().Count(), Is.EqualTo(1));
             foreach (var dropdown in dropdowns)
             {
@@ -251,6 +251,7 @@ public sealed class PostMatchPitchEditorTests
             }
             Assert.That(dropdowns.Single(d => d.name == "PossessionDropdown").options.Select(o => o.text), Is.EqualTo(new[] { "All game", "Attacking", "Defending" }));
             Assert.That(dropdowns.Single(d => d.name == "HeatmapDropdown").options.Select(o => o.text), Is.EqualTo(new[] { "Position", "Movement" }));
+            Assert.That(dropdowns.Single(d => d.name == "ViewDropdown").options.Select(o => o.text), Is.EqualTo(new[] { "Heatmap", "Recovery spots" }));
             var content = root.transform.Find(PostMatchReportEditorTools.ContentPath).GetComponent<RectTransform>();
             UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(content);
             UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(content);

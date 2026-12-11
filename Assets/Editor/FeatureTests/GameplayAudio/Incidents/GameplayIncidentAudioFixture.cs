@@ -36,6 +36,7 @@ public sealed partial class GoalkeeperBoxEntryFixture
         var carrier = penalisedHome ? defender : attacker;
         ball.PlaceAtCell(carrier.currentHex);
         match.SetLastToken(carrier);
+        movement.isActivated = true;
         movement.selectedDefender = offender;
         movement.selectedToken = carrier;
         movement.isDribblerRunning = true;

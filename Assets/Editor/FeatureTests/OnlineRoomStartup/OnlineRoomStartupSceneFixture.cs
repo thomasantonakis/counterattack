@@ -13,6 +13,9 @@ public sealed class OnlineRoomStartupSceneFixture
     private readonly float scale = Time.timeScale;
     public IEnumerator Run()
     {
+        var existingApp = ApplicationManager.Instance;
+        var existingSave = existingApp == null ? null : existingApp.LastSavedFileName;
+        var existingContext = existingApp != null && existingApp.HasExplicitSaveContext;
         session = new OnlineRoomSession("guest-room-test", true);
         yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/Room.unity", new LoadSceneParameters(LoadSceneMode.Single));
         for (var frame = 0; frame < 5; frame++) yield return null;
@@ -35,7 +38,13 @@ public sealed class OnlineRoomStartupSceneFixture
         Assert.That(camera != null && camera.enabled && camera.IsReady, Is.True, "personal camera stays usable");
         Assert.That(scene.GetRootGameObjects().Single(root => root.name == "MainCanvas").activeSelf, Is.True);
         Assert.That(Object.FindAnyObjectByType<RoomInspectionCard>(), Is.Not.Null, "authored inspection remains present");
-        Assert.That(ApplicationManager.Instance, Is.Null, "guest startup must not select or create local saves");
+        Assert.That(ApplicationManager.Instance, Is.SameAs(existingApp),
+            "guest startup must not create or replace the persistent application manager");
+        if (existingApp != null)
+        {
+            Assert.That(existingApp.LastSavedFileName, Is.EqualTo(existingSave));
+            Assert.That(existingApp.HasExplicitSaveContext, Is.EqualTo(existingContext));
+        }
     }
     public IEnumerator Cleanup()
     {

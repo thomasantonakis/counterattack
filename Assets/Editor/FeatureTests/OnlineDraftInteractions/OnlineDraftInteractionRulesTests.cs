@@ -154,7 +154,7 @@ public sealed class OnlineDraftInteractionRulesTests
         var publicDraft = JObject.Parse(Encoding.UTF8.GetString(payload))["draft"];
         Assert.That((string)publicDraft["selection"], Is.EqualTo("outfielders"));
         Assert.That((bool)publicDraft["repeatable"], Is.True);
-        Assert.That(publicDraft["available"], Is.Null);
+        Assert.That(publicDraft["available"].Values<string>(), Is.EqualTo(draft.Capture().available));
         Assert.That(publicDraft["cards"], Is.Null);
         Assert.That(publicDraft["home"].OfType<JObject>().Any(card => (string)card["id"] == player), Is.True);
     }

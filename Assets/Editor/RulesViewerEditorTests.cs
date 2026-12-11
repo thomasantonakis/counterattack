@@ -74,17 +74,20 @@ public sealed class RulesViewerEditorTests
             {
                 var pause = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<PauseMenuManager>(true)).Single();
                 var rules = (RectTransform)buttons.Single(b => b.name == "RulesButton").transform;
-                var back = (RectTransform)pause.backToMainMenuButton.transform;
                 var settings = (RectTransform)pause.editSettings.transform;
-                Assert.That(rules.GetSiblingIndex(), Is.EqualTo(back.GetSiblingIndex() - 1));
-                Assert.That(rules.anchoredPosition.y, Is.LessThan(settings.anchoredPosition.y - settings.rect.height / 2));
-                Assert.That(back.anchoredPosition.y, Is.LessThan(rules.anchoredPosition.y - rules.rect.height / 2));
+                Assert.That(rules.parent, Is.SameAs(settings.parent));
+                Assert.That(rules.anchoredPosition.y + rules.rect.height / 2,
+                    Is.LessThan(settings.anchoredPosition.y - settings.rect.height / 2));
                 var direct = buttons.Single(b => b.name == "RoomRulesButton");
                 var monitor = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<GameDebugMonitor>(true)).Single();
                 var instructions = (RectTransform)monitor.instructionText.transform.parent;
                 var directRect = (RectTransform)direct.transform;
                 Assert.That(direct.transform.parent, Is.SameAs(instructions.parent));
-                Assert.That(directRect.anchoredPosition.y, Is.GreaterThan(instructions.anchoredPosition.y + instructions.rect.height));
+                Assert.That(directRect.anchorMin.x, Is.EqualTo(instructions.anchorMin.x));
+                Assert.That(directRect.anchorMax.x, Is.EqualTo(instructions.anchorMin.x));
+                Assert.That(instructions.anchorMax.x, Is.EqualTo(instructions.anchorMin.x));
+                Assert.That(directRect.anchoredPosition.x + directRect.rect.xMin,
+                    Is.GreaterThan(instructions.anchoredPosition.x + instructions.rect.xMax));
                 Assert.That(direct.navigation.mode, Is.EqualTo(Navigation.Mode.None), "No automatic links to MatchStatsUI or other HUD controls.");
             }
         }

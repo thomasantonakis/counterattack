@@ -143,7 +143,7 @@ public sealed partial class OnlineFullRoomSceneFixture
         InitializeFixture();
         var data=Data(size,mirror);
         if(branch.StartsWith("action-preview:"))data.gameSettings.playerAssistance=branch.EndsWith(":medium")?2:1;
-        yield return Load(data,branch is "replica" or "status" or "scorers" or "banners" or "f3-label" or "settings"?false:guest,branch=="room-intro");
+        yield return Load(data,branch is "replica" or "status" or "scorers" or "banners" or "f3-label" or "settings" or "menu"?false:guest,branch=="room-intro");
         var bootstrap=Object.FindAnyObjectByType<OnlineFullRoomBootstrap>();Assert.That(bootstrap.Ready,Is.True);var board=bootstrap.board;
         Assert.That(board.cells.Length,Is.EqualTo(1900));Assert.That(board.cells.All(c=>c.GetComponent<MeshFilter>()?.sharedMesh!=null),Is.True);
         Assert.That(board.grid.IsGridInitialized(),Is.True);Assert.That(board.tokens.Length,Is.EqualTo(size*2));
@@ -156,7 +156,7 @@ public sealed partial class OnlineFullRoomSceneFixture
             Assert.That(token.playerName,Is.EqualTo(entry.name));Assert.That(token.pace,Is.EqualTo(entry.pace));Assert.That(token.IsGoalKeeper,Is.EqualTo(token.jerseyNumber is 1 or 12));
             if(token.jerseyNumber<=11){Assert.That(token.GetCurrentHex()?.occupyingToken,Is.SameAs(token));Assert.That(token.GetCurrentHex().isAttackOccupied,Is.EqualTo(token.isAttacker));}
         }
-        if(branch.StartsWith("menu")){yield return RunMenu(board,guest,mirror,branch);yield break;}
+        if(branch.StartsWith("menu")){yield return RunMenu(board,data,guest,mirror,branch);yield break;}
         if(branch=="context-key-focus"){yield return RunContextKeyFocus(board);yield break;}
         if (branch == "room-intro")
         {
@@ -389,7 +389,7 @@ public sealed partial class OnlineFullRoomSceneFixture
             }
             if (branch == "banners")
             {
-                var timing = new DecisionTimingService();
+                var timing = board.match.DecisionTiming;
                 timing.BeginDecision("next-action", DecisionKind.SelectNextAction, "Home", 1);
                 timing.Select("next-action");
                 timing.Advance(DecisionTimingConfig.GetBudget(DecisionKind.SelectNextAction, 1) * 0.75f);
@@ -680,7 +680,7 @@ public sealed partial class OnlineFullRoomSceneFixture
         if(keeper)Assert.That(incoming.IsGoalKeeper,Is.True);
         Assert.That(board.match.gameData.events,Is.Empty);Assert.That(board.match.CaptureOnlineDecisionTiming(),Is.Null);
     }
-    private IEnumerator RunMenu(OnlineGroundPassBoard board,bool guest,bool own,string branch)
+    private IEnumerator RunMenu(OnlineGroundPassBoard board,MatchManager.GameData data,bool guest,bool own,string branch)
     {
         Assert.That(board.menu,Is.Not.Null,"Menu controls must exist in the authored scene");var menu=board.menu;
         var scaler=menu.GetComponentInParent<UnityEngine.UI.CanvasScaler>();Assert.That(scaler.uiScaleMode,Is.EqualTo(UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize));
@@ -695,6 +695,14 @@ public sealed partial class OnlineFullRoomSceneFixture
         var protocol=new OnlineMatchProtocol("full-room-scene","home","away","away",compatibility);
         protocol.BindAuthenticatedAccount("home","h",compatibility);protocol.BindAuthenticatedAccount("away","a",compatibility);
         var state=new OnlineGroundPassAuthority(board.match,protocol).Capture();var sent=new List<OnlineGroundPassMessage>();
+        if (guest)
+        {
+            yield return LoadPresentationGuest(data, protocol.MatchId, nativeRoom: false);
+            board = Object.FindAnyObjectByType<OnlineFullRoomBootstrap>().board;
+            menu = board.menu;
+        }
+        var roomPause = Object.FindAnyObjectByType<PauseMenuManager>(FindObjectsInactive.Include);
+        Assert.That(roomPause, Is.Not.Null);
         void Requested(OnlineGroundPassMessage message)=>sent.Add(message);
         board.controls.Configure(board.localTeam);board.controls.Requested+=Requested;
         try
@@ -703,12 +711,20 @@ public sealed partial class OnlineFullRoomSceneFixture
             menu.pauseButton.onClick.Invoke();Assert.That(sent.Count,Is.EqualTo(1));Assert.That(sent[0].actionId,Is.EqualTo(OnlineSharedPause.RequestAction));
             board.controls.Reply(new OnlineGroundPassMessage{status="Accepted"});state.isSharedPaused=true;state.sharedPauseRevision=1;
             state.pauseRequester=(own?board.localTeam:board.localTeam==OnlineTeam.Home?OnlineTeam.Away:OnlineTeam.Home).ToString();
-            board.Display(state,"Owned menu fixture");Assert.That(board.sharedPausePanel.activeSelf,Is.True);Assert.That(menu.resumeButton.interactable,Is.EqualTo(own));
-            Assert.That(board.requesterPauseMessage.activeSelf,Is.EqualTo(own));Assert.That(board.passivePauseMessage.activeSelf,Is.EqualTo(!own));
-            Assert.That(menu.settings.text,Does.Contain(board.match.gameData.gameSettings.homeTeamName));Assert.That(menu.settings.text,Does.Contain(board.match.gameData.gameSettings.weatherConditions));
-            Canvas.ForceUpdateCanvases();Assert.That(menu.settings.preferredHeight,Is.LessThanOrEqualTo(menu.settings.rectTransform.rect.height),"Settings must fit their authored text area");
-            menu.resumeButton.onClick.Invoke();Assert.That(sent.Count,Is.EqualTo(own?2:1));if(own)Assert.That(sent[1].actionId,Is.EqualTo(OnlineSharedPause.ResumeAction));
+            board.Display(state,"Owned menu fixture");
+            Assert.That(roomPause.pausePanel.activeSelf, Is.True);
+            Assert.That(board.sharedPausePanel.activeSelf, Is.False);
+            Assert.That(roomPause.resumeButton.interactable, Is.EqualTo(own));
+            Assert.That(roomPause.pauseSaveStatusText.text, Does.Contain(own ? "You paused" : "The other manager paused"));
+            roomPause.resumeButton.onClick.Invoke();Assert.That(sent.Count,Is.EqualTo(own?2:1));if(own)Assert.That(sent[1].actionId,Is.EqualTo(OnlineSharedPause.ResumeAction));
             board.controls.Reply(new OnlineGroundPassMessage{status="Accepted"});state.connectionHeld=true;board.Display(state,"Reconnecting");
+            Assert.That(roomPause.pausePanel.activeSelf, Is.False);
+            Assert.That(board.sharedPausePanel.activeSelf, Is.True);
+            Assert.That(menu.settings.text, Does.Contain(board.match.gameData.gameSettings.homeTeamName));
+            Assert.That(menu.settings.text, Does.Contain(board.match.gameData.gameSettings.weatherConditions));
+            Canvas.ForceUpdateCanvases();
+            Assert.That(menu.settings.preferredHeight, Is.LessThanOrEqualTo(menu.settings.rectTransform.rect.height),
+                "Settings must fit their authored text area");
             Assert.That(menu.resumeButton.interactable,Is.False);Assert.That(menu.pauseButton.interactable,Is.False);Assert.That(menu.leaveButton.interactable,Is.True);Assert.That(menu.status.text,Does.Contain("Reconnecting"));
             Assert.That(board.match.gameData.events,Is.Empty);Assert.That(board.match.TimingRollSequence,Is.Zero);
             if(guest)Assert.That(board.match.CaptureOnlineDecisionTiming(),Is.Null);

@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Reflection;
 using System.Linq;
 using NUnit.Framework;
@@ -98,9 +99,10 @@ public sealed class MovingTokenHoverEditorTests
     public void MovingTokenDispatchesNoHoverAndStationaryTokensStillDispatch(bool previewOnly)
     {
         var root = new GameObject("Moving token hover fixture"); root.SetActive(false);
-        int previews = 0, gameplay = 0;
+        int previews = 0;
+        var gameplay = new List<(PlayerToken token, HexCell hex)>();
         Action<PlayerToken, HexCell> onPreview = (_, _) => previews++;
-        Action<PlayerToken, HexCell> onHover = (_, _) => gameplay++;
+        Action<PlayerToken, HexCell> onHover = (token, hex) => gameplay.Add((token, hex));
         GameInputManager.OnTokenPreviewHover += onPreview;
         GameInputManager.OnHover += onHover;
         try
@@ -128,7 +130,9 @@ public sealed class MovingTokenHoverEditorTests
             apply.Invoke(input, new object[] { moving, null, previewOnly });
             Assert.That(input.hoveredToken, Is.SameAs(moving));
             Assert.That(previews, Is.EqualTo(3));
-            Assert.That(gameplay, Is.EqualTo(previewOnly ? 0 : 3));
+            var expected = previewOnly ? Array.Empty<(PlayerToken, HexCell)>()
+                : new (PlayerToken, HexCell)[] { (moving, null), (null, null), (stationary, null), (null, null), (moving, null) };
+            Assert.That(gameplay, Is.EqualTo(expected));
         }
         finally
         {

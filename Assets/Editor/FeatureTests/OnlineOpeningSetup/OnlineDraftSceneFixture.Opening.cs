@@ -19,7 +19,7 @@ public sealed partial class OnlineDraftSceneFixture
         Assert.That(footer.color, Is.EqualTo(Color.white));
         Assert.That(footer.font.name, Does.Contain("Poppins-Regular"));
         Assert.That(footer.rectTransform.IsChildOf(coin.dicePanel.panel), Is.True);
-        if (localHome) Assert.That(footer.text, Does.StartWith("Press [R] to roll, Autorolling in "));
+        if (localHome) Assert.That(footer.text, Does.Contain("Press [R] to roll · Auto-roll in "));
         rolls.Enqueue(6);rolls.Enqueue(1);
         for(int i=0;i<2;i++)
         {

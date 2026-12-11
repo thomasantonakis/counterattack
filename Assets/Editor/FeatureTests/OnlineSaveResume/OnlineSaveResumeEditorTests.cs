@@ -13,6 +13,15 @@ public sealed class OnlineSaveResumeEditorTests
     private string directory;
     private OnlineCheckpointStore store;
 
+    [Test]
+    public void KitPickerPreviewContainsNoGameplayToken()
+    {
+        var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.GameObject>("Assets/Prefabs/MenuKitTokenPreview.prefab");
+        Assert.That(prefab, Is.Not.Null);
+        Assert.That(prefab.GetComponentInChildren<PlayerTokenVisuals>(true), Is.Not.Null);
+        Assert.That(prefab.GetComponentsInChildren<PlayerToken>(true), Is.Empty);
+    }
+
     [SetUp]
     public void SetUp()
     {

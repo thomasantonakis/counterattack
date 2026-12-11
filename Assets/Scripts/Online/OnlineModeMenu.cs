@@ -169,7 +169,7 @@ namespace CounterAttack.Online
 
         private void UpdateJoinAvailability(string input)
         {
-            joinButton.interactable = OnlineFrontendSessionPolicy.ValidLobbyCode(input);
+            joinButton.interactable = TryReadLobbyCode(input, out _);
         }
 
         private void OnDestroy()
@@ -363,8 +363,7 @@ namespace CounterAttack.Online
 
         public static bool TryReadLobbyCode(string input, out string code)
         {
-            code = OnlineFrontendSessionPolicy.ValidLobbyCode(input) ? input.ToUpperInvariant() : null;
-            return code != null;
+            return OnlineFrontendSessionPolicy.TryNormalizeLobbyCode(input, out code);
         }
 
         public static string TakeJoinCode()

@@ -29,7 +29,7 @@ internal static class CampaignMatchKits
         ["Pingu Family FC"] = new[] { "Juventus", "Juventus inv", "Porto" },
         ["Priory Thistle"] = new[] { "Partick", "Everton", "Feyenoord" },
         ["SC Ontario"] = new[] { "Ajax", "Chelsea", "Norwich" },
-        ["Spreadsheet Spartans"] = new[] { "Groningen Horiz", "Valladolid", "Wolves" },
+        ["Spreadsheet Spartans"] = new[] { "Groningen H", "Valladolid", "Wolves" },
         ["Swanley Wanderers"] = new[] { "Arsenal", "Lyon Home", "RiverAway" },
         ["Uzice United"] = new[] { "Liverpool", "River", "RiverAway" },
         ["Warsaw Snapshooters"] = new[] { "Eintracht", "Stuttgart", "Boca" },

@@ -119,6 +119,7 @@ public sealed class OnlineDraftPolishSceneFixture
         float originalFontSize = label.fontSize;
         Assert.That(rect.anchoredPosition, Is.Not.EqualTo(Vector2.zero));
 
+        link.Flush();
         (hostLeaves ? (OnlineSessionChannel)link.Host : link.Guest).Leave();
         link.Flush();
         for (int frame = 0; frame < 4; frame++)
