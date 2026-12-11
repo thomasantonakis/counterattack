@@ -10,7 +10,7 @@ public sealed class ShootingPathInspectorPlayModeTests
     [UnityTest]
     public IEnumerator DiagnosticSceneRendersAuthoredOverlaysAndCleansUpOnDisable()
     {
-        Type bridge = AppDomain.CurrentDomain.GetAssemblies().Single(a => a.GetName().Name == "Assembly-CSharp-Editor")
+        Type bridge = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies().Single(a => a.GetName().Name == "Assembly-CSharp-Editor")
             .GetType("ShootingPathInspectorRuntimeFixture", true);
         return (IEnumerator)bridge.GetMethod("Run").Invoke(Activator.CreateInstance(bridge), null);
     }

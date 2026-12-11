@@ -8,7 +8,7 @@ using UnityEngine.TestTools;
 public sealed class MatchEventBannerPlayModeTests
 {
     private object fixture;
-    private static Type Bridge => AppDomain.CurrentDomain.GetAssemblies()
+    private static Type Bridge => UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies()
         .Single(a => a.GetName().Name == "Assembly-CSharp-Editor").GetType("MatchEventBannerRuntimeFixture", true);
 
     [SetUp] public void SetUp() => fixture = Activator.CreateInstance(Bridge);

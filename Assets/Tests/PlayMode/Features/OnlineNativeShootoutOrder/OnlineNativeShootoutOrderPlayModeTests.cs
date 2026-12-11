@@ -8,7 +8,7 @@ using UnityEngine.TestTools;
 public sealed class OnlineNativeShootoutOrderPlayModeTests
 {
     private object fixture;
-    private static Type Bridge => AppDomain.CurrentDomain.GetAssemblies().Single(a => a.GetName().Name == "Assembly-CSharp-Editor")
+    private static Type Bridge => UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies().Single(a => a.GetName().Name == "Assembly-CSharp-Editor")
         .GetType("OnlineFullRoomSceneFixture", true);
 
     [SetUp]

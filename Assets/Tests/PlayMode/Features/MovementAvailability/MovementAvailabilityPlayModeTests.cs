@@ -10,7 +10,7 @@ public sealed class MovementAvailabilityPlayModeTests
 
     private IEnumerator Run(string fixtureName, string method, params object[] arguments)
     {
-        var assembly = AppDomain.CurrentDomain.GetAssemblies().Single(item => item.GetName().Name == "Assembly-CSharp-Editor");
+        var assembly = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies().Single(item => item.GetName().Name == "Assembly-CSharp-Editor");
         fixture = Activator.CreateInstance(assembly.GetType(fixtureName, true));
         return (IEnumerator)fixture.GetType().GetMethod(method).Invoke(fixture, arguments);
     }

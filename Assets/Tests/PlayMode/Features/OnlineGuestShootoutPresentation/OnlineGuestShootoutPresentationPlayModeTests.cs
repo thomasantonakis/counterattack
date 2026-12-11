@@ -14,7 +14,7 @@ public sealed class OnlineGuestShootoutPresentationPlayModeTests
 
     private IEnumerator Run(string check)
     {
-        var bridge = AppDomain.CurrentDomain.GetAssemblies().Single(assembly => assembly.GetName().Name == "Assembly-CSharp-Editor")
+        var bridge = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies().Single(assembly => assembly.GetName().Name == "Assembly-CSharp-Editor")
             .GetType("OnlineFullRoomSceneFixture", true);
         fixture = Activator.CreateInstance(bridge);
         return (IEnumerator)bridge.GetMethod("RunGuestShootoutPresentation").Invoke(fixture, new object[] { check });

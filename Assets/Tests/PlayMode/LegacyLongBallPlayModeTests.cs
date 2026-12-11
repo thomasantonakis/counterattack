@@ -8,7 +8,7 @@ using UnityEngine.TestTools;
 public sealed class LegacyLongBallPlayModeTests
 {
     private object board;
-    private static Type Bridge => AppDomain.CurrentDomain.GetAssemblies()
+    private static Type Bridge => UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies()
         .Single(a => a.GetName().Name == "Assembly-CSharp-Editor").GetType("GoalkeeperBoxEntryFixture", true);
     public static IEnumerable<string> Scenarios => new[] { "accurate_easy", "hard_commit", "scatter_space", "scatter_interception", "scatter_miss", "scatter_direct",
         "receiver_choice", "keeper_collect", "box_intercept_miss" };

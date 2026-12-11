@@ -8,7 +8,7 @@ using UnityEngine.TestTools;
 public sealed class KitDropdownHeightPlayModeTests
 {
     private object fixture;
-    private static Type Bridge => AppDomain.CurrentDomain.GetAssemblies().Single(a => a.GetName().Name == "Assembly-CSharp-Editor").GetType("KitDropdownHeightFixture", true);
+    private static Type Bridge => UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies().Single(a => a.GetName().Name == "Assembly-CSharp-Editor").GetType("KitDropdownHeightFixture", true);
     [SetUp] public void SetUp() => fixture = Activator.CreateInstance(Bridge);
     [UnityTearDown] public IEnumerator Cleanup() => (IEnumerator)Bridge.GetMethod("Cleanup").Invoke(fixture, null);
     [UnityTest] public IEnumerator BothSetupModesKeepTheSameAuthoredScrollWindow(

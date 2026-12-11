@@ -11,7 +11,7 @@ public sealed class OnlinePairedFeedbackPlayModeTests
 
     private IEnumerator Run(string type, string method, params object[] arguments)
     {
-        var bridge = AppDomain.CurrentDomain.GetAssemblies().Single(a => a.GetName().Name == "Assembly-CSharp-Editor")
+        var bridge = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies().Single(a => a.GetName().Name == "Assembly-CSharp-Editor")
             .GetType(type, true);
         fixture = Activator.CreateInstance(bridge);
         return (IEnumerator)bridge.GetMethod(method).Invoke(fixture, arguments);

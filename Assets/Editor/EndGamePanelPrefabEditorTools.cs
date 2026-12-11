@@ -339,9 +339,10 @@ public static class EndGamePanelPrefabEditorTools
 
     private static void AssignDefaultFont(TMP_Text text)
     {
-        if (text != null && TMP_Settings.defaultFontAsset != null)
+        var font = TMP_Settings.GetFontAsset();
+        if (text != null && font != null)
         {
-            text.font = TMP_Settings.defaultFontAsset;
+            text.font = font;
         }
     }
 

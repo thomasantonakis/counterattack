@@ -23,7 +23,7 @@ public sealed partial class GoalkeeperBoxEntryFixture
         LegacyKey("T");
         yield return Until(() => movement.isWaitingForTackleRoll && duelPanel.IsAwaitingRoll, "real pending duel roll");
 
-        displacedMainCameras = Object.FindObjectsByType<Camera>(FindObjectsSortMode.None)
+        displacedMainCameras = Object.FindObjectsByType<Camera>()
             .Where(camera => camera.isActiveAndEnabled && camera.CompareTag("MainCamera")).ToArray();
         foreach (var existing in displacedMainCameras) existing.enabled = false;
         var cameraObject = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(FrameworkAuthoredCameraAsset.PrefabPath), root.transform);

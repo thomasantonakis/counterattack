@@ -8,7 +8,7 @@ using UnityEngine.TestTools;
 public sealed class GameplayRecoveryAudioPlayModeTests
 {
     private object board;
-    private static Type Bridge => AppDomain.CurrentDomain.GetAssemblies().Single(a => a.GetName().Name == "Assembly-CSharp-Editor")
+    private static Type Bridge => UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies().Single(a => a.GetName().Name == "Assembly-CSharp-Editor")
         .GetType("GoalkeeperBoxEntryFixture", true);
     [SetUp] public void SetUp() => board = Activator.CreateInstance(Bridge);
     [UnityTearDown] public IEnumerator TearDown()

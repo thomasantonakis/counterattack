@@ -10,7 +10,7 @@ public sealed class GameplayAudioPlaybackPlayModeTests
     [UnityTest]
     public IEnumerator IndependentStandsFadePauseResumeAndMute([Values(true, false)] bool homeScored)
     {
-        var fixture = AppDomain.CurrentDomain.GetAssemblies()
+        var fixture = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies()
             .Single(a => a.GetName().Name == "Assembly-CSharp-Editor")
             .GetType("GameplayAudioPlaybackFixture", true);
         return (IEnumerator)fixture.GetMethod("Run").Invoke(null, new object[] { homeScored });
@@ -19,7 +19,7 @@ public sealed class GameplayAudioPlaybackPlayModeTests
     [UnityTest]
     public IEnumerator DueChantsRetryWhenTemporaryCrowdReactionsFinish()
     {
-        var fixture = AppDomain.CurrentDomain.GetAssemblies()
+        var fixture = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies()
             .Single(a => a.GetName().Name == "Assembly-CSharp-Editor")
             .GetType("GameplayAudioPlaybackFixture", true);
         return (IEnumerator)fixture.GetMethod("RunChantDeadlineRetry").Invoke(null, null);
@@ -28,7 +28,7 @@ public sealed class GameplayAudioPlaybackPlayModeTests
     [UnityTest]
     public IEnumerator ContinuousWallaCrossfadesSmallPoolsWithoutGainDoubling([Values(0, 1, 2, 3)] int clipCount)
     {
-        var fixture = AppDomain.CurrentDomain.GetAssemblies()
+        var fixture = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies()
             .Single(a => a.GetName().Name == "Assembly-CSharp-Editor")
             .GetType("GameplayAudioPlaybackFixture", true);
         return (IEnumerator)fixture.GetMethod("RunCrossfade").Invoke(null, new object[] { clipCount });

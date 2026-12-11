@@ -21,7 +21,7 @@ public sealed class OnlineSaveResumePlayModeTests
     public IEnumerator HostSavesAndResumesAtLooseBallOpeningOrSettledStoppage(
         [Values(true, false)] bool homeAttacks, [Values("loose", "stoppage")] string boundary)
     {
-        var bridge = AppDomain.CurrentDomain.GetAssemblies()
+        var bridge = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies()
             .Single(assembly => assembly.GetName().Name == "Assembly-CSharp-Editor")
             .GetType("OnlineFullRoomSceneFixture", true);
         fixture = Activator.CreateInstance(bridge);
@@ -30,7 +30,7 @@ public sealed class OnlineSaveResumePlayModeTests
 
     private IEnumerator RunCheckpoint(bool homeAttacks, bool afterMovement)
     {
-        var bridge = AppDomain.CurrentDomain.GetAssemblies()
+        var bridge = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies()
             .Single(assembly => assembly.GetName().Name == "Assembly-CSharp-Editor")
             .GetType("OnlineFullRoomSceneFixture", true);
         fixture = Activator.CreateInstance(bridge);

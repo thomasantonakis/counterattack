@@ -13,7 +13,7 @@ public sealed class MenuExitConfirmationPlayModeTests
 
     private static IEnumerator Run(string test)
     {
-        var fixture = AppDomain.CurrentDomain.GetAssemblies()
+        var fixture = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies()
             .Single(assembly => assembly.GetName().Name == "Assembly-CSharp-Editor")
             .GetType("MenuExitConfirmationPointerFixture", throwOnError: true);
         return (IEnumerator)fixture.GetMethod(test).Invoke(null, null);

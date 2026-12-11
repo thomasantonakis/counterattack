@@ -10,7 +10,7 @@ public sealed class HalftimeKickoffStatePlayModeTests
     [UnityTest]
     public IEnumerator StaleClockInspectorEditDoesNotBlockSecondHalfKickoff()
     {
-        var bridge = AppDomain.CurrentDomain.GetAssemblies()
+        var bridge = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies()
             .Single(assembly => assembly.GetName().Name == "Assembly-CSharp-Editor")
             .GetType("OnlineFullRoomSceneFixture", true);
         fixture = Activator.CreateInstance(bridge);

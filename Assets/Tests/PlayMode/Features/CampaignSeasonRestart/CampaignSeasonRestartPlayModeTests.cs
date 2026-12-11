@@ -12,7 +12,7 @@ public sealed class CampaignSeasonRestartPlayModeTests
     [UnityTest]
     public IEnumerator FinishedCampaignOffersRestartWhenItUsesDrafts([ValueSource(nameof(Formats))] string format)
     {
-        var fixture = AppDomain.CurrentDomain.GetAssemblies()
+        var fixture = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies()
             .Single(assembly => assembly.GetName().Name == "Assembly-CSharp-Editor")
             .GetType("CampaignSeasonRestartSceneFixture", throwOnError: true);
         return (IEnumerator)fixture.GetMethod(nameof(FinishedCampaignOffersRestartWhenItUsesDrafts))

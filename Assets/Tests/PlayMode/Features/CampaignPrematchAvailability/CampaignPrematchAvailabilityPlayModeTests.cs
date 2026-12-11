@@ -15,7 +15,7 @@ public sealed class CampaignPrematchAvailabilityPlayModeTests
 
     private static IEnumerator Run(string method)
     {
-        var fixture = AppDomain.CurrentDomain.GetAssemblies()
+        var fixture = UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies()
             .Single(assembly => assembly.GetName().Name == "Assembly-CSharp-Editor")
             .GetType("CampaignMatchResumeSceneFixture", throwOnError: true);
         return (IEnumerator)fixture.GetMethod(method)

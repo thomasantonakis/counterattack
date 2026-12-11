@@ -8,7 +8,7 @@ using UnityEngine.TestTools;
 public sealed class ExperiencedTimeoutPlayModeTests
 {
     private object board;
-    private static Type Bridge => AppDomain.CurrentDomain.GetAssemblies()
+    private static Type Bridge => UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies()
         .Single(assembly => assembly.GetName().Name == "Assembly-CSharp-Editor")
         .GetType("GoalkeeperBoxEntryFixture", true);
 

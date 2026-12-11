@@ -245,9 +245,10 @@ public static class PenaltyShootoutOrderPanelPrefabEditorTools
         tmp.fontSize = fontSize;
         tmp.color = color;
         tmp.alignment = alignment;
-        if (TMP_Settings.defaultFontAsset != null)
+        var font = TMP_Settings.GetFontAsset();
+        if (font != null)
         {
-            tmp.font = TMP_Settings.defaultFontAsset;
+            tmp.font = font;
         }
         tmp.enableAutoSizing = true;
         tmp.fontSizeMin = 10f;

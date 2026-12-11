@@ -8,7 +8,7 @@ public sealed class RefereeingTeamPlayModeTests
 {
     private object fixture;
 
-    private static Type FixtureType => AppDomain.CurrentDomain.GetAssemblies()
+    private static Type FixtureType => UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies()
         .Single(assembly => assembly.GetName().Name == "Assembly-CSharp-Editor")
         .GetType("OnlineFullRoomSceneFixture", true);
 

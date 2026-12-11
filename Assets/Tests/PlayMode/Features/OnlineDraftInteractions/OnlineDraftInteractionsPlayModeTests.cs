@@ -8,7 +8,7 @@ using UnityEngine.TestTools;
 public sealed class OnlineDraftInteractionsPlayModeTests
 {
     private object fixture;
-    private static Type Bridge => AppDomain.CurrentDomain.GetAssemblies().Single(a => a.GetName().Name == "Assembly-CSharp-Editor")
+    private static Type Bridge => UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies().Single(a => a.GetName().Name == "Assembly-CSharp-Editor")
         .GetType("OnlineDraftSceneFixture", true);
 
     [SetUp]
