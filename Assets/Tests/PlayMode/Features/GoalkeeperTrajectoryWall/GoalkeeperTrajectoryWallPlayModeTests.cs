@@ -47,6 +47,6 @@ public sealed class GoalkeeperTrajectoryWallPlayModeTests
         => (IEnumerator)Bridge.GetMethod("RunTrajectoryShotSave").Invoke(board, new object[] { side, header });
 
     [UnityTest]
-    public IEnumerator OutsideShotChoice([Values("contact", "block")] string choice)
+    public IEnumerator OutsideShotChoice([Values("contact", "block", "decline")] string choice)
         => (IEnumerator)Bridge.GetMethod("RunOutsideKeeperShotLegacy").Invoke(board, new object[] { choice });
 }

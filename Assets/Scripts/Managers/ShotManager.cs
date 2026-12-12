@@ -92,6 +92,7 @@ public partial class ShotManager : MonoBehaviour
     private bool pendingSnapshotEndedMovementConsumesExtraAction;
     private HexCell hoveredSnapshotBlockerMovementHex;
     private ShotInteraction pendingOutsideBoxGKSaveInteraction;
+    private ShotInteraction pendingOutsideBoxGKBlockInteraction;
     private bool outsideBoxGKShotDecisionResolved;
     private bool pendingOutsideBoxGKDecisionAfterShotRoll;
 
@@ -2921,6 +2922,7 @@ public partial class ShotManager : MonoBehaviour
     private void ClearPendingOutsideBoxGKShotDecision()
     {
         pendingOutsideBoxGKSaveInteraction = null;
+        pendingOutsideBoxGKBlockInteraction = null;
         pendingOutsideBoxGKDecisionAfterShotRoll = false;
         isWaitingForOutsideBoxGKShotDecision = false;
     }
@@ -2937,9 +2939,11 @@ public partial class ShotManager : MonoBehaviour
         currentShotInteraction = null;
         currentDefenderBlockingHex = null;
         saveHex = pendingOutsideBoxGKSaveInteraction.interactionHex;
+        pendingOutsideBoxGKBlockInteraction = BuildGoalkeeperOutfieldBlockInteraction(
+            pendingOutsideBoxGKSaveInteraction.defender, trajectoryPath);
         Debug.Log(
             $"{pendingOutsideBoxGKSaveInteraction.defender.name} can only handle this shot outside their own penalty box at {saveHex?.coordinates.ToString() ?? "<unknown>"}. " +
-            "Press [D]ive to attempt the save with hands, or [B]lock to act as an outfielder.");
+            BuildOutsideBoxGKShotDecisionInstruction());
         return true;
     }
 
@@ -2969,12 +2973,12 @@ public partial class ShotManager : MonoBehaviour
     private void SelectOutsideBoxGKOutfieldBlock()
     {
         PlayerToken goalkeeper = pendingOutsideBoxGKSaveInteraction?.defender;
+        ShotInteraction blockInteraction = pendingOutsideBoxGKBlockInteraction;
         bool afterShotRoll = pendingOutsideBoxGKDecisionAfterShotRoll;
         ClearPendingOutsideBoxGKShotDecision();
         outsideBoxGKShotDecisionResolved = true;
         UpdateExpectedGoalGkInteraction(null);
 
-        ShotInteraction blockInteraction = BuildGoalkeeperOutfieldBlockInteraction(goalkeeper, trajectoryPath);
         if (blockInteraction != null)
         {
             interceptors.RemoveAll(interaction => interaction != null && interaction.defender == goalkeeper);
@@ -4769,7 +4773,21 @@ public partial class ShotManager : MonoBehaviour
         string hexInfo = pendingOutsideBoxGKSaveInteraction?.interactionHex != null
             ? $" at {HexGridUtils.FormatHexCoordinates(pendingOutsideBoxGKSaveInteraction.interactionHex)}"
             : "";
-        return $"Press [D] to dive with hands{hexInfo} using {GetTokenInstructionName(goalkeeper)} ({BuildSavingAttributeInstruction(goalkeeper, savingPenalty)}), or [B] to block as an outfielder (Tackling: 0)";
+        return $"Press [D] to dive with hands{hexInfo} using {GetTokenInstructionName(goalkeeper)} ({BuildSavingAttributeInstruction(goalkeeper, savingPenalty)}). "
+            + BuildOutsideBoxGKBlockInstruction();
+    }
+
+    private string BuildOutsideBoxGKBlockInstruction()
+    {
+        ShotInteraction block = pendingOutsideBoxGKBlockInteraction;
+        if (block == null)
+        {
+            return "Press [B] to let the shot continue. The keeper is out of blocking reach";
+        }
+
+        int requiredRoll = GetOutfieldBlockRequiredRoll(block);
+        string roll = requiredRoll > 6 ? "Jackpot only" : BuildNeededRollInstruction(requiredRoll, " to block");
+        return $"Press [B] to attempt a block ({GetShotBlockAttributeLabel(block)}: {GetEffectiveShotBlockTackling(block)}, {roll})";
     }
 
     private string GetActiveShotInstructionLabel()
@@ -4967,7 +4985,7 @@ public partial class ShotManager : MonoBehaviour
                 RoomActionType.Block,
                 RoomDecisionStep.InterruptionChoice,
                 "B",
-                "Press [B] to block as an outfielder",
+                BuildOutsideBoxGKBlockInstruction(),
                 executionCommand: "outside_box_goalkeeper_shot_block");
         }
 

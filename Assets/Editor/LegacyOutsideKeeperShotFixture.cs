@@ -11,10 +11,11 @@ public sealed partial class GoalkeeperBoxEntryFixture
         var players = LoadLegacyRoster();
         var shot = match.shotManager; var shooter = players["Yaneva"]; var gk = players["Kuzmic"];
         var blocker = branch == "failed_save" ? players["Poulsen"] : null;
-        var shooterHex = branch == "contact" ? Hex(8, 12) : Hex(8, 10);
-        var gkHex = branch == "contact" ? Hex(12, 9) : Hex(12, 10);
+        bool distantWallContact = branch is "contact" or "decline";
+        var shooterHex = distantWallContact ? Hex(8, 12) : Hex(8, 10);
+        var gkHex = distantWallContact ? Hex(12, 9) : Hex(12, 10);
         var path = branch == "failed_save" ? new List<HexCell> { Hex(12, 10), Hex(14, 10) }
-            : new List<HexCell> { branch == "contact" ? Hex(12, 12) : Hex(12, 10) };
+            : new List<HexCell> { distantWallContact ? Hex(12, 12) : Hex(12, 10) };
         var reserved = new HashSet<HexCell>(path.Concat(new[] { shooterHex, gkHex, Hex(19) }));
         foreach (var h in reserved.ToArray()) foreach (var n in h.GetNeighbors(grid)) if (n != null) reserved.Add(n);
         foreach (var token in match.playerTokenManager.allTokens.Where(t => t.isPlaying && t != shooter && t != gk && t != blocker))
@@ -50,9 +51,20 @@ public sealed partial class GoalkeeperBoxEntryFixture
             Assert.That(shot.shooterRoll, Is.EqualTo(4)); Assert.That(shot.totalShotPower, Is.GreaterThan(0));
             yield break;
         }
+        if (branch == "decline")
+        {
+            Assert.That(prompt, Does.Contain("[B] to let the shot continue"));
+            Assert.That(prompt, Does.Contain("out of blocking reach"));
+            LegacyKey("B");
+            yield return Until(() => shot.isWaitingForShotRoll, "declining the dive hands control to the shooter");
+            Assert.That(shot.isWaitingForBlockDiceRoll || shot.isWaitingForOutsideBoxGKShotDecision, Is.False);
+            Assert.That(gk.currentHex, Is.SameAs(gkHex));
+            yield break;
+        }
         if (branch == "block")
         {
-            Assert.That(prompt, Does.Contain("Tackling: 0"));
+            Assert.That(prompt, Does.Contain("[B] to attempt a block"));
+            Assert.That(prompt, Does.Contain("Tackling: 0, Jackpot only"));
             LegacyKey("B");
             yield return Until(() => shot.isWaitingForBlockDiceRoll, "outside goalkeeper chooses a real outfield block");
             var entry = CurrentLegacyShotInteraction();
