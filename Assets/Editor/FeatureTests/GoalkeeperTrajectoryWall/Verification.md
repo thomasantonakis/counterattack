@@ -16,3 +16,7 @@ Native results under `TestResults/GameplayRegression/Runs/`
 - `20261212T090425651Z/results.xml` records passing reruns of hand contact and the rightward FTP, plus the failed illegal dive and free-kick branches. A Pipeline reset interrupted the legacy block duplicate, which passed in the feature run.
 
 No cases were skipped in these runs. Each interrupted gameplay scenario passed in one of the recorded runs. The legacy direct wall-contact expectation now requires a roll. The automatic recovery exception applies to a defender occupying the intended FTP destination.
+
+## Online compatibility
+
+Rules advanced to `frontend-rules-v24` with `session-wire-v10`. Unity compiled cleanly. The live host admission check rejected a v23 client and accepted a v24 client with otherwise matching compatibility. The five stable-checkpoint cases passed, including v23, with no failures or skips. Native XML is in `TestResults/GameplayRegression/Runs/20261212T091203370Z/results.xml`.
