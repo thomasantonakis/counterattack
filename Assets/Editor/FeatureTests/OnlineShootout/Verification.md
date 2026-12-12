@@ -97,3 +97,51 @@ Native login registered liveness notifications. These probes do not establish
 paired full-game operation. All reports are under the same retained Runs root.
 Unity-generated scene/meta whitespace is preserved; original Room/font/settings
 edits remain outside this commit. Rebuild both full-game clients for Room v6.
+
+## Unity 6.7 PlayMode optimization
+
+Measured through the live Unity 6000.7.0f1 Editor with only
+`OnlineShootoutPlayModeTests` selected. Compilation completed with zero
+errors. Times are from the native NUnit XML and completion times sum the
+individual completion cases.
+
+| Run | Fixture elapsed | Passed / failed / skipped | Completion cases and elapsed |
+| --- | ---: | ---: | ---: |
+| Baseline | 716.02 s | 36 / 0 / 0 | 8 in 232.46 s |
+| Optimized | 434.36 s | 32 / 0 / 0 | 4 in 136.53 s |
+
+The fixture took 39% less time. The same four retained completion scenarios
+totaled 126.68 s in the baseline, so this comparison measures the overall
+fixture improvement. It does not isolate a speedup for the scene transition.
+
+Fresh guest coverage includes four completions, two orders, and four
+first-kick continuations:
+
+- Both winners complete in regulation and sudden death. The regulation cases
+  use an unmirrored pitch for Away and a mirrored pitch for Home. The
+  sudden-death cases reverse those pitch assignments.
+- An even Away-first order and an uneven Home-first order verify pending
+  confirmation and the move to kick controls across the two pitch directions.
+- Goal, off-target, save, and tied-save deflection each project one real
+  first-kick continuation. All 16 first-side, direction, and outcome
+  combinations still run the authority through the next shooter.
+- All four paused substitutions still exercise real host-side reconciliation
+  and confirmation invalidation.
+
+The selected guests decode real host snapshots for both pending orders and
+the ensuing kick or result. Completed guests show the winner and penalty
+score, carry the host kick results, and leave the authority root inactive
+with no shootout singleton, timing rolls, or gameplay events. The direct
+single-scene reload retains the host session through destruction so its
+live-log flush can use the host save. The scene-unloaded callback then
+releases that session and installs the guest session before the new Room's
+bootstrap. The tests verify both manager singletons and the departing
+host's static input handlers are released. Final per-case teardown restores
+the fixture globals and removes its temporary files.
+
+Native XML and per-case progress are under
+`TestResults/GameplayRegression/Runs/`. Baseline
+`20261212T143108892Z/results.xml`, active-shootout reload check
+`20261212T144542364Z/results.xml`, and optimized fixture
+`20261212T144654353Z/results.xml`. OnlineSaveResume retains its disk-backed
+checkpoint coverage and was outside this run.

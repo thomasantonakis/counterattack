@@ -64,10 +64,17 @@ public sealed partial class OnlineFullRoomSceneFixture
         Submit(OnlineTeam.Home,OnlineDraftIntent.Roll);Submit(OnlineTeam.Away,OnlineDraftIntent.Roll);Submit(OnlineTeam.Home,OnlineDraftIntent.Choose,choice:mirror?CoinTossChoice.RightToLeft:CoinTossChoice.LeftToRight);
         return OnlineRoomLaunchData.Create(d.Capture());
     }
+    private void PrepareRoomLoad(MatchManager.GameData data, bool guest, bool showIntro)
+    {
+        string path = Path.Combine(directory, guest ? "replica.json" : "authority.json");
+        File.WriteAllText(path, JsonConvert.SerializeObject(data));
+        session = new OnlineRoomSession("full-room-scene", guest, data, path, showOpeningIntro: showIntro);
+        app.SetActiveSaveFilePath(path);
+    }
+
     private IEnumerator Load(MatchManager.GameData data,bool guest,bool showIntro=false)
     {
-        string path=Path.Combine(directory,guest?"replica.json":"authority.json");File.WriteAllText(path,JsonConvert.SerializeObject(data));
-        session=new OnlineRoomSession("full-room-scene",guest,data,path,showOpeningIntro:showIntro);app.SetActiveSaveFilePath(path);
+        PrepareRoomLoad(data, guest, showIntro);
         yield return EditorSceneManager.LoadSceneAsyncInPlayMode(OnlineFullRoomAuthoring.ScenePath,new LoadSceneParameters(LoadSceneMode.Single));yield return null;
     }
     private void InitializeFixture()
@@ -551,7 +558,13 @@ public sealed partial class OnlineFullRoomSceneFixture
         if(branch.StartsWith("stoppage:")){var parts=branch.Split(':');yield return RunStoppage(board,protocol,data,bool.Parse(parts[1]),bool.Parse(parts[2]),int.Parse(parts[3]),parts.Length>4);yield break;}
         if(branch.StartsWith("ordinary-half:")){yield return RunNormalOnlineHalf(board,protocol,int.Parse(branch.Split(':')[1]));yield break;}
         if(branch.StartsWith("room-coin:")){var parts=branch.Split(':');yield return RunRoomCoin(board,protocol,data,bool.Parse(parts[1]),bool.Parse(parts[2]),bool.Parse(parts[3]),bool.Parse(parts[4]),bool.Parse(parts[5]),parts.Length>6 && bool.Parse(parts[6]));yield break;}
-        if(branch.StartsWith("shootout:")){var parts=branch.Split(':');yield return RunShootout(board,protocol,data,bool.Parse(parts[1]),bool.Parse(parts[2]),parts.Length>3?parts[3]:null);yield break;}
+        if (branch.StartsWith("shootout:"))
+        {
+            var parts = branch.Split(':');
+            yield return RunShootout(board, protocol, data, bool.Parse(parts[1]), bool.Parse(parts[2]),
+                string.IsNullOrEmpty(parts[3]) ? null : parts[3], bool.Parse(parts[4]));
+            yield break;
+        }
         if(branch.StartsWith("action-preview:")){yield return RunActionPreview(board,protocol,data,branch.Split(':')[1]);yield break;}
         if(branch.StartsWith("instructions:")){yield return RunOnlineInstructions(board,protocol,data,bool.Parse(branch.Split(':')[1]),branch.EndsWith(":live"));yield break;}
         if(branch=="published-highlights"){yield return RunPublishedHighlights(board,protocol,data);yield break;}

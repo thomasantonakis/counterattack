@@ -1339,7 +1339,7 @@
       "categories": [
         "OnlineShootout"
       ],
-      "definition_sha256": "a8c57408f9bdad035dc56123453c4f4cc5bb87d1a40a1289e1dbafd66144b5e2",
+      "definition_sha256": "97c964577e324f4b7ffc631acb389c67322f7af71c9a8d50e2868e99911efbfb",
       "route": "native",
       "source": "Assets/Tests/PlayMode/Features/OnlineShootout/OnlineShootoutPlayModeTests.cs"
     },
@@ -10901,104 +10901,52 @@
       "windows_evidence": "TestResults/GameplayRegression/Runs/20261115T220944705Z/results.xml"
     },
     {
-      "id": "OnlineShootoutPlayModeTests.CompleteShootout(False,False,False)",
+      "id": "OnlineShootoutPlayModeTests.CompleteShootout(False,False)",
       "feature": "OnlineShootout",
       "mode": "playmode",
       "fixture": "OnlineShootoutPlayModeTests",
       "method": "CompleteShootout",
       "parameters": [
-        "False,False,False"
+        "False,False"
       ],
       "mac_status": "deferred_until_user_requests",
       "windows_status": "passed",
       "windows_evidence": "TestResults/GameplayRegression/Runs/20261115T221726352Z/results.xml"
     },
     {
-      "id": "OnlineShootoutPlayModeTests.CompleteShootout(False,False,True)",
+      "id": "OnlineShootoutPlayModeTests.CompleteShootout(False,True)",
       "feature": "OnlineShootout",
       "mode": "playmode",
       "fixture": "OnlineShootoutPlayModeTests",
       "method": "CompleteShootout",
       "parameters": [
-        "False,False,True"
+        "False,True"
       ],
       "mac_status": "deferred_until_user_requests",
       "windows_status": "passed",
       "windows_evidence": "TestResults/GameplayRegression/Runs/20261115T221726352Z/results.xml"
     },
     {
-      "id": "OnlineShootoutPlayModeTests.CompleteShootout(False,True,False)",
+      "id": "OnlineShootoutPlayModeTests.CompleteShootout(True,False)",
       "feature": "OnlineShootout",
       "mode": "playmode",
       "fixture": "OnlineShootoutPlayModeTests",
       "method": "CompleteShootout",
       "parameters": [
-        "False,True,False"
+        "True,False"
       ],
       "mac_status": "deferred_until_user_requests",
       "windows_status": "passed",
       "windows_evidence": "TestResults/GameplayRegression/Runs/20261115T221726352Z/results.xml"
     },
     {
-      "id": "OnlineShootoutPlayModeTests.CompleteShootout(False,True,True)",
+      "id": "OnlineShootoutPlayModeTests.CompleteShootout(True,True)",
       "feature": "OnlineShootout",
       "mode": "playmode",
       "fixture": "OnlineShootoutPlayModeTests",
       "method": "CompleteShootout",
       "parameters": [
-        "False,True,True"
-      ],
-      "mac_status": "deferred_until_user_requests",
-      "windows_status": "passed",
-      "windows_evidence": "TestResults/GameplayRegression/Runs/20261115T221726352Z/results.xml"
-    },
-    {
-      "id": "OnlineShootoutPlayModeTests.CompleteShootout(True,False,False)",
-      "feature": "OnlineShootout",
-      "mode": "playmode",
-      "fixture": "OnlineShootoutPlayModeTests",
-      "method": "CompleteShootout",
-      "parameters": [
-        "True,False,False"
-      ],
-      "mac_status": "deferred_until_user_requests",
-      "windows_status": "passed",
-      "windows_evidence": "TestResults/GameplayRegression/Runs/20261115T221726352Z/results.xml"
-    },
-    {
-      "id": "OnlineShootoutPlayModeTests.CompleteShootout(True,False,True)",
-      "feature": "OnlineShootout",
-      "mode": "playmode",
-      "fixture": "OnlineShootoutPlayModeTests",
-      "method": "CompleteShootout",
-      "parameters": [
-        "True,False,True"
-      ],
-      "mac_status": "deferred_until_user_requests",
-      "windows_status": "passed",
-      "windows_evidence": "TestResults/GameplayRegression/Runs/20261115T221726352Z/results.xml"
-    },
-    {
-      "id": "OnlineShootoutPlayModeTests.CompleteShootout(True,True,False)",
-      "feature": "OnlineShootout",
-      "mode": "playmode",
-      "fixture": "OnlineShootoutPlayModeTests",
-      "method": "CompleteShootout",
-      "parameters": [
-        "True,True,False"
-      ],
-      "mac_status": "deferred_until_user_requests",
-      "windows_status": "passed",
-      "windows_evidence": "TestResults/GameplayRegression/Runs/20261115T221726352Z/results.xml"
-    },
-    {
-      "id": "OnlineShootoutPlayModeTests.CompleteShootout(True,True,True)",
-      "feature": "OnlineShootout",
-      "mode": "playmode",
-      "fixture": "OnlineShootoutPlayModeTests",
-      "method": "CompleteShootout",
-      "parameters": [
-        "True,True,True"
+        "True,True"
       ],
       "mac_status": "deferred_until_user_requests",
       "windows_status": "passed",
