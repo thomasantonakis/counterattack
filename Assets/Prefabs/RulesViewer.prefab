@@ -43217,10 +43217,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: If the goalkeeper wins a legal catch inside their own penalty area they
-    <link="goalkeeper"><color=#79CEF2><u>save and hold</u></color></link>. Outside
-    their own box they use Heading 0, and a win follows the outfield headed-shot
-    or headed-pass rules.
+  m_text: "If the ball lands inside the goalkeeper\u2019s own penalty area, they use Aerial Ability and a win leads to <link=\"goalkeeper\"><color=#79CEF2><u>Save and Hold</u></color></link> at the landing hex. If the ball lands outside, they use Heading 0 and head the ball away from its landing hex on a win."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -237507,15 +237504,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 'After the Accuracy Check the GK has the option to move 3 Hexes, but only
-    if they commit to challenge for the high ball and have <b>not already</b> used
-    the regular 3-hex defensive high-pass move. The keeper''s final position, not
-    the ball''s hex, determines the attribute: a defending keeper inside their own
-    penalty area uses Aerial Ability to catch; outside it they use Heading 0 and
-    follow the outfield heading rules on a win. The goalkeeper always retains a separate
-    nomination alongside up to two outfield players, even outside their box. A zero
-    heading attribute receives no further distance penalty. The keeper may start
-    or finish a rush outside their own box; this never authorizes handling there.'
+  m_text: "After the Accuracy Check the GK has the option to move 3 Hexes, but only if they commit to challenge for the high ball and have <b>not already</b> used the regular 3-hex defensive high-pass move. Measure eligibility and the distance penalty from the keeper\u2019s final hex. The landing hex determines the attribute. A landing inside their own penalty area uses Aerial Ability. On a win the keeper moves to the landing hex and enters Save and Hold. An occupant moves to the nearest free pitch hex, preferring the keeper\u2019s approach direction when several are equally close. Outside landings use Heading 0 and a win gives a headed pass from the landing hex. The goalkeeper retains a separate nomination alongside up to two outfield players. Heading 0 receives no distance penalty."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -264964,12 +264953,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 10. Defence rolls with all declared players, including the GK if nominated.
-    The best combined score wins. In this digital edition, a goalkeeper tied for
-    their team's best defensive score takes priority; other ties retain the first
-    rolled player. A keeper outside their own penalty area uses Heading 0 and heads
-    the ball away on a win; only a legal catch inside their own penalty area uses
-    Aerial Ability and leads to Save and Hold.
+  m_text: 10. Defence rolls with all declared players, including the GK if nominated. The best combined score wins. In this digital edition, a goalkeeper tied for their team's best defensive score takes priority; other ties retain the first rolled player. A keeper uses Heading 0 when the ball lands outside their own penalty area and heads the ball away on a win. A landing inside their own box uses Aerial Ability and a win leads to Save and Hold.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}

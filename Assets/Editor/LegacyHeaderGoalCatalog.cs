@@ -69,7 +69,7 @@ public static class LegacyHeaderGoalCatalog
             new HeaderAtGoalBranchDefinition("No rush save handling spill direction 1 corner south", false, 6, 4, 6, 6, 1, null, HeaderAtGoalOutcomeExpectation.CornerKick, new Vector2Int(18, -12)),
             new HeaderAtGoalBranchDefinition("No rush save handling spill direction 2 distance 1 Kuzmic misses movement", false, 6, 4, 6, 6, 2, 1, HeaderAtGoalOutcomeExpectation.MovementPhase, looseInterceptionPlayerName: "Kuzmic", looseInterceptionRoll: 2),
             new HeaderAtGoalBranchDefinition("No rush save handling hold", false, 6, 4, 6, 1, null, null, HeaderAtGoalOutcomeExpectation.SaveAndHold, new Vector2Int(16, 0)),
-            new HeaderAtGoalBranchDefinition("Rush aerial 6 GK wins challenge save and hold no handling", true, 6, 4, 6, null, null, null, HeaderAtGoalOutcomeExpectation.SaveAndHold, new Vector2Int(15, 2)),
+            new HeaderAtGoalBranchDefinition("Rush aerial 6 GK wins challenge save and hold no handling", true, 6, 4, 6, null, null, null, HeaderAtGoalOutcomeExpectation.SaveAndHold, new Vector2Int(13, 1)),
             new HeaderAtGoalBranchDefinition("Rush aerial 5 direction 6 distance 6 goal", true, 6, 4, 5, null, 6, 6, HeaderAtGoalOutcomeExpectation.Goal),
             new HeaderAtGoalBranchDefinition("Rush aerial 5 direction 5 distance 6 corner north", true, 6, 4, 5, null, 5, 6, HeaderAtGoalOutcomeExpectation.CornerKick, new Vector2Int(18, 12)),
             new HeaderAtGoalBranchDefinition("Rush aerial 5 direction 2 distance 1 movement no Kuzmic interception", true, 6, 4, 5, null, 2, 1, HeaderAtGoalOutcomeExpectation.MovementPhase, forbiddenLooseInterceptorName: "Kuzmic"),

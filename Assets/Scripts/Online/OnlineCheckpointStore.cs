@@ -223,6 +223,7 @@ namespace CounterAttack.Online
                 || compatibility.Rules == "frontend-rules-v22" && checkpoint.rules is "frontend-rules-v18" or "frontend-rules-v19" or "frontend-rules-v20" or "frontend-rules-v21"
                 || compatibility.Rules == "frontend-rules-v23" && checkpoint.rules is "frontend-rules-v18" or "frontend-rules-v19" or "frontend-rules-v20" or "frontend-rules-v21" or "frontend-rules-v22"
                 || compatibility.Rules == "frontend-rules-v24" && checkpoint.rules is "frontend-rules-v18" or "frontend-rules-v19" or "frontend-rules-v20" or "frontend-rules-v21" or "frontend-rules-v22" or "frontend-rules-v23"
+                || compatibility.Rules == "frontend-rules-v27" && checkpoint.rules == "frontend-rules-v26"
                 || compatibility.Rules == "frontend-rules-v25" && checkpoint.rules is "frontend-rules-v18" or "frontend-rules-v19" or "frontend-rules-v20" or "frontend-rules-v21" or "frontend-rules-v22" or "frontend-rules-v23" or "frontend-rules-v24";
             if (!OnlineProtocolIds.IsValid(checkpoint.protocol) || checkpoint.rules != compatibility.Rules && !priorStableCheckpoint
                 || checkpoint.catalog != compatibility.Catalog)

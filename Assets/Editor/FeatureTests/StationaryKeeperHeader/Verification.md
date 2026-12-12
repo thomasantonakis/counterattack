@@ -1,7 +1,7 @@
 # Stationary goalkeeper header rolls
 
 - Land an accurate High Pass just outside the penalty box with the defending goalkeeper two hexes away inside their own box.
-- Press G without moving the goalkeeper. Verify that the attacker rolls first, the keeper rolls with Aerial and the distance penalty, and the winner can choose a headed pass.
+- Press G without moving the goalkeeper. Verify that the attacker rolls first, the keeper rolls with Heading 0 for an outside landing, and the winner can choose a headed pass.
 - Exercise both directions with a normal landing and with a stale attacking nomination wait, matching the timing banner shown in the report.
 - Run the PlayMode fixture `StationaryKeeperHeaderPlayModeTests`.
 
