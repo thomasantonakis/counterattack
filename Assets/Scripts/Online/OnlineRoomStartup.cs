@@ -139,9 +139,14 @@ namespace CounterAttack.Online
 
         private IEnumerator Start()
         {
+            var match = GetComponentInRoom<MatchManager>();
+            if (gameObject.scene.name == SceneName && teamPointers != null)
+            {
+                teamPointers.BindRoom(match, GetComponentInRoom<GameDebugMonitor>(), nativeOnline);
+                teamPointers.gameObject.SetActive(true);
+            }
             if (!nativeOnline) yield break;
 
-            var match = GetComponentInRoom<MatchManager>();
             bool restoring = OnlineRoomSession.Current.IsResuming && !OnlineRoomSession.IsGuest;
             bool Initialized() => match != null && match.hexGrid.IsGridInitialized() && match.ball.GetCurrentHex() != null
                 && (restoring ? match.RuntimeSnapshotRestored : match.playerTokenManager.allTokens.Count == 22
