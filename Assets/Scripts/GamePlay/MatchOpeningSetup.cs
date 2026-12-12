@@ -79,13 +79,15 @@ public sealed class CoinTossDecision
         : Purpose == CoinTossPurpose.PenaltyShootout ? CoinTossChoice.LeftSide
         : ChoosingHome ? CoinTossChoice.LeftToRight : CoinTossChoice.RightToLeft;
 
-    public static bool IsCpuManager(GameSettings settings, bool home)
+    public static bool IsCpuManager(GameSettings settings, bool home) =>
+        IsCpuManager(settings?.gameMode, home, home ? settings?.homeTeamControl : settings?.awayTeamControl,
+            home ? settings?.homeRoomPersona : settings?.awayRoomPersona);
+
+    internal static bool IsCpuManager(string mode, bool home, string control, string persona)
     {
-        if (!string.Equals(settings?.gameMode, "Single Player", StringComparison.OrdinalIgnoreCase)) return false;
-        string control = home ? settings.homeTeamControl : settings.awayTeamControl;
+        if (!string.Equals(mode, ApplicationManager.SinglePlayerGameMode, StringComparison.OrdinalIgnoreCase)) return false;
         if (string.Equals(control, "Human", StringComparison.OrdinalIgnoreCase)) return false;
         if (!string.IsNullOrWhiteSpace(control) && control.StartsWith("CPU", StringComparison.OrdinalIgnoreCase)) return true;
-        string persona = home ? settings.homeRoomPersona : settings.awayRoomPersona;
         return AIManager.IsCodexTacticianPersonaName(persona)
             || string.Equals(persona, "Random", StringComparison.OrdinalIgnoreCase)
             || string.Equals(persona, "1step", StringComparison.OrdinalIgnoreCase)

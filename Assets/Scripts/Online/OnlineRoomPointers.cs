@@ -17,6 +17,9 @@ namespace CounterAttack.Online
         private RectTransform overlay;
         private CreateNewGameManager setup;
         private Rect pitch;
+        private MatchManager roomMatch;
+        private GameDebugMonitor roomInstructions;
+        private bool roomBound, onlineRoom;
         private OnlineRoomPointer remote;
         private long remoteSequence, remoteGeneration;
         private double remoteReceivedAt;
@@ -32,6 +35,28 @@ namespace CounterAttack.Online
         {
             if (frontend && OnlineFrontendSession.PointerStage == "setup")
                 setup = FindAnyObjectByType<CreateNewGameManager>();
+        }
+
+        internal void BindRoom(MatchManager match, GameDebugMonitor instructions, bool online)
+        {
+            roomBound = true;
+            roomMatch = match;
+            roomInstructions = instructions;
+            onlineRoom = online;
+        }
+
+        public static string ResolveOfflineKit(MatchManager.GameSettings settings, bool? instructionExpectsHome)
+        {
+            if (settings == null) return null;
+            bool? home = instructionExpectsHome;
+            if (string.Equals(settings.gameMode, ApplicationManager.SinglePlayerGameMode,
+                System.StringComparison.OrdinalIgnoreCase))
+            {
+                bool homeHuman = !CoinTossDecision.IsCpuManager(settings.gameMode, true, settings.homeTeamControl, settings.homeRoomPersona);
+                bool awayHuman = !CoinTossDecision.IsCpuManager(settings.gameMode, false, settings.awayTeamControl, settings.awayRoomPersona);
+                if (homeHuman != awayHuman) home = homeHuman;
+            }
+            return home.HasValue ? (home.Value ? settings.homeKit : settings.awayKit) : null;
         }
 
         internal void Bind(OnlineGroundPassBoard source)
@@ -51,13 +76,13 @@ namespace CounterAttack.Online
         private OnlineRoomPointer CaptureHand(bool localOnly)
         {
             var pointer = new OnlineRoomPointer();
-            if (!Application.isFocused || (!frontend && board == null) || (!localOnly && held)) return pointer;
+            if (!Application.isFocused || (!frontend && board == null && !roomBound) || (!localOnly && held)) return pointer;
             bool spectator = frontend ? OnlineFrontendSession.Current?.IsSpectator == true : OnlineRoomSession.IsSpectator;
             Vector2 screen = Input.mousePosition;
             bool overUi = !frontend && GameInputManager.IsCameraPointerOverUi;
             int icon = !overUi && !held && !paused && !frontend && Input.GetMouseButton(1) ? 2
                 : !spectator && Input.GetMouseButton(0) ? 1 : 0;
-            if (!localOnly && !frontend && !overUi && !held && !paused) pointer = CaptureBoardPointer(screen, icon);
+            if (!localOnly && board != null && !frontend && !overUi && !held && !paused) pointer = CaptureBoardPointer(screen, icon);
             pointer.icon = icon;
             pointer.CaptureScreen(screen, DisplaySize);
             return pointer;
@@ -111,7 +136,7 @@ namespace CounterAttack.Online
             var session = frontend ? OnlineFrontendSession.Current : null;
             bool onlineSetup = setup != null
                 && ApplicationManager.Instance?.SelectedRoomGameMode == ApplicationManager.OnlineGameMode;
-            bool active = frontend ? onlineSetup || session?.Busy == true : board != null;
+            bool active = frontend ? onlineSetup || session?.Busy == true : board != null || roomBound;
             bool spectator = frontend ? session?.IsSpectator == true : OnlineRoomSession.IsSpectator;
             var settings = board?.match?.gameData?.gameSettings;
             var (homeKit, awayKit) = frontend ? session?.PointerKits ?? default : (settings?.homeKit, settings?.awayKit);
@@ -120,8 +145,11 @@ namespace CounterAttack.Online
             bool home = frontend ? (session?.PointerTeam ?? OnlineTeam.Home) == OnlineTeam.Home : board?.localTeam == OnlineTeam.Home;
             var here = active ? CaptureHand(true) : null;
             if (frontend && active && !spectator) session?.PublishPointer(here);
-            bool hideNative = Draw(localMarker, localIcon, here,
-                spectator ? null : home ? homeKit : awayKit, preferScreen: true);
+            string localKit = spectator ? null : home ? homeKit : awayKit;
+            if (roomBound && !onlineRoom)
+                localKit = ResolveOfflineKit(roomMatch?.gameData?.gameSettings, roomInstructions?.InstructionExpectsHomeTeam);
+            bool drewHand = Draw(localMarker, localIcon, here, localKit, preferScreen: true);
+            bool hideNative = drewHand || (roomBound && Application.isFocused);
             if (hideNative && !ownsCursor)
             {
                 previousCursorVisible = Cursor.visible;

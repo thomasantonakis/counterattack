@@ -991,8 +991,16 @@ public partial class GameDebugMonitor : MonoBehaviour
         return "unknown";
     }
 
+    public bool? InstructionExpectsHomeTeam { get; private set; }
+
     private void ApplyInstructionPalette(InstructionSide side, bool shouldFlash = false)
     {
+        InstructionExpectsHomeTeam = side switch
+        {
+            InstructionSide.Home => true,
+            InstructionSide.Away => false,
+            _ => null,
+        };
         RefreshInstructionPalettes();
 
         TokenKitInstructionPalette palette = side switch
