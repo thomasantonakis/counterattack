@@ -715,7 +715,7 @@ public partial class HeaderManager : MonoBehaviour
             if (attEligibleToHead.Count == 1)
             {
                 AddAttackerToHeaderSelection(attEligibleToHead[0]);
-                if (attackerWillJump.Count > 0) StartCoroutine(ResolveHeaderChallenge());
+                if (isActivated && attackerWillJump.Count > 0) StartCoroutine(ResolveHeaderChallenge());
             }
             else
             {
@@ -937,6 +937,8 @@ public partial class HeaderManager : MonoBehaviour
             foreach (PlayerToken token in attEligibleToHead)
             {
                 AddAttackerToHeaderSelection(token);
+                // An offside nomination ends the header and clears the eligibility list.
+                if (!isActivated) return;
             }
             Debug.Log("All available attackers selected to jump for the header.");
             isWaitingForAttackerSelection = false;
@@ -2593,6 +2595,10 @@ public partial class HeaderManager : MonoBehaviour
         defEligibleToHead.Clear();
         hasEligibleAttackers = false;
         hasEligibleDefenders = false;
+        isWaitingForAttackerSelection = false;
+        isWaitingForDefenderSelection = false;
+        iswaitingForChallengeWinnerSelection = false;
+        isWaitingForHeaderTargetSelection = false;
         isWaitingForControlOrHeaderDecision = false;
         isWaitingForControlOrHeaderDecisionDef = false;
         challengeWinner = null;
