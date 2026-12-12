@@ -131,12 +131,12 @@ public sealed partial class OnlineFullRoomSceneFixture
         if(mode.StartsWith("shot-wide-") || mode.StartsWith("snapshot-wide-"))
         {
             string prefix=mode.StartsWith("snapshot")?"snapshot-wide-":"shot-wide-";
-            yield return RunOffTargetCamera(board,protocol,authority,mode.Substring(prefix.Length),5);yield break;
+            yield return RunOffTargetCamera(board,protocol,authority,mode.Substring(prefix.Length),4,4);yield break;
         }
         if(mode.StartsWith("shot-lob-") || mode.StartsWith("snapshot-lob-"))
         {
             string prefix=mode.StartsWith("snapshot")?"snapshot-lob-":"shot-lob-";
-            yield return RunOffTargetCamera(board,protocol,authority,mode.Substring(prefix.Length),1);yield break;
+            yield return RunOffTargetCamera(board,protocol,authority,mode.Substring(prefix.Length),1,2);yield break;
         }
         if(mode.StartsWith("shot-camera-") || mode.StartsWith("snapshot-camera-"))
         {

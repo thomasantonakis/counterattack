@@ -258,6 +258,9 @@ public partial class GoalKeeperManager : MonoBehaviour
     }
 
     public bool IsGoalkeeperOwnPenaltyHex(PlayerToken goalkeeper, HexCell hex)
+        => IsOwnPenaltyHex(goalkeeper, hex);
+
+    internal static bool IsOwnPenaltyHex(PlayerToken goalkeeper, HexCell hex)
     {
         if (goalkeeper == null || hex == null || hex.isInPenaltyBox == 0 || MatchManager.Instance == null)
         {
@@ -271,11 +274,11 @@ public partial class GoalKeeperManager : MonoBehaviour
         return hex.isInPenaltyBox == ownPenaltyBox;
     }
 
-    public List<HexCell> GetGoalkeeperWallHexes(PlayerToken goalkeeper, bool includeGoalkeeperHex, bool requireOwnPenaltyBox = true)
+    public List<HexCell> GetGoalkeeperWallHexes(PlayerToken goalkeeper, bool includeGoalkeeperHex)
     {
         List<HexCell> wallHexes = new();
-        HexCell gkHex = goalkeeper != null ? goalkeeper.GetCurrentHex() : null;
-        if (gkHex == null || hexGrid == null)
+        HexCell gkHex = goalkeeper?.GetCurrentHex();
+        if (hexGrid == null || !IsOwnPenaltyHex(goalkeeper, gkHex))
         {
             return wallHexes;
         }
@@ -288,13 +291,28 @@ public partial class GoalKeeperManager : MonoBehaviour
             }
 
             HexCell candidate = hexGrid.GetHexCellAt(new Vector3Int(gkHex.coordinates.x, 0, gkHex.coordinates.z + offset));
-            if (candidate != null && (!requireOwnPenaltyBox || IsGoalkeeperOwnPenaltyHex(goalkeeper, candidate)))
+            if (IsOwnPenaltyHex(goalkeeper, candidate))
             {
                 wallHexes.Add(candidate);
             }
         }
 
         return wallHexes;
+    }
+
+    internal static HexCell SelectTrajectoryWallHex(IReadOnlyList<HexCell> path, PlayerToken goalkeeper,
+        HexCell goalkeeperHex, bool allowOutsideContact, int minPathIndex = 0)
+    {
+        if (path == null || goalkeeper == null || goalkeeperHex == null) return null;
+
+        return path.Skip(Mathf.Max(0, minPathIndex))
+            .Where(hex => hex != null && !hex.isOutOfBounds
+                && hex.coordinates.x == goalkeeperHex.coordinates.x
+                && Mathf.Abs(hex.coordinates.z - goalkeeperHex.coordinates.z) <= 3
+                && (allowOutsideContact || IsOwnPenaltyHex(goalkeeper, hex)))
+            .OrderByDescending(hex => IsOwnPenaltyHex(goalkeeper, hex))
+            .ThenBy(hex => Mathf.Abs(hex.coordinates.z - goalkeeperHex.coordinates.z))
+            .FirstOrDefault();
     }
 
     public int CalculateGoalkeeperWallPenalty(PlayerToken goalkeeper, HexCell wallHex)
@@ -363,6 +381,37 @@ public partial class GoalKeeperManager : MonoBehaviour
             .FirstOrDefault();
     }
 
+    internal IEnumerator ResolvePassWallRecovery(GroundBallPathInteraction interaction, System.Action cleanupPass)
+    {
+        PlayerToken goalkeeper = interaction.DefenderToken;
+        HexCell contactHex = interaction.InteractionHex;
+        yield return StartCoroutine(ResolveGKPushManager().ResolveGKPush(goalkeeper, contactHex));
+        if (goalkeeper.GetCurrentHex() != contactHex) yield break;
+
+        MatchManager match = MatchManager.Instance;
+        PlayerToken passer = match.LastTokenToTouchTheBallOnPurpose;
+        if (ball.GetCurrentHex() != contactHex)
+            yield return StartCoroutine(ball.MoveToCell(contactHex, null, allowGKBoxMove: false));
+
+        match.ClearOffsideForLegalCollection(goalkeeper, "goalkeeper_pass_wall_recovery");
+        cleanupPass();
+        if (interaction.UsesHands)
+        {
+            CompleteGoalkeeperSaveAndHold(goalkeeper, contactHex, "gkWall");
+            yield break;
+        }
+
+        if (!goalkeeper.isAttacker) match.ChangePossession();
+        match.SetLastToken(goalkeeper);
+        match.UpdatePossessionAfterPass(contactHex);
+        match.gameData.gameLog.LogEvent(goalkeeper, MatchManager.ActionType.InterceptionSuccess,
+            recoveryType: interaction.PassRecoveryType, connectedToken: passer);
+        MatchManager.MatchActionKind action = interaction.PassRecoveryType == "ftp"
+            ? MatchManager.MatchActionKind.FirstTimePass : MatchManager.MatchActionKind.StandardPass;
+        match.ResolveActionBeforeFinalThird(action,
+            () => match.BroadcastDefensiveRecoveryOutcome(goalkeeper, contactHex, triggerFinalThirdsForAnyOther: false));
+    }
+
     public IEnumerator ResolveGoalkeeperSaveAndHold(PlayerToken goalkeeper, HexCell saveHex, string recoveryType)
     {
         if (goalkeeper == null || saveHex == null)
@@ -382,6 +431,11 @@ public partial class GoalKeeperManager : MonoBehaviour
             yield return StartCoroutine(manager.ResolveGKPush(goalkeeper, saveHex));
         }
 
+        CompleteGoalkeeperSaveAndHold(goalkeeper, saveHex, recoveryType);
+    }
+
+    private void CompleteGoalkeeperSaveAndHold(PlayerToken goalkeeper, HexCell saveHex, string recoveryType)
+    {
         PlayerToken recoveredFrom = MatchManager.Instance.LastTokenToTouchTheBallOnPurpose;
 
         if (!goalkeeper.isAttacker)

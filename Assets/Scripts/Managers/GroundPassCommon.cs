@@ -38,14 +38,18 @@ public sealed class GroundInterceptionCandidate
     public int ClosestInterceptionDistanceFromBall;
     public int DefenderDistanceFromBall;
     public bool IsBlockingPath;
+    public bool UsesSaving => DefenderToken.IsGoalKeeper && GoalKeeperManager.IsOwnPenaltyHex(DefenderToken, DefenderHex);
+    public int EffectiveTackling => DefenderToken.IsGoalKeeper
+        ? (UsesSaving ? DefenderToken.saving : 0) : DefenderToken.tackling;
+    public int NaturalSuccessRoll => IsBlockingPath ? 5 : 6;
+    public int RequiredRoll => Mathf.Clamp(10 - EffectiveTackling, 1, NaturalSuccessRoll);
 }
 
 public enum GroundBallPathInteractionType
 {
     OutfieldInterception,
     GoalkeeperWallSave,
-    GoalkeeperBoxMove,
-    GoalkeeperDirectPickup
+    GoalkeeperBoxMove
 }
 
 public sealed class GroundBallPathInteraction
@@ -57,6 +61,12 @@ public sealed class GroundBallPathInteraction
     public HexCell InteractionHex;
     public int PathIndex;
     public int GkPenalty;
+    public string PassRecoveryType;
+    public int WallNaturalSuccessRoll = 6;
+    public bool UsesHands => GoalKeeperManager.IsOwnPenaltyHex(DefenderToken, InteractionHex);
+    public int WallSaving => UsesHands ? DefenderToken.saving : 0;
+    public int WallRequiredRoll => Mathf.Clamp(10 - GameplayScore.EffectiveAttribute(WallSaving, GkPenalty),
+        1, WallNaturalSuccessRoll);
 
     public bool RequiresRoll => Type == GroundBallPathInteractionType.OutfieldInterception
         || Type == GroundBallPathInteractionType.GoalkeeperWallSave;
@@ -318,7 +328,7 @@ public static class GroundPassCommon
         return orderedCandidates
             .OrderBy(candidate => candidate.ClosestInterceptionDistanceFromBall)
             .ThenBy(candidate => candidate.DefenderDistanceFromBall)
-            .ThenBy(candidate => candidate.DefenderToken.tackling)
+            .ThenBy(candidate => candidate.EffectiveTackling)
             .ThenBy(candidate => candidate.DefenderToken.playerName, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
@@ -334,8 +344,8 @@ public static class GroundPassCommon
         IEnumerable<PlayerToken> excludeOutfieldDefenders = null,
         bool includeGoalkeeperWall = true,
         bool includeGoalkeeperBoxMove = true,
-        bool includeGoalkeeperDirectPickup = true,
-        int minPathIndex = 0
+        int minPathIndex = 0,
+        bool isFirstTimePass = false
     )
     {
         HexCell ballHex = ball != null ? ball.GetCurrentHex() : null;
@@ -382,55 +392,31 @@ public static class GroundPassCommon
         }
 
         PlayerToken defendingGK = hexGrid.GetDefendingGK();
-        HexCell gkHex = defendingGK != null ? defendingGK.GetCurrentHex() : null;
-        if (defendingGK != null && gkHex != null)
+        HexCell gkHex = defendingGK?.GetCurrentHex();
+        if (!isQuickThrow && includeGoalkeeperWall && !excludedDefenders.Contains(defendingGK))
         {
-            int directPickupIndex = pathHexes.IndexOf(gkHex);
-            bool hasPendingDirectGoalkeeperPickup = includeGoalkeeperDirectPickup && directPickupIndex >= minPathIndex;
-            if (includeGoalkeeperDirectPickup && directPickupIndex >= minPathIndex)
+            HexCell wallHex = GoalKeeperManager.SelectTrajectoryWallHex(pathHexes, defendingGK, gkHex,
+                allowOutsideContact: true, minPathIndex: minPathIndex);
+            if (wallHex != null)
             {
-                interactions.RemoveAll(interaction =>
-                    interaction.Type == GroundBallPathInteractionType.OutfieldInterception
-                    && interaction.DefenderToken == defendingGK);
-                interactions.Add(new GroundBallPathInteraction
-                {
-                    Type = GroundBallPathInteractionType.GoalkeeperDirectPickup,
-                    DefenderToken = defendingGK,
-                    DefenderHex = gkHex,
-                    InteractionHex = gkHex,
-                    PathIndex = directPickupIndex,
-                    GkPenalty = 0
-                });
-            }
-
-            if (includeGoalkeeperWall
-                && !hasPendingDirectGoalkeeperPickup
-                && goalKeeperManager != null
-                && goalKeeperManager.TryFindFirstGoalkeeperWallHexOnPath(
-                    pathHexes,
-                    defendingGK,
-                    includeGoalkeeperHex: false,
-                    out HexCell wallHex,
-                    out int wallPathIndex,
-                    out int gkPenalty)
-                && wallPathIndex >= minPathIndex)
-            {
-                interactions.RemoveAll(interaction =>
-                    interaction.Type == GroundBallPathInteractionType.OutfieldInterception
-                    && interaction.DefenderToken == defendingGK);
+                bool usesHands = GoalKeeperManager.IsOwnPenaltyHex(defendingGK, wallHex);
+                interactions.RemoveAll(interaction => interaction.DefenderToken == defendingGK);
                 interactions.Add(new GroundBallPathInteraction
                 {
                     Type = GroundBallPathInteractionType.GoalkeeperWallSave,
                     DefenderToken = defendingGK,
                     DefenderHex = gkHex,
                     InteractionHex = wallHex,
-                    PathIndex = wallPathIndex,
-                    GkPenalty = gkPenalty
+                    PathIndex = pathHexes.IndexOf(wallHex),
+                    GkPenalty = usesHands && Mathf.Abs(gkHex.coordinates.z - wallHex.coordinates.z) == 3 ? -1 : 0,
+                    WallNaturalSuccessRoll = !usesHands && wallHex == gkHex
+                        && blockingDefenderHexes?.Contains(gkHex) == true ? 5 : 6,
+                    PassRecoveryType = isFirstTimePass ? "ftp" : "standard"
                 });
             }
         }
 
-        if (includeGoalkeeperBoxMove
+        if (!isQuickThrow && includeGoalkeeperBoxMove
             && goalKeeperManager != null
             && ballHex.isInPenaltyBox == 0)
         {
@@ -472,7 +458,6 @@ public static class GroundPassCommon
         return type switch
         {
             GroundBallPathInteractionType.GoalkeeperBoxMove => 0,
-            GroundBallPathInteractionType.GoalkeeperDirectPickup => 1,
             GroundBallPathInteractionType.OutfieldInterception => 2,
             GroundBallPathInteractionType.GoalkeeperWallSave => 3,
             _ => 10,
