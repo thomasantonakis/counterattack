@@ -161,6 +161,7 @@ public sealed class OnlineSaveResumeEditorTests
     [TestCase("frontend-rules-v21", Category = "UnchallengedHeaderShotCompatibility")]
     [TestCase("frontend-rules-v22", Category = "DefensiveHeaderShotCompatibility")]
     [TestCase("frontend-rules-v23", Category = "GoalkeeperTrajectoryWallCompatibility")]
+    [TestCase("frontend-rules-v24", Category = "CornerTakerCompatibility")]
     [Category("KitPerceptualClashes")]
     public void StableRulesUpdatesKeepExistingCheckpointsReadable(string priorRules)
     {

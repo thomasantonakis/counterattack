@@ -509,14 +509,7 @@ public partial class FreeKickManager : MonoBehaviour
     }
 
     private bool CanSkipInitialTakerPlacement()
-    {
-        if (matchManager.currentState == MatchManager.GameState.FreeKickDefineKicker)
-        {
-            return false;
-        }
-
-        return !isCornerKick || GetPotentialKickersAroundBall().Count > 0;
-    }
+        => !isCornerKick && matchManager.currentState != MatchManager.GameState.FreeKickDefineKicker;
 
     private void CalculateDefendersThatNeedToMove()
     {
@@ -1068,15 +1061,6 @@ public partial class FreeKickManager : MonoBehaviour
         {
             return;
         }
-        else if
-        (
-            MatchManager.Instance.currentState == MatchManager.GameState.FreeKickKickerSelect
-            && isCornerKick && potentialKickers.Count == 0
-        )
-        {
-            Debug.LogWarning("You cannot forfeit the Kicker Selection during a Corner Kick. Click on an Attacker to go take it!");
-            return;
-        }
         else if (
             IsRegularDefensiveMoveState(MatchManager.Instance.currentState)
         )
@@ -1552,9 +1536,9 @@ public partial class FreeKickManager : MonoBehaviour
 
         if (IsRegularAttackingMoveState(state))
         {
-            sb.Append($"\nSet Piece Checks: Potential Kicker(s): {FormatTokenNames(currentKickers)}. ");
-            if (currentKickers.Count == 0)
-                sb.Append("Move an attacking outfielder next to the ball, or place one before taking the kick. ");
+            sb.Append(currentKickers.Count == 0
+                ? "\nSet Piece Checks: Potential Kickers: None. If none becomes eligible by the end of repositioning, you'll be asked to select one. "
+                : $"\nSet Piece Checks: Potential Kickers: {FormatTokenNames(currentKickers)}. ");
             return;
         }
 

@@ -29,8 +29,8 @@ public sealed partial class GoalkeeperBoxEntryFixture
             yield return NativeFreeKickState(phase);
             if (phase == MatchManager.GameState.FreeKickAtt1)
             {
-                Assert.That(freeKick.GetInstructions(), Does.Contain("Potential Kicker(s): none"));
-                Assert.That(freeKick.GetInstructions(), Does.Contain("place one before taking the kick"));
+                Assert.That(freeKick.GetInstructions(), Does.Contain("Potential Kickers: None"));
+                Assert.That(freeKick.GetInstructions(), Does.Contain("you'll be asked to select one"));
             }
             LegacyKey("X");
         }

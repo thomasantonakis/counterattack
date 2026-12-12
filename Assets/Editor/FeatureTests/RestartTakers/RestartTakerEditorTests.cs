@@ -50,7 +50,14 @@ public sealed class RestartTakerEditorTests
         restart.isWaitingForKickerSelection = true;
 
         Assert.That(restart.OnlineSetPiecePlayers, Is.EqualTo(new[] { outfielder }));
-        Assert.That(restart.OnlineSetPieceCanSkip, Is.True);
+        Assert.That(restart.OnlineSetPieceCanSkip, Is.EqualTo(!corner));
+        if (corner)
+        {
+            Assert.That(restart.GetInstructions(), Does.Not.Contain("[X]"));
+            Invoke(restart, "OnKeyReceived", SkipKey());
+            Assert.That(restart.isWaitingForKickerSelection, Is.True);
+            Assert.That(restart.IsResolvingSetup, Is.False);
+        }
         Invoke(restart, "OnClickReceived", keeper, keeper.currentHex);
         Assert.That(restart.isWaitingForKickerSelection, Is.True);
         Assert.That(restart.IsResolvingSetup, Is.False);
@@ -63,6 +70,27 @@ public sealed class RestartTakerEditorTests
         Invoke(restart, "OnClickReceived", keeper, keeper.currentHex);
         Assert.That(restart.selectedKicker, Is.Null);
         Assert.That(restart.isWaitingForFinalKickerSelection, Is.True);
+    }
+
+    [Test]
+    public void OnlineCornerRejectsSkipEvenWithAnOutfielderNextToTheBall()
+    {
+        var restart = root.AddComponent<FreeKickManager>();
+        restart.matchManager = match;
+        restart.hexGrid = grid;
+        restart.ball = ball;
+        restart.isActivated = true;
+        restart.isCornerKick = true;
+        restart.isWaitingForKickerSelection = true;
+        match.currentState = MatchManager.GameState.FreeKickKickerSelect;
+        Invoke(match, "RegisterOnlineAuthorityScope");
+
+        Assert.That(restart.OnlineSetPieceStage, Is.EqualTo("initial"));
+        Assert.That(restart.OnlineSetPiecePlayers, Does.Contain(outfielder));
+        Assert.That(restart.TryExecuteOnlineSetPiece(OnlineSetPieceIntent.Skip), Is.False);
+        Assert.That(restart.TryExecuteOnlineSetPiece(OnlineSetPieceIntent.Player, keeper), Is.False);
+        Assert.That(restart.OnlineSetPieceStage, Is.EqualTo("initial"));
+        Assert.That(restart.selectedKicker, Is.Null);
     }
 
     [Test]
@@ -99,6 +127,10 @@ public sealed class RestartTakerEditorTests
         Assert.That(restart.OnlineSetPieceStage, Is.EqualTo("initial"));
         Assert.That(restart.OnlineSetPieceCanSkip, Is.False);
         Assert.That(restart.OnlineSetPiecePlayers, Is.EqualTo(new[] { outfielder }));
+        restart.finalThirdManager = root.AddComponent<FinalThirdManager>();
+        Invoke(restart, "OnKeyReceived", SkipKey());
+        Assert.That(restart.isWaitingForKickerSelection, Is.True);
+        Assert.That(restart.isWaitingForExecution, Is.False);
     }
 
     [TestCase(MatchManager.TeamInAttack.Home)]
@@ -112,6 +144,8 @@ public sealed class RestartTakerEditorTests
         restart.isWaitingForTakerSelection = true;
 
         Assert.That(restart.OnlineThrowInTakers, Is.EqualTo(new[] { outfielder }));
+        Assert.That(restart.GetInstructions(), Does.Not.Contain("[X]"));
+        Invoke(restart, "OnKeyReceived", SkipKey());
         Invoke(restart, "OnClickReceived", keeper, keeper.currentHex);
         Assert.That(restart.selectedThrower, Is.Null);
         Assert.That(restart.isWaitingForTakerSelection, Is.True);
@@ -126,6 +160,9 @@ public sealed class RestartTakerEditorTests
         restart.isWaitingForKickerSelection = true;
 
         Assert.That(restart.OnlinePenaltyPlayers, Is.EqualTo(new[] { outfielder }));
+        Assert.That(restart.GetInstructions(), Does.Not.Contain("[X]"));
+        Invoke(restart, "OnKeyReceived", SkipKey());
+        Invoke(restart, "OnKeyReceived", new KeyPressData(KeyCode.Return, false, false, false));
         Invoke(restart, "OnClickReceived", keeper, keeper.currentHex);
         Assert.That(restart.selectedKicker, Is.Null);
         Assert.That(restart.isWaitingForKickerSelection, Is.True);
@@ -170,6 +207,8 @@ public sealed class RestartTakerEditorTests
         grid.cells[grid.GridWidth / 2, z + grid.GridHeight / 2] = hex;
         return hex;
     }
+
+    private static KeyPressData SkipKey() => new(KeyCode.X, false, false, false);
 
     private static void Invoke(MonoBehaviour manager, string method, params object[] args)
     {
