@@ -23,4 +23,4 @@ Rules advanced to `frontend-rules-v24` with `session-wire-v10`. Unity compiled c
 
 ## Outside-shot choice wording
 
-The on-screen instruction and the B action label now say whether the keeper can attempt a block. The focused `GoalkeeperTrajectoryWallPlayModeTests.OutsideShotChoice` cases check both wordings and the shooter-roll continuation when the keeper is out of blocking reach. Compilation and these cases are pending while the manual match remains in Play Mode.
+The on-screen instruction and the B action label now say whether the keeper can attempt a block. The focused `GoalkeeperTrajectoryWallPlayModeTests.OutsideShotChoice` cases check both wordings and the shooter-roll continuation when the keeper is out of blocking reach. Unity compiled cleanly. The block and decline cases passed in `TestResults/GameplayRegression/Runs/20261212T133015073Z/results.xml`.

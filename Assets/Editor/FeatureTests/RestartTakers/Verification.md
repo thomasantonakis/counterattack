@@ -15,4 +15,4 @@ Unity compiled cleanly. Native results under `TestResults/GameplayRegression/Run
 
 ## Mandatory corner taker
 
-Initial corner taker selection requires an outfielder, including when an outfielder is already within reach. The keyboard and online paths share the skip gate. Tests cover a rejected corner skip, goalkeeper clicks, and unavailable skips for a throw-in or match penalty. The free-kick fallback still requires a taker before execution. Online rules v25 preserve readable v24 checkpoints. Compilation and focused Unity tests are pending because the Editor is closed.
+Initial corner taker selection requires an outfielder, including when an outfielder is already within reach. The keyboard and online paths share the skip gate. Tests cover a rejected corner skip, goalkeeper clicks, and unavailable skips for a throw-in or match penalty. The free-kick fallback still requires a taker before execution. Online rules v25 preserve readable v24 checkpoints. Unity compiled cleanly. The 10 restart taker cases and six checkpoint cases passed in `TestResults/GameplayRegression/Runs/20261212T132931910Z/results.xml`, with zero failures or skips.
