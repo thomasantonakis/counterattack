@@ -1325,11 +1325,7 @@ public partial class HeaderManager : MonoBehaviour
                 && ballHex != null
                 && ballHex.HeadingPaths.TryGetValue(headerAtGoalTarget, out List<HexCell> path))
             {
-                List<HexCell> saveableHexes = hexGrid.GetSavableHexes();
-                HexCell previewSaveHex = path
-                    .Where(hex => saveableHexes.Contains(hex))
-                    .OrderBy(hex => HexGridUtils.GetHexStepDistance(gkHex, hex))
-                    .FirstOrDefault();
+                HexCell previewSaveHex = ShotManager.SelectLegalGoalkeeperSaveHex(path, defendingGK, gkHex);
                 if (previewSaveHex != null)
                 {
                     keeperSaving = defendingGK.saving;

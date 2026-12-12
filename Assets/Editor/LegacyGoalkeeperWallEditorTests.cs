@@ -7,7 +7,7 @@ public sealed class LegacyGoalkeeperWallEditorTests
     [SetUp] public void SetUp() { board = new GoalkeeperBoxEntryFixture(); board.Board(1); board.match.difficulty_level = 3; }
     [TearDown] public void TearDown() => board?.Dispose();
     [Test]
-    public void WallSavePrecedesOutfieldInterceptionAndDirectPickupSkipsWallRoll()
+    public void WallSavePrecedesOutfieldInterceptionAndDirectContactRequiresWallRoll()
     {
         board.Place(board.attacker, board.Hex(10, -2)); board.Place(board.defender, board.Hex(18, -3));
         board.ball.PlaceAtCell(board.attacker.currentHex);
@@ -31,7 +31,6 @@ public sealed class LegacyGoalkeeperWallEditorTests
         board.Place(board.attacker, board.Hex(10)); board.ball.PlaceAtCell(board.attacker.currentHex);
         var direct = GroundPassCommon.BuildOrderedBallPathInteractions(board.grid, board.ball,
             board.keeper, board.awayGK.currentHex, includeGoalkeeperBoxMove: false);
-        Assert.That(direct.Any(i => i.Type == GroundBallPathInteractionType.GoalkeeperDirectPickup), Is.True);
-        Assert.That(direct.Any(i => i.Type == GroundBallPathInteractionType.GoalkeeperWallSave), Is.False);
+        Assert.That(direct.Single(i => i.Type == GroundBallPathInteractionType.GoalkeeperWallSave).InteractionHex, Is.SameAs(board.awayGK.currentHex));
     }
 }

@@ -15,7 +15,7 @@ After a GK saves and holds a ball, wins an aerial duel or picks the ball up when
 
 
 1. **Activate final thirds**: both teams can move any player in either final third a maximum of 6 hexes each. The goalkeeping team goes first. Opponents cannot stand in the keeper's Zone of Influence
-2. **Quick Throw**: Neither team is able to move their final thirds, the throw can be the length of a standard pass but cannot be intercepted. The receiving player continues as if they have just received a regular standard pass.
+2. **Quick Throw**: Neither team is able to move their final thirds, the throw can be the length of a standard pass. A defender on the flight path cannot stop it. A defender on the landing hex makes it an illegal target, while a defender adjacent to the landing hex can roll to intercept. The receiving player continues as if they have just received a regular standard pass.
 
 **Remember**: _After recovering an opponent's ball outside their own penalty area, the GK follows Any Other Scenario and may carry it back during movement. Pickup is offered only when the entire Movement Phase completes successfully with that keeper still in possession inside their own box, before Final Thirds. Outside-box phase ends defer the choice. An eligible opponent-ball recovery inside the box still uses Save and Hold._
 
@@ -77,8 +77,9 @@ Tackles and dives take place on the attacker's Hex, so pay attention on your pos
 
 In the Core Rules, your goalkeeper can dive 3 hexes parallel to the goal line. The same is true with the Advanced Rules, but there's a twist: if the goalkeeper attempts a save in the furthest away hex (the third hex), the goalkeeper's Saving attribute suffers a -1 dice penalty.
 
-Please remember that the keeper can only save parallel to the goal line, there is no Zone of Influence for saving.
-However the GK can try to **deflect** a shot that passes through his ZOI (most probably behind him) by rolling a 6 or a 10+ with a combined score of Saving and Dice Roll.
+For shots, headers at goal, Ground Passes and First-Time Passes, a wall contact can occur inside the goalkeeper's own box even when the keeper starts outside it. Use the closest in-box hex where the path crosses the wall and apply the third-hex penalty if needed. If the goalkeeper reaches the ball, the keeper and ball finish on the contact hex. A clean shot or header save still needs a Handling roll.
+
+If a shot crosses the wall only outside the box, the keeper may attempt an illegal hand save using the wall or fall back to ordinary blocking reach. Hand contact earns a straight red card and a direct free kick. An ordinary shot block deflects the ball.
 
 Goalkeepers can dive for a save or Tackle through opponents and teammates. In case a Save or a Deflection takes place on an occupied Hex, the occupant is legally pushed one Hex away in the direction that the GK dived, pushing all other players in line one Hex.
 
@@ -99,6 +100,10 @@ Attack cannot place a player on a Hex that is in the 6-yard-box AND touching the
 A goalkeeper committing a foul in their own penalty area uses No booking/Yellow leniency checks, even for a challenge from behind or a professional foul, to avoid double jeopardy. A second yellow still sends the keeper off. Outside their own penalty area, regular foul discipline applies; handling the ball outside the box retains its separate straight-red rule.
 
 ## Goalkeeper as an outfield player
+
+For a Ground Pass or First-Time Pass, a legal wall save uses Saving. A wall interception outside the box uses Tackling 0 and the keeper meets the ball at the selected hex, pushing tokens if needed. A natural 6 or Jackpot succeeds. With Saving, a total of 10 or more also succeeds after applying any distance penalty. An outside keeper directly blocking an FTP path succeeds on 5 or 6. A failed wall roll causes no push.
+
+For a zone-of-influence-only pass interception, the ball comes to the keeper and the keeper stays put. The keeper uses Saving when standing in their own box and Tackling 0 outside. A legal wall save goes to Save and Hold. A recovery outside goes to Any Other Scenario. A defender who steps onto an FTP's intended destination recovers automatically if the ball reaches it. Quick Throws only allow ordinary interceptions adjacent to the landing hex.
 
 Any attribute that is not listed on the GK card will be considered a zero. E.g. if a keeper wants to attempt a shot, their shooting stat will be zero.
 

@@ -1553,6 +1553,8 @@ public partial class FreeKickManager : MonoBehaviour
         if (IsRegularAttackingMoveState(state))
         {
             sb.Append($"\nSet Piece Checks: Potential Kicker(s): {FormatTokenNames(currentKickers)}. ");
+            if (currentKickers.Count == 0)
+                sb.Append("Move an attacking outfielder next to the ball, or place one before taking the kick. ");
             return;
         }
 
@@ -1696,7 +1698,7 @@ public partial class FreeKickManager : MonoBehaviour
                     RoomActionType.FreeKick,
                     RoomDecisionStep.ChooseActionType,
                     "X",
-                    "Press [X] to skip initial set-piece taker placement",
+                    "Press [X] to skip initial placement. A taker is required before the kick",
                     executionCommand: "initial_taker_skip",
                     isForfeit: true);
             }
@@ -2043,11 +2045,13 @@ public partial class FreeKickManager : MonoBehaviour
         {
             if (!CanSkipInitialTakerPlacement())
             {
-                sb.Append("Click an attacking outfield player to move to the set-piece spot. ");
+                sb.Append(activeMatchManager.currentState == MatchManager.GameState.FreeKickDefineKicker
+                    ? "Select an attacking outfield player to place next to the ball and take the kick. "
+                    : "Click an attacking outfield player to move to the set-piece spot. ");
             }
             else
             {
-                sb.Append("Click an attacking outfield player to move to the set-piece spot, or press [X] to skip placement. ");
+                sb.Append("Click an attacking outfield player to move to the set-piece spot, or press [X] to skip initial placement. A taker is required before the kick. ");
             }
         }
         if (isWaitingForSetupPhase)
