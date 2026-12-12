@@ -1,14 +1,18 @@
+using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using CounterAttack.Online;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using Object=UnityEngine.Object;
+using Random=UnityEngine.Random;
 public sealed partial class OnlineFullRoomSceneFixture
 {
-    private IEnumerator RunShootout(OnlineGroundPassBoard board,OnlineMatchProtocol protocol,MatchManager.GameData data,bool homeFirst,bool uneven,string outcome=null)
+    private IEnumerator RunShootout(OnlineGroundPassBoard board,OnlineMatchProtocol protocol,MatchManager.GameData data,bool homeFirst,bool uneven,string outcome,bool verifyGuest)
     {
         var manager=board.match.OnlineShootoutManager;Assert.That(manager,Is.Not.Null);manager.Configure(board.match);
         board.match.gameData.penaltyShootoutSetup=new PenaltyShootoutSetup{homeTakesFirstPenalty=homeFirst,useRightGoal=board.match.homeTeamDirection==MatchManager.TeamAttackingDirection.RightToLeft};
@@ -69,7 +73,8 @@ public sealed partial class OnlineFullRoomSceneFixture
             while(board.match.currentState!=MatchManager.GameState.PenaltyShootoutKickExecution && Time.realtimeSinceStartup<deadline)yield return null;
             Assert.That(board.match.currentState,Is.EqualTo(MatchManager.GameState.PenaltyShootoutKickExecution));Assert.That(manager.currentShooter.isHomeTeam,Is.EqualTo(homeFirst));
             Assert.That(manager.currentShooter,Is.SameAs((homeFirst?manager.homeOrder:manager.awayOrder)[0]));Assert.That(manager.currentDefendingGoalkeeper.IsGoalKeeper,Is.True);
-            Assert.That(board.match.shotManager.targetHex.isInGoal,Is.Not.Zero);
+            Assert.That(board.match.shotManager.targetHex.isInGoal,
+                Is.EqualTo(board.match.gameData.penaltyShootoutSetup.useRightGoal ? 1 : -1));
             started=pause.Capture(authority);Assert.That(started.legalActions.Contains(OnlineGroundPassAuthority.ShotRollAction),Is.True,"The actual shootout must expose its shooter roll after the host selects a random goal target");
         }
         finally{board.controls.Requested-=Requested;}
@@ -140,20 +145,132 @@ public sealed partial class OnlineFullRoomSceneFixture
                 Assert.That(board.liveScoreboard.gameObject.activeSelf,Is.True,"Online shootout completion must preserve the authored live scoreboard");
                 Assert.That(board.match.OnlineMatchComplete,Is.True);Assert.That(OnlineManualSessionPolicy.CanFinish(pause.Capture(authority),true),Is.True);
             }
-            started=pause.Capture(authority);
+            if (verifyGuest) started = pause.Capture(authority);
         }
-        // Retain actual real staging/shot-entry state, then verify a new inert guest.
-        var reader=new OnlineGroundPassWire();OnlineGroundPassMessage encoded=null;
-        foreach(var packet in OnlineGroundPassWire.Encode(new OnlineGroundPassMessage{kind="state",matchId=started.matchId,state=started}))encoded=reader.Receive(packet,packet.Length);
-        pause.Dispose();pause=null;Time.timeScale=1;
-        yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/MainMenu.unity",new LoadSceneParameters(LoadSceneMode.Single));session.Dispose();session=null;MatchManager.Instance=null;
-        Assert.That(PenaltyShootoutManager.ActiveShootout,Is.Null,"Leaving authority Room must release its shootout singleton");
-        yield return Load(data,true);board=Object.FindAnyObjectByType<OnlineFullRoomBootstrap>().board;
-        var replica=new OnlineGroundPassReplica("full-room-scene",board.tokens.Select(OnlineRollPublication.ActorId),OnlineFullRoomBootstrap.Catalog);
-        Assert.That(replica.Apply(pending),Is.True);board.Display(replica.State,"Guest order");Assert.That(board.shootoutView.gameObject.activeSelf,Is.True);Assert.That(board.shootoutView.ownPlayer.options.Count,Is.EqualTo(count));
-        Assert.That(replica.Apply(encoded.state),Is.True);board.Display(replica.State,"Guest first kick");
-        if(finishing){Assert.That(board.match.OnlineShootoutManager.isComplete,Is.True);Assert.That(board.match.OnlineMatchComplete,Is.True);Assert.That(board.shootoutView.gameObject.activeSelf,Is.True);}
-        else Assert.That(board.match.OnlineShootoutManager.currentShooter.isHomeTeam,Is.EqualTo(outcome==null?homeFirst:!homeFirst));if(!finishing)Assert.That(board.shootoutView.gameObject.activeSelf,Is.False,"Order controls must clear for the actual kick controls");Assert.That(board.authorityRoot.activeSelf,Is.False);
-        Assert.That(board.match.gameData.events,Is.Empty);Assert.That(board.match.TimingRollSequence,Is.Zero);Assert.That(board.match.CaptureOnlineDecisionTiming(),Is.Null);
+        if (verifyGuest)
+            yield return VerifyShootoutGuest(board, data, pending, started, count, outcome);
+    }
+
+    private IEnumerator VerifyShootoutGuest(OnlineGroundPassBoard board, MatchManager.GameData data,
+        OnlineGroundPassState pending, OnlineGroundPassState started, int count, string outcome)
+    {
+        bool finishing = started.shootout.complete;
+
+        static OnlineGroundPassState RoundTrip(OnlineGroundPassState state)
+        {
+            var reader = new OnlineGroundPassWire();
+            OnlineGroundPassMessage decoded = null;
+            var message = new OnlineGroundPassMessage { kind = "state", matchId = state.matchId, state = state };
+            foreach (var packet in OnlineGroundPassWire.Encode(message))
+                decoded = reader.Receive(packet, packet.Length) ?? decoded;
+            Assert.That(decoded, Is.Not.Null);
+            return decoded.state;
+        }
+
+        var guestOrder = RoundTrip(pending);
+        var guestResult = RoundTrip(started);
+        var hostMatch = board.match;
+        var hostShootout = hostMatch.OnlineShootoutManager;
+        if (!finishing) Assert.That(PenaltyShootoutManager.ActiveShootout, Is.SameAs(hostShootout));
+        var hostScene = hostMatch.gameObject.scene;
+        var hostSession = session;
+        var hostAuthorityRoot = board.authorityRoot;
+
+        var inputFields = typeof(GameInputManager).GetEvents()
+            .Select(input => typeof(GameInputManager).GetField(input.Name, BindingFlags.Static | BindingFlags.NonPublic))
+            .Where(field => field != null).ToArray();
+        IEnumerable<Delegate> InputHandlers() => inputFields.SelectMany(field =>
+            (field.GetValue(null) as Delegate)?.GetInvocationList() ?? Array.Empty<Delegate>());
+        var hostInput = InputHandlers()
+            .Where(handler => handler.Target is Component component && component.gameObject.scene == hostScene).ToArray();
+        Assert.That(hostInput, Is.Not.Empty, "The authority Room must have subscribed input handlers");
+
+        pause.Dispose();
+        pause = null;
+        Time.timeScale = 1;
+
+        bool hostSingletonsReleased = false;
+        bool hostSessionSurvivedUnload = false;
+        bool hostSessionReleased = false;
+        void SwitchToGuest(Scene unloaded)
+        {
+            if (unloaded != hostScene) return;
+            // Host OnDestroy can still flush to its own save while unloading.
+            // The new bootstrap reads Current in Awake.
+            hostSingletonsReleased = ReferenceEquals(MatchManager.Instance, null)
+                && ReferenceEquals(PenaltyShootoutManager.ActiveShootout, null);
+            hostSessionSurvivedUnload = ReferenceEquals(OnlineRoomSession.Current, hostSession);
+            hostSession.Dispose();
+            session = null;
+            hostSessionReleased = OnlineRoomSession.Current == null;
+            PrepareRoomLoad(data, guest: true, showIntro: false);
+        }
+
+        SceneManager.sceneUnloaded += SwitchToGuest;
+        try
+        {
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(OnlineFullRoomAuthoring.ScenePath,
+                new LoadSceneParameters(LoadSceneMode.Single));
+        }
+        finally
+        {
+            SceneManager.sceneUnloaded -= SwitchToGuest;
+        }
+        yield return null;
+
+        Assert.That(hostSessionSurvivedUnload && hostSessionReleased, Is.True,
+            "The host session must remain available during teardown and release before guest startup");
+        Assert.That(hostMatch == null && hostAuthorityRoot == null && hostShootout == null, Is.True,
+            "The single-scene reload must destroy the host authority objects");
+        Assert.That(hostSingletonsReleased, Is.True, "Host teardown must release both manager singletons before guest startup");
+        Assert.That(InputHandlers().Intersect(hostInput), Is.Empty, "Host input handlers must unsubscribe on unload");
+        Assert.That(OnlineRoomSession.Current, Is.SameAs(session));
+        Assert.That(session.GuestReplica, Is.True);
+        Assert.That(session, Is.Not.SameAs(hostSession));
+
+        var guestBootstrap = Object.FindAnyObjectByType<OnlineFullRoomBootstrap>();
+        Assert.That(guestBootstrap.Ready, Is.True);
+        board = guestBootstrap.board;
+        Assert.That(MatchManager.Instance, Is.SameAs(board.match));
+        Assert.That(board.authorityRoot.activeSelf, Is.False);
+
+        var replica = new OnlineGroundPassReplica("full-room-scene", board.tokens.Select(OnlineRollPublication.ActorId), OnlineFullRoomBootstrap.Catalog);
+        Assert.That(replica.Apply(guestOrder), Is.True);
+        board.Display(replica.State, "Guest order");
+        Assert.That(board.shootoutView.gameObject.activeSelf, Is.True);
+        Assert.That(board.shootoutView.ownPlayer.options.Count, Is.EqualTo(count));
+        Assert.That(board.shootoutView.homeOrder.text, Does.EndWith("Confirmed"));
+        Assert.That(board.shootoutView.awayOrder.text, Does.EndWith("Choosing order"));
+
+        Assert.That(replica.Apply(guestResult), Is.True);
+        board.Display(replica.State, finishing ? "Guest result" : "Guest kick");
+        yield return null;
+        var guestShootout = board.match.OnlineShootoutManager;
+        Assert.That(guestShootout.HomeResults, Is.EqualTo(started.shootout.homeResults));
+        Assert.That(guestShootout.AwayResults, Is.EqualTo(started.shootout.awayResults));
+        Assert.That(board.match.gameData.penaltyShootoutSetup.useRightGoal, Is.EqualTo(started.shootout.rightGoal));
+        if (finishing)
+        {
+            bool winnerHome = outcome.EndsWith("home");
+            Assert.That(guestShootout.isComplete, Is.True);
+            Assert.That(guestShootout.isActive, Is.False);
+            Assert.That(guestShootout.winnerIsHome, Is.EqualTo(winnerHome));
+            Assert.That(guestShootout.isSuddenDeath, Is.EqualTo(outcome.StartsWith("sudden")));
+            Assert.That(board.match.OnlineMatchComplete, Is.True);
+            Assert.That(board.shootoutView.gameObject.activeSelf, Is.True);
+            Assert.That(board.shootoutView.status.text, Does.StartWith($"Penalties: {started.shootout.homeScore} - {started.shootout.awayScore}"));
+            Assert.That(board.shootoutView.status.text, Does.EndWith($"{(winnerHome ? "Home" : "Away")} win on penalties."));
+            Assert.That(board.shootoutView.confirm.gameObject.activeSelf, Is.False);
+        }
+        else
+        {
+            Assert.That(guestShootout.currentShooter.isHomeTeam, Is.EqualTo(outcome == null ? pending.shootout.homeFirst : !pending.shootout.homeFirst));
+            Assert.That(board.shootoutView.gameObject.activeSelf, Is.False, "Order controls must clear for the actual kick controls");
+        }
+        Assert.That(board.authorityRoot.activeSelf, Is.False);
+        Assert.That(PenaltyShootoutManager.ActiveShootout, Is.Null, "Guest projection must never start host shootout logic");
+        Assert.That(board.match.gameData.events, Is.Empty);
+        Assert.That(board.match.TimingRollSequence, Is.Zero);
+        Assert.That(board.match.CaptureOnlineDecisionTiming(), Is.Null);
     }
 }

@@ -123,13 +123,14 @@ The filter `RoomCoinTossEditorTests` also matches the online fixture; inspect
 per-case class names when counting legacy-only results.
 
 For online shootouts, run EditMode fixture `OnlineShootoutEditorTests` (19 cases)
-and PlayMode fixture `OnlineShootoutPlayModeTests` (36 cases), category
-`OnlineShootout`. Folders: `Assets/Editor/FeatureTests/OnlineShootout/` and
-`Assets/Tests/PlayMode/Features/OnlineShootout/`. The PlayMode methods separately
-select ordering (8), paused substitution reconciliation (4), first-kick outcomes
-(16) and complete early/sudden-death shootouts (8). They use real authored Room,
-deterministic dice and fresh inert guests, with no external EOS peer required.
-Use focused method filters serially for iteration; retain native XML/progress.
+and PlayMode fixture `OnlineShootoutPlayModeTests` (32 cases), category
+`OnlineShootout`. Use the fixture in `Assets/Tests/PlayMode/Features/OnlineShootout/`
+to run ordering (8), paused substitution reconciliation (4), first-kick
+outcomes (16), or regulation and sudden-death completion (4). Ten cases
+round-trip captured host snapshots through the network format into a fresh
+authored Online Room. The other cases exercise the host through the relevant
+order or kick behavior. Use focused method filters serially and retain native
+XML and per-case progress.
 
 For penalty walk-ups and dice panel framing, use PlayMode fixture
 `PenaltyShootoutCinematographyPlayModeTests` in
