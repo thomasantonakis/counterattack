@@ -976,3 +976,11 @@ Run `DefensiveHeaderShotPlayModeTests` for the post-duel shot or pass choice,
 winning score, keeper participation, miss and catch continuations, plus online
 decision ownership in both attacking directions. Run the EditMode category
 `DefensiveHeaderShotCompatibility` for rules-v22 checkpoint compatibility.
+
+## Outside-box goalkeeper interceptions
+
+Run `OutsideBoxKeeperWallEditorTests` in EditMode for the saving wall at both
+defending ends and across the box boundary. Run
+`OutsideBoxKeeperInterceptionPlayModeTests` in PlayMode to verify the roll panel,
+Tackling 0 thresholds, First-Time Pass path and destination outcomes, and
+Quick Throw landing rules in both directions.

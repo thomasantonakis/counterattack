@@ -231,7 +231,7 @@ public partial class GroundBallManager : MonoBehaviour
             defenderHex = RoomHexCoordinates.FromHex(interaction.DefenderHex),
             interactionHex = RoomHexCoordinates.FromHex(interaction.InteractionHex),
             pathIndex = interaction.PathIndex,
-            tackling = defender != null ? defender.tackling : 0,
+            tackling = candidate?.EffectiveTackling ?? defender?.tackling ?? 0,
             saving = defender != null ? defender.saving : 0,
             gkPenalty = interaction.GkPenalty,
             requiredRoll = CalculateRequiredRoll(interaction),
@@ -250,9 +250,7 @@ public partial class GroundBallManager : MonoBehaviour
 
         return interaction.Type switch
         {
-            GroundBallPathInteractionType.OutfieldInterception => interaction.DefenderToken.tackling >= 4
-                ? Mathf.Max(1, 10 - interaction.DefenderToken.tackling)
-                : 6,
+            GroundBallPathInteractionType.OutfieldInterception => interaction.InterceptionCandidate.RequiredRoll,
             GroundBallPathInteractionType.GoalkeeperWallSave => Mathf.Max(1, 10 - GameplayScore.EffectiveAttribute(interaction.DefenderToken.saving, interaction.GkPenalty)),
             _ => 0
         };
@@ -842,9 +840,9 @@ public partial class GroundBallManager : MonoBehaviour
 
             GroundInterceptionCandidate candidate = interaction.InterceptionCandidate;
             string defenderName = candidate.DefenderToken.playerName;
-            int defenderTackling = candidate.DefenderToken.tackling;
+            int defenderTackling = candidate.EffectiveTackling;
             int defenderJersey = candidate.DefenderToken.jerseyNumber;
-            int requiredRoll = defenderTackling >= 4 ? 10 - defenderTackling : 6;
+            int requiredRoll = candidate.RequiredRoll;
             string rollDescription = requiredRoll == 6 ? "6" : $"{requiredRoll}+";
 
             Debug.Log(
@@ -1011,6 +1009,7 @@ public partial class GroundBallManager : MonoBehaviour
             yield break;
         }
 
+        GroundInterceptionCandidate candidate = currentPathInteraction.InterceptionCandidate;
         GameplayDiceRollResult interceptionRoll = MatchManager.Instance.ResolveGameplayDiceRoll(
             "pass_interception",
             rollOverride,
@@ -1021,19 +1020,19 @@ public partial class GroundBallManager : MonoBehaviour
             details: new Dictionary<string, string>
             {
                 ["passType"] = "standard",
-                ["defenderTackling"] = defenderToken.tackling.ToString()
+                ["defenderTackling"] = candidate.EffectiveTackling.ToString()
             });
         int diceRoll = interceptionRoll.roll;
         Debug.Log($"Dice roll by {defenderToken.name} at {currentDefenderHex.coordinates}: {diceRoll}");
         MatchManager.Instance.gameData.gameLog.LogExpectedRecovery(
             defenderToken,
-            ExpectedStatsCalculator.CalculateRecoveryProbability(defenderToken),
+            ExpectedStatsCalculator.CalculateRecoveryProbability(candidate.EffectiveTackling),
             MatchManager.Instance.LastTokenToTouchTheBallOnPurpose,
             "standard");
         MatchManager.Instance.gameData.gameLog.LogEvent(defenderToken, MatchManager.ActionType.InterceptionAttempt);
         // Debug.Log($"Dice roll by defender at {currentDefenderHex.coordinates}: {diceRoll}");
         isWaitingForDiceRoll = false;
-        bool successfulInterception = diceRoll == 6 || diceRoll + defenderToken.tackling >= 10;
+        bool successfulInterception = diceRoll >= candidate.RequiredRoll;
         yield return SingleRollResolutionPresentation.Resolve(this, interceptionRoll,
             successfulInterception ? "INTERCEPTED" : "INTERCEPTION FAILED");
         // if (diceRoll == 6)
@@ -1252,7 +1251,7 @@ public partial class GroundBallManager : MonoBehaviour
             case GroundBallPathInteractionType.OutfieldInterception:
                 Debug.Log($"Selected defender for interception: {currentPathInteraction.DefenderToken.name}. Press [R] to roll.");
                 isWaitingForDiceRoll = true;
-                SingleRollResolutionPresentation.Recovery(this, () => isWaitingForDiceRoll, currentPathInteraction.DefenderToken, "Ground Pass Interception");
+                SingleRollResolutionPresentation.PassInterception(this, () => isWaitingForDiceRoll, currentPathInteraction.InterceptionCandidate);
                 break;
         }
     }
@@ -1735,7 +1734,8 @@ public partial class GroundBallManager : MonoBehaviour
             }
             else
             {
-                string rollneeded = currentDefenderHex.GetOccupyingToken().tackling <= 4 ? "6" : currentDefenderHex.GetOccupyingToken().tackling == 6 ? "4+": "5+";
+                int neededRoll = currentPathInteraction.InterceptionCandidate.RequiredRoll;
+                string rollneeded = neededRoll == 6 ? "6" : $"{neededRoll}+";
                 sb.Append($"Press [R] to roll for interception with {currentDefenderHex.GetOccupyingToken().name}, a roll of {rollneeded} is needed, ");
             }
         }

@@ -1881,7 +1881,7 @@ public partial class ShotManager : MonoBehaviour
         PlayerToken goalkeeper,
         HexCell goalkeeperHex)
     {
-        if (path == null || goalkeeper == null || goalkeeperHex == null || goalKeeperManager == null)
+        if (path == null || goalKeeperManager == null || !goalKeeperManager.IsGoalkeeperOwnPenaltyHex(goalkeeper, goalkeeperHex))
         {
             return null;
         }
@@ -2909,12 +2909,14 @@ public partial class ShotManager : MonoBehaviour
             return null;
         }
 
-        HashSet<HexCell> wallHexes = goalKeeperManager
-            .GetGoalkeeperWallHexes(defendingGK, includeGoalkeeperHex: true, requireOwnPenaltyBox: !includeOutsideOwnPenaltyBox)
-            .ToHashSet();
+        bool keeperInOwnBox = goalKeeperManager.IsGoalkeeperOwnPenaltyHex(defendingGK, gkHex);
+        HashSet<HexCell> wallHexes = (includeOutsideOwnPenaltyBox
+            ? goalKeeperManager.GetGoalkeeperReachForShotHandSave(defendingGK)
+            : goalKeeperManager.GetGoalkeeperWallHexes(defendingGK, includeGoalkeeperHex: true)).ToHashSet();
         List<(HexCell hex, int index)> potentialSaveHexes = path
             .Select((hex, index) => (hex, index))
-            .Where(entry => entry.hex != null && wallHexes.Contains(entry.hex))
+            .Where(entry => entry.hex != null && wallHexes.Contains(entry.hex)
+                && (keeperInOwnBox || !goalKeeperManager.IsGoalkeeperOwnPenaltyHex(defendingGK, entry.hex)))
             .ToList();
 
         if (potentialSaveHexes.Count == 0)

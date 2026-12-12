@@ -36,6 +36,16 @@ public static class SingleRollResolutionPresentation
             RecoveryGuidance(token.tackling, minimumNaturalRoll, foulThreshold, foulIsPenalty));
     }
 
+    public static void PassInterception(MonoBehaviour owner, Func<bool> waiting, GroundInterceptionCandidate candidate)
+    {
+        if (candidate == null) return;
+        int tackling = candidate.EffectiveTackling;
+        DuelResolutionPanelController.Instance?.BeginSingle(owner, waiting, "Ground Pass Interception",
+            candidate.DefenderToken, $"Tackling {tackling}",
+            $"xRecovery {ExpectedStatsCalculator.CalculateRecoveryProbability(tackling, 0, candidate.NaturalSuccessRoll):0.00}",
+            true, RecoveryGuidance(tackling, candidate.NaturalSuccessRoll, 0));
+    }
+
     public static void Accuracy(MonoBehaviour owner, Func<bool> waiting, PlayerToken token,
         string situation, float probability, int threshold, bool jackpotAlwaysSucceeds = false,
         bool oppositeFinalThirds = false)

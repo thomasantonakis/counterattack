@@ -38,6 +38,10 @@ public sealed class GroundInterceptionCandidate
     public int ClosestInterceptionDistanceFromBall;
     public int DefenderDistanceFromBall;
     public bool IsBlockingPath;
+    public int EffectiveTackling => DefenderToken.IsGoalKeeper
+        && !GoalKeeperManager.IsOwnPenaltyHex(DefenderToken, DefenderHex) ? 0 : DefenderToken.tackling;
+    public int NaturalSuccessRoll => IsBlockingPath ? 5 : 6;
+    public int RequiredRoll => Mathf.Clamp(10 - EffectiveTackling, 1, NaturalSuccessRoll);
 }
 
 public enum GroundBallPathInteractionType
@@ -318,7 +322,7 @@ public static class GroundPassCommon
         return orderedCandidates
             .OrderBy(candidate => candidate.ClosestInterceptionDistanceFromBall)
             .ThenBy(candidate => candidate.DefenderDistanceFromBall)
-            .ThenBy(candidate => candidate.DefenderToken.tackling)
+            .ThenBy(candidate => candidate.EffectiveTackling)
             .ThenBy(candidate => candidate.DefenderToken.playerName, StringComparer.OrdinalIgnoreCase)
             .ToList();
     }
@@ -383,7 +387,7 @@ public static class GroundPassCommon
 
         PlayerToken defendingGK = hexGrid.GetDefendingGK();
         HexCell gkHex = defendingGK != null ? defendingGK.GetCurrentHex() : null;
-        if (defendingGK != null && gkHex != null)
+        if (!isQuickThrow && GoalKeeperManager.IsOwnPenaltyHex(defendingGK, gkHex))
         {
             int directPickupIndex = pathHexes.IndexOf(gkHex);
             bool hasPendingDirectGoalkeeperPickup = includeGoalkeeperDirectPickup && directPickupIndex >= minPathIndex;
@@ -430,7 +434,7 @@ public static class GroundPassCommon
             }
         }
 
-        if (includeGoalkeeperBoxMove
+        if (!isQuickThrow && includeGoalkeeperBoxMove
             && goalKeeperManager != null
             && ballHex.isInPenaltyBox == 0)
         {

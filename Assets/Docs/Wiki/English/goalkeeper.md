@@ -15,7 +15,7 @@ After a GK saves and holds a ball, wins an aerial duel or picks the ball up when
 
 
 1. **Activate final thirds**: both teams can move any player in either final third a maximum of 6 hexes each. The goalkeeping team goes first. Opponents cannot stand in the keeper's Zone of Influence
-2. **Quick Throw**: Neither team is able to move their final thirds, the throw can be the length of a standard pass but cannot be intercepted. The receiving player continues as if they have just received a regular standard pass.
+2. **Quick Throw**: Neither team is able to move their final thirds, the throw can be the length of a standard pass. A defender on the flight path cannot stop it. A defender on the landing hex makes it an illegal target, while a defender adjacent to the landing hex can roll to intercept. The receiving player continues as if they have just received a regular standard pass.
 
 **Remember**: _After recovering an opponent's ball outside their own penalty area, the GK follows Any Other Scenario and may carry it back during movement. Pickup is offered only when the entire Movement Phase completes successfully with that keeper still in possession inside their own box, before Final Thirds. Outside-box phase ends defer the choice. An eligible opponent-ball recovery inside the box still uses Save and Hold._
 
@@ -77,7 +77,7 @@ Tackles and dives take place on the attacker's Hex, so pay attention on your pos
 
 In the Core Rules, your goalkeeper can dive 3 hexes parallel to the goal line. The same is true with the Advanced Rules, but there's a twist: if the goalkeeper attempts a save in the furthest away hex (the third hex), the goalkeeper's Saving attribute suffers a -1 dice penalty.
 
-Please remember that the keeper can only save parallel to the goal line, there is no Zone of Influence for saving.
+The ordinary saving wall only applies while the goalkeeper stands in their own penalty box, and only covers saving hexes inside that box. The keeper saves parallel to the goal line, with no Zone of Influence for saving.
 However the GK can try to **deflect** a shot that passes through his ZOI (most probably behind him) by rolling a 6 or a 10+ with a combined score of Saving and Dice Roll.
 
 Goalkeepers can dive for a save or Tackle through opponents and teammates. In case a Save or a Deflection takes place on an occupied Hex, the occupant is legally pushed one Hex away in the direction that the GK dived, pushing all other players in line one Hex.
@@ -99,6 +99,8 @@ Attack cannot place a player on a Hex that is in the 6-yard-box AND touching the
 A goalkeeper committing a foul in their own penalty area uses No booking/Yellow leniency checks, even for a challenge from behind or a professional foul, to avoid double jeopardy. A second yellow still sends the keeper off. Outside their own penalty area, regular foul discipline applies; handling the ball outside the box retains its separate straight-red rule.
 
 ## Goalkeeper as an outfield player
+
+Outside their own box, a goalkeeper rolls with Tackling 0 for standard ground pass and Quick Throw interceptions. A 6 (including Jackpot) succeeds. The same applies to a First-Time Pass in their zone of influence. Stepping directly onto the First-Time Pass path requires a 5 or 6. Stepping onto its intended destination gives automatic recovery, as for any defender.
 
 Any attribute that is not listed on the GK card will be considered a zero. E.g. if a keeper wants to attempt a shot, their shooting stat will be zero.
 

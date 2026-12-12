@@ -1234,9 +1234,8 @@ public partial class FirstTimePassManager : MonoBehaviour
             case GroundBallPathInteractionType.OutfieldInterception:
                 Debug.Log($"Selected FTP defender for interception: {currentPathInteraction.DefenderToken.name}. Press [R] to roll.");
                 isWaitingForDiceRoll = true;
-                SingleRollResolutionPresentation.Recovery(this, () => isWaitingForDiceRoll,
-                    currentPathInteraction.DefenderToken, "Ground Pass Interception", true,
-                    currentPathInteraction.InterceptionCandidate.IsBlockingPath ? 5 : 6);
+                SingleRollResolutionPresentation.PassInterception(this, () => isWaitingForDiceRoll,
+                    currentPathInteraction.InterceptionCandidate);
                 break;
         }
     }
@@ -1369,7 +1368,7 @@ public partial class FirstTimePassManager : MonoBehaviour
         }
 
         PlayerToken defenderToken = currentCandidate.DefenderToken;
-        int tackling = defenderToken.tackling;
+        int tackling = currentCandidate.EffectiveTackling;
         GameplayDiceRollResult interceptionRoll = MatchManager.Instance.ResolveGameplayDiceRoll(
             "ftp_interception",
             rollOverride,
@@ -1388,16 +1387,14 @@ public partial class FirstTimePassManager : MonoBehaviour
         Debug.Log($"Dice roll by {defenderToken.name} at {currentDefenderHex.coordinates}: {diceRoll}");
         MatchManager.Instance.gameData.gameLog.LogExpectedRecovery(
             defenderToken,
-            ExpectedStatsCalculator.CalculateRecoveryProbability(defenderToken, currentCandidate.IsBlockingPath ? 5 : 6),
+            ExpectedStatsCalculator.CalculateRecoveryProbability(tackling, 0, currentCandidate.NaturalSuccessRoll),
             MatchManager.Instance.LastTokenToTouchTheBallOnPurpose,
             "ftp"
         );
         MatchManager.Instance.gameData.gameLog.LogEvent(defenderToken, MatchManager.ActionType.InterceptionAttempt);
 
         isWaitingForDiceRoll = false;
-        bool successfulInterception = currentCandidate.IsBlockingPath
-            ? diceRoll >= 5 || diceRoll + tackling >= 10
-            : diceRoll == 6 || diceRoll + tackling >= 10;
+        bool successfulInterception = diceRoll >= currentCandidate.RequiredRoll;
 
         yield return SingleRollResolutionPresentation.Resolve(this, interceptionRoll,
             successfulInterception ? "INTERCEPTED" : "INTERCEPTION FAILED");
@@ -1898,25 +1895,8 @@ public partial class FirstTimePassManager : MonoBehaviour
 
     private string GetCurrentInterceptionRollDescription()
     {
-        GroundInterceptionCandidate currentCandidate = interceptionCandidates
-            .FirstOrDefault(candidate => candidate.DefenderHex == currentDefenderHex);
-
-        if (currentCandidate == null || currentCandidate.DefenderToken == null)
-        {
-            return "6";
-        }
-
-        if (currentCandidate.IsBlockingPath)
-        {
-            return currentCandidate.DefenderToken.tackling >= 6 ? "4+" : "5+";
-        }
-
-        return currentCandidate.DefenderToken.tackling switch
-        {
-            <= 4 => "6",
-            6 => "4+",
-            _ => "5+",
-        };
+        int neededRoll = currentPathInteraction?.InterceptionCandidate?.RequiredRoll ?? 6;
+        return neededRoll == 6 ? "6" : $"{neededRoll}+";
     }
 
     private void ResetTargetPreviewState()

@@ -258,6 +258,9 @@ public partial class GoalKeeperManager : MonoBehaviour
     }
 
     public bool IsGoalkeeperOwnPenaltyHex(PlayerToken goalkeeper, HexCell hex)
+        => IsOwnPenaltyHex(goalkeeper, hex);
+
+    internal static bool IsOwnPenaltyHex(PlayerToken goalkeeper, HexCell hex)
     {
         if (goalkeeper == null || hex == null || hex.isInPenaltyBox == 0 || MatchManager.Instance == null)
         {
@@ -271,10 +274,24 @@ public partial class GoalKeeperManager : MonoBehaviour
         return hex.isInPenaltyBox == ownPenaltyBox;
     }
 
-    public List<HexCell> GetGoalkeeperWallHexes(PlayerToken goalkeeper, bool includeGoalkeeperHex, bool requireOwnPenaltyBox = true)
+    public List<HexCell> GetGoalkeeperWallHexes(PlayerToken goalkeeper, bool includeGoalkeeperHex)
+    {
+        if (!IsGoalkeeperOwnPenaltyHex(goalkeeper, goalkeeper?.GetCurrentHex()))
+        {
+            return new List<HexCell>();
+        }
+
+        return GetGoalkeeperReach(goalkeeper, includeGoalkeeperHex, requireOwnPenaltyBox: true);
+    }
+
+    // ShotManager uses the full reach to offer its explicit illegal hand-save decision.
+    internal List<HexCell> GetGoalkeeperReachForShotHandSave(PlayerToken goalkeeper)
+        => GetGoalkeeperReach(goalkeeper, includeGoalkeeperHex: true, requireOwnPenaltyBox: false);
+
+    private List<HexCell> GetGoalkeeperReach(PlayerToken goalkeeper, bool includeGoalkeeperHex, bool requireOwnPenaltyBox)
     {
         List<HexCell> wallHexes = new();
-        HexCell gkHex = goalkeeper != null ? goalkeeper.GetCurrentHex() : null;
+        HexCell gkHex = goalkeeper?.GetCurrentHex();
         if (gkHex == null || hexGrid == null)
         {
             return wallHexes;

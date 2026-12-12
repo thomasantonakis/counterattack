@@ -1289,7 +1289,7 @@ public class HexGrid : MonoBehaviour
         HexCell gkHex = defendingGK?.GetCurrentHex();
         // **Step 2: Calculate Saveable Hexes**
         List<HexCell> saveableHexes = new List<HexCell>();
-        if (gkHex != null)
+        if (GoalKeeperManager.IsOwnPenaltyHex(defendingGK, gkHex))
         {
             MatchManager.TeamAttackingDirection gkDirection = defendingGK.isHomeTeam
                 ? MatchManager.Instance.homeTeamDirection
