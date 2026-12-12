@@ -367,9 +367,11 @@ public partial class HeaderManager : MonoBehaviour
 
     private void RefreshHeaderEligibility(HexCell landingHex)
     {
+        // Nomination prompts belong to the same landing as the eligible players.
+        isWaitingForAttackerSelection = false;
+        isWaitingForDefenderSelection = false;
         hasEligibleAttackers = false;
         hasEligibleDefenders = false;
-        // Eligibility belongs to this landing, never the previous aerial ball.
         attEligibleToHead.Clear();
         defEligibleToHead.Clear();
         attackerWillJump.Clear();
