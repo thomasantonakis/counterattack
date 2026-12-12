@@ -117,11 +117,7 @@ public partial class ShotManager : MonoBehaviour
         public bool IsGK => type == ShotInteractionType.GKSave;
     }
 
-    private sealed class GKSaveHexSelection
-    {
-        public HexCell selectedHex;
-        public bool allCandidatesOutsideOwnPenaltyBox;
-    }
+
 
     private void ResetExpectedGoalContext()
     {
@@ -662,6 +658,12 @@ public partial class ShotManager : MonoBehaviour
             }
             HexCell keeperHex = keeper != null ? positions[keeper] : null;
             HexCell saveHex = GetClosestHypotheticalGKSaveHexOnPath(shotPath.Value, keeper, keeperHex);
+            if (saveHex == null && evaluatedShotType is not ("header" or "penalty"))
+            {
+                var block = BuildPreviewGoalkeeperBlock(keeper, keeperHex, shotPath.Value, attackingOccupancy);
+                if (block != null) blockers.Add(new ExpectedStatsCalculator.ShotBlockerExpectation(keeper,
+                    block.requiredNaturalRoll, block.effectiveTackling));
+            }
             int saveModifier = saveHex == null ? 0 : CalculateGKSavePenalty(keeper,
                 HexGridUtils.GetHexStepDistance(keeperHex, saveHex), evaluatedShotType == "snapshot" && snapshotMovedToken == keeper,
                 ignoreLivePenaltyMode: true);
@@ -709,6 +711,11 @@ public partial class ShotManager : MonoBehaviour
                 type = ShotInteractionType.GKSave, pathIndex = path.Value.IndexOf(save),
                 gkPenalty = CalculateGKSavePenalty(keeper, HexGridUtils.GetHexStepDistance(positions[keeper], save),
                     useCurrentShotContext && type == "snapshot" && tokenMoveforDeflection == keeper, true) });
+            if (save == null && keeper != null && type is not ("header" or "penalty"))
+            {
+                var block = BuildPreviewGoalkeeperBlock(keeper, positions[keeper], path.Value, ownHexes);
+                if (block != null) interactions.Add(block);
+            }
             var preview = ExpectedStatsCalculator.CalculateShotResolutionProbabilities(previewShooter, CalculateShootingPenalty(origin, type),
                 SortShotInteractions(interactions).Select(i => new ExpectedStatsCalculator.ShotResolutionInteraction {
                     token = i.defender, tokenHex = positions[i.defender], contactHex = i.interactionHex,
@@ -1810,10 +1817,20 @@ public partial class ShotManager : MonoBehaviour
                         goalkeeperPositionChanged && applySnapshotGoalkeeperMovePenalty)
                 });
             }
+            else if (ShouldUseOutsideBoxGKShotDecision())
+            {
+                ShotInteraction block = BuildPreviewGoalkeeperBlock(defendingGK, gkHex, path);
+                if (block != null) previewInteractions.Add(block);
+            }
         }
 
         return SortShotInteractions(previewInteractions);
     }
+
+    private ShotInteraction BuildPreviewGoalkeeperBlock(PlayerToken goalkeeper, HexCell goalkeeperHex,
+        List<HexCell> path, ISet<HexCell> projectedAttackingOccupancy = null)
+        => goalkeeper == null ? null : ApplyGoalkeeperBlockRules(
+            BuildPreviewOutfieldBlockInteraction(goalkeeper, goalkeeperHex, path, projectedAttackingOccupancy), goalkeeperHex);
 
     private ShotInteraction BuildPreviewOutfieldBlockInteraction(PlayerToken defender, List<HexCell> path)
     {
@@ -1877,27 +1894,8 @@ public partial class ShotManager : MonoBehaviour
     }
 
     private HexCell GetClosestHypotheticalGKSaveHexOnPath(
-        List<HexCell> path,
-        PlayerToken goalkeeper,
-        HexCell goalkeeperHex)
-    {
-        if (path == null || goalKeeperManager == null || !goalKeeperManager.IsGoalkeeperOwnPenaltyHex(goalkeeper, goalkeeperHex))
-        {
-            return null;
-        }
-
-        return path
-            .Select((hex, index) => new { hex, index })
-            .Where(entry => entry.hex != null
-                && entry.hex.coordinates.x == goalkeeperHex.coordinates.x
-                && HexGridUtils.GetHexStepDistance(goalkeeperHex, entry.hex) <= 3
-                && goalKeeperManager.IsGoalkeeperOwnPenaltyHex(goalkeeper, entry.hex))
-            .OrderBy(entry => HexGridUtils.GetHexStepDistance(goalkeeperHex, entry.hex))
-            .ThenBy(entry => entry.hex == goalkeeperHex ? 0 : 1)
-            .ThenBy(entry => entry.index)
-            .Select(entry => entry.hex)
-            .FirstOrDefault();
-    }
+        List<HexCell> path, PlayerToken goalkeeper, HexCell goalkeeperHex)
+        => GoalKeeperManager.SelectTrajectoryWallHex(path, goalkeeper, goalkeeperHex, allowOutsideContact: false);
 
     private string BuildPreviewBlockerInstruction(ShotInteraction interaction)
     {
@@ -2781,11 +2779,18 @@ public partial class ShotManager : MonoBehaviour
             return null;
         }
 
+        return ApplyGoalkeeperBlockRules(interaction, goalkeeper.GetCurrentHex());
+    }
+
+    private static ShotInteraction ApplyGoalkeeperBlockRules(ShotInteraction interaction, HexCell goalkeeperHex)
+    {
+        if (interaction == null) return null;
+
+        bool insideOwnBox = GoalKeeperManager.IsOwnPenaltyHex(interaction.defender, goalkeeperHex);
         interaction.isGoalkeeperOutfieldBlock = true;
-        interaction.effectiveTackling = 0;
+        interaction.effectiveTackling = insideOwnBox ? interaction.defender.saving : 0;
         interaction.blockTypeNaturalRoll = interaction.requiredNaturalRoll;
-        interaction.requiredNaturalRoll = 7;
-        Debug.Log($"{goalkeeper.name} can only block this shot as an outfielder with effective Tackling 0 at {interaction.interactionHex.coordinates}.");
+        interaction.requiredNaturalRoll = insideOwnBox ? 6 : 7;
         return interaction;
     }
 
@@ -2798,23 +2803,23 @@ public partial class ShotManager : MonoBehaviour
             return null;
         }
 
-        GKSaveHexSelection selection = ResolveGKSaveHexSelection(path, defendingGK, includeOutsideOwnPenaltyBox: ShouldUseOutsideBoxGKShotDecision());
-        if (selection?.selectedHex == null)
+        bool allowOutsideHandSave = ShouldUseOutsideBoxGKShotDecision();
+        HexCell contactHex = GoalKeeperManager.SelectTrajectoryWallHex(path, defendingGK, gkHex, allowOutsideHandSave);
+        if (contactHex == null)
         {
-            return null;
+            return allowOutsideHandSave ? BuildGoalkeeperOutfieldBlockInteraction(defendingGK, path) : null;
         }
 
-        ShotInteraction interaction = CreateGKSaveInteraction(defendingGK, selection.selectedHex, path, outsideBoxHandSave: false);
-        if (selection.allCandidatesOutsideOwnPenaltyBox && ShouldUseOutsideBoxGKShotDecision())
+        bool outsideBox = !GoalKeeperManager.IsOwnPenaltyHex(defendingGK, contactHex);
+        ShotInteraction interaction = CreateGKSaveInteraction(defendingGK, contactHex, path, outsideBox);
+        if (outsideBox)
         {
             if (!outsideBoxGKShotDecisionResolved)
             {
-                interaction.isOutsideBoxGoalkeeperHandSave = true;
                 pendingOutsideBoxGKSaveInteraction = interaction;
                 saveHex = interaction.interactionHex;
                 Debug.Log($"Goalkeeper {defendingGK.name} has only outside-box save hexes on this shot. Waiting for [D]ive or [B]lock decision.");
             }
-
             return null;
         }
 
@@ -2878,72 +2883,10 @@ public partial class ShotManager : MonoBehaviour
     }
 
     private HexCell GetClosestGKSaveHexOnPath(List<HexCell> path, HexCell gkHex)
-    {
-        if (path == null || gkHex == null)
-        {
-            return null;
-        }
+        => SelectLegalGoalkeeperSaveHex(path, hexGrid.GetDefendingGK(), gkHex);
 
-        PlayerToken defendingGK = hexGrid.GetDefendingGK();
-        if (goalKeeperManager != null && defendingGK != null)
-        {
-            return ResolveGKSaveHexSelection(path, defendingGK, includeOutsideOwnPenaltyBox: false)?.selectedHex;
-        }
-
-        List<HexCell> saveableHexes = hexGrid.GetSavableHexes();
-        return path
-            .Select((hex, index) => new { hex, index })
-            .Where(entry => entry.hex != null && saveableHexes.Contains(entry.hex))
-            .OrderBy(entry => HexGridUtils.GetHexStepDistance(gkHex, entry.hex))
-            .ThenBy(entry => entry.hex == gkHex ? 0 : 1)
-            .ThenBy(entry => entry.index)
-            .Select(entry => entry.hex)
-            .FirstOrDefault();
-    }
-
-    private GKSaveHexSelection ResolveGKSaveHexSelection(List<HexCell> path, PlayerToken defendingGK, bool includeOutsideOwnPenaltyBox)
-    {
-        HexCell gkHex = defendingGK?.GetCurrentHex();
-        if (path == null || defendingGK == null || gkHex == null || goalKeeperManager == null)
-        {
-            return null;
-        }
-
-        bool keeperInOwnBox = goalKeeperManager.IsGoalkeeperOwnPenaltyHex(defendingGK, gkHex);
-        HashSet<HexCell> wallHexes = (includeOutsideOwnPenaltyBox
-            ? goalKeeperManager.GetGoalkeeperReachForShotHandSave(defendingGK)
-            : goalKeeperManager.GetGoalkeeperWallHexes(defendingGK, includeGoalkeeperHex: true)).ToHashSet();
-        List<(HexCell hex, int index)> potentialSaveHexes = path
-            .Select((hex, index) => (hex, index))
-            .Where(entry => entry.hex != null && wallHexes.Contains(entry.hex)
-                && (keeperInOwnBox || !goalKeeperManager.IsGoalkeeperOwnPenaltyHex(defendingGK, entry.hex)))
-            .ToList();
-
-        if (potentialSaveHexes.Count == 0)
-        {
-            return null;
-        }
-
-        List<(HexCell hex, int index)> ownBoxSaveHexes = potentialSaveHexes
-            .Where(entry => goalKeeperManager.IsGoalkeeperOwnPenaltyHex(defendingGK, entry.hex))
-            .ToList();
-        List<(HexCell hex, int index)> selectableSaveHexes = ownBoxSaveHexes.Count > 0
-            ? ownBoxSaveHexes
-            : potentialSaveHexes;
-
-        HexCell selectedHex = selectableSaveHexes
-            .OrderBy(entry => HexGridUtils.GetHexStepDistance(gkHex, entry.hex))
-            .ThenBy(entry => entry.hex == gkHex ? 0 : 1)
-            .ThenBy(entry => entry.index)
-            .Select(entry => entry.hex)
-            .FirstOrDefault();
-
-        return new GKSaveHexSelection
-        {
-            selectedHex = selectedHex,
-            allCandidatesOutsideOwnPenaltyBox = ownBoxSaveHexes.Count == 0
-        };
-    }
+    internal static HexCell SelectLegalGoalkeeperSaveHex(List<HexCell> path, PlayerToken goalkeeper, HexCell gkHex)
+        => GoalKeeperManager.SelectTrajectoryWallHex(path, goalkeeper, gkHex, allowOutsideContact: false);
 
     private List<ShotInteraction> SortShotInteractions(List<ShotInteraction> interactions)
     {
@@ -3126,7 +3069,7 @@ public partial class ShotManager : MonoBehaviour
             string blockType = GetShotBlockTypeLabel(currentShotInteraction);
             Debug.Log($"{currentShotInteraction.defender.name} attempts an {blockType} shot block at {currentShotInteraction.interactionHex.coordinates}. {BuildNeededRollInstruction(finalRollNeeded, " to deflect")}. [R]oll!");
             isWaitingForBlockDiceRoll = true;
-            string blockAttribute = $"Tackling: {tackling} · {blockType}";
+            string blockAttribute = $"{GetShotBlockAttributeLabel(currentShotInteraction)}: {tackling} · {blockType}";
             string blockGuidance = BuildNeededRollInstruction(GetOutfieldBlockRequiredRoll(currentShotInteraction), " to deflect") + " · JACKPOT: block";
             if (IsFreeKickShot() && BeginFreeKickShotPresentation()
                 && DuelResolutionPanelController.Instance.ContinueShotBlock(this, () => isWaitingForBlockDiceRoll,
@@ -3239,10 +3182,15 @@ public partial class ShotManager : MonoBehaviour
             yield break;
         }
 
-        ShotInteraction gkInteraction = interceptors.FirstOrDefault(interaction => interaction != null && interaction.IsGK);
+        ShotInteraction gkInteraction = interceptors.FirstOrDefault();
         if (gkInteraction == null)
         {
             yield return StartCoroutine(ResolveShotGoal());
+            yield break;
+        }
+        if (!gkInteraction.IsGK)
+        {
+            yield return StartCoroutine(OfferBlockRoll(allowGKBoxMove: false));
             yield break;
         }
 
@@ -3318,15 +3266,18 @@ public partial class ShotManager : MonoBehaviour
 
     private void RefreshGKInteractionOnly()
     {
-        interceptors.RemoveAll(interaction => interaction != null && interaction.IsGK);
+        interceptors.RemoveAll(interaction => interaction != null && (interaction.IsGK || interaction.isGoalkeeperOutfieldBlock));
         pendingOutsideBoxGKSaveInteraction = null;
+        expectedGoalOutfieldBlockInteractions.RemoveAll(interaction => interaction.isGoalkeeperOutfieldBlock);
 
         ShotInteraction updatedGKInteraction = BuildGKSaveInteraction(trajectoryPath);
         if (updatedGKInteraction != null)
         {
             interceptors.Add(updatedGKInteraction);
-            saveHex = updatedGKInteraction.interactionHex;
-            UpdateExpectedGoalGkInteraction(updatedGKInteraction);
+            saveHex = updatedGKInteraction.IsGK ? updatedGKInteraction.interactionHex : null;
+            UpdateExpectedGoalGkInteraction(updatedGKInteraction.IsGK ? updatedGKInteraction : null);
+            if (updatedGKInteraction.isGoalkeeperOutfieldBlock)
+                expectedGoalOutfieldBlockInteractions.Add(CloneShotInteraction(updatedGKInteraction));
         }
         else
         {
@@ -3769,6 +3720,11 @@ public partial class ShotManager : MonoBehaviour
         return $"{GetTokenInstructionName(shooter)} ({shootingInfo} + Roll: {rollInfo} = {totalShotPower})";
     }
 
+    private static string GetShotBlockAttributeLabel(ShotInteraction interaction)
+        => interaction.isGoalkeeperOutfieldBlock
+            && GoalKeeperManager.IsOwnPenaltyHex(interaction.defender, interaction.defender.GetCurrentHex())
+            ? "Saving" : "Tackling";
+
     private int GetOutfieldBlockRequiredRoll(ShotInteraction interaction)
     {
         if (interaction == null || interaction.defender == null)
@@ -3842,7 +3798,7 @@ public partial class ShotManager : MonoBehaviour
 
         int neededRoll = GetOutfieldBlockRequiredRoll(interaction);
         int tackling = GetEffectiveShotBlockTackling(interaction);
-        return $"Press [R] to roll for a block with {GetTokenInstructionName(interaction.defender)} (Tackling: {tackling}). {BuildNeededRollInstruction(neededRoll, "")}";
+        return $"Press [R] to roll for a block with {GetTokenInstructionName(interaction.defender)} ({GetShotBlockAttributeLabel(interaction)}: {tackling}). {BuildNeededRollInstruction(neededRoll, "")}";
     }
 
     private string BuildShotRollInstruction()

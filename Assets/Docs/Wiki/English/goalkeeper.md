@@ -77,8 +77,9 @@ Tackles and dives take place on the attacker's Hex, so pay attention on your pos
 
 In the Core Rules, your goalkeeper can dive 3 hexes parallel to the goal line. The same is true with the Advanced Rules, but there's a twist: if the goalkeeper attempts a save in the furthest away hex (the third hex), the goalkeeper's Saving attribute suffers a -1 dice penalty.
 
-The ordinary saving wall only applies while the goalkeeper stands in their own penalty box, and only covers saving hexes inside that box. The keeper saves parallel to the goal line, with no Zone of Influence for saving.
-However the GK can try to **deflect** a shot that passes through his ZOI (most probably behind him) by rolling a 6 or a 10+ with a combined score of Saving and Dice Roll.
+For shots, headers at goal, Ground Passes and First-Time Passes, a wall contact can occur inside the goalkeeper's own box even when the keeper starts outside it. Use the closest in-box hex where the path crosses the wall and apply the third-hex penalty if needed. If the goalkeeper reaches the ball, the keeper and ball finish on the contact hex. A clean shot or header save still needs a Handling roll.
+
+If a shot crosses the wall only outside the box, the keeper may attempt an illegal hand save using the wall or fall back to ordinary blocking reach. Hand contact earns a straight red card and a direct free kick. An ordinary shot block deflects the ball.
 
 Goalkeepers can dive for a save or Tackle through opponents and teammates. In case a Save or a Deflection takes place on an occupied Hex, the occupant is legally pushed one Hex away in the direction that the GK dived, pushing all other players in line one Hex.
 
@@ -100,7 +101,9 @@ A goalkeeper committing a foul in their own penalty area uses No booking/Yellow 
 
 ## Goalkeeper as an outfield player
 
-Outside their own box, a goalkeeper rolls with Tackling 0 for standard ground pass and Quick Throw interceptions. A 6 (including Jackpot) succeeds. The same applies to a First-Time Pass in their zone of influence. Stepping directly onto the First-Time Pass path requires a 5 or 6. Stepping onto its intended destination gives automatic recovery, as for any defender.
+For a Ground Pass or First-Time Pass, a legal wall save uses Saving. A wall interception outside the box uses Tackling 0 and the keeper meets the ball at the selected hex, pushing tokens if needed. A natural 6 or Jackpot succeeds. With Saving, a total of 10 or more also succeeds after applying any distance penalty. An outside keeper directly blocking an FTP path succeeds on 5 or 6. A failed wall roll causes no push.
+
+For a zone-of-influence-only pass interception, the ball comes to the keeper and the keeper stays put. The keeper uses Saving when standing in their own box and Tackling 0 outside. A legal wall save goes to Save and Hold. A recovery outside goes to Any Other Scenario. A defender who steps onto an FTP's intended destination recovers automatically if the ball reaches it. Quick Throws only allow ordinary interceptions adjacent to the landing hex.
 
 Any attribute that is not listed on the GK card will be considered a zero. E.g. if a keeper wants to attempt a shot, their shooting stat will be zero.
 

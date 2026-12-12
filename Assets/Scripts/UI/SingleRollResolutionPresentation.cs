@@ -41,9 +41,18 @@ public static class SingleRollResolutionPresentation
         if (candidate == null) return;
         int tackling = candidate.EffectiveTackling;
         DuelResolutionPanelController.Instance?.BeginSingle(owner, waiting, "Ground Pass Interception",
-            candidate.DefenderToken, $"Tackling {tackling}",
+            candidate.DefenderToken, $"{(candidate.UsesSaving ? "Saving" : "Tackling")} {tackling}",
             $"xRecovery {ExpectedStatsCalculator.CalculateRecoveryProbability(tackling, 0, candidate.NaturalSuccessRoll):0.00}",
             true, RecoveryGuidance(tackling, candidate.NaturalSuccessRoll, 0));
+    }
+
+    public static void PassWallContact(MonoBehaviour owner, Func<bool> waiting, GroundBallPathInteraction interaction)
+    {
+        string attribute = interaction.UsesHands
+            ? LooseRecoveryAttribute(interaction.DefenderToken, true, interaction.GkPenalty) : "Tackling 0";
+        DuelResolutionPanelController.Instance?.BeginSingle(owner, waiting,
+            interaction.UsesHands ? "Goalkeeper Wall Save" : "Goalkeeper Wall Interception",
+            interaction.DefenderToken, attribute, null, true, SuccessRange(interaction.WallRequiredRoll));
     }
 
     public static void Accuracy(MonoBehaviour owner, Func<bool> waiting, PlayerToken token,

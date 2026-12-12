@@ -232,7 +232,8 @@ public partial class GroundBallManager : MonoBehaviour
             interactionHex = RoomHexCoordinates.FromHex(interaction.InteractionHex),
             pathIndex = interaction.PathIndex,
             tackling = candidate?.EffectiveTackling ?? defender?.tackling ?? 0,
-            saving = defender != null ? defender.saving : 0,
+            saving = interaction.Type == GroundBallPathInteractionType.GoalkeeperWallSave
+                ? interaction.WallSaving : defender?.saving ?? 0,
             gkPenalty = interaction.GkPenalty,
             requiredRoll = CalculateRequiredRoll(interaction),
             requiresRoll = interaction.RequiresRoll,
@@ -251,7 +252,7 @@ public partial class GroundBallManager : MonoBehaviour
         return interaction.Type switch
         {
             GroundBallPathInteractionType.OutfieldInterception => interaction.InterceptionCandidate.RequiredRoll,
-            GroundBallPathInteractionType.GoalkeeperWallSave => Mathf.Max(1, 10 - GameplayScore.EffectiveAttribute(interaction.DefenderToken.saving, interaction.GkPenalty)),
+            GroundBallPathInteractionType.GoalkeeperWallSave => interaction.WallRequiredRoll,
             _ => 0
         };
     }
@@ -822,14 +823,6 @@ public partial class GroundBallManager : MonoBehaviour
                 continue;
             }
 
-            if (interaction.Type == GroundBallPathInteractionType.GoalkeeperDirectPickup)
-            {
-                Debug.Log($"{interaction.DefenderToken.name} is directly on the pass path at {interaction.InteractionHex.coordinates} and can recover the ball.");
-                interceptionHexes.Add(interaction.InteractionHex);
-                defendingHexes.Add(interaction.DefenderHex);
-                continue;
-            }
-
             if (interaction.Type == GroundBallPathInteractionType.GoalkeeperWallSave)
             {
                 Debug.Log($"{interaction.DefenderToken.name} can dive from the GK Wall at {interaction.InteractionHex.coordinates} with penalty {interaction.GkPenalty}.");
@@ -1109,7 +1102,8 @@ public partial class GroundBallManager : MonoBehaviour
         CleanUpPass();
         MatchManager.Instance.ResolveActionBeforeFinalThird(
             MatchManager.MatchActionKind.StandardPass,
-            () => MatchManager.Instance.BroadcastDefensiveRecoveryOutcome(recoveringToken, defenderHex));
+            () => MatchManager.Instance.BroadcastDefensiveRecoveryOutcome(recoveringToken, defenderHex,
+                triggerFinalThirdsForAnyOther: recoveringToken?.IsGoalKeeper != true));
     }
     
     public void CleanUpPass()
@@ -1240,13 +1234,9 @@ public partial class GroundBallManager : MonoBehaviour
             case GroundBallPathInteractionType.GoalkeeperBoxMove:
                 StartCoroutine(ResolveGoalkeeperBoxMoveInteraction(currentPathInteraction));
                 break;
-            case GroundBallPathInteractionType.GoalkeeperDirectPickup:
-                StartCoroutine(ResolveGoalkeeperDirectPickup(currentPathInteraction));
-                break;
             case GroundBallPathInteractionType.GoalkeeperWallSave:
-                int neededRoll = Mathf.Max(1, 10 - GameplayScore.EffectiveAttribute(currentPathInteraction.DefenderToken.saving, currentPathInteraction.GkPenalty));
-                Debug.Log($"{currentPathInteraction.DefenderToken.name} can dive for a GK Wall save at {currentPathInteraction.InteractionHex.coordinates}. Needs {neededRoll}+ with Saving {currentPathInteraction.DefenderToken.saving} and penalty {currentPathInteraction.GkPenalty}, or natural 6/Jackpot. Press [R] to roll.");
                 isWaitingForDiceRoll = true;
+                SingleRollResolutionPresentation.PassWallContact(this, () => isWaitingForDiceRoll, currentPathInteraction);
                 break;
             case GroundBallPathInteractionType.OutfieldInterception:
                 Debug.Log($"Selected defender for interception: {currentPathInteraction.DefenderToken.name}. Press [R] to roll.");
@@ -1273,23 +1263,6 @@ public partial class GroundBallManager : MonoBehaviour
         ProcessCurrentPathInteraction();
     }
 
-    private IEnumerator ResolveGoalkeeperDirectPickup(GroundBallPathInteraction interaction)
-    {
-        if (interaction?.DefenderToken == null || interaction.InteractionHex == null)
-        {
-            AdvanceToNextInterceptorOrCompletePass();
-            yield break;
-        }
-
-        Debug.Log($"{interaction.DefenderToken.name} recovers the pass directly at {interaction.InteractionHex.coordinates}.");
-        MatchManager.Instance.ClearOffsideForLegalCollection(interaction.DefenderToken, "ground_pass_goalkeeper_direct_pickup");
-        yield return StartCoroutine(goalKeeperManager.ResolveGoalkeeperSaveAndHold(
-            interaction.DefenderToken,
-            interaction.InteractionHex,
-            "direct"));
-        CleanUpPass();
-    }
-
     private IEnumerator ResolveGoalkeeperWallSaveRoll(GroundBallPathInteraction interaction, RollInputOverride? rollOverride)
     {
         isWaitingForDiceRoll = false;
@@ -1301,41 +1274,34 @@ public partial class GroundBallManager : MonoBehaviour
         }
 
         PlayerToken goalkeeper = interaction.DefenderToken;
-        GameplayDiceRollResult saveRoll = MatchManager.Instance.ResolveGameplayDiceRoll(
-            "pass_gk_wall_save",
-            rollOverride,
-            actor: goalkeeper,
+        GameplayDiceRollResult roll = MatchManager.Instance.ResolveGameplayDiceRoll(
+            "pass_gk_wall_save", rollOverride, actor: goalkeeper,
             relatedToken: MatchManager.Instance.LastTokenToTouchTheBallOnPurpose,
-            sourceHex: interaction.InteractionHex,
-            targetHex: currentTargetHex,
+            sourceHex: interaction.InteractionHex, targetHex: currentTargetHex,
             details: new Dictionary<string, string>
             {
-                ["passType"] = "standard",
-                ["goalkeeperSaving"] = goalkeeper.saving.ToString(),
+                ["passType"] = interaction.PassRecoveryType,
+                ["goalkeeperSaving"] = interaction.WallSaving.ToString(),
                 ["gkPenalty"] = interaction.GkPenalty.ToString()
             });
-        bool isJackpot = saveRoll.isJackpot;
-        int diceRoll = saveRoll.roll;
-        int savingTotal = GameplayScore.Total(goalkeeper.saving, diceRoll, interaction.GkPenalty);
+        bool success = roll.isJackpot || roll.roll >= interaction.WallRequiredRoll;
+        if (!interaction.UsesHands)
+            MatchManager.Instance.gameData.gameLog.LogExpectedRecovery(goalkeeper,
+                ExpectedStatsCalculator.CalculateRecoveryProbability(0, 0, interaction.WallNaturalSuccessRoll),
+                MatchManager.Instance.LastTokenToTouchTheBallOnPurpose, interaction.PassRecoveryType);
+        MatchManager.Instance.gameData.gameLog.LogEvent(goalkeeper, interaction.UsesHands
+            ? MatchManager.ActionType.SaveAttempt : MatchManager.ActionType.InterceptionAttempt);
+        yield return SingleRollResolutionPresentation.Resolve(this, roll,
+            success ? "WALL RECOVERY" : "WALL RECOVERY FAILED");
+        if (currentPathInteraction != interaction) yield break;
 
-        MatchManager.Instance.gameData.gameLog.LogEvent(goalkeeper, MatchManager.ActionType.SaveAttempt);
-        Debug.Log(isJackpot
-            ? $"{goalkeeper.name} rolls a Jackpot for the GK Wall save at {interaction.InteractionHex.coordinates}."
-            : $"{goalkeeper.name} rolls {diceRoll} + Saving {goalkeeper.saving} + Penalty {interaction.GkPenalty} = {savingTotal} for the GK Wall save.");
-
-        if (isJackpot || diceRoll == 6 || savingTotal >= 10)
+        if (success)
         {
-            Debug.Log($"{goalkeeper.name} catches the ground pass from the GK Wall.");
-            MatchManager.Instance.ClearOffsideForLegalCollection(goalkeeper, "ground_pass_goalkeeper_wall_save");
-            yield return StartCoroutine(goalKeeperManager.ResolveGoalkeeperSaveAndHold(
-                goalkeeper,
-                interaction.InteractionHex,
-                "gkWall"));
-            CleanUpPass();
-            yield break;
+            yield return StartCoroutine(goalKeeperManager.ResolvePassWallRecovery(interaction, CleanUpPass));
+            if (goalkeeper.GetCurrentHex() == interaction.InteractionHex) yield break;
         }
 
-        Debug.Log($"{goalkeeper.name} failed the GK Wall save. Play continues.");
+        attemptedOutfieldInterceptors.Add(goalkeeper);
         AdvanceToNextInterceptorOrCompletePass();
     }
 
@@ -1725,12 +1691,9 @@ public partial class GroundBallManager : MonoBehaviour
         {
             if (currentPathInteraction != null && currentPathInteraction.Type == GroundBallPathInteractionType.GoalkeeperWallSave)
             {
-                PlayerToken gkToken = currentPathInteraction.DefenderToken;
-                int neededRoll = Mathf.Max(1, 10 - GameplayScore.EffectiveAttribute(gkToken.saving, currentPathInteraction.GkPenalty));
-                string penaltyText = currentPathInteraction.GkPenalty == 0
-                    ? ""
-                    : $", dive penalty {currentPathInteraction.GkPenalty}";
-                sb.Append($"Press [R] to roll a GK dive with {gkToken.name}: needs {neededRoll}+ with Saving {gkToken.saving}{penaltyText}, or natural 6/Jackpot, ");
+                string contact = currentPathInteraction.UsesHands ? "wall save" : "wall interception at feet";
+                sb.Append($"Press [R] for {currentPathInteraction.DefenderToken.name}'s {contact}. "
+                    + $"Needs {currentPathInteraction.WallRequiredRoll}+ or Jackpot, ");
             }
             else
             {
