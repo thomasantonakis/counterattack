@@ -29,7 +29,7 @@ public static class SingleRollResolutionPresentation
     public static void Recovery(MonoBehaviour owner, Func<bool> waiting, PlayerToken token,
         string situation, bool jackpot = true, int minimumNaturalRoll = 6, int foulThreshold = 0, bool foulIsPenalty = false)
     {
-        if (token == null || token.IsGoalKeeper) return;
+        if (token == null) return;
         DuelResolutionPanelController.Instance?.BeginSingle(owner, waiting, situation, token,
             $"Tackling {token.tackling}",
             $"xRecovery {ExpectedStatsCalculator.CalculateRecoveryProbability(token, minimumNaturalRoll):0.00}", jackpot,

@@ -26,7 +26,11 @@ public sealed class LongBallGoalkeeperPacePlayModeTests
     [UnityTest]
     public IEnumerator Recheck([Values(1,-1)] int side,
         [Values("claim_inside","claim_outside","leave_zoi","enter_zoi")] string branch)
-        => (IEnumerator)Bridge.GetMethod("RunLongPaceRecheck").Invoke(board,new object[] {side,branch});
+        => (IEnumerator)Bridge.GetMethod("RunLongPaceRecheck").Invoke(board,new object[] {side,branch,false});
+    [UnityTest]
+    public IEnumerator GoalkeeperInterceptionShowsRollPanel([Values(1, -1)] int side)
+        => (IEnumerator)Bridge.GetMethod("RunLongPaceRecheck").Invoke(board, new object[] { side, "enter_zoi", true });
+
     [UnityTest]
     public IEnumerator Delivery([Values(1,-1)] int side,[Values(false,true)] bool inaccurate,
         [Values(false,true)] bool teammate)
