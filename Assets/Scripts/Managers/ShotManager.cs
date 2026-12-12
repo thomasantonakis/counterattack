@@ -4532,7 +4532,6 @@ public partial class ShotManager : MonoBehaviour
             targetHex: targetHex,
             jackpotEnabled: false);
         int diceRoll = randomizerRoll.roll;
-        // int diceRoll = 6;
         switch (diceRoll)
         {
             case 1:
@@ -4540,10 +4539,10 @@ public partial class ShotManager : MonoBehaviour
                 yield return StartCoroutine(FailedLob());
                 break;
             case 3:
-            case 4:
                 Debug.Log("Camera");
                 yield return StartCoroutine(oGamosTouKaragkiozi());
                 break;
+            case 4:
             case 5:
             case 6:
                 yield return StartCoroutine(NextToBar());
