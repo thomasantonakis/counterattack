@@ -126,9 +126,14 @@ public sealed partial class GoalkeeperBoxEntryFixture
         Assert.That(match.gameData.stats.GetPlayerStats(defender).interceptionsAttempted, Is.Zero);
     }
 
-    public IEnumerator RunLongPaceRecheck(int side, string branch)
+    public IEnumerator RunLongPaceRecheck(int side, string branch, bool checkPanel)
     {
         PrepareLongPace(side);
+        if (checkPanel)
+        {
+            AttachAuthoredPanels();
+            EnableForAuthoredPresentation(longBall);
+        }
         var landing = Hex((branch == "claim_inside" ? 14 : 10) * side);
         Place(awayGK, Hex((branch == "leave_zoi" ? 11 : 16) * side));
         awayGK.pace = 8;
@@ -151,6 +156,12 @@ public sealed partial class GoalkeeperBoxEntryFixture
         if (branch == "enter_zoi")
         {
             yield return Until(() => LongInterceptionPending, "repositioned keeper now has landing ZOI");
+            if (checkPanel)
+            {
+                Assert.That(duelPanel.IsOpen, Is.True, "An offered goalkeeper interception must show its roll panel.");
+                Assert.That(duelPanel.title.text, Does.Contain("Landing Ball Interception"));
+                Assert.That(duelPanel.singlePlayer.die.gameObject.activeInHierarchy, Is.True);
+            }
             var candidates = (System.Collections.Generic.List<HexCell>)typeof(LongBallManager)
                 .GetField("interceptingDefenders", Private).GetValue(longBall);
             Assert.That(candidates, Is.EquivalentTo(new[] {awayGK.currentHex}));

@@ -61,3 +61,20 @@ Broader checks are user-run, not part of this feature filter:
   independently implemented delayed handling eligibility integration.
 
 High Pass minimum remains 3 hex steps. No full suites are requested or executed.
+
+## Goalkeeper interception roll panel
+
+- Move the defending keeper to a hex adjacent to the landed long ball.
+- Verify that the authored Landing Ball Interception panel and die are visible
+  before the keeper rolls. Verify that a failed roll leaves the ball at the
+  landing hex, records one attempt, and completes the action without another rush.
+- Run the PlayMode filter `GoalkeeperInterceptionShowsRollPanel` for both
+  attacking directions.
+
+The regression reproduced the missing panel in both directions
+(0 passed, 2 failed, 0 skipped,
+`TestResults/GameplayRegression/Runs/20261212T194005148Z/results.xml`).
+After removing the goalkeeper exclusion from the shared recovery presentation,
+Unity compiled with zero errors and warnings and the same filter finished with
+2 passed, 0 failed, 0 skipped
+(`TestResults/GameplayRegression/Runs/20261212T194114383Z/results.xml`).
