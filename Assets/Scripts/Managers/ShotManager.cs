@@ -4396,6 +4396,12 @@ public partial class ShotManager : MonoBehaviour
                 }
             }
 
+            var match = MatchManager.Instance;
+            if (match.currentState == MatchManager.GameState.FreeKickExecution)
+            {
+                match.currentState = MatchManager.GameState.ActivateFinalThirdsAfterSave;
+            }
+
             EnterSaveAndHoldDecision();
             Debug.Log($"{gkToken.name} held the shot. Press [Q]uickThrow, or [K] to activate Final Thirds");
             while (isWaitingForSaveandHoldScenario)
@@ -4851,6 +4857,23 @@ public partial class ShotManager : MonoBehaviour
             return;
         }
 
+        if (isWaitingForSaveandHoldScenario)
+        {
+            context.AddKeyActionCandidate(
+                nameof(ShotManager),
+                RoomActionType.QuickThrow,
+                RoomDecisionStep.ChooseActionType,
+                "Q",
+                "Press [Q] for a Quick Throw");
+            context.AddKeyActionCandidate(
+                nameof(ShotManager),
+                RoomActionType.FinalThird,
+                RoomDecisionStep.ChooseActionType,
+                "K",
+                "Press [K] to activate Final Thirds");
+            return;
+        }
+
         bool snapshotSuppressed = IsSnapshotSuppressedByFinalExtraMovement();
         string pendingShotOfferLabel = GetPendingShotOfferLabel();
 
@@ -4988,21 +5011,6 @@ public partial class ShotManager : MonoBehaviour
                 executionCommand: "outside_box_goalkeeper_shot_block");
         }
 
-        if (isWaitingForSaveandHoldScenario)
-        {
-            context.AddKeyActionCandidate(
-                nameof(ShotManager),
-                RoomActionType.QuickThrow,
-                RoomDecisionStep.ChooseActionType,
-                "Q",
-                "Press [Q] for a Quick Throw");
-            context.AddKeyActionCandidate(
-                nameof(ShotManager),
-                RoomActionType.FinalThird,
-                RoomDecisionStep.ChooseActionType,
-                "K",
-                "Press [K] to activate Final Thirds");
-        }
     }
 
     private void AddShotTargetSelectionTargets(RoomDecisionContext context)
