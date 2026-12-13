@@ -109,3 +109,24 @@ The following packages were updated:
   com.unity.ugui from version 2.0.0 to 2.5.0
 The following packages were removed:
   com.unity.modules.vr@1.0.0
+
+=== Fri Dec 11 07:47:08 2026
+
+Packages were changed.
+Update Mode: updateDependencies
+
+The following packages were added:
+  com.unity.modules.spritemask@1.0.0
+  com.unity.modules.localizationruntime@1.0.0
+  com.unity.modules.smartstrings@1.0.0
+  com.unity.modules.tetgen@1.0.0
+The following packages were updated:
+  com.unity.ai.navigation from version 2.0.13 to 2.0.17
+  com.unity.collab-proxy from version 2.12.4 to 2.15.0
+  com.unity.ide.visualstudio from version 2.0.27 to 2.0.29
+  com.unity.inputsystem from version 1.20.0 to 6.7.0
+  com.unity.multiplayer.center from version 1.0.1 to 3.0.0
+  com.unity.test-framework from version 1.7.0 to 1.9.0
+  com.unity.timeline from version 1.8.12 to 6.7.0
+  com.unity.ugui from version 2.5.0 to 2.7.0
+  com.unity.visualscripting from version 1.9.11 to 1.9.13
