@@ -13,6 +13,37 @@ statements contradict currently reachable behavior or another shipped clause.
 Rows marked unverified retain their open scope even where an arithmetic check
 or a related fixture is green.
 
+## Rulebook decisions after review
+
+The matrix below describes the original audit baseline. The bundled chapters now
+include the following wording corrections approved by the owner.
+
+- An ordinary defensive interception offers a six-hex **Short Standard Pass**.
+  This ground pass has ordinary interceptions and leaves the next First Time
+  Pass available as a separate action with its own response moves.
+- Quick Throws and headed passes are immune in flight. Resolve eligible
+  interception attempts only at the landing hex.
+- Use the latest keeper landing, contact, wall and distribution rules. Dangerous
+  tackle discipline covers tackles from behind. Last-man and reckless tackles
+  are outside development scope.
+- Regular and goalkeeper High Passes support reachable empty space. The current
+  validators also accept a legal occupied teammate hex. If empty space is meant
+  to be mandatory in those modes, the occupied-target acceptance is a remaining
+  gameplay decision. A corner High Pass requires a teammate on the target hex,
+  since the three-hex moves have already occurred before the pass choice.
+- Select a free-kick taker before setup when possible. The game reopens selection
+  if no eligible attacker is close enough afterward. This can occur after
+  offside or illegal handling outside the box. A corner requires an outfield
+  taker before setup.
+- A fortunate inaccurate Long Pass can offer a Snapshot when a legal recipient
+  receives in shooting range.
+
+The refreshed RulesViewer passed the full text comparison and its 11 EditMode
+viewer checks. Native evidence is in
+[the text comparison](../../TestResults/GameplayRegression/Runs/20261213T095953558Z/results.xml)
+and [the viewer fixture](../../TestResults/GameplayRegression/Runs/20261213T100013418Z/results.xml).
+The packaged main-menu version check for 0.15.27 is pending.
+
 ## Checklist
 
 - [x] Inventory 11 bundled Markdown files and eight diagram references.

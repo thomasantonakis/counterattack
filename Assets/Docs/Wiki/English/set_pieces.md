@@ -7,7 +7,7 @@ Whenever a set piece is awarded, both teams are immediately allowed to pick up a
 
 ## Corner Kick
 
-If a corner kick has been awarded, select a player to take the kick. Position that player in the corner arc with the ball. Each manager is now allowed to pick up and reposition 6 players. Take turns moving 2 players each, attacking manager goes first.
+Select an attacking outfielder to take the corner before setup. Place the taker at the corner arc with the ball. Each manager may then reposition 6 players, taking turns moving 2 players each, attack first.
 
 Attack cannot place a player on a Hex that is in the 6-yard-box AND touching the GK position.
 
@@ -15,7 +15,7 @@ Defense must keep 2 clear Hexes away from the corner flag.
 
 **Advanced**: Just before the kick is taken and before the attacker declares what type of pass will be played and where the ball will go, both teams get to move 1 player up to 3 hexes. Attacking manager moves first.
 
-Play continues with a high pass or a low pass. A high pass can be made to any position within the penalty area because there are no distance restrictions at a corner kick. Corner kicks are always accurate when the game is played without Advanced rules. Following a high pass, a [Header](heading) must be attempted.
+Choose a High Pass or Short Standard Pass. A High Pass must target an eligible attacker already occupying the target hex. It can reach an attacker in the relevant penalty area regardless of distance, or one within normal High Pass range. The 3-hex repositioning step has already taken place.
 
 **Advanced**: Test for accuracy when you take a corner kick. Follow the accuracy rules for a High Pass
 
@@ -43,7 +43,7 @@ the keeper has a -2 dice penalty when attempting a save. If it's a tie, follow t
 
 ## Free Kick
 
-Select the player you want to take the kick and position them and the ball where the foul was committed. Any opponents within 2 hexes of the ball must be moved 2 CLEAR hexes away from the ball. Both these two must be done during the below repositioning procedure. If the foul was committed while attempting a nutmeg, the attacker does not get through the defender and the free kick is taken from the Hex where the attacker started the nutmeg attempt.
+Choose the free-kick taker before setup when possible. If you skip placement, an eligible attacker near the ball can take the kick after setup. If nobody is available, the game asks you to select and place an attacking outfielder before the kick. Move defenders two clear hexes away from the ball during setup. If a foul stops a nutmeg, the kick is taken where the attacker began the attempt.
 
 You and your opponent may now reposition players like so:
 
@@ -56,7 +56,7 @@ You and your opponent may now reposition players like so:
 
 Attack cannot place a player on a hex that is in the 6-yard-box AND touching the GK position.
 
-The attacker can chose to place players within 1 hex of the ball. Any player within one Hex of the ball can take the Set Piece.
+An eligible attacking outfielder within 1 hex of the ball may take the free kick. If setup ends without an eligible taker nearby, select an attacking outfielder when prompted.
 
 In total, the defending manager moves 6 players and the attacking manager moves 7. Individual players can be moved more than once in the above sequence.
 

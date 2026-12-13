@@ -24,7 +24,7 @@
 
 ## Goalkeeper
 
-- Gets a 1 hex move whenever ball enters penalty box
+- Gets an optional 1-hex move when an opponent’s touch brings the ball into the keeper’s own penalty area.
 - Can dive 3 hexes parallel to goal line
 - Furthest hex away = -1 dice penalty
 - If GK moves at snapshot, -2 dice penalty on 3rd hex, -1 on 2nd hex
@@ -34,11 +34,11 @@
 
 ## GK Distribution
 
-**THROW**: No player moves first. Throw distance of standard pass. No interceptions. The throw can travel the distance of a standard pass and is subject to standard pass rules except interceptions.
+**QUICK THROW**: Skip Final Thirds and throw up to Standard Pass distance. The flight is immune to interceptions. An occupied defender hex is an illegal target, and eligible defenders adjacent to the landing hex may intercept.
 
-**MOVEMENT PHASE**: Keeper Drops ball to feet and play on.
+**FINAL THIRDS**: The keeper’s team moves first. Once both sides finish, choose Drop Ball or GK Kick.
 
-**DROP THE BALL/KICK**: Outfield players rule apply with ability to play High Pass (Can kick to anywhere except opposite Final Third with accuracy =>8) / Long pass / Standard pass
+**DROP BALL / GK KICK**: After a drop, use the normal outfield options and restrictions. To kick from hands, use the goalkeeper High Pass rules and roll for 8+ accuracy.
 
 ## Loose Ball
 
@@ -51,12 +51,12 @@
 
 ## Corner kick
 
-- Decide who will take the corner kick; place player at corner arc
+- Select an attacking outfielder to take the corner before setup.
 - Both teams pick up and reposition 6 players, moving two at a time
 - Attacking team moves first
 - Both teams move one player up to 3 Hexes (Attack goes first)
 - Play continues with
-- (a) High Pass: Can be placed anywhere in penalty box. ACCURACY: =>8
+- (a) High Pass: Target an eligible attacking player. The setup already includes the 3-hex moves. Accuracy is 8+.
 - (b) Short pass: Can travel the distance of a first-time pass. You **cannot** play a first time pass after a low pass in this scenario
 
 ## Throw-in
@@ -105,13 +105,13 @@
 
 - Can't make the pass if opponent is within 1 hex and in path of the pass
 - 1 player from each team moves up to 3 hexes as ball travels
-- Must always aim at teammate
+- Aim at a teammate or at empty space an eligible teammate can reach in 3 moves. At a corner, target an eligible teammate’s occupied hex.
 - ACCURACY: High Pass + dice =>8
 
 ### Header
 
 - A maximum of 2 outfield players from each team within 2 hexes from the ball can challenge
-- Announce which player is rolling
+- Announce which player is rolling. Headed passes can be intercepted only at the landing hex.
 - 2 hexes away = -1 dice penalty
 
 ### Control a High Pass

@@ -18,22 +18,22 @@ A standard pass travels along the ground. The ball cannot travel through an oppo
 
 If the path of the ball comes within 1 hex of a defender, that player can roll a 6 OR achieve a combined score of 10+ with their tackling ability to intercept.
 
-If the interception is successful, possession changes. Continue play with "Any other scenario" (Movement, First Time Pass, Long pass, Snapshot). The defender attracts the ball to their Hex, the defender does not go to the ball or reposition in anyway.
+If an outfield defender intercepts, possession changes and they attract the ball to their own hex. In Any Other Scenario, the new attacking team can choose a **Short Standard Pass** of up to 6 hexes, Movement, Long Pass or an eligible Snapshot.
 
 The passer of a Standard Pass can pick up the ball if he/she wants.
 
 ## High Pass
 
-Use the distance stick to work out where you want to pass to. If your opponent is within 1 hex of the player making the pass and directly in the path of the high pass, the pass cannot be made. Place the ball where you want it to go. The ball must always be aimed to land on the [Head](heading) of one of your players.
+A defender adjacent to the passer and directly in the path can block a High Pass. Choose a teammate’s hex or empty space an eligible teammate can reach in up to 3 moves. Corners have their own targeting rule.
 
 Next, each team may move 1 player up to 3 hexes as the ball travels. This means that the offside position of each player is assessed before these two movements.
 
 If the High Pass is played into the penalty box, the goalkeeper also gets to move 1 hex.  After a High Pass the defending GK has the option to move 3 Hexes if and only if he will be challenging for the High Pass. Those 3 hexes cannot be combined with a 3 hexes movement from the regular high pass rule.
-Goal kicks or High Passes from goalkeeper after "Save & Hold" must target a teammate's head.
+Goalkeeper kicks from a goal kick or Save and Hold can also be aimed at empty space reachable by a teammate in up to 3 moves, or directly at a teammate.
 
 Now test for accuracy: High Pass + dice must be 8+. If the pass is inaccurate, refer to Inaccurate high passes below.
 
-A High Pass has to be targeted at least 3 clear hexes away from the passer, but even in the scenario of the inaccuracy, you cannot [Head](heading) your own High Pass. If the inaccurate High Pass lands on the passer, continue play with Any Other Scenario
+A High Pass target must be at least 3 hex steps from the passer. The passer cannot head their own High Pass. If an inaccurate High Pass lands on the passer, continue with Any Other Scenario.
 
 ### Inaccurate high passes
 
@@ -79,7 +79,7 @@ After an in-bounds Long Pass lands, accurate or inaccurate, the defending manage
 
 When the ball qualifies for a new entry into the defending penalty box, resolve the separate 1-hex goalkeeper move first, then offer the Pace move. Taking or declining either move does not consume the other. Out-of-bounds restarts, offside and ended actions do not resume this response sequence.
 
-Play then resumes with a [Movement Phase](movement_phase), with the attacking team moving first.
+Play normally resumes with a [Movement Phase](movement_phase). If a fortunate inaccuracy lands on an eligible attacker in shooting range, that player may take a Snapshot after the keeper response and Final Thirds.
 
 ## First Time Pass
 
@@ -95,7 +95,7 @@ Please note that the recipient of the pass has to be different from the taker.
 
 Please also note that if the 6th hex away of your first time pass is on your teammate, and you chose to move that player one Hex, he/she cannot carry the ball with him.
 
-When using a First Time Pass following an Any Other Scenario event, there is No 1 hex movement (by either team) as part of this action. The pass can travel the length of a First Time pass but is treated as a Standard pass, meaning it can be followed by a regular First Time pass, Movement Phase or Snapshot. Interception rules apply.
+After Any Other Scenario, **Short Standard Pass** is a ground pass of up to 6 hexes. Resolve normal ground interceptions without the First Time Pass movement step. A successful reception can be followed by a separate First Time Pass, with its normal attacking and defending moves.
 
 # Graphical Examples
 

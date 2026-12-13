@@ -58,8 +58,8 @@ A player that is injured for the second time in the same match, must be substitu
 Roll a dice. If the dice roll is equal to or higher than the referee's Leniency attribute, the player who made the foul receives a yellow card. Any player who receives a second yellow card is then shown a red card and has to leave the pitch immediately. Play must stop for a free kick or penalty if a player receives a red card.
 
 Below you will see cases where the leniency check is between Yellow/Red card.
-Fouls committed by the goalkeepers in the penalty box (penalties), run though the No booking/Yellow Card check, even if the challenge was "last man" or "from behind" due to the Double Jeopardy rule.
-A Goalkeeper can only be sent off by receiving a second yellow card or by handballing outside the box. (See [Goalkeeper](goalkeeper))
+Fouls committed by the goalkeeper in their own penalty area use the no-booking or yellow-card check, even for a tackle from behind.
+A second yellow sends the goalkeeper off. Outside their own box, ordinary foul discipline applies, and illegal handling is a separate straight-red offence.
 
 ## Tackles from Behind
 
@@ -72,11 +72,11 @@ A tackle from behind is considered dangerous so the player who makes it runs the
 
 ## Professional (Last Man) Fouls
 
-If your opponent has fouled you and stopped a clear goalscoring opportunity, then they could be shown a straight red card!
+The digital game applies the dangerous-tackle leniency check to tackles from behind.
 
-If no other defender can get in line with/past the tackle hex in the same movement phase then the defender attempting the tackle is considered a last man.
+For other challenges, use the ordinary booking check unless a separate rule applies, such as a goalkeeper handling the ball outside their penalty area.
 
-Roll a dice. If the dice roll is equal to or higher than the referee's Leniency attribute, then your player receives a straight red card. Otherwise your player receives a yellow card.
+For tackles from behind, apply the card rules above, including the exception for a goalkeeper in their own penalty area.
 
 ## Nutmeg a defender
 
@@ -110,7 +110,7 @@ If the nutmeg challenge results in a free-kick and attacker chooses to take it, 
 - When attempting a nutmeg you are using 2 Pace which needs to be available (one for the Defender's Hex and one for the Hex around them)
 - A player or the ball can be placed on any hex visible (fully or partly) on the pitch. All those hexes are considered WITHIN bounds, so in order to have a throw-in, goal-kick and of course a goal, the ball has to move to a theoretical (non visible) adjacent hex towards the outer side of the board.
 - When a defender picks up a ball that was [loose](loose_ball), the movement ends immediately and play resumes with any other scenario. If you pick it up with the [Goalkeeper](goalkeeper) within the penalty box using your hands, and continue play as if you Saved and Held a shot.
-- As soon as the attacker steps into the box with the ball, the GK has to move the allowed 1 hex. The attacker then continues their move, if pace allows.
+When the attacker enters the opposing penalty area with the ball, the defending goalkeeper may move 1 hex or decline. The dribble can then continue if Pace allows.
 - If an attacker with the ball enters, leaves and reenters the penalty box in one Movement Phase, the GK gets a free move every time that attacker enters the box.
 - When trying to collect an unclaimed ball, there is a ZOI of defenders. If the ball is not in possession, if a defender goes within one Hex to it (even the Goalkeeper), he can roll as if he was trying a steal.
 - This can only be done by the defence, and if successful, player attracts the ball, Movement Phase ends immediately and play continues as a successful steal: "Any other Scenario"

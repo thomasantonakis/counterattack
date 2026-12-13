@@ -68,6 +68,6 @@ Always remember that:
 - Shot attempts (Snapshots, Shots and [Headed](heading) attempts at Goal) travel in a STRAIGHT line.
 - Goalkeepers can only save in hexes parallel to the goal line. There is a theoretical 7-Hex-wide saving wall consisting of the GK position and 3 hexes in each side, always parallel to the goal line.
 - Ball travels on a line, but is not a dot, it is circluar with a NON negative radius, so while travelling it may use many more Hexes than a player would use to travel the same route.
-- The Goalkeeper always saves in the **closest** hex that the ball trajectory dictates.
+The goalkeeper uses the closest reachable in-box contact when the path crosses the save wall inside their own penalty area. If the path crosses the wall only outside the box, use the outside-box goalkeeper rules.
 
 [Back to Home Page](index)
