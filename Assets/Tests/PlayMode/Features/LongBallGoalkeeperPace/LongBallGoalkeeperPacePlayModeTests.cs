@@ -35,6 +35,11 @@ public sealed class LongBallGoalkeeperPacePlayModeTests
     public IEnumerator Delivery([Values(1,-1)] int side,[Values(false,true)] bool inaccurate,
         [Values(false,true)] bool teammate)
         => (IEnumerator)Bridge.GetMethod("RunLongPaceDelivery").Invoke(board,new object[] {side,inaccurate,teammate});
+
+    [UnityTest]
+    public IEnumerator InaccurateLandingOffersSnapshot([Values(1, -1)] int side)
+        => (IEnumerator)Bridge.GetMethod("RunInaccurateLongBallSnapshot").Invoke(board, new object[] { side });
+
     [UnityTest]
     public IEnumerator Boundary([Values(1,-1)] int side,
         [Values("zero","blocked","cancel","new_action","flight")] string branch)

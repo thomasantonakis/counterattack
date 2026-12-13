@@ -1,5 +1,9 @@
 # English wiki and game audit
 
+The [current bundled rulebook reconciliation](Testing/BundledRulebookReconciliation.md)
+records the December 13 source baseline, findings, clause matrix and native results.
+This document retains earlier user decisions and verification history.
+
 ## Long Ball goalkeeper Pace ordering — 2026-11-08
 
 User-approved correction: for every in-bounds accurate/inaccurate Long Ball,
