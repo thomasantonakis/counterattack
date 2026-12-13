@@ -225,6 +225,57 @@ public sealed partial class GoalkeeperBoxEntryFixture
         Assert.That(ground.isAvailable || ftp.isAvailable || high.isAvailable || longBall.isAvailable,Is.False);
     }
 
+    public IEnumerator RunInaccurateLongBallSnapshot(int side)
+    {
+        Board(side);
+        match.difficulty_level = 3;
+        Invoke(grid, "LoadPrecomputedShootingPaths");
+        var shot = match.shotManager;
+        Subscribe(longBall);
+        Subscribe(movement);
+        Subscribe(match.finalThirdManager);
+        Subscribe(shot);
+        attacker.highPass = 6;
+        Place(attacker, Hex(-8 * side, -4));
+        ball.PlaceAtCell(attacker.currentHex);
+        Place(defender, Hex(15 * side, 8));
+        var landing = Hex(11 * side);
+        var intended = Hex(11 * side, -6);
+        var receiver = Token("Long Ball snapshot receiver", true, false, 10);
+        Place(receiver, landing);
+
+        Assert.That(longBall.ValidateLongBallTarget(landing).isValid, Is.False);
+        Assert.That(longBall.ValidateLongBallTarget(Hex(11 * side, -5)).isValid, Is.False);
+        Assert.That(longBall.ValidateLongBallTarget(intended).isValid, Is.True);
+        match.BroadcastSafeEndofMovementPhase(countMovementAction: false, triggerFinalThird: false);
+        LegacyKey("L");
+        input.TryExecuteSyntheticHexClick(intended, "Rulebook audit", out _);
+        Assert.That(longBall.isWaitingForAccuracyRoll, Is.True);
+        LongRoll("PerformAccuracyRoll", 1);
+        yield return Until(() => longBall.isWaitingForDirectionRoll, "inaccurate Long Ball direction");
+        LongRoll("PerformDirectionRoll", 4);
+        yield return Until(() => longBall.isWaitingForDistanceRoll, "inaccurate Long Ball distance");
+        LongRoll("PerformDistanceRoll", 6);
+
+        yield return Until(() => keeper.isActivated || longBall.isWaitingForDefLBMove, "Long Ball goalkeeper response");
+        if (keeper.isActivated) yield return Choose(awayGK, false);
+        yield return Until(() => longBall.isWaitingForDefLBMove, "keeper Pace before landing recovery");
+        Assert.That(ball.GetCurrentHex(), Is.SameAs(landing));
+        Assert.That(match.LastTokenToTouchTheBallOnPurpose, Is.SameAs(attacker));
+        LegacyKey("X");
+        yield return Until(() => !longBall.isActivated, "inaccurate Long Ball reception");
+        yield return ForfeitLegacyFinalThirds();
+
+        Assert.That(match.currentState, Is.EqualTo(MatchManager.GameState.EndOfLongBall));
+        Assert.That(match.LastTokenToTouchTheBallOnPurpose, Is.SameAs(receiver));
+        Assert.That(match.attackHasPossession && shot.isAvailable && movement.isAvailable, Is.True);
+        Assert.That(match.gameData.stats.GetPlayerStats(attacker).aerialPassesCompleted, Is.EqualTo(1));
+        LegacyKey("S");
+        Assert.That(shot.isActivated && shot.isWaitingforBlockerSelection, Is.True);
+        Assert.That(shot.shotType, Is.EqualTo("snapshot"));
+        Assert.That(shot.shooter, Is.SameAs(receiver));
+    }
+
     public IEnumerator RunLongPaceBoundary(int side, string branch)
     {
         PrepareLongPace(side);

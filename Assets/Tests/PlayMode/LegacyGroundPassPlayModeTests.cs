@@ -20,4 +20,8 @@ public sealed class LegacyGroundPassPlayModeTests
     [UnityTest]
     public IEnumerator GroundPass([ValueSource(nameof(Scenarios))] string scenario)
         => (IEnumerator)Bridge.GetMethod("RunGroundPassLegacy").Invoke(board, new object[] { scenario });
+
+    [UnityTest]
+    public IEnumerator ShortPassThenFtp([Values(-1, 1)] int side)
+        => (IEnumerator)Bridge.GetMethod("RunInterceptionShortPassThenFtp").Invoke(board, new object[] { side });
 }

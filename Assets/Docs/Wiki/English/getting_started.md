@@ -3,7 +3,7 @@
 [Back to Home Page](index)
 # Getting Started
 
-In this digital edition, choose a squad of 16 or 18 players. Every squad must contain exactly two [goalkeepers](goalkeeper). The configured squad size and digital draft take precedence over the original printed setup.
+The video game uses squads of 16 or 18 players, each with exactly two [goalkeepers](goalkeeper). The tabletop edition uses its own draft and setup rules.
 
 A 16-player squad has two goalkeepers and 14 outfield players; an 18-player squad has two goalkeepers and 16 outfield players.
 
@@ -28,23 +28,23 @@ For International matches, both draft fields show **International** and cannot b
 
 Draft two goalkeepers for each squad.
 
-Official Online games: Flip the GK deck so that all cards are face down, shuffle the deck at will, Take 4 cards, Roll the dice to see who picks first and pick two each. Many people chose to lay all the cards down to the pitch, (by selecting take 14 -all of them) then the two managers have all the cards in their view so select from there.
+Use the goalkeeper setting above to deal keepers or select them from the eligible pool in the draft screen.
 
-Any stat that is not on a player card is considered to be 0. This means that if a Goalkeeper was to take a Shot or to Head the ball etc. their stat would be 0.
+An attribute absent from a goalkeeper’s player card is zero. This includes Shooting and ordinary Heading.
 
 ## Outfield Players
 
-Shuffle the cards and place 4 of them face up. You choose 1 of these cards, your opponent chooses next. You then pick 1 of the remaining cards and your opponent takes the final card. Repeat this process with the rest of the player cards, taking turns with who picks first. Keep going until you both have 15 outfield players.
+The video game fills 14 or 16 outfield slots per squad using the selected outfield draft setting.
 
-Now it's time to decide which 11 players will make up your starting team, and which will be your substitutes. Allocate a squad number 1-11 to each starting player and place them in their corresponding spaces at the sides of the pitch.
+Choose the starting eleven and substitutes in the lineup screen. Assign starting players shirt numbers 1 through 11.
 
-Official Online games: Roll dice for who picks first, flip the outfield players deck, so that all cards are facing down, shuffle the deck at will, "Take" 4 cards, place those cards face-up for both players to see and pick one card each until all 4 cards are taken. Repeat process until each player has 14 outfield players,  taking turns on who picks first. The winner of the initial rolls should get 4 first picks and the other manager gets 3 first picks. (7 turns in total, each player gets 2 players in each turn, totals 14 outfield players)
+Online matches use the video game’s configured draft mode and squad size.
 
-Any stat that is not on a player card is considered to be 0. If an Outfield player is playing in the net they would have 0 Saving, 0 Handling, etc.
+An attribute absent from an outfield player’s card is zero, including Saving and Handling if that player goes in goal.
 
 ## Referee
 
-Place the referee cards face down and pick 1 at random. Place the referee card face up at the side of the pitch.
+Choose a named referee or Random in match setup. Open the referee’s inspection card to see their Leniency.
 
 ## Added time
 

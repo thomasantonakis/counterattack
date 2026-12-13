@@ -11,7 +11,7 @@ You can dive 3 hexes in either direction parallel to the goal line when attempti
 
 ## After making a save and holding the ball
 
-After a GK saves and holds a ball, wins an aerial duel or picks the ball up when in the box after collecting a loose ball or stray pass from the attacking team, they have two initial options:
+After the keeper holds a save or catches an aerial ball legally inside their own penalty area, they may choose either option below. The same choices apply when an eligible recovery or pickup puts the ball in their hands.
 
 
 1. **Activate final thirds**: both teams can move any player in either final third a maximum of 6 hexes each. The goalkeeping team goes first. Opponents cannot stand in the keeper's Zone of Influence
@@ -21,7 +21,7 @@ After a GK saves and holds a ball, wins an aerial duel or picks the ball up when
 
 If the player chooses to activate final thirds, they continue by doing the following two options:
 
-- **GK Kick**: The ball can land on any hex except those in the opposite final third, however the ball must land on an attackers head. There is no penalty if an inaccurate high pass results in the loose ball ending up in the opposite final third. After determining where the goalkeeper plans to kick the ball both teams can move 1 player up to 3 hexes. The GK then needs a combined score of 8+ to be accurate. After determine the final position of the ball, if a defender is close enough to header and the defending team wishes to do so, the receiving player must head the ball. If no defender is in range to challenge, or the defending team choose for nobody to challenge, the attacking team can choose to either have a free header or bring the ball down. If the kick is inaccurate and the loose ball results in the ball being in a position where nobody is able to attempt a header or control, continue with a movement phase.
+- **GK Kick**: Choose a teammate’s hex or empty space an eligible teammate can reach in up to 3 moves. The intended target must be at least 3 hex steps away and outside the opposite final third. An inaccurate kick can scatter into that third. Once the target is chosen, each side may move one player up to 3 hexes. The kick needs High Pass + dice of 8 or more. At the actual landing hex, follow the header or control rules. If nobody can play the aerial ball, it drops and Movement follows.
 - **Drop the Ball**: The GK drops the ball and is now treated as an outfield player. From here the attacking team can declare a movement phase, standard pass, high pass or long ball however normal outfield player distances, accuracy checks and rules apply. The GK cannot pick the ball up again after dropping it.
 
 **If the attacker rolls a 1 when shooting**: The activate final thirds action must follow. The GK must be positioned inside the 6 yard box when taking the kick. From here, a standard pass or a GK kick can follow. The standard pass can be intercepted, the GK Kick follows the rules stated above.
@@ -37,19 +37,19 @@ If your opponent crosses the ball into the box, you can challenge to catch the b
 
 After the Accuracy Check the GK has the option to move 3 Hexes, but only if they commit to challenge for the high ball and have **not already** used the regular 3-hex defensive high-pass move. Measure eligibility and the distance penalty from the keeper’s final hex. The landing hex determines the attribute. A landing inside their own penalty area uses Aerial Ability. On a win the keeper moves to the landing hex and enters Save and Hold. An occupant moves to the nearest free pitch hex, preferring the keeper’s approach direction when several are equally close. Outside landings use Heading 0 and a win gives a headed pass from the landing hex. The goalkeeper retains a separate nomination alongside up to two outfield players. Heading 0 receives no distance penalty.
 
-If the cross ball is aimed **2** hexes away from you, your combined score suffers a -1 dice penalty. If the attacker wins the duel, a goal is scored! If you win the duel, play resumes as if you caught a shot (see After making a save and holding the ball).
+For a legal own-box catch, an Aerial attempt from 2 hexes away takes a -1 penalty. Outside landings use Heading 0 without that penalty. If the attack wins, resolve its declared headed pass or shot.
 
 Following an aerial challenge, like any outfield player the GK is also unable to move as part of the subsequent movement phase. However, they are still able to move 1 hex if the ball leaves then re-enters the box, as well as be used as the player moving 2 hexes if a snapshot is declared.
 
 ## Intercepting a pass
 
-If the path of a (standard, first-time) pass travels directly through you, then you will automatically intercept the pass. If the path of the ball takes it within one hex of you, roll a 5 or 6  or 10+ combined with Saving to Save and Hold.
+Ground Pass and First Time Pass can trigger separate goalkeeper wall and Zone of Influence reactions. Even direct wall contact normally requires a successful roll.
 
-Passing through the Goalkeeper's "3 Hexes for Diving" area triggers an attempt to intercept. A Goalkeeper can attempt to roll a 6 or Saving + dice roll =>10 to intercept a pass through their "3 Hexes Area for Diving".
+The wall selects the closest legal contact inside the keeper’s own penalty area when one exists. Use Saving for this contact. For an outside wall interception use Tackling 0.
 
-A Goalkeeper would need to roll a 6 or Saving + dice roll =>11 for an interception attempt in the 3rd hex.
+A natural 6 or accepted STAR succeeds. A legal wall save also succeeds on a total of 10 or more after applying the third-hex penalty. A keeper directly blocking a First Time Pass outside the box succeeds on a natural 5 or 6.
 
-If successful, the Goalkeeper moves to the hex where the ball was passed and has the ball in their hands. If unsuccessful, the goalkeeper does not move for free.
+A successful wall roll brings the keeper to the contact hex and may push occupying players. A failed roll does not move anyone. A Zone of Influence-only interception brings the ball to the keeper instead.
 
 ## Diving at the feet of the attacker
 
@@ -97,7 +97,7 @@ Attack cannot place a player on a Hex that is in the 6-yard-box AND touching the
 
 ## Goalkeepers committing a foul
 
-A goalkeeper committing a foul in their own penalty area uses No booking/Yellow leniency checks, even for a challenge from behind or a professional foul, to avoid double jeopardy. A second yellow still sends the keeper off. Outside their own penalty area, regular foul discipline applies; handling the ball outside the box retains its separate straight-red rule.
+A goalkeeper committing a foul in their own penalty area uses the no-booking or yellow-card leniency check, including a tackle from behind. A second yellow still sends the keeper off. Outside their own penalty area, ordinary foul discipline applies. Illegal hand contact outside the box earns a straight red.
 
 ## Goalkeeper as an outfield player
 

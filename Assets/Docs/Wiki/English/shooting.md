@@ -26,7 +26,7 @@ Shots and Snapshots from inside the box are not limited by normal shooting dista
 
 A snapshot sacrifices accuracy for the element of surprise. Take one:
 
-- During the attacking team's player movements in a [Movement Phase](movement_phase) if a player has or takes the ball in the opposition's penalty area OR immediately when a [Loose Ball](loose_ball) hits an attacking player in the opposition's penalty area or outside the box within shooting distance.
+- During attacking movement when a player has or takes the ball in the opposing penalty area, or after an eligible loose-ball recovery. A scatter to an attacker during defensive movement does not offer a Snapshot.
 - Immediately following a pass, whether inside or outside the penalty area.
 
 All the same rules of shooting apply, but the player's Shooting attribute receives a -1 dice penalty.
@@ -55,7 +55,7 @@ Following an aerial challenge, a [keeper](goalkeeper) is still eligible to move 
 
 ## Difficult Shooting Angles
 
-Certain positions on the pitch within shooting range are difficult to score from due to the angle. Shooting from hexes marked with a small circle is possible but your shooting suffers a -1 dice penalty.
+A difficult-angle hex adds a -1 shooting penalty. The combined shooting penalty for angle, outside the box and Snapshot is capped at -2.
 
 ## Shots and Snapshots from inside the 18 yard box
 
@@ -68,6 +68,6 @@ Always remember that:
 - Shot attempts (Snapshots, Shots and [Headed](heading) attempts at Goal) travel in a STRAIGHT line.
 - Goalkeepers can only save in hexes parallel to the goal line. There is a theoretical 7-Hex-wide saving wall consisting of the GK position and 3 hexes in each side, always parallel to the goal line.
 - Ball travels on a line, but is not a dot, it is circluar with a NON negative radius, so while travelling it may use many more Hexes than a player would use to travel the same route.
-- The Goalkeeper always saves in the **closest** hex that the ball trajectory dictates.
+The goalkeeper uses the closest reachable in-box contact when the path crosses the save wall inside their own penalty area. If the path crosses the wall only outside the box, use the outside-box goalkeeper rules.
 
 [Back to Home Page](index)

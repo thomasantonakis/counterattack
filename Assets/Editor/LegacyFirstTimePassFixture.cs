@@ -5,6 +5,50 @@ using UnityEngine;
 
 public sealed partial class GoalkeeperBoxEntryFixture
 {
+    private IEnumerator RunShortPassThenFtp(PlayerToken receiver, HexCell ftpTarget, HexCell attackStep,
+        PlayerToken opponent, HexCell defenseStep)
+    {
+        var target = receiver.currentHex;
+        var origin = ball.GetCurrentHex();
+        var opponentStart = opponent.currentHex;
+        Assert.That(ground.isAwaitingTargetSelection && ground.imposedDistance == 6, Is.True);
+        Assert.That(ftp.isAvailable || ftp.isActivated, Is.False);
+        Assert.That(HexGridUtils.GetHexStepDistance(origin, target), Is.InRange(1, 6));
+        Assert.That(HexGridUtils.GetHexStepDistance(target, attackStep), Is.EqualTo(1));
+        Assert.That(HexGridUtils.GetHexStepDistance(opponentStart, defenseStep), Is.EqualTo(1));
+        input.TryExecuteSyntheticHexClick(target, "Short Standard Pass audit", out _);
+        if (ground.isAwaitingTargetSelection)
+            input.TryExecuteSyntheticHexClick(target, "Short Standard Pass audit", out _);
+        Assert.That(match.currentState, Is.EqualTo(MatchManager.GameState.StandardPass));
+        Assert.That(ftp.isActivated, Is.False);
+        yield return Until(() => !ground.isActivated && ball.GetCurrentHex() == target,
+            "Short Standard Pass reaches its receiver without FTP moves");
+        Assert.That(receiver.currentHex, Is.SameAs(target));
+        Assert.That(opponent.currentHex, Is.SameAs(opponentStart));
+        Assert.That(match.LastTokenToTouchTheBallOnPurpose, Is.SameAs(receiver));
+        Assert.That(match.attackHasPossession, Is.True);
+        yield return ForfeitLegacyFinalThirds();
+        Assert.That(ftp.isAvailable && !ftp.isActivated, Is.True);
+
+        LegacyKey("F");
+        FtpClick(ftpTarget);
+        if (ftp.isAwaitingTargetSelection) FtpClick(ftpTarget);
+        Assert.That(ftp.isWaitingForAttackerSelection, Is.True);
+        FtpClick(receiver.currentHex);
+        Assert.That(ftp.isWaitingForAttackerMove, Is.True);
+        FtpClick(attackStep);
+        yield return Until(() => ftp.isWaitingForDefenderSelection, "FTP hands the response to defense");
+        Assert.That(receiver.currentHex, Is.SameAs(attackStep));
+        Assert.That(ball.GetCurrentHex(), Is.SameAs(target));
+        FtpClick(opponent.currentHex);
+        Assert.That(ftp.isWaitingForDefenderMove, Is.True);
+        FtpClick(defenseStep);
+        yield return Until(() => !ftp.isActivated && ball.GetCurrentHex() == ftpTarget,
+            "FTP completes after both one-hex moves");
+        Assert.That(opponent.currentHex, Is.SameAs(defenseStep));
+
+    }
+
     public IEnumerator RunFirstTimePassLegacy(string branch)
     {
         if (branch == "end_options") { yield return RunFtpContinuationLegacy(); yield break; }

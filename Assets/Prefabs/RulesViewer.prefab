@@ -964,10 +964,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 'In the Advanced Rules you do not always have to head the ball after a
-    high pass - you can control the ball instead, but only if no defender is close
-    enough to challenge you. To do this takes some skill: you will need a combined
-    score (Dribbling + dice roll) of 9+.'
+  m_text: When no defender challenges, the receiving side can choose control instead of a header. This also applies if eligible defenders decline. If the attack has already declared a headed shot, that shot proceeds. To control, roll Dribbling + dice of 9 or more.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -1831,8 +1828,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: A Long Pass can travel to any position on the pitch which means there is
-    no need for the distance stick. There are some limitations, however!
+  m_text: A Long Pass has no maximum range. Its target must meet the restrictions below.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -10772,8 +10768,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Any stat that is not on a player card is considered to be 0. If an Outfield
-    player is playing in the net they would have 0 Saving, 0 Handling, etc.
+  m_text: "An attribute absent from an outfield player\u2019s card is zero, including Saving and Handling if that player goes in goal."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -11087,11 +11082,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: When using a First Time Pass following an Any Other Scenario event, there
-    is No 1 hex movement (by either team) as part of this action. The pass can travel
-    the length of a First Time pass but is treated as a Standard pass, meaning it
-    can be followed by a regular First Time pass, Movement Phase or Snapshot. Interception
-    rules apply.
+  m_text: After Any Other Scenario, <b>Short Standard Pass</b> is a ground pass of up to 6 hexes. Resolve normal ground interceptions without the First Time Pass movement step. A successful reception can be followed by a separate First Time Pass, with its normal attacking and defending moves.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -14181,8 +14172,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u2022 If a defender moves a player within 1 hex of the attacker in possession,
-    a tackle can be attempted. Pause the sand timer while making the tackle."
+  m_text: "\u2022 A defender who moves adjacent to the ball carrier can attempt a tackle. The game manages decision time during the duel."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -14499,10 +14489,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "If the path of a (standard, first-time) pass travels directly through
-    you, then you will automatically intercept the pass. If the path of the ball
-    takes it within one hex of you, roll a 5 or 6\_ or 10+ combined with Saving to
-    Save and Hold."
+  m_text: Ground Pass and First Time Pass can trigger separate goalkeeper wall and Zone of Influence reactions. Even direct wall contact normally requires a successful roll.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -17253,10 +17240,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: If the cross ball is aimed <b>2</b> hexes away from you, your combined
-    score suffers a -1 dice penalty. If the attacker wins the duel, a goal is scored!
-    If you win the duel, play resumes as if you caught a shot (see After making a
-    save and holding the ball).
+  m_text: For a legal own-box catch, an Aerial attempt from 2 hexes away takes a -1 penalty. Outside landings use Heading 0 without that penalty. If the attack wins, resolve its declared headed pass or shot.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -19146,9 +19130,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Certain positions on the pitch within shooting range are difficult to score
-    from due to the angle. Shooting from hexes marked with a small circle is possible
-    but your shooting suffers a -1 dice penalty.
+  m_text: A difficult-angle hex adds a -1 shooting penalty. The combined shooting penalty for angle, outside the box and Snapshot is capped at -2.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -27872,11 +27854,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Shuffle the cards and place 4 of them face up. You choose 1 of these cards,
-    your opponent chooses next. You then pick 1 of the remaining cards and your opponent
-    takes the final card. Repeat this process with the rest of the player cards,
-    taking turns with who picks first. Keep going until you both have 15 outfield
-    players.
+  m_text: The video game fills 14 or 16 outfield slots per squad using the selected outfield draft setting.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -30319,9 +30297,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u2022 As soon as the attacker steps into the box with the ball, the GK
-    has to move the allowed 1 hex. The attacker then continues their move, if pace
-    allows."
+  m_text: When the attacker enters the opposing penalty area with the ball, the defending goalkeeper may move 1 hex or decline. The dribble can then continue if Pace allows.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -30635,7 +30611,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Use the distance stick to judge how far the header can travel.
+  m_text: "Measure a headed pass from the ball\u2019s hex. The game shows the legal targets when you choose to pass."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -35304,9 +35280,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: '<b>DROP THE BALL/KICK</b>: Outfield players rule apply with ability to
-    play High Pass (Can kick to anywhere except opposite Final Third with accuracy
-    =<noparse>></noparse>8) / Long pass / Standard pass'
+  m_text: '<b>DROP BALL / GK KICK</b>: After a drop, use the normal outfield options and restrictions. To kick from hands, use the goalkeeper High Pass rules and roll for 8+ accuracy.'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -38069,10 +38043,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 'If no opponent is close enough to challenge for a <link="heading"><color=#79CEF2><u>Header</u></color></link>,
-    you can choose to either (a) head the ball unopposed (see <link="heading"><color=#79CEF2><u>Heading</u></color></link>)
-    or (b) control the ball. For the latter option, run a dice test: dribbling +
-    dice must equal 9+:'
+  m_text: 'If no defender challenges, including when eligible defenders decline, you can choose an unopposed <link="heading"><color=#79CEF2><u>Header</u></color></link> or try to control the ball. A previously declared headed shot proceeds. To control, roll Dribbling + dice of 9 or more:'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -41035,10 +41006,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: In this digital edition, choose a squad of 16 or 18 players. Every squad
-    must contain exactly two <link="goalkeeper"><color=#79CEF2><u>goalkeepers</u></color></link>.
-    The configured squad size and digital draft take precedence over the original
-    printed setup.
+  m_text: The video game uses squads of 16 or 18 players, each with exactly two <link="goalkeeper"><color=#79CEF2><u>goalkeepers</u></color></link>. The tabletop edition uses its own draft and setup rules.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -42305,18 +42273,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u2022 <b>GK Kick</b>: The ball can land on any hex except those in the
-    opposite final third, however the ball must land on an attackers head. There
-    is no penalty if an inaccurate high pass results in the loose ball ending up
-    in the opposite final third. After determining where the goalkeeper plans to
-    kick the ball both teams can move 1 player up to 3 hexes. The GK then needs a
-    combined score of 8+ to be accurate. After determine the final position of the
-    ball, if a defender is close enough to header and the defending team wishes to
-    do so, the receiving player must head the ball. If no defender is in range to
-    challenge, or the defending team choose for nobody to challenge, the attacking
-    team can choose to either have a free header or bring the ball down. If the kick
-    is inaccurate and the loose ball results in the ball being in a position where
-    nobody is able to attempt a header or control, continue with a movement phase."
+  m_text: "\u2022 <b>GK Kick</b>: Choose a teammate\u2019s hex or empty space an eligible teammate can reach in up to 3 moves. The intended target must be at least 3 hex steps away and outside the opposite final third. An inaccurate kick can scatter into that third. Once the target is chosen, each side may move one player up to 3 hexes. The kick needs High Pass + dice of 8 or more. At the actual landing hex, follow the header or control rules. If nobody can play the aerial ball, it drops and Movement follows."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -42611,8 +42568,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u2022 Refer to grid on the pitch and decide which player will roll for
-    this"
+  m_text: "\u2022 Use the on-pitch direction guide when the game prompts for the direction roll."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -48377,10 +48333,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: If the interception is successful, possession changes. Continue play with
-    "Any other scenario" (Movement, First Time Pass, Long pass, Snapshot). The defender
-    attracts the ball to their Hex, the defender does not go to the ball or reposition
-    in anyway.
+  m_text: If an outfield defender intercepts, possession changes and they attract the ball to their own hex. In Any Other Scenario, the new attacking team can choose a <b>Short Standard Pass</b> of up to 6 hexes, Movement, Long Pass or an eligible Snapshot.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -53993,13 +53946,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "Official Online games: Roll dice for who picks first, flip the outfield
-    players deck, so that all cards are facing down, shuffle the deck at will, \"Take\"
-    4 cards, place those cards face-up for both players to see and pick one card
-    each until all 4 cards are taken. Repeat process until each player has 14 outfield
-    players,\_ taking turns on who picks first. The winner of the initial rolls should
-    get 4 first picks and the other manager gets 3 first picks. (7 turns in total,
-    each player gets 2 players in each turn, totals 14 outfield players)"
+  m_text: "Online matches use the video game\u2019s configured draft mode and squad size."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -55038,9 +54985,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 'The markers on the distance stick show you how far each pass can travel.
-    This is a maximum allowable distance; the pass can be shorter than the marker
-    shows. When played online, the maximum distances are as follow:'
+  m_text: 'The game measures these standard maximum distances in hex steps. You may play to a closer legal target:'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -64752,9 +64697,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: This edition uses the Advanced rules wherever the original rules describe
-    both Core and Advanced variants. References to cards, measuring sticks and board
-    setup explain the tabletop game; the digital interface handles those operations.
+  m_text: This rulebook describes the video game, which uses the Advanced rules where the tabletop edition offers variants. The game measures distances, shows player and referee information in the interface, and manages decision time.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -67532,9 +67475,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: If successful, the Goalkeeper moves to the hex where the ball was passed
-    and has the ball in their hands. If unsuccessful, the goalkeeper does not move
-    for free.
+  m_text: A successful wall roll brings the keeper to the contact hex and may push occupying players. A failed roll does not move anyone. A Zone of Influence-only interception brings the ball to the keeper instead.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -68915,8 +68856,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: A Goalkeeper can only be sent off by receiving a second yellow card or
-    by handballing outside the box. (See <link="goalkeeper"><color=#79CEF2><u>Goalkeeper</u></color></link>)
+  m_text: A second yellow sends the goalkeeper off. Outside their own box, ordinary foul discipline applies, and illegal handling is a separate straight-red offence.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -69641,10 +69581,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: If the High Pass is played into the penalty box, the goalkeeper also gets
-    to move 1 hex.  After a High Pass the defending GK has the option to move 3 Hexes
-    if and only if he will be challenging for the High Pass. Those 3 hexes cannot
-    be combined with a 3 hexes movement from the regular high pass rule.
+  m_text: An eligible entry into the defending penalty area gives the keeper an optional 1-hex move. After the High Pass accuracy check, the keeper may also move up to 3 hexes by committing to challenge, provided they did not take the regular defensive High Pass move.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -69802,8 +69739,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: It can also be played to head, with no interceptions, but a header MUST
-    follow.
+  m_text: "Press [C] to throw to an eligible teammate\u2019s head up to 6 hexes away. The throw has no path interception and enters the header sequence on arrival. If no head target is available, the game opens the feet option directly."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -72202,7 +72138,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u2022 Attacker then decides to play on or take the foul"
+  m_text: "\u2022 After the booking and injury checks, the attacker may play on or take the foul if play can continue."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -73402,10 +73338,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: If the <link="goalkeeper"><color=#79CEF2><u>goalkeeper</u></color></link>
-    loses a duel against an attacker and no defending player can win the header,
-    the attacker scores a goal! Aerial Ability also gets a penalty of -1 in the second
-    Hex away.
+  m_text: A goalkeeper who loses a challenge for an on-target headed shot cannot make the subsequent save. A headed pass still follows the pass rules. Aerial Ability takes a -1 penalty at a distance of 2 hexes.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -75692,7 +75625,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u2022 Must always aim at teammate"
+  m_text: "\u2022 Aim at a teammate or at empty space an eligible teammate can reach in 3 moves. At a corner, target an eligible teammate\u2019s occupied hex."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -77342,8 +77275,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Play then resumes with a <link="movement_phase"><color=#79CEF2><u>Movement
-    Phase</u></color></link>, with the attacking team moving first.
+  m_text: Play normally resumes with a <link="movement_phase"><color=#79CEF2><u>Movement Phase</u></color></link>. If a fortunate inaccuracy lands on an eligible attacker in shooting range, that player may take a Snapshot after the keeper response and Final Thirds.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -82989,7 +82921,7 @@ GameObject:
   - component: {fileID: 6142899842263953946}
   - component: {fileID: 7780672341591276830}
   m_Layer: 5
-  m_Name: movement_phase#professional-last-man-fouls
+  m_Name: movement_phase#discipline-exceptions
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -83042,7 +82974,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Professional (Last Man) Fouls
+  m_text: Discipline exceptions
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -85094,7 +85026,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u2022 Decide who will take it and place player there"
+  m_text: "\u2022 Select an attacking outfielder to take the throw."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -108765,10 +108697,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: If a corner kick has been awarded, select a player to take the kick. Position
-    that player in the corner arc with the ball. Each manager is now allowed to pick
-    up and reposition 6 players. Take turns moving 2 players each, attacking manager
-    goes first.
+  m_text: Select an attacking outfielder to take the corner before setup. Place the taker at the corner arc with the ball. Each manager may then reposition 6 players, taking turns moving 2 players each, attack first.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -109082,8 +109011,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: If no other defender can get in line with/past the tackle hex in the same
-    movement phase then the defender attempting the tackle is considered a last man.
+  m_text: Other tackles use the ordinary booking check. A goalkeeper who handles outside their penalty area commits a separate straight-red offence.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -117654,9 +117582,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Fouls committed by the goalkeepers in the penalty box (penalties), run
-    though the No booking/Yellow Card check, even if the challenge was "last man"
-    or "from behind" due to the Double Jeopardy rule.
+  m_text: Fouls committed by the goalkeeper in their own penalty area use the no-booking or yellow-card check, even for a tackle from behind.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -118392,8 +118318,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Headed passes cannot be intercepted and there cannot be 2 consecutive headed
-    passes.
+  m_text: A headed pass is immune to interceptions during flight. At an empty landing hex, eligible defenders whose Zone of Influence covers the hex can attempt an interception. Two headed passes cannot be played consecutively.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -119452,7 +119377,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u2022 Announce which player is rolling"
+  m_text: "\u2022 Announce which player is rolling. Headed passes can be intercepted only at the landing hex."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -130160,8 +130085,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u2022 (a) High Pass: Can be placed anywhere in penalty box. ACCURACY:
-    =<noparse>></noparse>8"
+  m_text: "\u2022 (a) High Pass: Target an eligible attacking player. The setup already includes the 3-hex moves. Accuracy is 8+."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -132481,10 +132405,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: A High Pass has to be targeted at least 3 clear hexes away from the passer,
-    but even in the scenario of the inaccuracy, you cannot <link="heading"><color=#79CEF2><u>Head</u></color></link>
-    your own High Pass. If the inaccurate High Pass lands on the passer, continue
-    play with Any Other Scenario
+  m_text: A High Pass target must be at least 3 hex steps from the passer. The passer cannot head their own High Pass. If an inaccurate High Pass lands on the passer, continue with Any Other Scenario.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -136127,7 +136048,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u2022 Decide who will take the corner kick; place player at corner arc"
+  m_text: "\u2022 Select an attacking outfielder to take the corner before setup."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -137827,7 +137748,7 @@ GameObject:
   - component: {fileID: 2453318217481000288}
   - component: {fileID: 6158087847836839773}
   m_Layer: 5
-  m_Name: Go movement_phase#professional-last-man-fouls
+  m_Name: Go movement_phase#discipline-exceptions
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -139486,8 +139407,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Place the referee cards face down and pick 1 at random. Place the referee
-    card face up at the side of the pitch.
+  m_text: "Choose a named referee or Random in match setup. Open the referee\u2019s inspection card to see their Leniency."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -143199,7 +143119,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u2022 Can take snapshot at any time in penalty area"
+  m_text: "\u2022 Snapshot is available during eligible attacking movement in the opposing box. A tackle scatter to an attacker during defensive movement does not offer one."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -149451,7 +149371,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: '   Professional (Last Man) Fouls'
+  m_text: '   Discipline exceptions'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -158478,9 +158398,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Now it's time to decide which 11 players will make up your starting team,
-    and which will be your substitutes. Allocate a squad number 1-11 to each starting
-    player and place them in their corresponding spaces at the sides of the pitch.
+  m_text: Choose the starting eleven and substitutes in the lineup screen. Assign starting players shirt numbers 1 through 11.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -160426,11 +160344,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: A goalkeeper committing a foul in their own penalty area uses No booking/Yellow
-    leniency checks, even for a challenge from behind or a professional foul, to
-    avoid double jeopardy. A second yellow still sends the keeper off. Outside their
-    own penalty area, regular foul discipline applies; handling the ball outside
-    the box retains its separate straight-red rule.
+  m_text: A goalkeeper committing a foul in their own penalty area uses the no-booking or yellow-card leniency check, including a tackle from behind. A second yellow still sends the keeper off. Outside their own penalty area, ordinary foul discipline applies. Illegal hand contact outside the box earns a straight red.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -161037,11 +160951,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "Official Online games: Flip the GK deck so that all cards are face down,
-    shuffle the deck at will, Take 4 cards, Roll the dice to see who picks first
-    and pick two each. Many people chose to lay all the cards down to the pitch,
-    (by selecting\_take 14 -all of them) then the two managers have all the cards
-    in their view so select from there."
+  m_text: Use the goalkeeper setting above to deal keepers or select them from the eligible pool in the draft screen.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -166853,7 +166763,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u2022 Gets a 1 hex move whenever ball enters penalty box"
+  m_text: "\u2022 Gets an optional 1-hex move when an opponent\u2019s touch brings the ball into the keeper\u2019s own penalty area."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -169046,9 +168956,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u2022 <b>Attack Wins</b>: If GK was not involved in challenge, GK tries
-    to save on the hex that Attack heads to. If GK was involved in challenge, it's
-    a GOAL."
+  m_text: "\u2022 <b>Attack wins</b>: For a headed pass, continue to the chosen pass target. For an on-target headed shot, a goalkeeper who did not jump can attempt a save if they can reach the path. If the goalkeeper jumped or cannot reach the path, the shot scores."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -169362,7 +169270,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: '<b>MOVEMENT PHASE</b>: Keeper Drops ball to feet and play on.'
+  m_text: "<b>FINAL THIRDS</b>: The keeper\u2019s team moves first. Once both sides finish, choose Drop Ball or GK Kick."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -171908,29 +171816,29 @@ MonoBehaviour:
     heading: 0
   - text: {fileID: 6142899842263953946}
     rect: {fileID: 6515872269018112539}
-    anchor: movement_phase#professional-last-man-fouls
-    section: Professional (Last Man) Fouls
+    anchor: movement_phase#discipline-exceptions
+    section: Discipline exceptions
     contentsButton: {fileID: 7960210984769031650}
     resultButton: {fileID: 6192035421560370057}
     heading: 1
   - text: {fileID: 8160382937303204830}
     rect: {fileID: 2532654715991473708}
     anchor: 
-    section: Professional (Last Man) Fouls
+    section: Discipline exceptions
     contentsButton: {fileID: 0}
     resultButton: {fileID: 1600784749998057229}
     heading: 0
   - text: {fileID: 7364511467914449758}
     rect: {fileID: 7339508643553273021}
     anchor: 
-    section: Professional (Last Man) Fouls
+    section: Discipline exceptions
     contentsButton: {fileID: 0}
     resultButton: {fileID: 7103563467438734517}
     heading: 0
   - text: {fileID: 1596509196626788554}
     rect: {fileID: 1881888361237720886}
     anchor: 
-    section: Professional (Last Man) Fouls
+    section: Discipline exceptions
     contentsButton: {fileID: 0}
     resultButton: {fileID: 3545589930593873697}
     heading: 0
@@ -176621,11 +176529,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Play continues with a high pass or a low pass. A high pass can be made
-    to any position within the penalty area because there are no distance restrictions
-    at a corner kick. Corner kicks are always accurate when the game is played without
-    Advanced rules. Following a high pass, a <link="heading"><color=#79CEF2><u>Header</u></color></link>
-    must be attempted.
+  m_text: Choose a High Pass or Short Standard Pass. A High Pass must target an eligible attacker already occupying the target hex. It can reach an attacker in the relevant penalty area regardless of distance, or one within normal High Pass range. The 3-hex repositioning step has already taken place.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -177804,11 +177708,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Headed attempts at goal cannot be blocked or intercepted by defenders.
-    If the attacker has won a duel with a defender, the goalkeeper now rolls to attempt
-    a <link="shooting"><color=#79CEF2><u>save</u></color></link>. The attacker does
-    not re-roll. Start counting Hexes from <b>THE BALL</b>, not the winner of the
-    headed challenge.
+  m_text: Outfield defenders cannot block a headed shot. If the attacking team wins the duel, a goalkeeper who did not jump may attempt a save if they can reach the path. Use the existing header roll, and measure from the ball.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -178556,8 +178456,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Hold the stick over the player in possession of the ball and point it in
-    the direction you'd like to pass.
+  m_text: "Use the ball\u2019s hex as the starting point when judging target distance."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -184553,10 +184452,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Even if you choose to continue play, you still have to roll the dice to
-    determine whether your player has been injured, and your opponent still has to
-    roll the dice to check if the defender is booked. If you decide to stop play
-    for a free kick/penalty, refer to Set Pieces.
+  m_text: After both rolls, the attacking team may play on or take the free kick or penalty. A straight red, second yellow or second injury forces play to stop. See <link="set_pieces"><color=#79CEF2><u>Set Pieces</u></color></link> for the restart.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -186341,8 +186237,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: A Goalkeeper would need to roll a 6 or Saving + dice roll =<noparse>></noparse>11
-    for an interception attempt in the 3rd hex.
+  m_text: A natural 6 or accepted STAR succeeds. A legal wall save also succeeds on a total of 10 or more after applying the third-hex penalty. A keeper directly blocking a First Time Pass outside the box succeeds on a natural 5 or 6.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -186971,8 +186866,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: The ball can be played to the feet or space, with interception possibilities.
-    This type of pass is a Standard pass with limited distance (6)
+  m_text: Press [P] for a <b>Short Standard Pass</b> to feet or space up to 6 hexes away. Ordinary ground interceptions apply, and there are no First Time Pass response moves. A successful attacking reception can be followed by a separate First Time Pass.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -190285,11 +190179,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u2022 If the loose ball <i>hits</i> an attacker during a <link=\"movement_phase\"><color=#79CEF2><u>Movement
-    Phase</u></color></link>, <b>continue</b> the <link=\"movement_phase\"><color=#79CEF2><u>Movement
-    Phase</u></color></link>, or if you were not in a <link=\"movement_phase\"><color=#79CEF2><u>Movement
-    Phase</u></color></link>, begin one with the attacking team moving first, but
-    the attacker can choose to <b>Snapshot</b> immediately."
+  m_text: "\u2022 An attacker who receives a scatter during the defensive part of a Movement Phase takes possession and the defensive sequence continues without a Snapshot. An eligible attacker recovering a loose ball during attacking movement or outside a Movement Phase may be offered a Snapshot."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -195356,10 +195246,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Refer to the numbers 1-6 printed on the pitch. This helps you determine
-    where the ball will break. The ball deflects from the centre of the incident
-    (i.e. where the ball was supposed to travel, or from the defender who challenged
-    for a tackle or <link="heading"><color=#79CEF2><u>Header</u></color></link>)
+  m_text: "The on-pitch direction guide shows the six possible scatter directions. Scatter starts at the incident, such as a missed pass\u2019s intended target or the player whose challenge deflects the ball."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -196447,11 +196334,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u2022 During the attacking team's player movements in a <link=\"movement_phase\"><color=#79CEF2><u>Movement
-    Phase</u></color></link> if a player has or takes the ball in the opposition's
-    penalty area OR immediately when a <link=\"loose_ball\"><color=#79CEF2><u>Loose
-    Ball</u></color></link> hits an attacking player in the opposition's penalty
-    area or outside the box within shooting distance."
+  m_text: "\u2022 During attacking movement when a player has or takes the ball in the opposing penalty area, or after an eligible loose-ball recovery. A scatter to an attacker during defensive movement does not offer a Snapshot."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -199784,11 +199667,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 'If your opponent rolls a 1 when making a tackle or a steal then a foul
-    has been committed. Roll the dice to check for an injury (see below). You now
-    have two choices: take the free kick or continue play. If the foul is inside
-    the penalty area, you may take the penalty kick or play on. Play must stop if
-    the foul requires a sending-off or a mandatory substitution.'
+  m_text: A natural 1 on a tackle or steal is a foul. For a tackle from behind, a natural 2 is also a foul. Resolve the booking roll first, then the injury roll.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -203814,9 +203693,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Passing through the Goalkeeper's "3 Hexes for Diving" area triggers an
-    attempt to intercept. A Goalkeeper can attempt to roll a 6 or Saving + dice roll
-    =<noparse>></noparse>10 to intercept a pass through their "3 Hexes Area for Diving".
+  m_text: "The wall selects the closest legal contact inside the keeper\u2019s own penalty area when one exists. Use Saving for this contact. For an outside wall interception use Tackling 0."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -209142,10 +209019,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: A header must follow a <link="passing"><color=#79CEF2><u>High pass</u></color></link>.
-    There is a limit of <b>2 outfield players</b> per team who can challenge for
-    a header. Whether a player can challenge for the header or not depends on how
-    close they are to the target.
+  m_text: A header can follow a High Pass, a goalkeeper kick, a corner High Pass, or a throw to head. A maximum of 2 outfield players per team can challenge, depending on their distance from the landing hex.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -215327,9 +215201,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Any stat that is not on a player card is considered to be 0. This means
-    that if a Goalkeeper was to take a Shot or to Head the ball etc. their stat would
-    be 0.
+  m_text: "An attribute absent from a goalkeeper\u2019s player card is zero. This includes Shooting and ordinary Heading."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -215803,9 +215675,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: '<b>THROW</b>: No player moves first. Throw distance of standard pass.
-    No interceptions. The throw can travel the distance of a standard pass and is
-    subject to standard pass rules except interceptions.'
+  m_text: '<b>QUICK THROW</b>: Skip Final Thirds and throw up to Standard Pass distance. The flight is immune to interceptions. An occupied defender hex is an illegal target, and eligible defenders adjacent to the landing hex may intercept.'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -217209,13 +217079,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: After a throw in has been awarded, the attacking team selects one player
-    on the pitch to take the throw-in and then a <link="movement_phase"><color=#79CEF2><u>Movement
-    Phase</u></color></link> is completed before play resumes with the throw. If
-    the attacking manager wishes, you can choose to run through a second <link="movement_phase"><color=#79CEF2><u>Movement
-    Phase</u></color></link> before taking the throw. The ball can be thrown the
-    same distance as a <link="heading"><color=#79CEF2><u>Header</u></color></link>
-    can travel.
+  m_text: A throw-in goes to the team that did not touch the ball last when it crossed the touchline. Select an attacking outfielder to take it from the restart spot. Complete a mandatory Movement Phase. The thrower stays at the spot, and defenders must clear the area within two hex steps of it. Then press [T] to throw or [M] for one optional second Movement Phase. The first phase is part of the restart and the optional second phase counts as an action.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -219672,8 +219536,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: If your opponent has fouled you and stopped a clear goalscoring opportunity,
-    then they could be shown a straight red card!
+  m_text: The dangerous-tackle leniency check applies to tackles from behind.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -220145,12 +220008,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Select the player you want to take the kick and position them and the ball
-    where the foul was committed. Any opponents within 2 hexes of the ball must be
-    moved 2 CLEAR hexes away from the ball. Both these two must be done during the
-    below repositioning procedure. If the foul was committed while attempting a nutmeg,
-    the attacker does not get through the defender and the free kick is taken from
-    the Hex where the attacker started the nutmeg attempt.
+  m_text: Choose the free-kick taker before setup when possible. If you skip placement, an eligible attacker near the ball can take the kick after setup. If nobody is available, the game asks you to select and place an attacking outfielder before the kick. Move defenders two clear hexes away from the ball during setup. If a foul stops a nutmeg, the kick is taken where the attacker began the attempt.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -220308,11 +220166,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Use the distance stick to work out where you want to pass to. If your opponent
-    is within 1 hex of the player making the pass and directly in the path of the
-    high pass, the pass cannot be made. Place the ball where you want it to go. The
-    ball must always be aimed to land on the <link="heading"><color=#79CEF2><u>Head</u></color></link>
-    of one of your players.
+  m_text: "A defender adjacent to the passer and directly in the path can block a High Pass. Choose a teammate\u2019s hex or empty space an eligible teammate can reach in up to 3 moves. Corners have their own targeting rule."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -221842,9 +221696,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Use the distance stick to judge how far it can travel. No interceptions
-    are possible. The team that headed the ball is now the attacking team. Start
-    counting from <b>THE BALL</b>, not the winner of the headed challenge.
+  m_text: Measure the pass from the ball. The heading team becomes the attacking team, subject to any recovery or interception at the landing hex.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -223686,8 +223538,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u2022 Throw ball to the head of your teammate up to the distance of a
-    first-time pass WITHOUT interceptions. A Header must follow."
+  m_text: "\u2022 [C] Throw to an eligible teammate\u2019s head up to 6 hexes away. The throw has no path interception and enters the header sequence on arrival."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -227638,8 +227489,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: The attacker can chose to place players within 1 hex of the ball. Any player
-    within one Hex of the ball can take the Set Piece.
+  m_text: An eligible attacking outfielder within 1 hex of the ball may take the free kick. If setup ends without an eligible taker nearby, select an attacking outfielder when prompted.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -228702,9 +228552,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Roll a dice. If the dice roll is equal to or higher than your player's
-    Resilience attribute then they are injured. Place an injury token on that player's
-    card.
+  m_text: "Roll a die. The player is injured if the roll is equal to or higher than their Resilience. The game marks the injury on the player\u2019s inspection card."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -239302,7 +239150,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u2022 If red card, play must stop for a free kick/penalty"
+  m_text: "\u2022 A straight red, second yellow or second injury forces a stoppage."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -240343,7 +240191,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u2022 Only possible if no opponent can challenge for a header"
+  m_text: "\u2022 Available when no defender challenges, including when eligible defenders decline. An already-declared headed shot proceeds."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -242598,8 +242446,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Goal kicks or High Passes from goalkeeper after "Save & Hold" must target
-    a teammate's head.
+  m_text: Goalkeeper kicks from a goal kick or Save and Hold can also be aimed at empty space reachable by a teammate in up to 3 moves, or directly at a teammate.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -244383,7 +244230,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u2022 Conduct a Movement Phase (optional: conduct a second Movement Phase)"
+  m_text: "\u2022 Complete the first Movement Phase, then press [T] to throw or [M] for one optional second Movement Phase."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -249497,7 +249344,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u2022 Difficult angle shots = -1 dice penalty"
+  m_text: "\u2022 Difficult angle shots = -1. The combined outside-box, angle and Snapshot penalty is capped at -2."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -257517,8 +257364,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u2022 Throw ball (with a standard pass) the distance of a first-time
-    pass WITH interceptions."
+  m_text: "\u2022 [P] Throw to feet or space with a Short Standard Pass of up to 6 hexes. Ground interception rules apply. A successful attacking reception can be followed by a regular First Time Pass."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -258867,10 +258713,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 'You can now choose to pass (High Long or Standard) or shoot. If you choose
-    to shoot (use the distance stick to judge if a shot is possible), then combine
-    your player''s Shooting attribute with a dice roll to determine the success of
-    the shot:'
+  m_text: "Choose a High Pass, Long Pass, Standard Pass or an available shot. For a shot, the game combines the shooter\u2019s Shooting attribute, modifiers and dice roll:"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -260889,8 +260732,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u2022 The Goalkeeper always saves in the <b>closest</b> hex that the
-    ball trajectory dictates."
+  m_text: The goalkeeper uses the closest reachable in-box contact when the path crosses the save wall inside their own penalty area. If the path crosses the wall only outside the box, use the outside-box goalkeeper rules.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -263338,7 +263180,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u2022 Can also snapshot outside the box (refer to \u2018what next' card)"
+  m_text: "\u2022 An eligible pass reception or loose-ball recovery can also offer a Snapshot, including from legal shooting hexes outside the box."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -268846,9 +268688,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Roll a dice. If the dice roll is equal to or higher than the referee's
-    Leniency attribute, then your player receives a straight red card. Otherwise
-    your player receives a yellow card.
+  m_text: "An own-box goalkeeper\u2019s tackle from behind uses the ordinary no-booking or yellow-card check. A second yellow still sends the keeper off."
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -272957,9 +272797,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 'After a GK saves and holds a ball, wins an aerial duel or picks the ball
-    up when in the box after collecting a loose ball or stray pass from the attacking
-    team, they have two initial options:'
+  m_text: After the keeper holds a save or catches an aerial ball legally inside their own penalty area, they may choose either option below. The same choices apply when an eligible recovery or pickup puts the ball in their hands.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
@@ -277183,12 +277021,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: If a foul has been committed within the penalty area, the attacking manager
-    may decide to take the penalty kick or play on. Before play continues and ijury
-    check and card check must take place.  With a penalty, both teams pick up and
-    reposition all of their players. Only 2 players (the penalty kick taker and the
-    defending goalkeeper) may be inside the penalty area. No players allowed in the
-    penalty <b>arc</b>.
+  m_text: For a foul in the penalty area, resolve the booking and injury checks before choosing the penalty or advantage. A sending-off or second injury forces the restart. Both teams may reposition players for the penalty. Only the taker and defending keeper can occupy the area, and the penalty arc must be clear.
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}
   m_sharedMaterial: {fileID: -3696773024713006346, guid: c5fdfdb697f0641feb89600dc51bf367, type: 2}

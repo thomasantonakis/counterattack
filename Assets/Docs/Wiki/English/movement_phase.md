@@ -23,7 +23,7 @@ Remember that a **roll of 1 when attempting a steal** is a foul, so refer to the
 **Actions during the Movement Phase**
 
 - You cannot make a [pass](passing) until the Movement Phase has ended. However, you can take a [Shoot](shooting) during a Movement Phase if your player has the ball in the box.
-- If a defender moves a player within 1 hex of the attacker in possession, a tackle can be attempted. Pause the sand timer while making the tackle.
+- A defender who moves adjacent to the ball carrier can attempt a tackle. The game manages decision time during the duel.
 - If a player is successfully tackled during the Movement Phase, possession of the ball changes hands and the current Movement Phase immediately comes to an end.
 
 
@@ -39,13 +39,13 @@ In the event of a tie, follow the [Loose Ball](loose_ball) instructions. (if bal
 
 ## Foul
 
-If your opponent rolls a 1 when making a tackle or a steal then a foul has been committed. Roll the dice to check for an injury (see below). You now have two choices: take the free kick or continue play. If the foul is inside the penalty area, you may take the penalty kick or play on. Play must stop if the foul requires a sending-off or a mandatory substitution.
+A natural 1 on a tackle or steal is a foul. For a tackle from behind, a natural 2 is also a foul. Resolve the booking roll first, then the injury roll.
 
-Even if you choose to continue play, you still have to roll the dice to determine whether your player has been injured, and your opponent still has to roll the dice to check if the defender is booked. If you decide to stop play for a free kick/penalty, refer to Set Pieces.
+After both rolls, the attacking team may play on or take the free kick or penalty. A straight red, second yellow or second injury forces play to stop. See [Set Pieces](set_pieces) for the restart.
 
 ## To check for an injury
 
-Roll a dice. If the dice roll is equal to or higher than your player's Resilience attribute then they are injured. Place an injury token on that player's card.
+Roll a die. The player is injured if the roll is equal to or higher than their Resilience. The game marks the injury on the player’s inspection card.
 
 An injured player's attributes are ALL reduced by 1 for the remainder of the match. You can always substitute the player if you wish when play stops (an excellent opportunity for that is to take the foul instead of playing on.)
 
@@ -58,8 +58,8 @@ A player that is injured for the second time in the same match, must be substitu
 Roll a dice. If the dice roll is equal to or higher than the referee's Leniency attribute, the player who made the foul receives a yellow card. Any player who receives a second yellow card is then shown a red card and has to leave the pitch immediately. Play must stop for a free kick or penalty if a player receives a red card.
 
 Below you will see cases where the leniency check is between Yellow/Red card.
-Fouls committed by the goalkeepers in the penalty box (penalties), run though the No booking/Yellow Card check, even if the challenge was "last man" or "from behind" due to the Double Jeopardy rule.
-A Goalkeeper can only be sent off by receiving a second yellow card or by handballing outside the box. (See [Goalkeeper](goalkeeper))
+Fouls committed by the goalkeeper in their own penalty area use the no-booking or yellow-card check, even for a tackle from behind.
+A second yellow sends the goalkeeper off. Outside their own box, ordinary foul discipline applies, and illegal handling is a separate straight-red offence.
 
 ## Tackles from Behind
 
@@ -70,13 +70,13 @@ A tackle from behind is considered dangerous so the player who makes it runs the
 - If you pass you will be shown a yellow card.
 - If you fail you will be given a red card.
 
-## Professional (Last Man) Fouls
+## Discipline exceptions
 
-If your opponent has fouled you and stopped a clear goalscoring opportunity, then they could be shown a straight red card!
+The dangerous-tackle leniency check applies to tackles from behind.
 
-If no other defender can get in line with/past the tackle hex in the same movement phase then the defender attempting the tackle is considered a last man.
+Other tackles use the ordinary booking check. A goalkeeper who handles outside their penalty area commits a separate straight-red offence.
 
-Roll a dice. If the dice roll is equal to or higher than the referee's Leniency attribute, then your player receives a straight red card. Otherwise your player receives a yellow card.
+An own-box goalkeeper’s tackle from behind uses the ordinary no-booking or yellow-card check. A second yellow still sends the keeper off.
 
 ## Nutmeg a defender
 
@@ -110,7 +110,7 @@ If the nutmeg challenge results in a free-kick and attacker chooses to take it, 
 - When attempting a nutmeg you are using 2 Pace which needs to be available (one for the Defender's Hex and one for the Hex around them)
 - A player or the ball can be placed on any hex visible (fully or partly) on the pitch. All those hexes are considered WITHIN bounds, so in order to have a throw-in, goal-kick and of course a goal, the ball has to move to a theoretical (non visible) adjacent hex towards the outer side of the board.
 - When a defender picks up a ball that was [loose](loose_ball), the movement ends immediately and play resumes with any other scenario. If you pick it up with the [Goalkeeper](goalkeeper) within the penalty box using your hands, and continue play as if you Saved and Held a shot.
-- As soon as the attacker steps into the box with the ball, the GK has to move the allowed 1 hex. The attacker then continues their move, if pace allows.
+When the attacker enters the opposing penalty area with the ball, the defending goalkeeper may move 1 hex or decline. The dribble can then continue if Pace allows.
 - If an attacker with the ball enters, leaves and reenters the penalty box in one Movement Phase, the GK gets a free move every time that attacker enters the box.
 - When trying to collect an unclaimed ball, there is a ZOI of defenders. If the ball is not in possession, if a defender goes within one Hex to it (even the Goalkeeper), he can roll as if he was trying a steal.
 - This can only be done by the defence, and if successful, player attracts the ball, Movement Phase ends immediately and play continues as a successful steal: "Any other Scenario"

@@ -6,7 +6,7 @@
 ## Shooting
 
 - Shooting outside area = -1 dice penalty
-- Difficult angle shots = -1 dice penalty
+- Difficult angle shots = -1. The combined outside-box, angle and Snapshot penalty is capped at -2.
 - Dice roll of 1 = shot off target
 
 ## Deflecting shots
@@ -17,14 +17,14 @@
 
 ## Snapshot
 
-- Can take snapshot at any time in penalty area
-- Can also snapshot outside the box (refer to ‘what next' card)
+- Snapshot is available during eligible attacking movement in the opposing box. A tackle scatter to an attacker during defensive movement does not offer one.
+- An eligible pass reception or loose-ball recovery can also offer a Snapshot, including from legal shooting hexes outside the box.
 - -1 dice penalty for snapshots
 - Defending team gets to move 1 player up to 2 hexes on a snapshot
 
 ## Goalkeeper
 
-- Gets a 1 hex move whenever ball enters penalty box
+- Gets an optional 1-hex move when an opponent’s touch brings the ball into the keeper’s own penalty area.
 - Can dive 3 hexes parallel to goal line
 - Furthest hex away = -1 dice penalty
 - If GK moves at snapshot, -2 dice penalty on 3rd hex, -1 on 2nd hex
@@ -34,15 +34,15 @@
 
 ## GK Distribution
 
-**THROW**: No player moves first. Throw distance of standard pass. No interceptions. The throw can travel the distance of a standard pass and is subject to standard pass rules except interceptions.
+**QUICK THROW**: Skip Final Thirds and throw up to Standard Pass distance. The flight is immune to interceptions. An occupied defender hex is an illegal target, and eligible defenders adjacent to the landing hex may intercept.
 
-**MOVEMENT PHASE**: Keeper Drops ball to feet and play on.
+**FINAL THIRDS**: The keeper’s team moves first. Once both sides finish, choose Drop Ball or GK Kick.
 
-**DROP THE BALL/KICK**: Outfield players rule apply with ability to play High Pass (Can kick to anywhere except opposite Final Third with accuracy =>8) / Long pass / Standard pass
+**DROP BALL / GK KICK**: After a drop, use the normal outfield options and restrictions. To kick from hands, use the goalkeeper High Pass rules and roll for 8+ accuracy.
 
 ## Loose Ball
 
-- Refer to grid on the pitch and decide which player will roll for this
+- Use the on-pitch direction guide when the game prompts for the direction roll.
 - First roll is direction, second roll is distance
 - If ball hits a player while travelling, that team takes possession
 - Otherwise, attacking team continues with Movement Phase
@@ -51,20 +51,20 @@
 
 ## Corner kick
 
-- Decide who will take the corner kick; place player at corner arc
+- Select an attacking outfielder to take the corner before setup.
 - Both teams pick up and reposition 6 players, moving two at a time
 - Attacking team moves first
 - Both teams move one player up to 3 Hexes (Attack goes first)
 - Play continues with
-- (a) High Pass: Can be placed anywhere in penalty box. ACCURACY: =>8
+- (a) High Pass: Target an eligible attacking player. The setup already includes the 3-hex moves. Accuracy is 8+.
 - (b) Short pass: Can travel the distance of a first-time pass. You **cannot** play a first time pass after a low pass in this scenario
 
 ## Throw-in
 
-- Decide who will take it and place player there
-- Conduct a Movement Phase (optional: conduct a second Movement Phase)
-- Throw ball (with a standard pass) the distance of a first-time pass WITH interceptions.
-- Throw ball to the head of your teammate up to the distance of a first-time pass WITHOUT interceptions. A Header must follow.
+- Select an attacking outfielder to take the throw.
+- Complete the first Movement Phase, then press [T] to throw or [M] for one optional second Movement Phase.
+- [P] Throw to feet or space with a Short Standard Pass of up to 6 hexes. Ground interception rules apply. A successful attacking reception can be followed by a regular First Time Pass.
+- [C] Throw to an eligible teammate’s head up to 6 hexes away. The throw has no path interception and enters the header sequence on arrival.
 
 ## Free Kick
 
@@ -105,18 +105,18 @@
 
 - Can't make the pass if opponent is within 1 hex and in path of the pass
 - 1 player from each team moves up to 3 hexes as ball travels
-- Must always aim at teammate
+- Aim at a teammate or at empty space an eligible teammate can reach in 3 moves. At a corner, target an eligible teammate’s occupied hex.
 - ACCURACY: High Pass + dice =>8
 
 ### Header
 
 - A maximum of 2 outfield players from each team within 2 hexes from the ball can challenge
-- Announce which player is rolling
+- Announce which player is rolling. Headed passes can be intercepted only at the landing hex.
 - 2 hexes away = -1 dice penalty
 
 ### Control a High Pass
 
-- Only possible if no opponent can challenge for a header
+- Available when no defender challenges, including when eligible defenders decline. An already-declared headed shot proceeds.
 - ACCURACY: Dribbling + dice =>9
 
 ## Steal
@@ -140,9 +140,9 @@
 ## Fouls
 
 - Roll for booking.
-- If red card, play must stop for a free kick/penalty
+- A straight red, second yellow or second injury forces a stoppage.
 - Roll for injury
-- Attacker then decides to play on or take the foul
+- After the booking and injury checks, the attacker may play on or take the foul if play can continue.
 
 ## Nutmeg
 

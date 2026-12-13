@@ -7,9 +7,13 @@ using UnityEngine;
 // movement outcome and use the normal input/action/roll entry points.
 public sealed partial class GoalkeeperBoxEntryFixture
 {
-    public IEnumerator RunGroundPassLegacy(string branch)
+    public IEnumerator RunGroundPassLegacy(string branch) => RunGroundPassFromBoard(branch, 1);
+
+    public IEnumerator RunInterceptionShortPassThenFtp(int side) => RunGroundPassFromBoard("short_to_ftp", side);
+
+    private IEnumerator RunGroundPassFromBoard(string branch, int side)
     {
-        Board(1);
+        Board(side);
         attacker.name = attacker.playerName = "Cafferata";
         defender.name = defender.playerName = "Paterson";
         Place(attacker, Hex(0)); ball.PlaceAtCell(attacker.currentHex);
@@ -106,7 +110,7 @@ public sealed partial class GoalkeeperBoxEntryFixture
         ground.PerformGroundInterceptionDiceRoll(1);
         yield return Until(() => ground.isWaitingForDiceRoll && GroundInteractionsRemaining == 2, "first interception fails before the second is offered");
         Assert.That(CurrentGroundDefender, Is.SameAs(defender.currentHex));
-        if (branch == "second_interceptor")
+        if (branch is "second_interceptor" or "short_to_ftp")
         {
             ground.PerformGroundInterceptionDiceRoll(6);
             yield return Until(() => ball.GetCurrentHex() == defender.currentHex && !ground.isActivated, "second interceptor recovers and pass cleans up");
@@ -125,6 +129,17 @@ public sealed partial class GoalkeeperBoxEntryFixture
             Assert.That(stats.possessionWon, Is.EqualTo(1));
             Assert.That(match.gameData.stats.GetPlayerStats(attacker).possessionLost, Is.EqualTo(1));
             Assert.That(match.gameData.stats.GetPlayerStats(third).interceptionsAttempted, Is.EqualTo(0));
+            if (branch == "short_to_ftp")
+            {
+                var relay = Token("Short pass receiver", false, false, 12);
+                relay.isAttacker = true;
+                Place(relay, Hex(-1, 8));
+                yield return ForfeitLegacyFinalThirds();
+                Subscribe(ftp);
+                LegacyKey("P");
+                yield return RunShortPassThenFtp(relay, Hex(-1, 10), Hex(-2, 8), attacker, Hex(0, -1));
+                yield break;
+            }
         }
         else
         {
