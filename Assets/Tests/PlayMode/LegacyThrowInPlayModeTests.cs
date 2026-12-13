@@ -19,6 +19,9 @@ public sealed class LegacyThrowInPlayModeTests
     public IEnumerator ThrowExecution([Values("feet", "single", "easy", "hard")] string scenario)
         => (IEnumerator)Bridge.GetMethod("RunThrowInLegacy").Invoke(board, new object[] { scenario });
     [UnityTest]
+    public IEnumerator SixHexBoundary([Values(-1, 1)] int side, [Values(false, true)] bool toHead)
+        => (IEnumerator)Bridge.GetMethod("RunThrowInSixHexBoundary").Invoke(board, new object[] { side, toHead });
+    [UnityTest]
     public IEnumerator ThrowInDisplacementAndRestrictedMovement()
         => (IEnumerator)Bridge.GetMethod("RunThrowInRestrictedLegacy").Invoke(board, null);
 }

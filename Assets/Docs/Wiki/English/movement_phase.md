@@ -23,7 +23,7 @@ Remember that a **roll of 1 when attempting a steal** is a foul, so refer to the
 **Actions during the Movement Phase**
 
 - You cannot make a [pass](passing) until the Movement Phase has ended. However, you can take a [Shoot](shooting) during a Movement Phase if your player has the ball in the box.
-- If a defender moves a player within 1 hex of the attacker in possession, a tackle can be attempted. Pause the sand timer while making the tackle.
+- A defender who moves adjacent to the ball carrier can attempt a tackle. The game manages decision time during the duel.
 - If a player is successfully tackled during the Movement Phase, possession of the ball changes hands and the current Movement Phase immediately comes to an end.
 
 
@@ -39,13 +39,13 @@ In the event of a tie, follow the [Loose Ball](loose_ball) instructions. (if bal
 
 ## Foul
 
-If your opponent rolls a 1 when making a tackle or a steal then a foul has been committed. Roll the dice to check for an injury (see below). You now have two choices: take the free kick or continue play. If the foul is inside the penalty area, you may take the penalty kick or play on. Play must stop if the foul requires a sending-off or a mandatory substitution.
+A natural 1 on a tackle or steal is a foul. For a tackle from behind, a natural 2 is also a foul. Resolve the booking roll first, then the injury roll.
 
-Even if you choose to continue play, you still have to roll the dice to determine whether your player has been injured, and your opponent still has to roll the dice to check if the defender is booked. If you decide to stop play for a free kick/penalty, refer to Set Pieces.
+After both rolls, the attacking team may play on or take the free kick or penalty. A straight red, second yellow or second injury forces play to stop. See [Set Pieces](set_pieces) for the restart.
 
 ## To check for an injury
 
-Roll a dice. If the dice roll is equal to or higher than your player's Resilience attribute then they are injured. Place an injury token on that player's card.
+Roll a die. The player is injured if the roll is equal to or higher than their Resilience. The game marks the injury on the player’s inspection card.
 
 An injured player's attributes are ALL reduced by 1 for the remainder of the match. You can always substitute the player if you wish when play stops (an excellent opportunity for that is to take the foul instead of playing on.)
 
@@ -70,13 +70,13 @@ A tackle from behind is considered dangerous so the player who makes it runs the
 - If you pass you will be shown a yellow card.
 - If you fail you will be given a red card.
 
-## Professional (Last Man) Fouls
+## Discipline exceptions
 
-The digital game applies the dangerous-tackle leniency check to tackles from behind.
+The dangerous-tackle leniency check applies to tackles from behind.
 
-For other challenges, use the ordinary booking check unless a separate rule applies, such as a goalkeeper handling the ball outside their penalty area.
+Other tackles use the ordinary booking check. A goalkeeper who handles outside their penalty area commits a separate straight-red offence.
 
-For tackles from behind, apply the card rules above, including the exception for a goalkeeper in their own penalty area.
+An own-box goalkeeper’s tackle from behind uses the ordinary no-booking or yellow-card check. A second yellow still sends the keeper off.
 
 ## Nutmeg a defender
 

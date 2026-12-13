@@ -3,12 +3,12 @@
 [Back to Home Page](index)
 # Heading
 
-A header must follow a [High pass](passing). There is a limit of **2 outfield players** per team who can challenge for a header. Whether a player can challenge for the header or not depends on how close they are to the target.
+A header can follow a High Pass, a goalkeeper kick, a corner High Pass, or a throw to head. A maximum of 2 outfield players per team can challenge, depending on their distance from the landing hex.
 
 - Players within 1 hex can challenge for the header.
 - Players within 2 hexes can challenge for the header but willsuffer a -1 dice penalty.
 
-Use the distance stick to judge how far the header can travel.
+Measure a headed pass from the ball’s hex. The game shows the legal targets when you choose to pass.
 
 [Goalkeepers](goalkeeper) can also challenge to catch a high pass if they are close enough, using their Aerial Ability.
 
@@ -67,7 +67,7 @@ Receiving a header at feet avoids the immediate catch risk and grants eligibilit
 
 ## Controlling a High Pass
 
-In the Advanced Rules you do not always have to head the ball after a high pass - you can control the ball instead, but only if no defender is close enough to challenge you. To do this takes some skill: you will need a combined score (Dribbling + dice roll) of 9+.
+When no defender challenges, the receiving side can choose control instead of a header. This also applies if eligible defenders decline. If the attack has already declared a headed shot, that shot proceeds. To control, roll Dribbling + dice of 9 or more.
 
 If the ball's final target is not on your player, but still in range for an unmarked header, you can still try it. Attempting a Control 2 hexes away from your player incurs a -1 dice penalty.
 

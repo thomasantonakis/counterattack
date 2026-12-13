@@ -4,6 +4,45 @@ using NUnit.Framework;
 
 public sealed partial class GoalkeeperBoxEntryFixture
 {
+    public IEnumerator RunDefensiveTackleScatterToBoxAttacker(int side)
+    {
+        Board(side);
+        Invoke(grid, "LoadPrecomputedShootingPaths");
+        AttachAuthoredPanels();
+        EnableForAuthoredPresentation(movement);
+        EnableForAuthoredPresentation(loose);
+        Subscribe(match.shotManager);
+        var origin = Hex(14 * side);
+        var tackleHex = Hex(14 * side, 1);
+        var landing = Hex(14 * side, 2);
+        var receiver = Token("Attacking scatter receiver", true, false, 10);
+        Place(attacker, origin);
+        Place(defender, tackleHex);
+        Place(receiver, landing);
+        ball.PlaceAtCell(origin);
+        Assert.That(landing.isInPenaltyBox, Is.EqualTo(side));
+        Assert.That(landing.CanShootFrom, Is.True);
+
+        movement.ActivateMovementPhase();
+        movement.CommitToAction();
+        LegacyKey("X");
+        yield return Until(() => movement.isMovementPhaseDef, "defensive movement begins");
+        input.TryExecuteSyntheticHexClick(tackleHex, "Rulebook audit", out _);
+        yield return RollLegacyTackleToScatter(4, 4);
+        loose.PerformDirectionRoll(4);
+        yield return Until(() => loose.isWaitingForDistanceRoll, "tackle scatter distance opens");
+        loose.PerformDistanceRoll(1);
+        yield return Until(() => !loose.isActivated && ball.GetCurrentHex() == landing,
+            "tackle scatter reaches the attacker inside the box");
+
+        Assert.That(match.LastTokenToTouchTheBallOnPurpose, Is.SameAs(receiver));
+        Assert.That(match.attackHasPossession && movement.isMovementPhaseDef && movement.isAwaitingTokenSelection, Is.True);
+        Assert.That(match.shotManager.isAvailable || match.shotManager.isWaitingForSnapshotDecisionFromLoose
+            || movement.isWaitingForSnapshotDecision, Is.False);
+        Assert.That(input.TryExecuteSyntheticKeyPress("S", "Rulebook audit", out _), Is.False);
+        Assert.That(match.shotManager.isActivated, Is.False);
+    }
+
     public IEnumerator RunInjuredTackleScatterLegacy(bool intercept)
     {
         yield return PrepareLegacyInjuredDribbler();

@@ -11,7 +11,7 @@ You can dive 3 hexes in either direction parallel to the goal line when attempti
 
 ## After making a save and holding the ball
 
-After a GK saves and holds a ball, wins an aerial duel or picks the ball up when in the box after collecting a loose ball or stray pass from the attacking team, they have two initial options:
+After the keeper holds a save or catches an aerial ball legally inside their own penalty area, they may choose either option below. The same choices apply when an eligible recovery or pickup puts the ball in their hands.
 
 
 1. **Activate final thirds**: both teams can move any player in either final third a maximum of 6 hexes each. The goalkeeping team goes first. Opponents cannot stand in the keeper's Zone of Influence

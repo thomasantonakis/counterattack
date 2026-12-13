@@ -5,12 +5,12 @@
 
 There are 3 types of passes in the Core Rules and a 4th one in the Advanced Rules.
 
-The markers on the distance stick show you how far each pass can travel. This is a maximum allowable distance; the pass can be shorter than the marker shows. When played online, the maximum distances are as follow:
+The game measures these standard maximum distances in hex steps. You may play to a closer legal target:
 - Standard Pass/Shot: 11 hexes
 - First Time Pass: 6 hexes
 - High Pass: 15 hexes
 
-Hold the stick over the player in possession of the ball and point it in the direction you'd like to pass.
+Use the ball’s hex as the starting point when judging target distance.
 
 ## Standard Pass
 
@@ -28,7 +28,7 @@ A defender adjacent to the passer and directly in the path can block a High Pass
 
 Next, each team may move 1 player up to 3 hexes as the ball travels. This means that the offside position of each player is assessed before these two movements.
 
-If the High Pass is played into the penalty box, the goalkeeper also gets to move 1 hex.  After a High Pass the defending GK has the option to move 3 Hexes if and only if he will be challenging for the High Pass. Those 3 hexes cannot be combined with a 3 hexes movement from the regular high pass rule.
+An eligible entry into the defending penalty area gives the keeper an optional 1-hex move. After the High Pass accuracy check, the keeper may also move up to 3 hexes by committing to challenge, provided they did not take the regular defensive High Pass move.
 Goalkeeper kicks from a goal kick or Save and Hold can also be aimed at empty space reachable by a teammate in up to 3 moves, or directly at a teammate.
 
 Now test for accuracy: High Pass + dice must be 8+. If the pass is inaccurate, refer to Inaccurate high passes below.
@@ -47,7 +47,7 @@ Once the ball's final destination is determined, if there are players within 2 h
 
 ### Attempt to Control the ball
 
-If no opponent is close enough to challenge for a [Header](heading), you can choose to either (a) head the ball unopposed (see [Heading](heading)) or (b) control the ball. For the latter option, run a dice test: dribbling + dice must equal 9+:
+If no defender challenges, including when eligible defenders decline, you can choose an unopposed [Header](heading) or try to control the ball. A previously declared headed shot proceeds. To control, roll Dribbling + dice of 9 or more:
 
 - If you are successful, continue play as if you've just won a tackle
 - If you are unsuccessul, follow the [Loose Ball](loose_ball) instructions
@@ -55,7 +55,7 @@ If no opponent is close enough to challenge for a [Header](heading), you can cho
 
 ## Long Pass
 
-A Long Pass can travel to any position on the pitch which means there is no need for the distance stick. There are some limitations, however!
+A Long Pass has no maximum range. Its target must meet the restrictions below.
 
 - You cannot play a Long Pass from one final third to the other (In Advanced Rules you can), or make the pass if there is an opponent in any hex adjacent to yours that will block the route of the ball.
 

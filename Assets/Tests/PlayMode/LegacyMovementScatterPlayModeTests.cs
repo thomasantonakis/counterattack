@@ -23,4 +23,6 @@ public sealed class LegacyMovementScatterPlayModeTests
         => (IEnumerator)Bridge.GetMethod("RunPickupThenMissedScatterLegacy").Invoke(board, null);
     [UnityTest] public IEnumerator LooseBallBoxEntryMovesKeeperBeforeFlightAndResumesDefense()
         => (IEnumerator)Bridge.GetMethod("RunMovementScatterBoxLegacy").Invoke(board, null);
+    [UnityTest] public IEnumerator DefensiveTackleScatterToBoxAttackerDoesNotOfferSnapshot([Values(-1, 1)] int side)
+        => (IEnumerator)Bridge.GetMethod("RunDefensiveTackleScatterToBoxAttacker").Invoke(board, new object[] { side });
 }

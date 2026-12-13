@@ -4,6 +4,46 @@ using NUnit.Framework;
 
 public sealed partial class GoalkeeperBoxEntryFixture
 {
+    public IEnumerator RunThrowInSixHexBoundary(int side, bool toHead)
+    {
+        Board(side);
+        match.difficulty_level = 3;
+        var origin = Hex(0, 12);
+        var six = Hex(6 * side, 9);
+        var seven = Hex(7 * side, 9);
+        Place(attacker, origin);
+        Place(defender, Hex(0, -10));
+        ball.PlaceAtCell(origin);
+        if (toHead)
+        {
+            Place(Token("Six-step receiver", true, false, 8), six);
+            Place(Token("Seven-step receiver", true, false, 10), seven);
+        }
+
+        Assert.That(HexGridUtils.GetHexStepDistance(origin, six), Is.EqualTo(6));
+        Assert.That(HexGridUtils.GetHexStepDistance(origin, seven), Is.EqualTo(7));
+        var throwIn = CreateLegacyThrowInManager();
+        yield return BeginLegacyThrowInExecution(throwIn);
+        if (toHead)
+        {
+            // Add a second legal receiver so C opens target selection.
+            Place(Token("Second legal receiver", true, false, 11), Hex(3 * side, 10));
+            LegacyKey("C");
+            Assert.That(throwIn.isWaitingForHeaderTarget, Is.True);
+        }
+        else
+        {
+            Assert.That(ground.imposedDistance, Is.EqualTo(6));
+        }
+
+        input.TryExecuteSyntheticHexClick(seven, "Rulebook audit", out _);
+        Assert.That(ball.GetCurrentHex(), Is.SameAs(origin));
+        Assert.That(toHead ? throwIn.isWaitingForHeaderTarget : ground.isAwaitingTargetSelection, Is.True);
+        input.TryExecuteSyntheticHexClick(six, "Rulebook audit", out _);
+        yield return Until(() => ball.GetCurrentHex() == six && (toHead ? !throwIn.isActivated : !ground.isActivated),
+            "six-hex throw completes after seven-hex target rejection");
+    }
+
     public IEnumerator RunThrowInLegacy(string branch)
     {
         Board(1); match.difficulty_level = branch == "hard" ? 3 : 2;

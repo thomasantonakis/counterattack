@@ -25,10 +25,10 @@ The first Advanced adjustment means that the free move of 3 hexes for either tea
 
 ## Throw-in
 
-After a throw in has been awarded, the attacking team selects one player on the pitch to take the throw-in and then a [Movement Phase](movement_phase) is completed before play resumes with the throw. If the attacking manager wishes, you can choose to run through a second [Movement Phase](movement_phase) before taking the throw. The ball can be thrown the same distance as a [Header](heading) can travel.
+A throw-in goes to the team that did not touch the ball last when it crossed the touchline. Select an attacking outfielder to take it from the restart spot. Complete a mandatory Movement Phase. The thrower stays at the spot, and defenders must clear the area within two hex steps of it. Then press [T] to throw or [M] for one optional second Movement Phase. The first phase is part of the restart and the optional second phase counts as an action.
 
-The ball can be played to the feet or space, with interception possibilities. This type of pass is a Standard pass with limited distance (6)
-It can also be played to head, with no interceptions, but a header MUST follow.
+Press [P] for a **Short Standard Pass** to feet or space up to 6 hexes away. Ordinary ground interceptions apply, and there are no First Time Pass response moves. A successful attacking reception can be followed by a separate First Time Pass.
+Press [C] to throw to an eligible teammate’s head up to 6 hexes away. The throw has no path interception and enters the header sequence on arrival. If no head target is available, the game opens the feet option directly.
 
 ## Free Kick or Penalty?
 
@@ -36,7 +36,7 @@ If a foul is committed in a hex that is both inside and outside the penalty area
 
 ## Penalty
 
-If a foul has been committed within the penalty area, the attacking manager may decide to take the penalty kick or play on. Before play continues and ijury check and card check must take place.  With a penalty, both teams pick up and reposition all of their players. Only 2 players (the penalty kick taker and the defending goalkeeper) may be inside the penalty area. No players allowed in the penalty **arc**.
+For a foul in the penalty area, resolve the booking and injury checks before choosing the penalty or advantage. A sending-off or second injury forces the restart. Both teams may reposition players for the penalty. Only the taker and defending keeper can occupy the area, and the penalty arc must be clear.
 
 A penalty is a duel between the attacker and the goalkeeper:
 the keeper has a -2 dice penalty when attempting a save. If it's a tie, follow the [Loose Ball](loose_ball) rules.
@@ -60,7 +60,7 @@ An eligible attacking outfielder within 1 hex of the ball may take the free kick
 
 In total, the defending manager moves 6 players and the attacking manager moves 7. Individual players can be moved more than once in the above sequence.
 
-You can now choose to pass (High Long or Standard) or shoot. If you choose to shoot (use the distance stick to judge if a shot is possible), then combine your player's Shooting attribute with a dice roll to determine the success of the shot:
+Choose a High Pass, Long Pass, Standard Pass or an available shot. For a shot, the game combines the shooter’s Shooting attribute, modifiers and dice roll:
 
 - If your combined score is 9 or higher, the shot is on target. No defender can block this shot. The goalkeeper attempts to make a save (see Shooting).
 - If your combined score is lower than 9, any defenders in the way can attempt a block (see [Loose Ball](loose_ball)).

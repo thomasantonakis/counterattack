@@ -10,7 +10,7 @@ The Loose Ball instructions determines where the ball ends up whenever:
 3. a tackle, a [Header](heading) or a shot ends in a tie
 4. the GK after saving a shot fails to hold on to the ball.
 
-Refer to the numbers 1-6 printed on the pitch. This helps you determine where the ball will break. The ball deflects from the centre of the incident (i.e. where the ball was supposed to travel, or from the defender who challenged for a tackle or [Header](heading))
+The on-pitch direction guide shows the six possible scatter directions. Scatter starts at the incident, such as a missed pass’s intended target or the player whose challenge deflects the ball.
 
 Roll a dice to determine the direction the ball will break. If you roll a 3, the ball will break in the direction of the 3, and so on.
 
@@ -18,7 +18,7 @@ To determine the distance the ball will break, roll a dice again. The dice roll 
 
 - If the loose ball ends in the Zone of Influence (ZOI) of a defender, they may try to attract the ball by rolling a 6 OR "Tackling + Dice" >= 10. If this is successful play is followed by "Any Other Scenario"
 - If the ball does not hit any player while travelling, **continue** the [Movement Phase](movement_phase) or, if you were not in a [Movement Phase](movement_phase), begin one with the attacking team moving first.
-- If the loose ball _hits_ an attacker during a [Movement Phase](movement_phase), **continue** the [Movement Phase](movement_phase), or if you were not in a [Movement Phase](movement_phase), begin one with the attacking team moving first, but the attacker can choose to **Snapshot** immediately.
+- An attacker who receives a scatter during the defensive part of a Movement Phase takes possession and the defensive sequence continues without a Snapshot. An eligible attacker recovering a loose ball during attacking movement or outside a Movement Phase may be offered a Snapshot.
 - If the ball _hits_ a defender while it is travelling, that player's team is now in possession. Resume play with "Any other Scenario"
 - If the loose ball is picked up by a defender, the [Movement Phase](movement_phase) ends immediately and play continues with "Any other Scenario"
 - If the loose ball comes from an inaccurate high pass, the ball travels **directly from the passer to the new destination**. Play resumes from this point, following the rules of [Headers](heading) or with a [Movement Phase](movement_phase) if a header is not possible.

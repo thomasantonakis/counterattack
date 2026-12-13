@@ -6,7 +6,7 @@
 ## Shooting
 
 - Shooting outside area = -1 dice penalty
-- Difficult angle shots = -1 dice penalty
+- Difficult angle shots = -1. The combined outside-box, angle and Snapshot penalty is capped at -2.
 - Dice roll of 1 = shot off target
 
 ## Deflecting shots
@@ -17,8 +17,8 @@
 
 ## Snapshot
 
-- Can take snapshot at any time in penalty area
-- Can also snapshot outside the box (refer to ‘what next' card)
+- Snapshot is available during eligible attacking movement in the opposing box. A tackle scatter to an attacker during defensive movement does not offer one.
+- An eligible pass reception or loose-ball recovery can also offer a Snapshot, including from legal shooting hexes outside the box.
 - -1 dice penalty for snapshots
 - Defending team gets to move 1 player up to 2 hexes on a snapshot
 
@@ -42,7 +42,7 @@
 
 ## Loose Ball
 
-- Refer to grid on the pitch and decide which player will roll for this
+- Use the on-pitch direction guide when the game prompts for the direction roll.
 - First roll is direction, second roll is distance
 - If ball hits a player while travelling, that team takes possession
 - Otherwise, attacking team continues with Movement Phase
@@ -61,10 +61,10 @@
 
 ## Throw-in
 
-- Decide who will take it and place player there
-- Conduct a Movement Phase (optional: conduct a second Movement Phase)
-- Throw ball (with a standard pass) the distance of a first-time pass WITH interceptions.
-- Throw ball to the head of your teammate up to the distance of a first-time pass WITHOUT interceptions. A Header must follow.
+- Select an attacking outfielder to take the throw.
+- Complete the first Movement Phase, then press [T] to throw or [M] for one optional second Movement Phase.
+- [P] Throw to feet or space with a Short Standard Pass of up to 6 hexes. Ground interception rules apply. A successful attacking reception can be followed by a regular First Time Pass.
+- [C] Throw to an eligible teammate’s head up to 6 hexes away. The throw has no path interception and enters the header sequence on arrival.
 
 ## Free Kick
 
@@ -116,7 +116,7 @@
 
 ### Control a High Pass
 
-- Only possible if no opponent can challenge for a header
+- Available when no defender challenges, including when eligible defenders decline. An already-declared headed shot proceeds.
 - ACCURACY: Dribbling + dice =>9
 
 ## Steal
@@ -140,9 +140,9 @@
 ## Fouls
 
 - Roll for booking.
-- If red card, play must stop for a free kick/penalty
+- A straight red, second yellow or second injury forces a stoppage.
 - Roll for injury
-- Attacker then decides to play on or take the foul
+- After the booking and injury checks, the attacker may play on or take the foul if play can continue.
 
 ## Nutmeg
 

@@ -44,6 +44,33 @@ viewer checks. Native evidence is in
 and [the viewer fixture](../../TestResults/GameplayRegression/Runs/20261213T100013418Z/results.xml).
 The packaged main-menu version check for 0.15.27 is pending.
 
+### Second review pass
+
+| Finding | Bundled wording after the owner’s review |
+| --- | --- |
+| D01–D02, D04 | Quick Throws and headed passes are immune in flight. A six-hex Short Standard Pass after an interception or from a throw-in uses ground interception rules, skips FTP response moves and enables a subsequent regular FTP on successful reception. |
+| D03, D05, D07, D09, D11, D13 | The former last-man section is now Discipline exceptions. The game recognizes optional eligible box entry, keeper wall contact at the closest legal hex, landing-based aerial outcomes, own-box no-booking/yellow discipline and a separate straight red for illegal outside-box handling. |
+| D06, A05 | The video game draft, referee selection, inspection cards, clocks and automatic distance measurement replace tabletop instructions. The introductory draft distinction preserves the separate identity of the tabletop setup. |
+| D08, D12, A03 | Defensive-movement tackle scatter continues defense without a Snapshot. An eligible attacker may Snapshot after a fortunate inaccurate Long Pass. The combined outside-box, difficult-angle and Snapshot shooting penalty is capped at -2. |
+| D10, D14–D17 | Distribution, mandatory stoppages, taker timing, reachable-space targeting and the occupied corner target are reflected in the chapters and Quick Guide. |
+| A01–A02, D18–D19 | Both throw-in options use six hex steps. The rules explain how to choose either throw, when to move, ground versus aerial continuation, and when eligible defenders declining a header allows control. The High Pass minimum is expressed in hex steps. |
+
+The new focused Unity cases verify the two requested gameplay boundaries:
+
+- **D08**. Two PlayMode passes. A real defensive tackle ties, scatters to a
+  shooting-eligible attacker inside the opposing box, and resumes defensive
+  movement. No Snapshot is offered and pressing S does not start one.
+  [Native results](../../TestResults/GameplayRegression/Runs/20261213T105246085Z/results.xml).
+- **A01**. Four PlayMode passes. The real throw-in flow rejects seven hexes and
+  completes at six for both feet and head in each direction. The first run
+  recorded three passes and one Pipeline transport reset.
+  [Final results](../../TestResults/GameplayRegression/Runs/20261213T105450392Z/results.xml).
+  [Initial run](../../TestResults/GameplayRegression/Runs/20261213T105325337Z/results.xml).
+
+Unity compiled cleanly. The final RulesViewer passed the
+[article text comparison](../../TestResults/GameplayRegression/Runs/20261213T105537671Z/results.xml)
+and [11 EditMode viewer checks](../../TestResults/GameplayRegression/Runs/20261213T105554072Z/results.xml).
+
 ## Checklist
 
 - [x] Inventory 11 bundled Markdown files and eight diagram references.
