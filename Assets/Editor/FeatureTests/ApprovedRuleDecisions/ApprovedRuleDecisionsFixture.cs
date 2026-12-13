@@ -211,7 +211,7 @@ public sealed partial class GoalkeeperBoxEntryFixture
         yield return ForfeitLegacyFinalThirds();
         var header = match.shotManager.headerManager;
         yield return Until(() => header.isActivated && header.defenderWillJump.Contains(awayGK), "rushing keeper remains nominated");
-        Assert.That(header.GetHeaderAttribute(awayGK), Is.EqualTo(route == "outside_in" ? 6 : 0));
+        Assert.That(header.GetHeaderAttribute(awayGK), Is.Zero);
         Assert.That(ball.GetCurrentHex(), Is.SameAs(landing));
         if (!twoDefenders) yield break;
         yield return Until(() => header.isWaitingForDefenderSelection, "rushing GK is locked before selecting outfield challengers");

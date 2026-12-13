@@ -69,7 +69,7 @@ public partial class HeaderManager : MonoBehaviour
     public string penaltyInfo => hasHeadingPenalty ? ", with penalty (-1)" : "";
     public string attordef => tokenRolling.isAttacker ? "Attacker" : "Defender";
     public int attribute => GetHeaderAttribute(tokenRolling);
-    public string attributelabel => UsesAerialAbility(tokenRolling) ? "aerial ability" : "heading";
+    public string attributelabel => UsesAerialAbility(tokenRolling, ball.GetCurrentHex()) ? "aerial ability" : "heading";
     [SerializeField]
     public List<HexCell> interceptingDefenders = new List<HexCell>();
     public PlayerToken interceptingDefender;
@@ -1124,7 +1124,7 @@ public partial class HeaderManager : MonoBehaviour
             return "";
         }
 
-        string abilityLabel = UsesAerialAbility(tokenRolling) ? "Aerial" : "Heading";
+        string abilityLabel = UsesAerialAbility(tokenRolling, ball.GetCurrentHex()) ? "Aerial" : "Heading";
         int baseAttribute = GetHeaderAttribute(tokenRolling);
         int penalty = GetHeaderPenalty(tokenRolling);
         string penaltyInfo = penalty < 0 ? " -1 penalty" : "";
@@ -1251,28 +1251,21 @@ public partial class HeaderManager : MonoBehaviour
     }
 
     public int GetHeaderAttribute(PlayerToken token)
-        => HeaderAttributeAt(token, token != null ? token.GetCurrentHex() : null);
+        => HeaderAttributeAt(token, ball?.GetCurrentHex());
 
-    // The keeper's position, not the ball's landing hex, determines legal use
-    // of hands. Projected AI boards use these same rules at their projected hex.
-    public static bool UsesAerialAbility(PlayerToken token, HexCell position = null)
-    {
-        if (token == null || !token.IsGoalKeeper || token.isAttacker || MatchManager.Instance == null) return false;
-        position ??= token.GetCurrentHex();
-        var direction = token.isHomeTeam ? MatchManager.Instance.homeTeamDirection : MatchManager.Instance.awayTeamDirection;
-        int ownBox = direction == MatchManager.TeamAttackingDirection.LeftToRight ? -1 : 1;
-        return position != null && position.isInPenaltyBox == ownBox;
-    }
+    public static bool UsesAerialAbility(PlayerToken token, HexCell landing)
+        => token != null && token.IsGoalKeeper && !token.isAttacker
+            && GoalKeeperManager.IsOwnPenaltyHex(token, landing);
 
-    public static int HeaderAttributeAt(PlayerToken token, HexCell position)
-        => token == null ? 0 : UsesAerialAbility(token, position) ? token.aerial : token.IsGoalKeeper ? 0 : token.heading;
+    public static int HeaderAttributeAt(PlayerToken token, HexCell landing)
+        => token == null ? 0 : UsesAerialAbility(token, landing) ? token.aerial : token.IsGoalKeeper ? 0 : token.heading;
 
     public static int HeaderDistancePenaltyAt(PlayerToken token, HexCell position, HexCell landing)
-        => token != null && position != null && landing != null && HeaderAttributeAt(token, position) > 0
+        => token != null && position != null && landing != null && HeaderAttributeAt(token, landing) > 0
             && HexGridUtils.GetHexStepDistance(position, landing) > 1 ? -1 : 0;
 
     public static int EffectiveHeaderAttributeAt(PlayerToken token, HexCell position, HexCell landing)
-        => GameplayScore.EffectiveAttribute(HeaderAttributeAt(token, position), HeaderDistancePenaltyAt(token, position, landing));
+        => GameplayScore.EffectiveAttribute(HeaderAttributeAt(token, landing), HeaderDistancePenaltyAt(token, position, landing));
 
     private int GetEffectiveHeaderAttribute(PlayerToken token)
     {
@@ -1667,15 +1660,10 @@ public partial class HeaderManager : MonoBehaviour
             MatchManager.Instance.ClearOffsideForLegalCollection(challengeWinner, "high_pass_defender_free_header_won");
             MatchManager.Instance.ChangePossession();
             ReassessOffsideAfterHeaderWinner("high_pass_defender_free_header_won");
-            // Possession has already changed here; use the legal catch hex
-            // rather than the newly updated attack/defense role.
-            if (challengeWinner.IsGoalKeeper && goalKeeperManager.IsGoalkeeperOwnPenaltyHex(challengeWinner, challengeWinner.GetCurrentHex()))
+            HexCell landing = ball.GetCurrentHex();
+            if (challengeWinner.IsGoalKeeper && goalKeeperManager.IsGoalkeeperOwnPenaltyHex(challengeWinner, landing))
             {
-                yield return StartCoroutine(groundBallManager.HandleGroundBallMovement(challengeWinner.GetCurrentHex()));
-                Debug.Log($"{challengeWinner.name} (DefenseGK) wins the free header. Switching possession. Save and hold scenario.");
-                shotManager.isActivated = true;
-                shotManager.isWaitingForSaveandHoldScenario = true;
-                CleanUpHeader();
+                yield return CompleteGoalkeeperHeaderCatch(challengeWinner, landing);
                 yield break;
             }
             HighlightHexesForHeader(ball.GetCurrentHex(), 6);
@@ -1781,7 +1769,8 @@ public partial class HeaderManager : MonoBehaviour
             {
                 // TODO: if headerAtGoalDeclared log a header at goal?
                 challengeWinner = bestDefender;
-                bool keeperCaught = UsesAerialAbility(bestDefender);
+                HexCell landing = ball.GetCurrentHex();
+                bool keeperCaught = UsesAerialAbility(bestDefender, landing);
                 if (headerChallengePanel != null)
                     yield return headerChallengePanel.Finish(this, bestDefender, keeperCaught
                         ? "Goalkeeper wins · Save and hold follows" : "Defense wins · Possession changes", false);
@@ -1795,15 +1784,11 @@ public partial class HeaderManager : MonoBehaviour
                 ReassessOffsideAfterHeaderWinner("high_pass_header_defender_won");
                 if (keeperCaught)
                 {
-                    yield return StartCoroutine(groundBallManager.HandleGroundBallMovement(bestDefender.GetCurrentHex())); // Move the ball to the GK's Hex
-                    Debug.Log($"{bestDefender.name} (DefenseGK) wins the Aerial Challenge. Switching possession. SaveandHoldScenario");
-                    shotManager.isActivated = true;
-                    shotManager.isWaitingForSaveandHoldScenario = true;
-                    CleanUpHeader();
+                    yield return CompleteGoalkeeperHeaderCatch(bestDefender, landing);
                 }
                 else
                 {
-                    yield return WaitForHeadAtGoalDecision();
+                    if (!bestDefender.IsGoalKeeper) yield return WaitForHeadAtGoalDecision();
                     if (presentationVersion != challengePresentationVersion) yield break;
 
                     if (headerAtGoalDeclared)
@@ -1850,6 +1835,16 @@ public partial class HeaderManager : MonoBehaviour
                 Debug.LogError("What is going on here? Resolve header cannot decide what happened");
             }
         }
+    }
+
+    private IEnumerator CompleteGoalkeeperHeaderCatch(PlayerToken goalkeeper, HexCell landing)
+    {
+        yield return goalKeeperManager.ResolveAerialCatchPush(goalkeeper, landing);
+        ball.PlaceAtCell(landing);
+        MatchManager.Instance.ClearHangingPass();
+        MatchManager.Instance.UpdatePossessionAfterPass(landing);
+        CleanUpHeader();
+        shotManager.EnterSaveAndHoldDecision();
     }
 
     public void PerformHeaderRoll(int? rigRoll = null)

@@ -768,7 +768,7 @@ public static class RoomAIActionSequence
             var headers = own.Where(t => t != passer
                 && Distance(t.GetCurrentHex(), landing) <= HeaderManager.HEADER_SELECTION_RANGE
                 && !OffsideForFirstAerial(snapshot, RoomHexCoordinates.FromHex(t.GetCurrentHex()), RoomHexCoordinates.FromHex(origin)))
-                .OrderByDescending(t => HeaderManager.HeaderAttributeAt(t, t.GetCurrentHex())).ThenBy(Key, StringComparer.Ordinal).Take(scatter ? 1 : 2).ToList();
+                .OrderByDescending(t => HeaderManager.HeaderAttributeAt(t, landing)).ThenBy(Key, StringComparer.Ordinal).Take(scatter ? 1 : 2).ToList();
             // A possible rush from outside current header range changes the
             // pre-reception board. Do not call an unchallenged header certain.
             var keeper = opponents.FirstOrDefault(t => t.IsGoalKeeper);

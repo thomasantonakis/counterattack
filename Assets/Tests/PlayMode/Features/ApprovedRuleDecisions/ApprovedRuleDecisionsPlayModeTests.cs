@@ -41,7 +41,7 @@ public sealed class ApprovedRuleDecisionsPlayModeTests
 
     [UnityTest]
     [Category("OutsideKeeperHeaders")]
-    public IEnumerator KeeperRushUsesFinalKeeperHex([Values("inside_out", "outside_in", "outside_out")] string route,
+    public IEnumerator KeeperRushUsesOutsideLandingHex([Values("inside_out", "outside_in", "outside_out")] string route,
         [Values(1, -1)] int side)
         => (IEnumerator)Bridge.GetMethod("RunApprovedKeeperRush").Invoke(board, new object[] { route, side });
 

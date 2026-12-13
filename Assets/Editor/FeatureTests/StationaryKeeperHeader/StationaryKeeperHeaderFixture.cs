@@ -51,14 +51,14 @@ public sealed partial class GoalkeeperBoxEntryFixture
         Assert.That(awayGK.currentHex, Is.SameAs(keeperHex));
         Assert.That(header.headerChallengePanel.IsOpen, Is.True);
         Assert.That(header.tokenRolling, Is.SameAs(receiver));
-        Assert.That(header.headerChallengePanel.defenders[2].attribute.text, Does.Contain("Aerial: 4"));
+        Assert.That(header.headerChallengePanel.defenders[2].attribute.text, Does.Contain("Heading: 0"));
         input.SimulateKeyDataPress(KeyCode.Alpha6, shift: true, ctrl: true);
         Assert.That(header.tokenScores.ContainsKey(receiver), Is.True, "The panel must route roll input to the attacker.");
         Assert.That(header.tokenScores[receiver].totalScore, Is.EqualTo(10));
         yield return Until(() => header.isWaitingForHeaderRoll && header.tokenRolling == awayGK, "keeper's header roll");
         input.SimulateKeyDataPress(KeyCode.Alpha1, shift: true, ctrl: true);
         Assert.That(header.tokenScores.ContainsKey(awayGK), Is.True, "The panel must route the second roll to the keeper.");
-        Assert.That(header.tokenScores[awayGK].totalScore, Is.EqualTo(4));
+        Assert.That(header.tokenScores[awayGK].totalScore, Is.EqualTo(1));
         yield return Until(() => header.headerChallengePanel.outcome.text.Length > 0, "header result");
         LegacyKey("Escape");
         yield return Until(() => header.isWaitingForHeaderTargetSelection, "attacker wins and can choose a headed pass");

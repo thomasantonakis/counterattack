@@ -381,6 +381,9 @@ public partial class GoalKeeperManager : MonoBehaviour
             .FirstOrDefault();
     }
 
+    internal IEnumerator ResolveAerialCatchPush(PlayerToken goalkeeper, HexCell landing)
+        => ResolveGKPushManager().ResolveAerialCatchPush(goalkeeper, landing);
+
     internal IEnumerator ResolvePassWallRecovery(GroundBallPathInteraction interaction, System.Action cleanupPass)
     {
         PlayerToken goalkeeper = interaction.DefenderToken;

@@ -93,6 +93,32 @@ public class GKPushManager : MonoBehaviour
         ball?.AdjustBallHeightBasedOnOccupancy();
     }
 
+    public IEnumerator ResolveAerialCatchPush(PlayerToken goalkeeper, HexCell landing)
+    {
+        EnsureDependencies();
+        HexCell origin = goalkeeper.GetCurrentHex();
+        if (origin == landing) yield break;
+
+        PlayerToken occupant = landing.GetOccupyingToken();
+        if (occupant != null)
+        {
+            Vector3 center = landing.GetHexCenter();
+            Vector3 approach = center - origin.GetHexCenter();
+            int goalSide = landing.isInPenaltyBox;
+            HexCell destination = hexGrid.cells.Cast<HexCell>()
+                .Where(cell => cell != null && cell != landing && !cell.isOutOfBounds
+                    && cell.isInGoal == 0 && !IsOccupied(cell))
+                .OrderBy(cell => HexGridUtils.GetHexStepDistance(landing, cell))
+                .ThenByDescending(cell => Mathf.RoundToInt(10000 * Vector3.Dot(approach, (cell.GetHexCenter() - center).normalized)))
+                .ThenBy(cell => cell.coordinates.x * goalSide)
+                .ThenBy(cell => cell.coordinates.z)
+                .First();
+            yield return MoveTokenDirect(occupant, destination, occupant.isAttacker);
+        }
+
+        yield return MoveTokenDirect(goalkeeper, landing, goalkeeper.isAttacker);
+    }
+
     private void EnsureDependencies()
     {
         if (hexGrid == null)

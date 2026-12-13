@@ -15,37 +15,40 @@ public sealed class ApprovedRuleDecisionsEditorTests
     [TestCase(-1, false)]
     [TestCase(1, true)]
     [TestCase(-1, true)]
-    public void KeeperOutsideOwnBoxUsesHeadingZero(int side, bool attacking)
+    public void KeeperUsesHeadingZeroForOutsideLanding(int side, bool attacking)
     {
         using var board = new GoalkeeperBoxEntryFixture();
         board.Board(side);
         var keeper = attacking ? board.homeGK : board.awayGK;
-        board.Place(keeper, board.Hex(10 * side));
+        board.ball.PlaceAtCell(board.Hex(10 * side));
         keeper.aerial = 6;
         Assert.That(board.match.shotManager.headerManager.GetHeaderAttribute(keeper), Is.Zero);
     }
 
     [TestCase(1)]
     [TestCase(-1)]
-    public void DefendingKeeperInsideOwnBoxKeepsAerial(int side)
+    public void DefendingKeeperUsesAerialForInsideLanding(int side)
     {
         using var board = new GoalkeeperBoxEntryFixture();
         board.Board(side);
+        board.Place(board.awayGK, board.Hex(11 * side));
+        board.ball.PlaceAtCell(board.Hex(13 * side));
         board.awayGK.aerial = 6;
         Assert.That(board.match.shotManager.headerManager.GetHeaderAttribute(board.awayGK), Is.EqualTo(6));
     }
 
     [TestCase(1)]
     [TestCase(-1)]
-    public void PreviewUsesProjectedKeeperPositionAndDistancePenalty(int side)
+    public void PreviewUsesLandingForAttributeAndKeeperPositionForDistance(int side)
     {
         using var board = new GoalkeeperBoxEntryFixture();
         board.Board(side); board.awayGK.aerial = 6;
         Assert.That(HeaderManager.HeaderAttributeAt(board.awayGK, board.Hex(10 * side)), Is.Zero);
         Assert.That(HeaderManager.HeaderAttributeAt(board.awayGK, board.Hex(13 * side)), Is.EqualTo(6));
-        board.Place(board.awayGK, board.Hex(10 * side));
+        board.Place(board.awayGK, board.Hex(11 * side));
         var preview = typeof(RoomAIDecisionSnapshotBuilder).GetMethod("EffectiveHeaderAttribute", BindingFlags.NonPublic | BindingFlags.Static);
-        Assert.That(preview.Invoke(null, new object[] { board.awayGK, board.Hex(8 * side) }), Is.EqualTo(0));
+        Assert.That(preview.Invoke(null, new object[] { board.awayGK, board.Hex(10 * side) }), Is.EqualTo(0));
+        Assert.That(preview.Invoke(null, new object[] { board.awayGK, board.Hex(13 * side) }), Is.EqualTo(5));
     }
 
     [TestCase(0, 0)]
