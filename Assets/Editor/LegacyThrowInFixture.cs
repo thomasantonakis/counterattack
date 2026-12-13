@@ -4,6 +4,21 @@ using NUnit.Framework;
 
 public sealed partial class GoalkeeperBoxEntryFixture
 {
+    public IEnumerator RunThrowToFeetThenFtp(int side)
+    {
+        Board(side);
+        Place(attacker, Hex(0, 12));
+        Place(defender, Hex(0, -10));
+        ball.PlaceAtCell(attacker.currentHex);
+        var receiver = Token("Throw-to-feet receiver", true, false, 8);
+        Place(receiver, Hex(0, 6));
+        Subscribe(ftp);
+        var throwIn = CreateLegacyThrowInManager();
+        yield return BeginLegacyThrowInExecution(throwIn);
+        LegacyKey("P");
+        yield return RunShortPassThenFtp(receiver, Hex(0, 4), Hex(side, 6), defender, Hex(0, -9));
+    }
+
     public IEnumerator RunThrowInSixHexBoundary(int side, bool toHead)
     {
         Board(side);

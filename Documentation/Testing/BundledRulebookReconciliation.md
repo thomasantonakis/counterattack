@@ -27,9 +27,8 @@ include the following wording corrections approved by the owner.
   tackle discipline covers tackles from behind. Last-man and reckless tackles
   are outside development scope.
 - Regular and goalkeeper High Passes support reachable empty space. The current
-  validators also accept a legal occupied teammate hex. If empty space is meant
-  to be mandatory in those modes, the occupied-target acceptance is a remaining
-  gameplay decision. A corner High Pass requires a teammate on the target hex,
+  validators also accept a legal occupied teammate hex, which the owner confirmed
+  is intended. A corner High Pass requires a teammate on the target hex,
   since the three-hex moves have already occurred before the pass choice.
 - Select a free-kick taker before setup when possible. The game reopens selection
   if no eligible attacker is close enough afterward. This can occur after
@@ -42,7 +41,7 @@ The refreshed RulesViewer passed the full text comparison and its 11 EditMode
 viewer checks. Native evidence is in
 [the text comparison](../../TestResults/GameplayRegression/Runs/20261213T095953558Z/results.xml)
 and [the viewer fixture](../../TestResults/GameplayRegression/Runs/20261213T100013418Z/results.xml).
-The packaged main-menu version check for 0.15.27 is pending.
+The owner confirmed the packaged check for 0.15.27 is complete.
 
 ### Second review pass
 
@@ -70,6 +69,16 @@ The new focused Unity cases verify the two requested gameplay boundaries:
 Unity compiled cleanly. The final RulesViewer passed the
 [article text comparison](../../TestResults/GameplayRegression/Runs/20261213T105537671Z/results.xml)
 and [11 EditMode viewer checks](../../TestResults/GameplayRegression/Runs/20261213T105554072Z/results.xml).
+
+### Short Standard Pass continuation
+
+D04 was verified in both attacking directions after an ordinary interception
+and after a throw to feet. The six-hex Short Standard Pass reaches a teammate
+and transfers possession without either side taking an FTP response move.
+The receiver then starts a separate FTP. After target selection, an attacker
+moves one hex, followed by a defender moving one hex, and the FTP resolves.
+Unity compiled cleanly. The focused run passed 4 of 4 cases with zero failures
+or skips. [Native results](../../TestResults/GameplayRegression/Runs/20261213T110615756Z/results.xml).
 
 ## Checklist
 
@@ -283,13 +292,16 @@ synthetic event is evidence only for the context and device abstraction exercise
 | keyboard_shortcuts 44–49 | Splash/F11, menu navigation/submit, Esc for each screen, Tab targets, kit selection, draft R | Scene-specific controllers, desktop preferences, RulesViewer, DraftManager | KeyboardShortcutsEditorTests and DesktopTextNavigationEditorTests. Physical packaged matrix and online draft ownership pending. | Unverified |
 | keyboard_shortcuts 53–57 | Platform-specific selection, clipboard, word/line/document navigation and deletion | Desktop text field handlers and native keyboard event routes | DesktopTextNavigationEditorTests; check real macOS/Windows input, focus preservation and platform clipboard. | Unverified |
 
-### Cross-cutting checks without a single normative clause
+### Cross-cutting verification
+
+AI choices and statistics are outside rulebook parity scope. Interruptions are
+relevant where the published rule determines what happens to an active action,
+for example advantage versus a mandatory restart, a penalty at the half-end
+boundary, or play handing off to a restart when the ball goes out.
 
 | Area | Reachable path to audit | Exact broader user-run fixtures | Status |
 | --- | --- | --- | --- |
 | Input and ownership | GameInputManager dispatch and consumed inputs → active manager; online authenticated authority admission, host mutation, guest/spectator projection; pause, forced decisions and back-to-menu | `Assets/Tests/PlayMode/Features/OnlineNativeRoom/` → `OnlineNativeRoomPlayModeTests`; `Assets/Editor/FeatureTests/KeyboardShortcuts/` → `KeyboardShortcutsEditorTests` | Unverified |
-| AI | Single Player `RoomDecisionManager` reads `RoomDecisionContext`, selects a legal action through its subscribed providers and dispatches synthetic key/token/hex events (4090, 4125, 4160). Audit candidate availability, defensive ownership, timeout fallback, restart choices, prompt decline and stale-state cleanup | `Assets/Tests/PlayMode/` → `LegacyCodexKickoffPlayModeTests`, plus `Assets/Tests/PlayMode/Features/DecisionTiming/` → `DecisionTimingPlayModeTests` and `DecisionTimingLiveClockPlayModeTests`. `Assets/Editor/` → `RoomAITacticalPlannerEditorTests` for decision candidates and policy. Additional per-branch AI choice tests still needed. | Unverified |
-| Stats | MatchManager touch, expected and actual event counters, team vs individual scoring, assist/own goal, save/hold vs handling error, interception, advantage, action count and replay duplication | `Assets/Tests/PlayMode/Features/ShotOutcomeStats/` → `ShotOutcomeStatsPlayModeTests`; `Assets/Tests/PlayMode/` → `LegacyOwnGoalPlayModeTests` | Unverified |
 | Restarts and interruptions | Full exits from foul, out-of-bounds, score, half/end and optional prompt cancellation; pause/timeout during pending movement/roll | `Assets/Tests/PlayMode/` → `LegacyRestartClockPlayModeTests`, `LegacyRestartPreparationPlayModeTests`, `LegacyLongBallOobPlayModeTests`; `Assets/Tests/PlayMode/Features/DecisionTiming/` → `DecisionTimingReportedIssuesPlayModeTests` | Unverified |
 | Saves | `RoomSaveService` → `CanCreateRuntimeSnapshot` (MatchManager 6009) → stable action state or special Movement opening → serialize → `ApplyRuntimeSnapshot` (6317) → reload touches/handling, ball, stats, clock and manager state. Online additionally checks host, connection and publication stability. Audit legacy defaults and actual restart/clock ownership after restore. | `Assets/Editor/FeatureTests/OnlineSaveResume/` → `OnlineSaveResumeEditorTests`; `Assets/Tests/PlayMode/Features/OnlineSaveResume/` → `OnlineSaveResumePlayModeTests`; `Assets/Tests/PlayMode/Features/OnlineRollingAutosave/` → `OnlineRollingAutosavePlayModeTests`; `Assets/Tests/PlayMode/Features/GoalkeeperPickup/` → `GoalkeeperPickupPlayModeTests`; `Assets/Tests/PlayMode/Features/MovementOpeningSave/` → `MovementOpeningSavePlayModeTests`; `Assets/Editor/FeatureTests/FirstManualCheckpoint/` → `FirstManualCheckpointTests` | Unverified |
 
@@ -367,7 +379,7 @@ in the native results table. No complete suite was started.
 | Possession to continuation, especially six-hex Short Standard Pass, passing behind and after FTP response, and landing choices | PlayMode under `Assets/Tests/PlayMode/`: `LegacyFirstTimePassPlayModeTests`, `LegacyMovementRecoveryAuditsPlayModeTests`, `LegacyLongBallPlayModeTests`, `LegacyLongBallOobPlayModeTests`. |
 | Aerial possession and keeper decisions after roll, denial, offside or scatter | PlayMode under `Assets/Tests/PlayMode/`: `LegacyHeaderSelectionPlayModeTests`, `LegacyHeaderGoalBranchPlayModeTests`, `LegacyHeaderSaveJumpersPlayModeTests`, `LegacyDefensiveControlPlayModeTests`; under `Assets/Tests/PlayMode/Features/HeadedBackPass/`: `HeadedBackPassPlayModeTests`. |
 | Clock, advantage, substitution, restart alternatives and deflected Snapshot | PlayMode under `Assets/Tests/PlayMode/`: `LegacyFoulPlayModeTests`, `LegacyRestartClockPlayModeTests`, `LegacyRestartPreparationPlayModeTests`, `LegacyThrowInPlayModeTests`, `LegacyLooseSnapshotGoalPlayModeTests`, `LegacyFreeKickShotPlayModeTests`. |
-| Behavior crossing offensive direction or team ownership | The exact AI, online, stats, timing and save fixtures in [Cross-cutting checks without a single normative clause](#cross-cutting-checks-without-a-single-normative-clause). |
+| Behavior crossing offensive direction or team ownership | The exact input, online, timing and save fixtures in [Cross-cutting verification](#cross-cutting-verification). |
 
 The fixture groups do not replace exact diagram replays or per-platform packaged
 checks. For any row still marked **Unverified**, use its evidence column to
