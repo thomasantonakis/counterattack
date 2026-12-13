@@ -13601,6 +13601,11 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 768609087}
   m_SourcePrefab: {fileID: 100100000, guid: 5f44afe3f473d4b5b84855bbc7e09e6c, type: 3}
+--- !u!1 &1190837786 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 7518427196428891909, guid: 5f44afe3f473d4b5b84855bbc7e09e6c, type: 3}
+  m_PrefabInstance: {fileID: 769524067}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &769524068 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 1923060783966601429, guid: 5f44afe3f473d4b5b84855bbc7e09e6c, type: 3}
@@ -17477,6 +17482,11 @@ MonoBehaviour:
   campaignButton: {fileID: 735992245}
   campaignBackButton: {fileID: 150537048}
   aboutPage: {fileID: 2100000103}
+  aboutForeground:
+  - {fileID: 1190837786}
+  - {fileID: 420001000}
+  - {fileID: 803534482}
+  - {fileID: 339302868}
 --- !u!114 &1216820739
 MonoBehaviour:
   m_ObjectHideFlags: 0

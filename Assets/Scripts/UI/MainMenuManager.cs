@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -16,9 +17,11 @@ public class MainMenuManager : MonoBehaviour
     [SerializeField] private Button campaignBackButton;
 
     [SerializeField] private AboutMenuPage aboutPage;
+    [SerializeField] private GameObject[] aboutForeground;
 
     private static bool returnToCampaign;
     private GameObject aboutMenuSelection;
+    private readonly List<GameObject> hiddenAboutForeground = new();
 
     private void Start()
     {
@@ -106,9 +109,15 @@ public class MainMenuManager : MonoBehaviour
 
     public void OpenAbout()
     {
+        if (aboutPage.gameObject.activeSelf) return;
+
         aboutMenuSelection = EventSystem.current?.currentSelectedGameObject;
-        mainMenuHeader.SetActive(false);
-        mainMenuOptions.SetActive(false);
+        foreach (var item in aboutForeground)
+        {
+            if (!item.activeSelf) continue;
+            hiddenAboutForeground.Add(item);
+            item.SetActive(false);
+        }
         MenuAudioPlayer.Play(GameplayAudioPool.MenuAdvance);
         aboutPage.Show(this);
     }
@@ -116,8 +125,8 @@ public class MainMenuManager : MonoBehaviour
     public void CloseAbout()
     {
         aboutPage.gameObject.SetActive(false);
-        mainMenuHeader.SetActive(true);
-        mainMenuOptions.SetActive(true);
+        foreach (var item in hiddenAboutForeground) item.SetActive(true);
+        hiddenAboutForeground.Clear();
         EventSystem.current?.SetSelectedGameObject(aboutMenuSelection != null
             ? aboutMenuSelection : campaignButton.gameObject);
         MenuAudioPlayer.Play(GameplayAudioPool.MenuBack);
