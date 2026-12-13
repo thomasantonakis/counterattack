@@ -736,7 +736,7 @@ GameObject:
   - component: {fileID: 89130363}
   - component: {fileID: 89130366}
   m_Layer: 5
-  m_Name: "Credits\x03"
+  m_Name: About
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -808,7 +808,7 @@ MonoBehaviour:
       m_Calls:
       - m_Target: {fileID: 1216512838}
         m_TargetAssemblyTypeName: MainMenuManager, Assembly-CSharp
-        m_MethodName: OpenCredits
+        m_MethodName: OpenAbout
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
@@ -5243,7 +5243,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "Credits\x03"
+  m_text: About
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -13450,6 +13450,14 @@ PrefabInstance:
       propertyPath: m_SizeDelta.y
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 7998534726836155105, guid: 5f44afe3f473d4b5b84855bbc7e09e6c, type: 3}
+      propertyPath: m_text
+      value: About
+      objectReference: {fileID: 0}
+    - target: {fileID: 8203713623932934362, guid: 5f44afe3f473d4b5b84855bbc7e09e6c, type: 3}
+      propertyPath: m_Name
+      value: AboutButton
+      objectReference: {fileID: 0}
     - target: {fileID: 8628497493498597011, guid: 5f44afe3f473d4b5b84855bbc7e09e6c, type: 3}
       propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.size
       value: 1
@@ -13468,7 +13476,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8628497493498597011, guid: 5f44afe3f473d4b5b84855bbc7e09e6c, type: 3}
       propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_MethodName
-      value: OpenCredits
+      value: OpenAbout
       objectReference: {fileID: 0}
     - target: {fileID: 8628497493498597011, guid: 5f44afe3f473d4b5b84855bbc7e09e6c, type: 3}
       propertyPath: m_OnClick.m_PersistentCalls.m_Calls.Array.data[0].m_TargetAssemblyTypeName
@@ -14722,6 +14730,7 @@ RectTransform:
   - {fileID: 803534483}
   - {fileID: 339302869}
   - {fileID: 1438300917}
+  - {fileID: 2100000102}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -17467,6 +17476,7 @@ MonoBehaviour:
   campaignOptions: {fileID: 1122343181}
   campaignButton: {fileID: 735992245}
   campaignBackButton: {fileID: 150537048}
+  aboutPage: {fileID: 2100000103}
 --- !u!114 &1216820739
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -28222,6 +28232,39 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1318340106972289736}
   m_CullTransparentMesh: 1
+--- !u!1001 &2100000101
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 863881141}
+    m_Modifications:
+    - target: {fileID: 100001, guid: 04b39afe75734d7d9dfb76d675320d97, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 04b39afe75734d7d9dfb76d675320d97, type: 3}
+--- !u!224 &2100000102 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 100002, guid: 04b39afe75734d7d9dfb76d675320d97, type: 3}
+  m_PrefabInstance: {fileID: 2100000101}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &2100000103 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 100048, guid: 04b39afe75734d7d9dfb76d675320d97, type: 3}
+  m_PrefabInstance: {fileID: 2100000101}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d0bc0617edc14ddcbccba5b3e635160a, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

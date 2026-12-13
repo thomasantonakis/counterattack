@@ -15,7 +15,10 @@ public class MainMenuManager : MonoBehaviour
     [SerializeField] private Button campaignButton;
     [SerializeField] private Button campaignBackButton;
 
+    [SerializeField] private AboutMenuPage aboutPage;
+
     private static bool returnToCampaign;
+    private GameObject aboutMenuSelection;
 
     private void Start()
     {
@@ -99,6 +102,25 @@ public class MainMenuManager : MonoBehaviour
     public void OpenShop()
     {
         Debug.Log("Options Opened!");
+    }
+
+    public void OpenAbout()
+    {
+        aboutMenuSelection = EventSystem.current?.currentSelectedGameObject;
+        mainMenuHeader.SetActive(false);
+        mainMenuOptions.SetActive(false);
+        MenuAudioPlayer.Play(GameplayAudioPool.MenuAdvance);
+        aboutPage.Show(this);
+    }
+
+    public void CloseAbout()
+    {
+        aboutPage.gameObject.SetActive(false);
+        mainMenuHeader.SetActive(true);
+        mainMenuOptions.SetActive(true);
+        EventSystem.current?.SetSelectedGameObject(aboutMenuSelection != null
+            ? aboutMenuSelection : campaignButton.gameObject);
+        MenuAudioPlayer.Play(GameplayAudioPool.MenuBack);
     }
 
     public void OpenCredits()

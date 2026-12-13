@@ -6,6 +6,7 @@ using TMPro;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 public static class CreditsFixture
@@ -26,13 +27,42 @@ public static class CreditsFixture
         Time.timeScale = previousTimeScale;
         typeof(CreditsScreen).GetMethod("Initialize", BindingFlags.Static | BindingFlags.NonPublic)
             .Invoke(null, null);
-        if (SceneManager.GetActiveScene().name != "MainMenu")
+        if (SceneManager.GetActiveScene().name != "MainMenu" ||
+            Object.FindAnyObjectByType<AboutMenuPage>() != null)
             yield return SceneManager.LoadSceneAsync("MainMenu");
+    }
+
+    public static IEnumerator AboutReturnsToMainMenuAndReopensAtTop()
+    {
+        var about = FindButtonFor(nameof(MainMenuManager.OpenAbout));
+        Assert.That(about.GetComponentInChildren<TMP_Text>().text.Trim(), Is.EqualTo("About"));
+        EventSystem.current.SetSelectedGameObject(about.gameObject);
+        about.onClick.Invoke();
+
+        var page = Object.FindAnyObjectByType<AboutMenuPage>();
+        Assert.That(page, Is.Not.Null);
+        Assert.That(page.GetComponent<Image>().color, Is.EqualTo(Color.white));
+        Assert.That(about.gameObject.activeInHierarchy, Is.False);
+        var scroll = page.GetComponentInChildren<ScrollRect>();
+        Assert.That(scroll.content.rect.height, Is.GreaterThan(scroll.viewport.rect.height));
+        Assert.That(page.GetComponentsInChildren<Button>().Any(button =>
+            button.onClick.GetPersistentMethodName(0) == nameof(AboutMenuPage.BuyBoardGame)), Is.True);
+
+        scroll.verticalNormalizedPosition = 0f;
+        FindButtonFor(nameof(AboutMenuPage.BackToMainMenu)).onClick.Invoke();
+        Assert.That(SceneManager.GetActiveScene().name, Is.EqualTo("MainMenu"));
+        Assert.That(page.gameObject.activeSelf, Is.False);
+        Assert.That(EventSystem.current.currentSelectedGameObject, Is.SameAs(about.gameObject));
+
+        about.onClick.Invoke();
+        yield return null;
+        Assert.That(scroll.verticalNormalizedPosition, Is.EqualTo(1f).Within(0.001f));
     }
 
     public static IEnumerator MenuCreditsReturnToMainMenu()
     {
-        FindButtonFor(nameof(MainMenuManager.OpenCredits)).onClick.Invoke();
+        FindButtonFor(nameof(MainMenuManager.OpenAbout)).onClick.Invoke();
+        FindButtonFor(nameof(AboutMenuPage.OpenCredits)).onClick.Invoke();
 
         yield return WaitForScene(CreditsScreen.SceneName);
         var screen = Object.FindAnyObjectByType<CreditsScreen>();
