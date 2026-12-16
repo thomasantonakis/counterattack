@@ -77,8 +77,6 @@ public class FreeDraftTableFilterField : MonoBehaviour, IPointerEnterHandler, IP
 
     public void OnPointerEnter(PointerEventData eventData)
     {
-        Cursor.visible = true;
-        Cursor.lockState = CursorLockMode.None;
         hovered = true;
         ApplyVisualState();
     }

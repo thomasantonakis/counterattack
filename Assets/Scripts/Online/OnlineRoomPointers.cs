@@ -21,6 +21,8 @@ namespace CounterAttack.Online
         private GameDebugMonitor roomInstructions;
         private bool roomBound, onlineRoom;
         private OnlineRoomPointer remote;
+        private OnlineRoomPointer lastHomeHand, lastAwayHand;
+        private bool hotseatHome = true;
         private long remoteSequence, remoteGeneration;
         private double remoteReceivedAt;
         private bool held, paused, ownsCursor, previousCursorVisible;
@@ -133,53 +135,93 @@ namespace CounterAttack.Online
 
         private void LateUpdate()
         {
-            if (frontend)
+            var session = OnlineFrontendSession.Current;
+            string stage = frontend ? OnlineFrontendSession.PointerStage : "room";
+            bool onlineFrontend = ApplicationManager.Instance?.SelectedRoomGameMode == ApplicationManager.OnlineGameMode;
+            bool active = frontend ? UsesFrontendHands(stage, onlineFrontend) : board != null || roomBound;
+            UpdateNativeCursor(active);
+            if (!active)
             {
-                var session = OnlineFrontendSession.Current;
-                bool onlineSetup = setup != null
-                    && ApplicationManager.Instance?.SelectedRoomGameMode == ApplicationManager.OnlineGameMode;
-                if ((onlineSetup || session?.Busy == true) && session?.IsSpectator != true)
-                    session?.PublishPointer(CaptureHand(true));
-
                 HideHands();
                 return;
             }
 
-            bool active = board != null || roomBound;
-            bool spectator = OnlineRoomSession.IsSpectator;
-            var settings = board?.match?.gameData?.gameSettings;
-            var (homeKit, awayKit) = (settings?.homeKit, settings?.awayKit);
-            bool home = board?.localTeam == OnlineTeam.Home;
-            var here = active ? CaptureHand(true) : null;
+            bool spectator = frontend ? session?.IsSpectator == true : OnlineRoomSession.IsSpectator;
+            var settings = (board?.match ?? roomMatch)?.gameData?.gameSettings;
+            var (homeKit, awayKit) = frontend ? session?.PointerKits ?? default : (settings?.homeKit, settings?.awayKit);
+            if (frontend && setup != null && session?.Client == null && !spectator)
+                (homeKit, awayKit) = setup.CaptureOnlinePointerKits();
+            bool home = frontend ? (session?.PointerTeam ?? OnlineTeam.Home) == OnlineTeam.Home
+                : (board?.localTeam ?? (OnlineRoomSession.IsGuest
+                    ? OnlineFrontendSessionPolicy.GuestTeam : OnlineFrontendSessionPolicy.HostTeam)) == OnlineTeam.Home;
+            var here = CaptureHand(true);
+            if (frontend && !spectator) session?.PublishPointer(here);
             string localKit = spectator ? null : home ? homeKit : awayKit;
             if (roomBound && !onlineRoom)
-                localKit = ResolveOfflineKit(roomMatch?.gameData?.gameSettings, roomInstructions?.InstructionExpectsHomeTeam);
-            Draw(localMarker, localIcon, here, localKit, preferScreen: true);
-            if (active && Application.isFocused)
             {
-                if (!ownsCursor)
+                if (settings?.gameMode == ApplicationManager.HotSeatGameMode)
                 {
-                    previousCursorVisible = Cursor.visible;
-                    ownsCursor = true;
+                    DrawHotseatHands(here, homeKit, awayKit);
+                    return;
                 }
-                // Unity can restore the native cursor when the window regains focus.
-                if (Cursor.visible) Cursor.visible = false;
+                localKit = ResolveOfflineKit(settings, roomInstructions?.InstructionExpectsHomeTeam) ?? homeKit;
             }
-            else RestoreCursor();
-            if (spectator && active)
+            Draw(localMarker, localIcon, here, localKit, preferScreen: true);
+            if (spectator)
             {
-                var (homePointer, awayPointer) = OnlineFrontendSession.Current?.SpectatorPointers("room") ?? default;
+                var (homePointer, awayPointer) = session?.SpectatorPointers(stage) ?? default;
                 Draw(remoteMarker, remoteIcon, homePointer, homeKit);
                 if (spectatorAwayMarker != null) Draw(spectatorAwayMarker, spectatorAwayIcon, awayPointer, awayKit);
             }
             else
             {
-                var other = RecentRemote;
+                var other = frontend ? session?.PeerPointer : RecentRemote;
                 Draw(remoteMarker, remoteIcon, other, home ? awayKit : homeKit);
                 board?.boardInput?.PresentPeerHover(other);
                 if (spectatorAwayMarker != null && spectatorAwayMarker.gameObject.activeSelf)
                     spectatorAwayMarker.gameObject.SetActive(false);
             }
+        }
+
+        private void DrawHotseatHands(OnlineRoomPointer pointer, string homeKit, string awayKit)
+        {
+            hotseatHome = roomInstructions?.InstructionExpectsHomeTeam ?? hotseatHome;
+            if (pointer.screenX.HasValue)
+            {
+                var parkedPosition = new OnlineRoomPointer { screenX = pointer.screenX, screenY = pointer.screenY };
+                if (hotseatHome) lastHomeHand = parkedPosition;
+                else lastAwayHand = parkedPosition;
+            }
+
+            var parked = hotseatHome ? lastAwayHand : lastHomeHand;
+            parked ??= new OnlineRoomPointer { screenX = hotseatHome ? 0.75f : 0.25f, screenY = 0.5f };
+            Draw(localMarker, localIcon, pointer, hotseatHome ? homeKit : awayKit, preferScreen: true);
+            Draw(remoteMarker, remoteIcon, parked, hotseatHome ? awayKit : homeKit, preferScreen: true);
+        }
+
+        public static bool UsesFrontendHands(string stage, bool online) =>
+            online && (stage == "setup" || stage == "draft");
+
+        private void UpdateNativeCursor(bool active)
+        {
+            if (!active)
+            {
+                RestoreCursor();
+                return;
+            }
+
+            if (!ownsCursor)
+            {
+                previousCursorVisible = Cursor.visible;
+                ownsCursor = true;
+            }
+
+            if (Cursor.visible) Cursor.visible = false;
+        }
+
+        private void OnApplicationFocus(bool focused)
+        {
+            if (focused && ownsCursor) Cursor.visible = false;
         }
 
         private void Draw(TMP_Text marker, RawImage icon, OnlineRoomPointer pointer, string kit, bool preferScreen = false)
