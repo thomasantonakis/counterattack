@@ -15,6 +15,15 @@ public sealed class RoomHandCursorEditorTests
         Assert.That(OnlineRoomPointers.UsesFrontendHands(stage, online), Is.EqualTo(expected));
     }
 
+    [TestCase("Room")]
+    [TestCase("OnlineRoom")]
+    public void RoomScenesUseHandsAndHaveNoProjectBallFallback(string scene)
+    {
+        Assert.That(OnlineRoomPointers.UsesRoomHands(scene), Is.True);
+        Assert.That(PlayerSettings.defaultCursor, Is.Null);
+        Assert.That(Resources.Load<Texture2D>("ClubGreenCursor"), Is.Not.Null);
+    }
+
     [Test]
     public void HandOverlaySortsAboveTheRoomLoadingScreen()
     {
