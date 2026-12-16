@@ -1,7 +1,11 @@
-# Room hand cursor
+# Cursor presentation
 
-- Run the EditMode fixture `RoomHandCursorEditorTests` for hotseat instruction-side changes and single-player human-side selection, including legacy saves.
-- In hotseat Room, move the mouse and verify the hand matches each team's instruction panel as control changes.
-- In single-player Room, verify the hand keeps the human kit color across CPU turns. Check hover, left-click and right-button camera drag.
-- In online Room, verify both team-colored hands are visible and spectators see their own hand in white.
-- Leave Room for the main menu and verify the Club Green pointer returns.
+- Run the EditMode fixture `RoomHandCursorEditorTests` for frontend mode selection, overlay ordering, and team color selection.
+- Check the ball in the frontend menus and in Single Player and Hotseat Setup and Draft.
+- With two connected players, check both team-colored hands in Online Setup, Draft, and Room. Hover over the draft filter and verify the ball remains hidden.
+- In Single Player Room, verify the hand keeps the human kit color across CPU turns. Check hover, left-click, and right-button camera drag.
+- In Hotseat Room, verify exactly one hand follows the shared mouse. Check that it changes to the active manager's team color when control passes and keeps its color while paused.
+- In Room, open pause and other panels and overlays. Verify the hands render above them and the ball stays hidden. Return to the main menu and verify the ball returns.
+- With the in-game pause menu open, move the mouse across the Game view and back from another window. Check the actual desktop pointer. Unity's Game view capture does not include the native cursor.
+
+Unity 6000.7.0f1 compiled cleanly. The `RoomHandCursorEditorTests` and `OnlineHandPointerEditorTests` fixtures passed 14 and 10 tests respectively, with zero failures or skips. Native XML is under `TestResults/GameplayRegression/Runs/` in `20261216T213708612Z` and `20261216T213718450Z`. In-game pause and paired packaged checks are pending.

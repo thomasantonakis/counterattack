@@ -2,6 +2,7 @@ using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.SceneManagement;
 
 namespace CounterAttack.Online
 {
@@ -21,15 +22,44 @@ namespace CounterAttack.Online
         private GameDebugMonitor roomInstructions;
         private bool roomBound, onlineRoom;
         private OnlineRoomPointer remote;
+        private bool hotseatHome = true;
         private long remoteSequence, remoteGeneration;
         private double remoteReceivedAt;
-        private bool held, paused, ownsCursor, previousCursorVisible;
+        private bool held, paused;
+        private static bool nativeCursorHidden;
+        private static Texture2D blankCursor;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void InitializeCursor()
+        {
+            SceneManager.activeSceneChanged -= OnSceneChanged;
+            SceneManager.activeSceneChanged += OnSceneChanged;
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+            SceneManager.sceneLoaded += OnSceneLoaded;
+        }
+
+        private static void OnSceneChanged(Scene previous, Scene next) => ApplySceneCursor(next);
+        private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            if (scene == SceneManager.GetActiveScene()) ApplySceneCursor(scene);
+        }
+
+        private static void ApplySceneCursor(Scene scene)
+        {
+            bool online = ApplicationManager.Instance?.SelectedRoomGameMode == ApplicationManager.OnlineGameMode;
+            SetNativeCursor(UsesRoomHands(scene.name) || UsesFrontendHands(OnlineFrontendSession.PointerStage, online));
+        }
+
+        public static bool UsesRoomHands(string sceneName) =>
+            sceneName == OnlineRoomStartup.SceneName || sceneName == "OnlineRoom";
 
         private void Awake()
         {
             overlay = (RectTransform)localMarker.transform.parent;
             if (board != null) Bind(board);
         }
+
+        private void OnEnable() => InitializeCursor();
 
         private void Start()
         {
@@ -54,7 +84,7 @@ namespace CounterAttack.Online
             {
                 bool homeHuman = !CoinTossDecision.IsCpuManager(settings.gameMode, true, settings.homeTeamControl, settings.homeRoomPersona);
                 bool awayHuman = !CoinTossDecision.IsCpuManager(settings.gameMode, false, settings.awayTeamControl, settings.awayRoomPersona);
-                if (homeHuman != awayHuman) home = homeHuman;
+                home = homeHuman || !awayHuman;
             }
             return home.HasValue ? (home.Value ? settings.homeKit : settings.awayKit) : null;
         }
@@ -133,48 +163,96 @@ namespace CounterAttack.Online
 
         private void LateUpdate()
         {
-            var session = frontend ? OnlineFrontendSession.Current : null;
-            bool onlineSetup = setup != null
-                && ApplicationManager.Instance?.SelectedRoomGameMode == ApplicationManager.OnlineGameMode;
-            bool active = frontend ? onlineSetup || session?.Busy == true : board != null || roomBound;
-            bool spectator = frontend ? session?.IsSpectator == true : OnlineRoomSession.IsSpectator;
-            var settings = board?.match?.gameData?.gameSettings;
-            var (homeKit, awayKit) = frontend ? session?.PointerKits ?? default : (settings?.homeKit, settings?.awayKit);
-            if (onlineSetup && session?.Client == null && !spectator)
-                (homeKit, awayKit) = setup.CaptureOnlinePointerKits();
-            bool home = frontend ? (session?.PointerTeam ?? OnlineTeam.Home) == OnlineTeam.Home : board?.localTeam == OnlineTeam.Home;
-            var here = active ? CaptureHand(true) : null;
-            if (frontend && active && !spectator) session?.PublishPointer(here);
-            string localKit = spectator ? null : home ? homeKit : awayKit;
-            if (roomBound && !onlineRoom)
-                localKit = ResolveOfflineKit(roomMatch?.gameData?.gameSettings, roomInstructions?.InstructionExpectsHomeTeam);
-            bool drewHand = Draw(localMarker, localIcon, here, localKit, preferScreen: true);
-            bool hideNative = drewHand || (roomBound && Application.isFocused);
-            if (hideNative && !ownsCursor)
+            var session = OnlineFrontendSession.Current;
+            string stage = frontend ? OnlineFrontendSession.PointerStage : "room";
+            bool onlineFrontend = ApplicationManager.Instance?.SelectedRoomGameMode == ApplicationManager.OnlineGameMode;
+            bool active = frontend ? UsesFrontendHands(stage, onlineFrontend) : board != null || roomBound;
+            bool hideNative = active || UsesRoomHands(gameObject.scene.name);
+            if (hideNative != nativeCursorHidden || Cursor.visible == hideNative)
+                SetNativeCursor(hideNative);
+            if (!active)
             {
-                previousCursorVisible = Cursor.visible;
-                ownsCursor = true;
-                Cursor.visible = false;
+                HideHands();
+                return;
             }
-            if (!hideNative) RestoreCursor();
-            if (spectator && active)
+
+            bool spectator = frontend ? session?.IsSpectator == true : OnlineRoomSession.IsSpectator;
+            var settings = (board?.match ?? roomMatch)?.gameData?.gameSettings;
+            var (homeKit, awayKit) = frontend ? session?.PointerKits ?? default : (settings?.homeKit, settings?.awayKit);
+            if (frontend && setup != null && session?.Client == null && !spectator)
+                (homeKit, awayKit) = setup.CaptureOnlinePointerKits();
+            bool home = frontend ? (session?.PointerTeam ?? OnlineTeam.Home) == OnlineTeam.Home
+                : (board?.localTeam ?? (OnlineRoomSession.IsGuest
+                    ? OnlineFrontendSessionPolicy.GuestTeam : OnlineFrontendSessionPolicy.HostTeam)) == OnlineTeam.Home;
+            var here = CaptureHand(true);
+            if (frontend && !spectator) session?.PublishPointer(here);
+            string localKit = home ? homeKit : awayKit;
+            if (roomBound && !onlineRoom)
             {
-                var (homePointer, awayPointer) = OnlineFrontendSession.Current?.SpectatorPointers(
-                    frontend ? OnlineFrontendSession.PointerStage : "room") ?? default;
+                bool? instructionHome = roomInstructions?.InstructionExpectsHomeTeam;
+                if (settings?.gameMode == ApplicationManager.HotSeatGameMode)
+                {
+                    hotseatHome = instructionHome ?? hotseatHome;
+                    instructionHome = hotseatHome;
+                }
+                Draw(localMarker, localIcon, here, ResolveOfflineKit(settings, instructionHome) ?? homeKit, preferScreen: true);
+                remoteMarker.gameObject.SetActive(false);
+                if (spectatorAwayMarker != null) spectatorAwayMarker.gameObject.SetActive(false);
+                return;
+            }
+            if (spectator)
+            {
+                localMarker.gameObject.SetActive(false);
+                var (homePointer, awayPointer) = session?.SpectatorPointers(stage) ?? default;
                 Draw(remoteMarker, remoteIcon, homePointer, homeKit);
                 if (spectatorAwayMarker != null) Draw(spectatorAwayMarker, spectatorAwayIcon, awayPointer, awayKit);
             }
             else
             {
+                Draw(localMarker, localIcon, here, localKit, preferScreen: true);
                 var other = frontend ? session?.PeerPointer : RecentRemote;
                 Draw(remoteMarker, remoteIcon, other, home ? awayKit : homeKit);
-                if (!frontend) board?.boardInput?.PresentPeerHover(other);
+                board?.boardInput?.PresentPeerHover(other);
                 if (spectatorAwayMarker != null && spectatorAwayMarker.gameObject.activeSelf)
                     spectatorAwayMarker.gameObject.SetActive(false);
             }
         }
 
-        private bool Draw(TMP_Text marker, RawImage icon, OnlineRoomPointer pointer, string kit, bool preferScreen = false)
+        public static bool UsesFrontendHands(string stage, bool online) =>
+            online && (stage == "setup" || stage == "draft");
+
+        private static void SetNativeCursor(bool hidden)
+        {
+            if (hidden)
+            {
+                if (blankCursor == null)
+                {
+                    const int size = 32;
+                    blankCursor = new Texture2D(size, size, TextureFormat.RGBA32, false)
+                    {
+                        alphaIsTransparency = true,
+                        hideFlags = HideFlags.HideAndDontSave
+                    };
+                    blankCursor.SetPixels32(new Color32[size * size]);
+                    blankCursor.Apply();
+                }
+                Cursor.SetCursor(blankCursor, Vector2.zero, CursorMode.Auto);
+            }
+            else
+            {
+                Cursor.SetCursor(Resources.Load<Texture2D>("ClubGreenCursor"), new Vector2(2, 2), CursorMode.Auto);
+            }
+
+            Cursor.visible = !hidden;
+            nativeCursorHidden = hidden;
+        }
+
+        private void OnApplicationFocus(bool focused)
+        {
+            if (focused && nativeCursorHidden) SetNativeCursor(true);
+        }
+
+        private void Draw(TMP_Text marker, RawImage icon, OnlineRoomPointer pointer, string kit, bool preferScreen = false)
         {
             Vector2? screen = pointer?.ScreenPoint(DisplaySize);
             var camera = board?.boardCamera;
@@ -199,20 +277,19 @@ namespace CounterAttack.Online
                     icon.rectTransform.localRotation = Quaternion.Euler(0, 0, pointer.icon == 2 ? -45 : 0);
                 }
             }
-            return visible;
         }
 
         private void OnDisable()
         {
+            HideHands();
             if (board != null && board.boardInput != null) board.boardInput.PresentPeerHover(null);
-            RestoreCursor();
         }
 
-        private void RestoreCursor()
+        private void HideHands()
         {
-            if (!ownsCursor) return;
-            Cursor.visible = previousCursorVisible;
-            ownsCursor = false;
+            if (localMarker != null) localMarker.gameObject.SetActive(false);
+            if (remoteMarker != null) remoteMarker.gameObject.SetActive(false);
+            if (spectatorAwayMarker != null) spectatorAwayMarker.gameObject.SetActive(false);
         }
     }
 }
