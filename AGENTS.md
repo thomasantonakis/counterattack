@@ -47,6 +47,21 @@
 - Open Unity manually on each machine before building. Use the platform setup guides above for the Editor, Pipeline and EOS configuration. These commands are for packaged player testing alongside the project's focused Unity Test Framework coverage.
 - Keep the handoff short. On macOS, run `bash Documentation/Setup/BuildEOSStandaloneMac.sh game`, then `open Build/OnlineGame/Mac/Counterattack.app` after success. On Windows, use `Documentation/Setup/BuildOnlineGameWindows.ps1 -Launch`, which confirms the build and launches `Build/OnlineGame/Windows/Counterattack.exe`.
 
+## Steamworks SDK and SteamPipe
+
+- The Steamworks SDK on the personal Mac is installed alongside this checkout at `../sdk`. Set `STEAMWORKS_SDK_ROOT` to the SDK root when using a different installation. The external SDK supplies SteamPipe tooling. The Unity project uses its pinned Steamworks.NET package for runtime integration. Follow [SteamworksIntegration.md](Documentation/Plans/SteamworksIntegration.md) for product mappings, the dedicated `COUNTERATTACK_STEAM` build profile, and private Steam/EOS testing.
+- From this checkout, verify the macOS SteamCMD launcher with the command below. SteamCMD can update its local installation at startup. Drop `+quit` for the interactive prompt and enter `quit` to exit. If the packaged binary lacks execute permission, run `chmod +x steamcmd` from `builder_osx`.
+
+  ```bash
+  counterattack_root="$(git rev-parse --show-toplevel)" &&
+    (cd "${STEAMWORKS_SDK_ROOT:-$counterattack_root/../sdk}/tools/ContentBuilder/builder_osx" &&
+      bash ./steamcmd.sh +quit)
+  ```
+
+- SteamPipe packages an already-built player. Stage the complete Windows player directory or macOS app bundle for the matching depot. Use the project's assigned App ID and depot IDs from Steamworks. The SDK's `ContentBuilder/scripts` VDF files are examples. Set the app VDF's `ContentRoot` to staged content, `BuildOutput` to a local working directory, and `Depots` to the intended depot mappings. Review the mapped files for each platform and exclude any development `steam_appid.txt`.
+- In the SteamCMD prompt, use `login <build-account>` with an authorized Steamworks build account and complete Steam Guard interactively. Keep passwords, Steam Guard codes, and cached login files local. Run `run_app_build "<absolute-path-to-app-build.vdf>"` with `"Preview" "1"` and an empty or omitted `SetLive`. Inspect the file manifest and logs in `BuildOutput`. Preview validates file mappings without uploading content and still uses Steamworks login and the app's permissions.
+- After upload approval, clear preview mode and keep `SetLive` empty or omitted so the upload produces a BuildID without changing a branch. With approval to make the build live, select that BuildID for the intended private beta in Steamworks and verify install and launch from the Steam library. Follow [Valve's SteamPipe upload guide](https://partner.steamgames.com/doc/sdk/uploading).
+
 ## Unity Test Framework Migration
 
 - Prefer isolated EditMode tests for rules and PlayMode tests for coroutines, movement, input and interruptions. Use deterministic boards and rigged dice; wait for meaningful states with bounded timeouts.
