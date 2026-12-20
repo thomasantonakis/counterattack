@@ -12,7 +12,7 @@
     }
   },
   "Chelsea": {
-    "entitlement_id": "base",
+    "entitlement_id": "kits_expansion",
     "examples": "Chelsea Blue",
     "pattern": "Plain",
     "config": {
@@ -24,7 +24,7 @@
     }
   },
   "BlackYellow": {
-    "entitlement_id": "base",
+    "entitlement_id": "kits_expansion",
     "examples": "Los Angeles FC",
     "pattern": "Plain",
     "config": {
@@ -36,7 +36,7 @@
     }
   },
   "BlackWhite": {
-    "entitlement_id": "base",
+    "entitlement_id": "kits_expansion",
     "examples": "DC United",
     "pattern": "Plain",
     "config": {
@@ -48,7 +48,7 @@
     }
   },
   "Palmeiras": {
-    "entitlement_id": "base",
+    "entitlement_id": "kits_expansion",
     "examples": "Palmeiras",
     "pattern": "Plain",
     "config": {
@@ -60,7 +60,7 @@
     }
   },
   "Rangers": {
-    "entitlement_id": "base",
+    "entitlement_id": "kits_expansion",
     "examples": "Rangers",
     "pattern": "Plain",
     "config": {
@@ -72,7 +72,7 @@
     }
   },
   "Fiorentina": {
-    "entitlement_id": "base",
+    "entitlement_id": "kits_expansion",
     "examples": "Fiorentina",
     "pattern": "Plain",
     "config": {
@@ -84,7 +84,7 @@
     }
   },
   "Napoli": {
-    "entitlement_id": "base",
+    "entitlement_id": "kits_expansion",
     "examples": "Napoli",
     "pattern": "Plain",
     "config": {
@@ -96,7 +96,7 @@
     }
   },
   "Squid": {
-    "entitlement_id": "base",
+    "entitlement_id": "kits_expansion",
     "cpu_only": true,
     "example": "Squid",
     "pattern": "Plain",
@@ -109,7 +109,7 @@
     }
   },
   "ManU": {
-    "entitlement_id": "base",
+    "entitlement_id": "kits_expansion",
     "example": "Red Devils",
     "pattern": "Plain",
     "config": {
@@ -133,7 +133,7 @@
     }
   },
   "Osasuna": {
-    "entitlement_id": "base",
+    "entitlement_id": "kits_expansion",
     "examples": "Osasuna",
     "pattern": "Plain",
     "config": {
@@ -145,7 +145,7 @@
     }
   },
   "Palermo": {
-    "entitlement_id": "base",
+    "entitlement_id": "kits_expansion",
     "examples": "Palermo",
     "pattern": "Plain",
     "config": {
@@ -157,7 +157,7 @@
     }
   },
   "Norwich": {
-    "entitlement_id": "base",
+    "entitlement_id": "kits_expansion",
     "examples": "Norwich",
     "pattern": "Plain",
     "config": {
@@ -169,7 +169,7 @@
     }
   },
   "Brondby": {
-    "entitlement_id": "base",
+    "entitlement_id": "kits_expansion",
     "examples": "Brondby",
     "pattern": "Plain",
     "config": {
@@ -181,7 +181,7 @@
     }
   },
   "Athinaikos": {
-    "entitlement_id": "base",
+    "entitlement_id": "kits_expansion",
     "examples": "Dukla Prague",
     "pattern": "Plain",
     "config": {
@@ -205,7 +205,7 @@
     }
   },
   "Inter Miami": {
-    "entitlement_id": "base",
+    "entitlement_id": "kits_expansion",
     "examples": "Inter Miami",
     "pattern": "Plain",
     "config": {
@@ -217,7 +217,7 @@
     }
   },
   "Wolves": {
-    "entitlement_id": "base",
+    "entitlement_id": "kits_expansion",
     "examples": "Wolves",
     "pattern": "Plain",
     "config": {
@@ -229,7 +229,7 @@
     }
   },
   "Valencia": {
-    "entitlement_id": "base",
+    "entitlement_id": "kits_expansion",
     "examples": "Valencia",
     "pattern": "Plain",
     "config": {
@@ -241,7 +241,7 @@
     }
   },
   "Real": {
-    "entitlement_id": "base",
+    "entitlement_id": "kits_expansion",
     "examples": "Real Madrid",
     "pattern": "Plain",
     "config": {
@@ -253,7 +253,7 @@
     }
   },
   "Torino": {
-    "entitlement_id": "base",
+    "entitlement_id": "kits_expansion",
     "examples": "Torino",
     "pattern": "Plain",
     "config": {
@@ -265,7 +265,7 @@
     }
   },
   "Leipzig": {
-    "entitlement_id": "base",
+    "entitlement_id": "kits_expansion",
     "examples": "FC Koln / Leipzig",
     "pattern": "Plain",
     "config": {
@@ -277,7 +277,7 @@
     }
   },
   "Sevilla": {
-    "entitlement_id": "base",
+    "entitlement_id": "kits_expansion",
     "examples": "Seville",
     "pattern": "Plain",
     "config": {
@@ -380,7 +380,7 @@
     }
   },
   "Ajax": {
-    "entitlement_id": "kits_expansion",
+    "entitlement_id": "base",
     "examples": "Ajax",
     "pattern": "singleStriped",
     "config": {
@@ -486,7 +486,7 @@
     }
   },
   "Betis": {
-    "entitlement_id": "kits_expansion",
+    "entitlement_id": "base",
     "examples": "Betis",
     "pattern": "VerticalStripes",
     "config": {
@@ -639,7 +639,7 @@
     }
   },
   "Juventus": {
-    "entitlement_id": "kits_expansion",
+    "entitlement_id": "base",
     "examples": "Juventus",
     "pattern": "VerticalStripes",
     "config": {
