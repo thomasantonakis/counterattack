@@ -3,6 +3,7 @@ using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.SceneManagement;
 
 public sealed class TutorialIntro : MonoBehaviour
 {
@@ -27,7 +28,6 @@ public sealed class TutorialIntro : MonoBehaviour
     public RefereePreviewCard bakker;
     public RectTransform highlight;
     public Lesson[] lessons;
-    public event Action DraftRequested;
     private int index;
 
     private void Awake()
@@ -36,12 +36,6 @@ public sealed class TutorialIntro : MonoBehaviour
         next.onClick.AddListener(Advance);
         exit.onClick.AddListener(Close);
         startDraft.onClick.AddListener(RequestDraft);
-    }
-
-    private void LateUpdate()
-    {
-        if (tutorial.gameObject.activeSelf != menu.activeInHierarchy)
-            tutorial.gameObject.SetActive(menu.activeInHierarchy);
     }
 
     public void Open()
@@ -85,9 +79,8 @@ public sealed class TutorialIntro : MonoBehaviour
         if (target)
         {
             highlight.SetParent(target, false);
-            highlight.anchorMin = Vector2.zero;
-            highlight.anchorMax = Vector2.one;
-            highlight.sizeDelta = new Vector2(16, 8);
+            highlight.anchorMin = highlight.anchorMax = Vector2.one * .5f;
+            highlight.sizeDelta = new Vector2(60, 56);
             highlight.anchoredPosition = Vector2.zero;
         }
         bool last = index == lessons.Length - 1;
@@ -100,19 +93,25 @@ public sealed class TutorialIntro : MonoBehaviour
     {
         panel.SetActive(false);
         menu.SetActive(true);
-        tutorial.gameObject.SetActive(true);
         tutorial.Select();
     }
 
     public void RequestDraft()
     {
         if (!panel.activeSelf || index != lessons.Length - 1) return;
-        if (DraftRequested == null)
-        {
-            body.text = "The scripted draft is coming in the next tutorial chapter. Choose Exit to return to the menu.";
-            return;
-        }
         Close();
-        DraftRequested.Invoke();
+        ApplicationManager.EnsureInstanceExists();
+        SceneManager.sceneLoaded += AttachTutorial;
+        SceneManager.LoadScene("Draft");
+    }
+
+    private static void AttachTutorial(Scene scene, LoadSceneMode mode)
+    {
+        if (mode == LoadSceneMode.Additive) return;
+        SceneManager.sceneLoaded -= AttachTutorial;
+        if (scene.name != "Draft") return;
+        var manager = scene.GetRootGameObjects()
+            .SelectMany(root => root.GetComponentsInChildren<DraftManager>(true)).Single();
+        manager.currentSettings = new TutorialDraftSettings();
     }
 }

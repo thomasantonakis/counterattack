@@ -112,7 +112,7 @@ public class DraftManager : MonoBehaviour
         // 2. Filter/shuffle the outfielder and goalkeeper pools from the setup toggles.
         // 3. Create roster slots for both teams and auto-assign the two GKs per side.
         // 4. Both managers roll for first pick, then deal alternating 4-card batches.
-        LoadGameSettings();
+        if (currentSettings is not TutorialDraftSettings) LoadGameSettings();
         ApplySettingsToDraft();
         LoadPlayersFromCSV("outfield_players");  // Load players from the CSV
         CreateDraftPool();  // Create the draft pool
@@ -126,7 +126,7 @@ public class DraftManager : MonoBehaviour
             return;
         }
 
-        if (!RestoreSelectedGoalkeepers())
+        if (currentSettings is TutorialDraftSettings || !RestoreSelectedGoalkeepers())
         {
             AssignGoalkeepersToSlots();
         }
@@ -425,6 +425,14 @@ public class DraftManager : MonoBehaviour
 
     void CreateDraftPool()
     {
+        if (currentSettings is TutorialDraftSettings tutorial)
+        {
+            selectedDeck = tutorial.CreateDeck(allPlayers);
+            draftPool = new List<Player>(selectedDeck);
+            totalBatchCount = draftPool.Count / 4;
+            return;
+        }
+
         // Filter players based on the three boolean settings
         selectedDeck = allPlayers.Where(IsOutfielderAllowedBySettings).ToList();
         Debug.Log($"Filtered players based on settings. Total players in selectedDeck: {selectedDeck.Count}");

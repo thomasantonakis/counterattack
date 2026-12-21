@@ -12,6 +12,7 @@ public sealed partial class DraftOrderPanelController : MonoBehaviour
     public DuelDieView homeDie, awayDie;
     private enum Stage { Closed, Home, Away, Result, Choice }
     private Stage stage;
+    private bool tutorialRoll;
     private int homeScore, awayScore;
     private float resultUntil, rollUntil;
     private bool rollAutomatically;
@@ -57,6 +58,7 @@ public sealed partial class DraftOrderPanelController : MonoBehaviour
         if (!HasSceneBindings || settings == null || IsOpen) return false;
         HomeWon = null;
         coinToss = forCoinToss;
+        tutorialRoll = settings is TutorialDraftSettings && !forCoinToss;
         this.rollAutomatically = rollAutomatically || !OnlineRoomControlled;
         cpuRollSettings = automateCpuRolls && !OnlineRoomControlled ? settings : null;
         roomAudioDirector = roomMatch != null ? FindAnyObjectByType<GameplayAudioDirector>() : null;
@@ -122,7 +124,8 @@ public sealed partial class DraftOrderPanelController : MonoBehaviour
         if (stage is not (Stage.Home or Stage.Away)) return;
         StopWaitAudio();
         if (roomMatch == null) MenuAudioPlayer.Play(GameplayAudioPool.Dice);
-        int roll = roomMatch != null
+        int roll = tutorialRoll ? (stage == Stage.Home ? 5 : 3)
+            : roomMatch != null
             ? roomMatch.ResolveGameplayDiceRoll("coin_toss", rollOverride, jackpotEnabled: false,
                 details: new System.Collections.Generic.Dictionary<string, string>
                 {

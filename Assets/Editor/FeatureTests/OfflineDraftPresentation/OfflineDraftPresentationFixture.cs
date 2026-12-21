@@ -20,7 +20,7 @@ public sealed class OfflineDraftPresentationFixture
     private UnityEngine.Random.State random;
     private float previousScale;
 
-    private IEnumerator OpenDraft(string mode, bool? homeWins)
+    private void PrepareTemporarySave(string mode)
     {
         random = UnityEngine.Random.state;
         previousScale = Time.timeScale;
@@ -39,6 +39,11 @@ public sealed class OfflineDraftPresentationFixture
         File.WriteAllText(temporarySave, JsonConvert.SerializeObject(new { gameSettings = settings }));
         app.SetActiveSaveFilePath(temporarySave);
         UnityEngine.Random.InitState(20261123);
+    }
+
+    private IEnumerator OpenDraft(string mode, bool? homeWins)
+    {
+        PrepareTemporarySave(mode);
         yield return EditorSceneManager.LoadSceneAsyncInPlayMode(
             "Assets/Scenes/Draft.unity", new LoadSceneParameters(LoadSceneMode.Single));
 
@@ -170,6 +175,46 @@ public sealed class OfflineDraftPresentationFixture
         Assert.That(border.gameObject.activeSelf, Is.False);
         Assert.That(permitted.transform.Find("ContentWrapper/PlayerNameInSlot").GetComponent<TMPro.TMP_Text>().text,
             Is.EqualTo(expected));
+    }
+
+    public IEnumerator RunTutorialIntro()
+    {
+        PrepareTemporarySave(ApplicationManager.SinglePlayerGameMode);
+        string before = File.ReadAllText(temporarySave);
+        yield return EditorSceneManager.LoadSceneAsyncInPlayMode(
+            "Assets/Scenes/MainMenu.unity", new LoadSceneParameters(LoadSceneMode.Single));
+        yield return null;
+        var intro = Object.FindAnyObjectByType<TutorialIntro>();
+        Assert.IsTrue(intro.tutorial.isActiveAndEnabled);
+        intro.tutorial.onClick.Invoke();
+        for (int step = 0; step < 18; step++)
+        {
+            yield return null;
+            Assert.IsTrue(intro.panel.activeInHierarchy);
+            Assert.IsFalse(intro.body.isTextOverflowing, intro.heading.text);
+            Assert.AreEqual(step < 15, intro.highlight.gameObject.activeInHierarchy);
+            if (step < 17) intro.next.onClick.Invoke();
+        }
+        Assert.IsTrue(intro.startDraft.isActiveAndEnabled);
+        intro.startDraft.onClick.Invoke();
+        float deadline = Time.realtimeSinceStartup + 30f;
+        while (SceneManager.GetActiveScene().name != "Draft" && Time.realtimeSinceStartup < deadline)
+            yield return null;
+        yield return null;
+        var manager = Object.FindAnyObjectByType<DraftManager>();
+        Assert.IsInstanceOf<TutorialDraftSettings>(manager.currentSettings);
+        var dice = manager.draftOrderPanel;
+        Assert.IsTrue(dice.IsOpen);
+        dice.Roll();
+        dice.Roll();
+        dice.AdvanceResult(Time.unscaledTime + 3f);
+        yield return null;
+        yield return null;
+        Assert.AreEqual("Home", manager.GetCurrentTeamTurn());
+        CollectionAssert.AreEquivalent(new[] { "Fruin", "Longo", "Stewart", "Kalla" },
+            manager.draftPanel.GetComponentsInChildren<PlayerCard>().Select(card => card.assignedPlayer.Name));
+        Assert.AreEqual(temporarySave, app.GetLastSavedFilePath());
+        Assert.AreEqual(before, File.ReadAllText(temporarySave));
     }
 
     public IEnumerator Cleanup()

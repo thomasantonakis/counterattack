@@ -100,7 +100,9 @@ public class DraftUIManager : MonoBehaviour
         {
             draftTurnText.text = "DRAFT COMPLETE";
             draftBatchText.text = $"Batch {currentBatch} of {totalBatches}";
-            draftMetaText.text = "All cards assigned. Start Game is now available.";
+            draftMetaText.text = draftManager.currentSettings is TutorialDraftSettings
+                ? "Practice complete. Return to the main menu."
+                : "All cards assigned. Start Game is now available.";
             return;
         }
 
@@ -131,6 +133,11 @@ public class DraftUIManager : MonoBehaviour
     // Method to load the previous scene
     public void OnBackButtonPressed()
     {
+        if (draftManager?.currentSettings is TutorialDraftSettings)
+        {
+            OnBackToMainButtonPressed();
+            return;
+        }
         PlayerPrefs.SetString(CreateNewGameReturnSourcePlayerPrefsKey, SceneManager.GetActiveScene().name);
         PlayerPrefs.Save();
         MenuAudioPlayer.Play(GameplayAudioPool.MenuBack);
@@ -165,7 +172,7 @@ public class DraftUIManager : MonoBehaviour
     {
         if (isStartingMatch) return;
         if (draftManager == null) draftManager = FindAnyObjectByType<DraftManager>();
-        if (draftManager == null || !draftManager.IsDraftComplete()) return;
+        if (draftManager == null || draftManager.currentSettings is TutorialDraftSettings || !draftManager.IsDraftComplete()) return;
         if (coinTossPanel == null || !coinTossPanel.Open(draftManager.currentSettings))
         {
             Debug.LogError("Cannot start match: Coin Toss Flip requires its scene-authored panel and loaded settings.");
@@ -387,7 +394,7 @@ public class DraftUIManager : MonoBehaviour
 
         if (draftManager != null && draftManager.IsDraftComplete())
         {
-            startGameButton.interactable = !isStartingMatch;
+            startGameButton.interactable = !isStartingMatch && draftManager.currentSettings is not TutorialDraftSettings;
         }
 
         RefreshDraftStateUI();
@@ -405,7 +412,8 @@ public class DraftUIManager : MonoBehaviour
             draftManager = FindAnyObjectByType<DraftManager>();
         }
 
-        bool isAvailable = draftManager != null && draftManager.CanCompleteRegularDraftWithConfiguredProfile();
+        bool isAvailable = draftManager != null && draftManager.currentSettings is not TutorialDraftSettings
+            && draftManager.CanCompleteRegularDraftWithConfiguredProfile();
         randomDraftButton.gameObject.SetActive(isAvailable);
         randomDraftButton.interactable = isAvailable;
     }

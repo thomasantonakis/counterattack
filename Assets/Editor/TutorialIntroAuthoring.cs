@@ -9,11 +9,12 @@ public static class TutorialIntroAuthoring
     public static void Install()
     {
         var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
-        if (scene.name != "MainMenu" || Object.FindFirstObjectByType<TutorialIntro>(FindObjectsInactive.Include))
+        if (scene.name != "MainMenu" || Object.FindAnyObjectByType<TutorialIntro>(FindObjectsInactive.Include))
             throw new System.InvalidOperationException("Open MainMenu without an existing tutorial first.");
-        var manager = new SerializedObject(Object.FindFirstObjectByType<MainMenuManager>());
+        var manager = new SerializedObject(Object.FindAnyObjectByType<MainMenuManager>());
         var menu = (GameObject)manager.FindProperty("mainMenuOptions").objectReferenceValue;
         var intro = Build(GameObject.Find("MainMenuCanvas").transform, menu);
+        Undo.RegisterCreatedObjectUndo(intro.tutorial.gameObject, "Add tutorial button");
         Undo.RegisterCreatedObjectUndo(intro.gameObject, "Add tutorial");
         UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
     }
@@ -25,7 +26,19 @@ public static class TutorialIntroAuthoring
         root.anchorMax = Vector2.one;
         var intro = root.gameObject.AddComponent<TutorialIntro>();
         intro.menu = menu;
-        intro.tutorial = Control(root, "Tutorial", 0, -850);
+        var about = menu.transform.Find("AboutButton");
+        if (about != null)
+        {
+            intro.tutorial = Object.Instantiate(about.GetComponent<Button>(), menu.transform);
+            intro.tutorial.name = "TutorialButton";
+            intro.tutorial.transform.SetSiblingIndex(4);
+            intro.tutorial.onClick = new Button.ButtonClickedEvent();
+            intro.tutorial.GetComponentInChildren<TMP_Text>().text = "Tutorial";
+        }
+        else
+        {
+            intro.tutorial = Control(menu.transform, "Tutorial", 0, 0);
+        }
         var panel = Box(root, "Introduction", 0, 0, 0, 0);
         panel.anchorMin = Vector2.zero;
         panel.anchorMax = Vector2.one;
@@ -75,6 +88,9 @@ public static class TutorialIntroAuthoring
             Step("Zones of influence", "A defender threatens the six surrounding hexes. A ground pass through one of them risks interception."),
             Step("Final thirds", "The areas nearest each goal are the final thirds. When final-third movement is offered, reposition players there to cover a run or create space. Now choose your squad.")
         };
+        var font = intro.tutorial.GetComponentInChildren<TMP_Text>().font;
+        foreach (var label in panel.GetComponentsInChildren<TMP_Text>(true))
+            if (!label.transform.IsChildOf(area)) label.font = font;
         intro.startDraft.gameObject.SetActive(false);
         intro.panel.SetActive(false);
         return intro;
