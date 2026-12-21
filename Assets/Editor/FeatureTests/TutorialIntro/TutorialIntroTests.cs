@@ -29,20 +29,21 @@ public sealed class TutorialIntroTests
     }
 
     [Test]
-    public void ExitRestoresMenuAndRestartReturnsToFruin()
+    public void ExitRestoresMenuAndRestartReturnsToFirstLesson()
     {
+        var lessons = TutorialIntroLessons.Create(intro);
         intro.tutorial.onClick.Invoke();
         intro.next.onClick.Invoke();
-        Assert.AreEqual("Dribbling", intro.heading.text);
+        Assert.AreEqual(lessons[1].title, intro.heading.text);
         intro.back.onClick.Invoke();
-        Assert.AreEqual("Fruin • Pace", intro.heading.text);
+        Assert.AreEqual(lessons[0].title, intro.heading.text);
         Assert.IsFalse(intro.back.interactable);
         intro.next.onClick.Invoke();
         intro.exit.onClick.Invoke();
         Assert.IsTrue(intro.menu.activeSelf);
         Assert.IsFalse(intro.panel.activeSelf);
         intro.tutorial.onClick.Invoke();
-        Assert.AreEqual("Fruin • Pace", intro.heading.text);
+        Assert.AreEqual(lessons[0].title, intro.heading.text);
         Assert.AreEqual("Fruin", intro.fruin.playerNameText.text);
     }
 
@@ -50,24 +51,50 @@ public sealed class TutorialIntroTests
     public void OnlyFinalLessonOffersDraft()
     {
         intro.tutorial.onClick.Invoke();
-        for (int step = 0; step < 17; step++)
+        var lessons = TutorialIntroLessons.Create(intro);
+        for (int step = 0; step < lessons.Length - 1; step++)
         {
             intro.startDraft.onClick.Invoke();
             Assert.IsTrue(intro.panel.activeSelf);
             Assert.IsFalse(intro.startDraft.gameObject.activeSelf);
             Assert.IsTrue(intro.next.gameObject.activeSelf);
-            Assert.AreEqual(step < 15, intro.highlight.gameObject.activeSelf);
-            if (step == 7)
+            Assert.AreEqual(lessons[step].target != null, intro.highlight.gameObject.activeSelf);
+            if (lessons[step].target == intro.mikhailov.dribblingValueText.rectTransform)
             {
                 var value = intro.mikhailov.dribblingValueText;
                 var badge = value.transform.parent.Find(value.name + "Badge").GetComponent<UnityEngine.UI.Image>();
                 Assert.AreEqual(MatchStatsUI.GetInspectionAttributeColor(1), badge.color);
             }
-            if (step == 14) Assert.IsTrue(intro.bakker.gameObject.activeSelf);
+
             intro.next.onClick.Invoke();
         }
-        Assert.AreEqual("Final thirds", intro.heading.text);
+        Assert.AreEqual(lessons.Last().title, intro.heading.text);
         Assert.IsTrue(intro.startDraft.gameObject.activeSelf);
+    }
+
+    [Test]
+    public void PhotosFollowTheirLessonAndRefereeHighlightsFullRow()
+    {
+        intro.pitch.texture = Texture2D.whiteTexture;
+        intro.zonesOfInfluence.texture = Texture2D.blackTexture;
+        intro.finalThirds.texture = Texture2D.grayTexture;
+        intro.tutorial.onClick.Invoke();
+        var photos = new[] { intro.pitch, intro.zonesOfInfluence, intro.finalThirds };
+        int shown = 0;
+        foreach (var lesson in TutorialIntroLessons.Create(intro))
+        {
+            if (lesson.target == intro.leniency.rectTransform)
+            {
+                Assert.IsTrue(intro.bakker.gameObject.activeSelf);
+                Assert.Greater(intro.highlight.rect.width, 600);
+                Assert.AreEqual(0, intro.highlight.anchoredPosition.x);
+            }
+            foreach (var photo in photos)
+                Assert.AreEqual(photo == lesson.photo, photo.gameObject.activeSelf);
+            if (lesson.photo != null) shown++;
+            intro.next.onClick.Invoke();
+        }
+        Assert.AreEqual(3, shown);
     }
 
     [Test]

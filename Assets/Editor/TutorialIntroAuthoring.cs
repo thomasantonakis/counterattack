@@ -41,6 +41,7 @@ public static class TutorialIntroAuthoring
         intro.panel = panel.gameObject;
         intro.content = Box(panel, "Content", 0, 0, 2480, 1340);
         var area = Box(intro.content, "Cards", -760, 0, 864, 1296);
+        AddPhotos(intro);
         intro.fruin = Card<PlayerCard>(area, "Cards/PlayerCard");
         intro.mikhailov = Card<GoalkeeperCard>(area, "Cards/GKPlayerCard");
         intro.bakker = Card<RefereePreviewCard>(area, "RoomPresentation/RefereeCard");
@@ -76,6 +77,22 @@ public static class TutorialIntroAuthoring
         intro.startDraft.gameObject.SetActive(false);
         intro.panel.SetActive(false);
         return intro;
+    }
+
+    public static void AddPhotos(TutorialIntro intro)
+    {
+        var area = Box(intro.content, "Pitch photos", -670, 0, 1110, 1296);
+        intro.pitch = Photo(area, "The pitch");
+        intro.zonesOfInfluence = Photo(area, "Zones of influence");
+        intro.finalThirds = Photo(area, "Final thirds");
+    }
+
+    private static RawImage Photo(Transform area, string name)
+    {
+        var image = Box(area, name, 0, 0, 1110, 740).gameObject.AddComponent<RawImage>();
+        image.raycastTarget = false;
+        image.gameObject.SetActive(false);
+        return image;
     }
 
     private static T Card<T>(Transform parent, string path) where T : Component

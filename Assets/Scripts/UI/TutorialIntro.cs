@@ -12,6 +12,7 @@ public sealed class TutorialIntro : MonoBehaviour
         public string title;
         public string explanation;
         public RectTransform target;
+        public RawImage photo;
     }
 
     public GameObject panel;
@@ -30,6 +31,10 @@ public sealed class TutorialIntro : MonoBehaviour
     public GoalkeeperCard mikhailov;
     public RefereePreviewCard bakker;
     public RectTransform highlight;
+    [Header("Pitch illustrations")]
+    public RawImage pitch;
+    public RawImage zonesOfInfluence;
+    public RawImage finalThirds;
     private Lesson[] lessons;
     private Coroutine slide;
     private int index;
@@ -103,6 +108,17 @@ public sealed class TutorialIntro : MonoBehaviour
         heading.text = lesson.title;
         body.text = lesson.explanation;
         var target = lesson.target;
+        if (pitch) pitch.gameObject.SetActive(false);
+        if (zonesOfInfluence) zonesOfInfluence.gameObject.SetActive(false);
+        if (finalThirds) finalThirds.gameObject.SetActive(false);
+        if (lesson.photo && lesson.photo.texture)
+        {
+            var photo = lesson.photo;
+            var bounds = ((RectTransform)photo.transform.parent).rect.size;
+            var pixels = new Vector2(photo.texture.width, photo.texture.height);
+            photo.rectTransform.sizeDelta = pixels * Mathf.Min(bounds.x / pixels.x, bounds.y / pixels.y);
+            photo.gameObject.SetActive(true);
+        }
         fruin.gameObject.SetActive(target && target.IsChildOf(fruin.transform));
         mikhailov.gameObject.SetActive(target && target.IsChildOf(mikhailov.transform));
         bakker.gameObject.SetActive(target && target.IsChildOf(bakker.transform));
@@ -128,6 +144,12 @@ public sealed class TutorialIntro : MonoBehaviour
         var row = target == leniency.rectTransform ? target : (RectTransform)target.parent.parent;
         var center = highlight.parent.InverseTransformPoint(row.TransformPoint(row.rect.center));
         var size = row.rect.size * (row.lossyScale.x / highlight.parent.lossyScale.x) + new Vector2(32, 8);
+        if (target == leniency.rectTransform)
+        {
+            // The referee label is printed on the card artwork, left of the rating.
+            center.x = 0;
+            size.x = ((RectTransform)highlight.parent).rect.width * .8f;
+        }
         if (animate && visible && Application.isPlaying)
             slide = StartCoroutine(SlideTo(center, size));
         else

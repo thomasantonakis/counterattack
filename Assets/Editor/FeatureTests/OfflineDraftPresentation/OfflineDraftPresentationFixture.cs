@@ -193,22 +193,33 @@ public sealed class OfflineDraftPresentationFixture
         Assert.That(panel.rect.width, Is.EqualTo(canvas.rect.width * .75f).Within(1));
         Assert.That(panel.rect.height, Is.EqualTo(canvas.rect.height * .75f).Within(1));
         Assert.IsFalse(intro.tutorial.transform.IsChildOf(intro.menu.transform));
-        var origin = intro.highlight.anchoredPosition;
-        Assert.Greater(intro.highlight.rect.width, 600);
-        intro.next.onClick.Invoke();
-        Assert.AreEqual(origin, intro.highlight.anchoredPosition);
-        yield return new WaitForSecondsRealtime(.32f);
-        Assert.Less(intro.highlight.anchoredPosition.y, origin.y);
-        intro.back.onClick.Invoke();
-        yield return new WaitForSecondsRealtime(.32f);
-        Assert.Less(Vector2.Distance(origin, intro.highlight.anchoredPosition), 1f);
-        for (int step = 0; step < 18; step++)
+        var lessons = TutorialIntroLessons.Create(intro);
+        bool checkedSlide = false;
+        for (int step = 0; step < lessons.Length; step++)
         {
             yield return null;
             Assert.IsTrue(intro.panel.activeInHierarchy);
             Assert.IsFalse(intro.body.isTextOverflowing, intro.heading.text);
-            Assert.AreEqual(step < 15, intro.highlight.gameObject.activeInHierarchy);
-            if (step < 17) intro.next.onClick.Invoke();
+            Assert.AreEqual(lessons[step].target != null, intro.highlight.gameObject.activeInHierarchy);
+            if (step == lessons.Length - 1) break;
+            var current = lessons[step].target;
+            var next = lessons[step + 1].target;
+            if (!checkedSlide && current && next && current.IsChildOf(intro.fruin.transform)
+                && next.IsChildOf(intro.fruin.transform))
+            {
+                yield return new WaitForSecondsRealtime(.32f);
+                var origin = intro.highlight.anchoredPosition;
+                Assert.Greater(intro.highlight.rect.width, 600);
+                intro.next.onClick.Invoke();
+                Assert.AreEqual(origin, intro.highlight.anchoredPosition);
+                yield return new WaitForSecondsRealtime(.32f);
+                Assert.Greater(Vector2.Distance(origin, intro.highlight.anchoredPosition), 1f);
+                intro.back.onClick.Invoke();
+                yield return new WaitForSecondsRealtime(.32f);
+                Assert.Less(Vector2.Distance(origin, intro.highlight.anchoredPosition), 1f);
+                checkedSlide = true;
+            }
+            intro.next.onClick.Invoke();
         }
         Assert.IsTrue(intro.startDraft.isActiveAndEnabled);
         intro.startDraft.onClick.Invoke();

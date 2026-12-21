@@ -1,4 +1,5 @@
 using TMPro;
+using UnityEngine.UI;
 
 public static class TutorialIntroLessons
 {
@@ -23,14 +24,14 @@ public static class TutorialIntroLessons
             Step("Handling", "After a save, handling helps the keeper hold the ball and prevent a rebound.", keeper.handlingValueText),
             Step("High pass", "Mikhailov can send the ball over the press to a teammate upfield.", keeper.highPassValueText),
             Step("Bakker • Leniency", "Bakker is the referee. His leniency of 4 affects whether a foul earns a booking.", intro.leniency),
-            Step("The pitch", "Each hex is one space. Count adjacent hexes to measure movement and look for clear paths between teammates."),
-            Step("Zones of influence", "A defender threatens the six surrounding hexes. A ground pass through one of them risks interception."),
-            Step("Final thirds", "The areas nearest each goal are the final thirds. When final-third movement is offered, reposition players there to cover a run or create space. Now choose your squad.")
+            Step("The pitch", "Each hex is one space. Count adjacent hexes to measure movement and look for clear paths between teammates.", photo: intro.pitch),
+            Step("Zones of influence", "A defender threatens the six surrounding hexes. A ground pass through one of them risks interception.", photo: intro.zonesOfInfluence),
+            Step("Final thirds", "The areas nearest each goal are the final thirds. When final-third movement is offered, reposition players there to cover a run or create space. Now choose your squad.", photo: intro.finalThirds),
         };
     }
 
-    private static TutorialIntro.Lesson Step(string title, string explanation, TMP_Text target = null)
+    private static TutorialIntro.Lesson Step(string title, string explanation, TMP_Text target = null, RawImage photo = null)
     {
-        return new TutorialIntro.Lesson { title = title, explanation = explanation, target = target?.rectTransform };
+        return new TutorialIntro.Lesson { title = title, explanation = explanation, target = target?.rectTransform, photo = photo };
     }
 }
