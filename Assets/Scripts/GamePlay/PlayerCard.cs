@@ -64,7 +64,13 @@ public class PlayerCard : MonoBehaviour, UnityEngine.EventSystems.IPointerClickH
 
     private void RefreshAttributeBadges()
     {
-        foreach (var value in new[] { paceValueText, dribblingValueText, headingValueText, highPassValueText, resilienceValueText, shootingValueText, tacklingValueText })
+        RefreshAttributeBadges(paceValueText, dribblingValueText, headingValueText, highPassValueText,
+            resilienceValueText, shootingValueText, tacklingValueText);
+    }
+
+    internal static void RefreshAttributeBadges(params TMP_Text[] values)
+    {
+        foreach (var value in values)
         {
             var badge = value.transform.parent.Find(value.name + "Badge");
             if (badge != null && badge.TryGetComponent<Image>(out var image) && int.TryParse(value.text, out var rating))

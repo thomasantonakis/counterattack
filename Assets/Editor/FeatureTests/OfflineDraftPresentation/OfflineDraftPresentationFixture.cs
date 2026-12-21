@@ -187,6 +187,21 @@ public sealed class OfflineDraftPresentationFixture
         var intro = Object.FindAnyObjectByType<TutorialIntro>();
         Assert.IsTrue(intro.tutorial.isActiveAndEnabled);
         intro.tutorial.onClick.Invoke();
+        yield return null;
+        var panel = (RectTransform)intro.panel.transform;
+        var canvas = (RectTransform)intro.transform;
+        Assert.That(panel.rect.width, Is.EqualTo(canvas.rect.width * .75f).Within(1));
+        Assert.That(panel.rect.height, Is.EqualTo(canvas.rect.height * .75f).Within(1));
+        Assert.IsFalse(intro.tutorial.transform.IsChildOf(intro.menu.transform));
+        var origin = intro.highlight.anchoredPosition;
+        Assert.Greater(intro.highlight.rect.width, 600);
+        intro.next.onClick.Invoke();
+        Assert.AreEqual(origin, intro.highlight.anchoredPosition);
+        yield return new WaitForSecondsRealtime(.32f);
+        Assert.Less(intro.highlight.anchoredPosition.y, origin.y);
+        intro.back.onClick.Invoke();
+        yield return new WaitForSecondsRealtime(.32f);
+        Assert.Less(Vector2.Distance(origin, intro.highlight.anchoredPosition), 1f);
         for (int step = 0; step < 18; step++)
         {
             yield return null;

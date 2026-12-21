@@ -7,11 +7,10 @@ using UnityEngine.SceneManagement;
 
 public sealed class TutorialIntro : MonoBehaviour
 {
-    [Serializable]
     public class Lesson
     {
         public string title;
-        [TextArea] public string explanation;
+        public string explanation;
         public RectTransform target;
     }
 
@@ -19,7 +18,11 @@ public sealed class TutorialIntro : MonoBehaviour
     public GameObject menu;
     public Button tutorial;
     public Button next;
+    public Button back;
     public Button exit;
+    public GameObject backdrop;
+    public RectTransform content;
+    public TMP_Text leniency;
     public Button startDraft;
     public TMP_Text heading;
     public TMP_Text body;
@@ -27,12 +30,15 @@ public sealed class TutorialIntro : MonoBehaviour
     public GoalkeeperCard mikhailov;
     public RefereePreviewCard bakker;
     public RectTransform highlight;
-    public Lesson[] lessons;
+    private Lesson[] lessons;
+    private Coroutine slide;
     private int index;
 
     private void Awake()
     {
+        lessons = TutorialIntroLessons.Create(this);
         tutorial.onClick.AddListener(Open);
+        back.onClick.AddListener(Previous);
         next.onClick.AddListener(Advance);
         exit.onClick.AddListener(Close);
         startDraft.onClick.AddListener(RequestDraft);
@@ -41,12 +47,13 @@ public sealed class TutorialIntro : MonoBehaviour
     public void Open()
     {
         index = 0;
-        menu.SetActive(false);
+        tutorial.gameObject.SetActive(false);
+        backdrop.SetActive(true);
         panel.SetActive(true);
         fruin.UpdatePlayerCard(new Player(ReadCard("outfield_players", "Fruin")));
         mikhailov.UpdatePlayerCard(new Goalkeeper(ReadCard("goalkeepers", "Mikhailov")));
         bakker.Display("Bakker", "Netherlands", 4);
-        ShowLesson();
+        ShowLesson(false);
     }
 
     private static System.Collections.Generic.Dictionary<string, string> ReadCard(string resource, string name)
@@ -66,7 +73,31 @@ public sealed class TutorialIntro : MonoBehaviour
         ShowLesson();
     }
 
-    private void ShowLesson()
+    private void Previous()
+    {
+        if (!panel.activeSelf || index == 0) return;
+        index--;
+        ShowLesson();
+    }
+
+    private void LateUpdate()
+    {
+        if (!panel.activeSelf)
+        {
+            if (tutorial.gameObject.activeSelf != menu.activeInHierarchy)
+                tutorial.gameObject.SetActive(menu.activeInHierarchy);
+            return;
+        }
+        FitContent();
+    }
+
+    private void FitContent()
+    {
+        var size = ((RectTransform)panel.transform).rect.size;
+        content.localScale = Vector3.one * Mathf.Min(1f, size.x / 2540f, size.y / 1470f);
+    }
+
+    private void ShowLesson(bool animate = true)
     {
         var lesson = lessons[index];
         heading.text = lesson.title;
@@ -75,24 +106,60 @@ public sealed class TutorialIntro : MonoBehaviour
         fruin.gameObject.SetActive(target && target.IsChildOf(fruin.transform));
         mikhailov.gameObject.SetActive(target && target.IsChildOf(mikhailov.transform));
         bakker.gameObject.SetActive(target && target.IsChildOf(bakker.transform));
-        highlight.gameObject.SetActive(target != null);
-        if (target)
-        {
-            highlight.SetParent(target, false);
-            highlight.anchorMin = highlight.anchorMax = Vector2.one * .5f;
-            highlight.sizeDelta = new Vector2(60, 56);
-            highlight.anchoredPosition = Vector2.zero;
-        }
+        FitContent();
+        MoveHighlight(target, animate);
+        back.interactable = index > 0;
         bool last = index == lessons.Length - 1;
         next.gameObject.SetActive(!last);
         startDraft.gameObject.SetActive(last);
         (last ? startDraft : next).Select();
     }
 
+    private void MoveHighlight(RectTransform target, bool animate)
+    {
+        if (slide != null) StopCoroutine(slide);
+        slide = null;
+        bool visible = highlight.gameObject.activeSelf;
+        highlight.gameObject.SetActive(target != null);
+        if (!target) return;
+
+        Canvas.ForceUpdateCanvases();
+        // Both player prefabs nest the rating inside a value panel in the attribute row.
+        var row = target == leniency.rectTransform ? target : (RectTransform)target.parent.parent;
+        var center = highlight.parent.InverseTransformPoint(row.TransformPoint(row.rect.center));
+        var size = row.rect.size * (row.lossyScale.x / highlight.parent.lossyScale.x) + new Vector2(32, 8);
+        if (animate && visible && Application.isPlaying)
+            slide = StartCoroutine(SlideTo(center, size));
+        else
+        {
+            highlight.anchoredPosition = center;
+            highlight.sizeDelta = size;
+        }
+    }
+
+    private System.Collections.IEnumerator SlideTo(Vector2 position, Vector2 size)
+    {
+        var start = highlight.anchoredPosition;
+        var startSize = highlight.sizeDelta;
+        const float duration = .22f;
+        for (float elapsed = 0; elapsed < duration; elapsed += Time.unscaledDeltaTime)
+        {
+            float progress = Mathf.SmoothStep(0, 1, elapsed / duration);
+            highlight.anchoredPosition = Vector2.Lerp(start, position, progress);
+            highlight.sizeDelta = Vector2.Lerp(startSize, size, progress);
+            yield return null;
+        }
+        highlight.anchoredPosition = position;
+        highlight.sizeDelta = size;
+        slide = null;
+    }
+
     public void Close()
     {
         panel.SetActive(false);
-        menu.SetActive(true);
+        MoveHighlight(null, false);
+        backdrop.SetActive(false);
+        tutorial.gameObject.SetActive(true);
         tutorial.Select();
     }
 

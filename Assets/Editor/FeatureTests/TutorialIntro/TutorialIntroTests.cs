@@ -33,12 +33,16 @@ public sealed class TutorialIntroTests
     {
         intro.tutorial.onClick.Invoke();
         intro.next.onClick.Invoke();
-        Assert.AreSame(intro.fruin.dribblingValueText.transform, intro.highlight.parent);
+        Assert.AreEqual("Dribbling", intro.heading.text);
+        intro.back.onClick.Invoke();
+        Assert.AreEqual("Fruin • Pace", intro.heading.text);
+        Assert.IsFalse(intro.back.interactable);
+        intro.next.onClick.Invoke();
         intro.exit.onClick.Invoke();
         Assert.IsTrue(intro.menu.activeSelf);
         Assert.IsFalse(intro.panel.activeSelf);
         intro.tutorial.onClick.Invoke();
-        Assert.AreSame(intro.fruin.paceValueText.transform, intro.highlight.parent);
+        Assert.AreEqual("Fruin • Pace", intro.heading.text);
         Assert.AreEqual("Fruin", intro.fruin.playerNameText.text);
     }
 
@@ -53,7 +57,12 @@ public sealed class TutorialIntroTests
             Assert.IsFalse(intro.startDraft.gameObject.activeSelf);
             Assert.IsTrue(intro.next.gameObject.activeSelf);
             Assert.AreEqual(step < 15, intro.highlight.gameObject.activeSelf);
-            if (step == 7) Assert.AreSame(intro.mikhailov.aerialValueText.transform, intro.highlight.parent);
+            if (step == 7)
+            {
+                var value = intro.mikhailov.dribblingValueText;
+                var badge = value.transform.parent.Find(value.name + "Badge").GetComponent<UnityEngine.UI.Image>();
+                Assert.AreEqual(MatchStatsUI.GetInspectionAttributeColor(1), badge.color);
+            }
             if (step == 14) Assert.IsTrue(intro.bakker.gameObject.activeSelf);
             intro.next.onClick.Invoke();
         }
