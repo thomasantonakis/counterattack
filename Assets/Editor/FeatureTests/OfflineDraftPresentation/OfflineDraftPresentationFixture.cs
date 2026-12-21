@@ -194,6 +194,8 @@ public sealed class OfflineDraftPresentationFixture
         Assert.That(panel.rect.height, Is.EqualTo(canvas.rect.height * .75f).Within(1));
         Assert.IsFalse(intro.tutorial.transform.IsChildOf(intro.menu.transform));
         var lessons = TutorialIntroLessons.Create(intro);
+        var authoredSize = intro.highlight.sizeDelta;
+        var authoredX = intro.highlight.anchoredPosition.x;
         bool checkedSlide = false;
         for (int step = 0; step < lessons.Length; step++)
         {
@@ -201,6 +203,8 @@ public sealed class OfflineDraftPresentationFixture
             Assert.IsTrue(intro.panel.activeInHierarchy);
             Assert.IsFalse(intro.body.isTextOverflowing, intro.heading.text);
             Assert.AreEqual(lessons[step].target != null, intro.highlight.gameObject.activeInHierarchy);
+            Assert.AreEqual(authoredSize, intro.highlight.sizeDelta);
+            Assert.AreEqual(authoredX, intro.highlight.anchoredPosition.x);
             if (step == lessons.Length - 1) break;
             var current = lessons[step].target;
             var next = lessons[step + 1].target;
@@ -209,7 +213,6 @@ public sealed class OfflineDraftPresentationFixture
             {
                 yield return new WaitForSecondsRealtime(.32f);
                 var origin = intro.highlight.anchoredPosition;
-                Assert.Greater(intro.highlight.rect.width, 600);
                 intro.next.onClick.Invoke();
                 Assert.AreEqual(origin, intro.highlight.anchoredPosition);
                 yield return new WaitForSecondsRealtime(.32f);

@@ -7,15 +7,16 @@ public static class TutorialIntroLessons
     {
         var player = intro.fruin;
         var keeper = intro.mikhailov;
+        // Move whole Step lines to reorder. The third argument identifies the card and attribute.
         return new[]
         {
-            Step("Fruin • Pace", "Count the hexes Fruin can move in a normal move. His pace of 4 gives him four steps.", player.paceValueText),
-            Step("Dribbling", "When a defender tackles, Fruin uses dribbling to keep the ball.", player.dribblingValueText),
+            Step("Fruin • Pace", "During Movement Phase, each player can move a certain number of hexes based on their pace. Fruin's pace of 4 gives him four steps.", player.paceValueText),
             Step("Heading", "Fruin has 6 for heading. Aim a high pass at him to make the most of his strength in the air.", player.headingValueText),
             Step("High pass", "This rating helps Fruin deliver an accurate ball over defenders.", player.highPassValueText),
+            Step("Dribbling", "When a defender tackles, The dribbler uses their dribbling attribute and a D6 roll to try to keep the ball.", player.dribblingValueText),
+            Step("Tackling", "The defender tackles the dribbler using this attribute plus a D6 roll. Highest score wins. A roll of 1 is usually a foul.", player.tacklingValueText),
             Step("Resilience", "A high rating helps Fruin avoid injury after a foul.", player.resilienceValueText),
-            Step("Shooting", "Fruin adds shooting to his roll when he shoots at goal.", player.shootingValueText),
-            Step("Tackling", "With only 1 for tackling, Fruin is a poor choice to win the ball back.", player.tacklingValueText),
+            Step("Shooting", "When Shooting, a D6 roll is added to the shooting attribute. Snapshots and Shots outside the penalty box have a -1 penalty!", player.shootingValueText),
             Step("Mikhailov • Aerial", "The goalkeeper uses aerial ability to compete for high balls.", keeper.aerialValueText),
             Step("Dribbling", "Mikhailov has only 1 for dribbling. Pass before a forward can challenge him.", keeper.dribblingValueText),
             Step("Pace", "Pace determines how far Mikhailov can move in a normal move.", keeper.paceValueText),

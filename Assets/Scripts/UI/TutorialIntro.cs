@@ -142,37 +142,32 @@ public sealed class TutorialIntro : MonoBehaviour
         Canvas.ForceUpdateCanvases();
         // Both player prefabs nest the rating inside a value panel in the attribute row.
         var row = target == leniency.rectTransform ? target : (RectTransform)target.parent.parent;
-        var center = highlight.parent.InverseTransformPoint(row.TransformPoint(row.rect.center));
-        var size = row.rect.size * (row.lossyScale.x / highlight.parent.lossyScale.x) + new Vector2(32, 8);
-        if (target == leniency.rectTransform)
-        {
-            // The referee label is printed on the card artwork, left of the rating.
-            center.x = 0;
-            size.x = ((RectTransform)highlight.parent).rect.width * .8f;
-        }
+        float rowY = highlight.parent.InverseTransformPoint(row.TransformPoint(row.rect.center)).y;
+        float centerY = highlight.parent.InverseTransformPoint(highlight.TransformPoint(highlight.rect.center)).y;
+        float destinationY = highlight.anchoredPosition.y + (rowY - centerY);
         if (animate && visible && Application.isPlaying)
-            slide = StartCoroutine(SlideTo(center, size));
+            slide = StartCoroutine(SlideTo(destinationY));
         else
-        {
-            highlight.anchoredPosition = center;
-            highlight.sizeDelta = size;
-        }
+            SetHighlightY(destinationY);
     }
 
-    private System.Collections.IEnumerator SlideTo(Vector2 position, Vector2 size)
+    private void SetHighlightY(float y)
     {
-        var start = highlight.anchoredPosition;
-        var startSize = highlight.sizeDelta;
+        var position = highlight.anchoredPosition;
+        position.y = y;
+        highlight.anchoredPosition = position;
+    }
+
+    private System.Collections.IEnumerator SlideTo(float destinationY)
+    {
+        float startY = highlight.anchoredPosition.y;
         const float duration = .22f;
         for (float elapsed = 0; elapsed < duration; elapsed += Time.unscaledDeltaTime)
         {
-            float progress = Mathf.SmoothStep(0, 1, elapsed / duration);
-            highlight.anchoredPosition = Vector2.Lerp(start, position, progress);
-            highlight.sizeDelta = Vector2.Lerp(startSize, size, progress);
+            SetHighlightY(Mathf.SmoothStep(startY, destinationY, elapsed / duration));
             yield return null;
         }
-        highlight.anchoredPosition = position;
-        highlight.sizeDelta = size;
+        SetHighlightY(destinationY);
         slide = null;
     }
 

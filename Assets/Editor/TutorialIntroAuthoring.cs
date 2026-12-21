@@ -55,7 +55,7 @@ public static class TutorialIntroAuthoring
         close.anchorMin = close.anchorMax = Vector2.one;
         close.sizeDelta = new Vector2(114, 114);
         intro.exit.GetComponentInChildren<TMP_Text>().rectTransform.sizeDelta = close.sizeDelta;
-        intro.highlight = Box(area, "Highlight", 0, 0, 80, 80);
+        intro.highlight = Box(area, "Highlight", 0, 255, 688, 120);
         foreach (var side in new[] { Vector2.left, Vector2.right, Vector2.up, Vector2.down })
         {
             var edge = Box(intro.highlight, "Edge", 0, 0, Mathf.Abs(side.x) * 7, Mathf.Abs(side.y) * 7);

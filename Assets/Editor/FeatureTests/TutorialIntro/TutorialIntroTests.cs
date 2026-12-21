@@ -73,8 +73,10 @@ public sealed class TutorialIntroTests
     }
 
     [Test]
-    public void PhotosFollowTheirLessonAndRefereeHighlightsFullRow()
+    public void PhotosFollowTheirLessonAndRefereeUsesAuthoredFrame()
     {
+        var x = intro.highlight.anchoredPosition.x;
+        var size = intro.highlight.sizeDelta;
         intro.pitch.texture = Texture2D.whiteTexture;
         intro.zonesOfInfluence.texture = Texture2D.blackTexture;
         intro.finalThirds.texture = Texture2D.grayTexture;
@@ -86,8 +88,8 @@ public sealed class TutorialIntroTests
             if (lesson.target == intro.leniency.rectTransform)
             {
                 Assert.IsTrue(intro.bakker.gameObject.activeSelf);
-                Assert.Greater(intro.highlight.rect.width, 600);
-                Assert.AreEqual(0, intro.highlight.anchoredPosition.x);
+                Assert.AreEqual(size, intro.highlight.sizeDelta);
+                Assert.AreEqual(x, intro.highlight.anchoredPosition.x);
             }
             foreach (var photo in photos)
                 Assert.AreEqual(photo == lesson.photo, photo.gameObject.activeSelf);
@@ -95,6 +97,33 @@ public sealed class TutorialIntroTests
             intro.next.onClick.Invoke();
         }
         Assert.AreEqual(3, shown);
+    }
+
+    [Test]
+    public void ReorderedLessonsKeepDesignerGeometryAndFollowTheirOwnTargets()
+    {
+        ((RectTransform)intro.transform.parent).sizeDelta = new Vector2(3840, 2160);
+        var frame = intro.highlight;
+        frame.anchoredPosition = new Vector2(-41, 90);
+        var size = new Vector2(704, 108);
+        frame.sizeDelta = size;
+        var targets = new[] { intro.fruin.shootingValueText, intro.fruin.paceValueText,
+            intro.leniency, intro.mikhailov.handlingValueText };
+        var lessons = TutorialIntroLessons.Create(intro);
+        var reordered = targets.Select(value => lessons.Single(step => step.target == value.rectTransform)).ToArray();
+        typeof(TutorialIntro).GetField("lessons", BindingFlags.Instance | BindingFlags.NonPublic)
+            .SetValue(intro, reordered);
+        intro.tutorial.onClick.Invoke();
+        foreach (var value in targets)
+        {
+            var row = value == intro.leniency ? value.rectTransform : (RectTransform)value.transform.parent.parent;
+            Assert.IsTrue(row.gameObject.activeInHierarchy);
+            Assert.AreEqual(-41, frame.anchoredPosition.x);
+            Assert.AreEqual(size, frame.sizeDelta);
+            Assert.That(frame.TransformPoint(frame.rect.center).y,
+                Is.EqualTo(row.TransformPoint(row.rect.center).y).Within(.1f));
+            intro.next.onClick.Invoke();
+        }
     }
 
     [Test]
