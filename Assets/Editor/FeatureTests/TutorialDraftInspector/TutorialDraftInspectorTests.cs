@@ -13,6 +13,18 @@ public sealed class TutorialDraftInspectorTests
     public void TearDown() => Object.DestroyImmediate(scenario);
 
     [Test]
+    public void DestinationMenuShowsEveryOutfieldJerseyWithoutShortcutMarkers()
+    {
+        var labels = scenario.rounds.SelectMany(r => r.picks)
+            .Select(TutorialDraftScenarioEditor.DestinationLabel).ToArray();
+        var expected = from team in new[] { "Home", "Away" }
+                       from shirt in Enumerable.Range(2, 15)
+                       where shirt != 12
+                       select $"{team} · Jersey {shirt}";
+        CollectionAssert.AreEquivalent(expected, labels);
+    }
+
+    [Test]
     public void MoveDealAndPickIndependently()
     {
         var picks = scenario.rounds[0].picks;

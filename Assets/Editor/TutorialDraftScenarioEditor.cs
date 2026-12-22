@@ -101,7 +101,7 @@ public sealed class TutorialDraftScenarioEditor : Editor
         EditorGUILayout.LabelField("Pick order", EditorStyles.boldLabel);
         EditorGUILayout.LabelField("Moving a pick keeps the deal fixed. Choosing an occupied shirt exchanges assignments. Home picks first.", EditorStyles.wordWrappedMiniLabel);
         var slots = all.OrderBy(p => p.team).ThenBy(p => p.shirt).ToArray();
-        var destinations = slots.Select(p => $"{p.team} #{p.shirt}").ToArray();
+        var destinations = slots.Select(DestinationLabel).ToArray();
         for (int i = 0; i < picks.Length; i++)
         {
             var pick = picks[i];
@@ -153,6 +153,9 @@ public sealed class TutorialDraftScenarioEditor : Editor
         EditorUtility.SetDirty(target);
         Repaint();
     }
+
+    // Unity parses a trailing #number as a Shift shortcut in popup menus.
+    internal static string DestinationLabel(Pick pick) => $"{pick.team} · Jersey {pick.shirt}";
 
     internal static void ReplacePlayer(Pick[] all, Pick pick, string player)
     {
