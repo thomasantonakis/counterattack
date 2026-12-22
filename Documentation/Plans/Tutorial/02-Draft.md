@@ -32,11 +32,21 @@ Retain the detailed coaching instructions and card presentation order from the a
 
 ### Editing the lesson
 
-Select `Assets/Resources/TutorialDraftScenario.asset` in the Unity Inspector.
-Each round lists four picks in **turn order**. Set **Player** to the exact name in
-`Assets/Resources/outfield_players.csv`. **Display Position** controls where that
-card appears from left to right, independently of turn order. Use positions 1–4
-once each per round. Set **Team** to Home for the learner or Away for the CPU.
+Open **Tools → Tutorial → Edit Draft** or select
+`Assets/Resources/TutorialDraftScenario.asset` in the Project window. Select a round.
+
+1. Under **Deal**, search by name, country or pack, then open a card's dropdown.
+   Choosing an unused player replaces that card. Choosing an existing player
+   exchanges the two names, even across rounds. The coaching stays with the pick.
+2. Use **<** and **>** to change the left-to-right deal. For example, move Fruin
+   right twice to show him third while still picking him first.
+3. Under **Pick order**, use **↑** and **↓** to change when a card is selected.
+   Its team, shirt and coaching move with it. Its position in the deal stays fixed.
+4. Choose a **Home** or **Away** shirt to exchange assignments with its current
+   owner. Home is the learner. Away picks require Next.
+5. Review the coaching, swaps and completion message, then save the project.
+   Use Undo to reverse edits. Restart the tutorial to see the revised script.
+
 Draft uses Hot Seat. Home always wins the opening roll and takes the first pick. Each Away pick waits
 for a separate **Next** click, including consecutive Away turns across rounds.
 
