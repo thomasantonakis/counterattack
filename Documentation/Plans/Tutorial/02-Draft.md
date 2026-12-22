@@ -36,7 +36,8 @@ Open **Tools → Tutorial → Edit Draft** or select
 `Assets/Resources/TutorialDraftScenario.asset` in the Project window.
 
 Under **Before the first roll**, set **Panels** to 1, 2 or 3. Edit each message
-in order. The same footer shows each page. Only **Next** is available until the
+in order. Page one highlights the entire Shooting/Saving column on both rosters.
+The first Next click removes both outlines. The same footer shows each page. Only **Next** is available until the
 last page, which begins the first-pick roll. On Away turns, **Next** assigns the
 displayed player directly to the configured shirt. During a Home pick or swap
 the button disappears and the coaching text uses the full panel.
@@ -52,7 +53,10 @@ Select a round to edit its cards.
    Its team, shirt and coaching move with it. Its position in the deal stays fixed.
 4. Choose a **Home** or **Away** shirt to exchange assignments with its current
    owner. Home is the learner. Away picks require Next.
-5. Review the coaching, swaps and completion message, then save the project.
+5. For a drag-only Home pick, start the coaching with `Drag` or include a prompt
+   such as `[Drag Fruin to #9]`. Both forms ignore case. Other Home prompts
+   allow quick picks by double-click as well as dragging to the correct shirt.
+6. Review the coaching, swaps and completion message, then save the project.
    Use Undo to reverse edits. Restart the tutorial to see the revised script.
 
 Draft uses Hot Seat. Home always wins the opening roll and takes the first pick. Each Away pick waits

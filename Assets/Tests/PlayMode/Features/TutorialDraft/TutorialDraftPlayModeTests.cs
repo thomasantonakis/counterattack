@@ -26,6 +26,10 @@ public sealed class TutorialDraftPlayModeTests
     public IEnumerator ThreeMessagesBeforeDraftRoll()
         => (IEnumerator)Bridge.GetMethod("RunCustomDraft").Invoke(fixture, new object[] { 3 });
 
+    [UnityTest]
+    public IEnumerator SavingFramesClearAndPlainDragPromptRejectsDoubleClick()
+        => (IEnumerator)Bridge.GetMethod("RunCustomDraft").Invoke(fixture, new object[] { 2 });
+
     [UnityTearDown]
     public IEnumerator Cleanup() => (IEnumerator)Bridge.GetMethod("Cleanup").Invoke(fixture, null);
 }

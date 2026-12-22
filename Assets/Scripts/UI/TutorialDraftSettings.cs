@@ -23,6 +23,11 @@ public sealed class TutorialDraftSettings : GameSettings
     internal int Shirt => Pick.shirt;
     internal string Instruction => Picking ? Pick.coaching : Ready ? scenario.completion : Swap.coaching;
 
+    // Support both the original "Drag ..." lessons and inline "[Drag ...]" prompts.
+    internal bool RequiresDrag => Picking && System.Text.RegularExpressions.Regex.IsMatch(
+        Pick.coaching ?? string.Empty, @"(?:^|\[)\s*drag\b",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
     internal bool Accepts(PlayerCard card) => Picking && !CpuTurn &&
         card != null && card.assignedPlayer?.Name == Expected;
 

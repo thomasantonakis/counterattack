@@ -136,8 +136,8 @@ public sealed class TutorialIntroTests
         typeof(DraftManager).GetMethod("CreateDraftPool", flags).Invoke(manager, null);
         Assert.AreEqual(7, manager.GetTotalBatchCount());
         Assert.AreEqual(28, manager.draftPool.Select(player => player.Name).Distinct().Count());
-        CollectionAssert.AreEqual(new[] { "Fruin", "Longo", "Stewart", "Kalla" },
-            manager.draftPool.Take(4).Select(player => player.Name));
-        Assert.AreEqual("O'Connor", manager.draftPool.Last().Name);
+        var scenario = Resources.Load<TutorialDraftScenario>("TutorialDraftScenario");
+        CollectionAssert.AreEqual(scenario.rounds.SelectMany(r => r.picks.OrderBy(p => p.displayPosition))
+            .Select(p => p.player), manager.draftPool.Select(player => player.Name));
     }
 }

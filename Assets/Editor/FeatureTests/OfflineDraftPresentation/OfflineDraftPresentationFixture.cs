@@ -242,7 +242,8 @@ public sealed class OfflineDraftPresentationFixture
         yield return null;
         yield return null;
         Assert.AreEqual("Home", manager.GetCurrentTeamTurn());
-        CollectionAssert.AreEquivalent(new[] { "Fruin", "Longo", "Stewart", "Kalla" },
+        CollectionAssert.AreEqual(Resources.Load<TutorialDraftScenario>("TutorialDraftScenario")
+                .rounds[0].picks.OrderBy(p => p.displayPosition).Select(p => p.player),
             manager.draftPanel.GetComponentsInChildren<PlayerCard>().Select(card => card.assignedPlayer.Name));
         Assert.AreEqual(temporarySave, app.GetLastSavedFilePath());
         Assert.AreEqual(before, File.ReadAllText(temporarySave));
@@ -252,8 +253,34 @@ public sealed class OfflineDraftPresentationFixture
     {
         var ui = Object.FindAnyObjectByType<DraftUIManager>();
         yield return null;
-        foreach (var message in messages)
+        void CheckSavingFrames(bool visible)
         {
+            foreach (var team in new[] { manager.homeTeamPanel, manager.awayTeamPanel })
+            {
+                var frame = (RectTransform)team.transform.parent.Find("TutorialSavingHighlight");
+                Assert.AreEqual(visible, frame.gameObject.activeInHierarchy);
+                Assert.AreEqual(4, frame.childCount);
+                if (!visible) continue;
+                Canvas.ForceUpdateCanvases();
+                var slots = team.GetComponentsInChildren<PlayerSlotDropHandler>();
+                Assert.AreEqual(16, slots.Length);
+                foreach (var slot in slots)
+                {
+                    var badge = (RectTransform)slot.transform.Find("ContentWrapper/ShootingBadge");
+                    var corners = new Vector3[4];
+                    badge.GetWorldCorners(corners);
+                    foreach (var corner in corners)
+                    {
+                        Vector2 point = frame.InverseTransformPoint(corner);
+                        Assert.IsTrue(frame.rect.Contains(point), $"{team.name} {slot.name} corner {point} outside {frame.rect}");
+                    }
+                }
+            }
+        }
+        for (int page = 0; page < messages.Length; page++)
+        {
+            CheckSavingFrames(page == 0);
+            var message = messages[page];
             Assert.IsFalse(manager.draftOrderPanel.IsOpen);
             Assert.IsEmpty(manager.draftPanel.GetComponentsInChildren<PlayerCard>());
             Assert.IsTrue(ui.tutorialNext.isActiveAndEnabled);
@@ -264,6 +291,7 @@ public sealed class OfflineDraftPresentationFixture
             yield return null;
         }
         yield return null;
+        CheckSavingFrames(false);
         Assert.IsTrue(manager.draftOrderPanel.IsOpen);
         Assert.IsFalse(ui.tutorialFooter.activeInHierarchy);
     }
@@ -274,7 +302,11 @@ public sealed class OfflineDraftPresentationFixture
         scenario.beforeRoll = Enumerable.Range(1, count).Select(i => "Message " + i).ToArray();
         var picks = scenario.rounds[0].picks;
         (picks[0].player, picks[1].player) = (picks[1].player, picks[0].player);
-        (picks[0].displayPosition, picks[3].displayPosition) = (4, 1);
+        for (int i = 0; i < 4; i++) picks[i].displayPosition = i + 1;
+        picks[0].displayPosition = 4;
+        picks[3].displayPosition = 1;
+        picks[0].coaching = "[Double click to pick]";
+        picks[2].coaching = count == 2 ? "Drag the card to the shirt." : "Try this [Drag the card to the shirt]";
         (picks[1], picks[2]) = (picks[2], picks[1]);
         void Configure(Scene scene, LoadSceneMode mode)
         {
@@ -287,15 +319,20 @@ public sealed class OfflineDraftPresentationFixture
             yield return OpenDraft(ApplicationManager.HotSeatGameMode, true, scenario.beforeRoll);
             var manager = Object.FindAnyObjectByType<DraftManager>();
             var cards = manager.draftPanel.GetComponentsInChildren<PlayerCard>();
-            CollectionAssert.AreEqual(new[] { "Kalla", "Fruin", "Stewart", "Longo" },
+            CollectionAssert.AreEqual(new[] { picks[3].player, picks[2].player, picks[1].player, picks[0].player },
                 cards.Select(c => c.assignedPlayer.Name));
             Assert.IsFalse(cards[1].GetComponent<CanvasGroup>().blocksRaycasts);
             Assert.IsTrue(cards[3].GetComponent<CanvasGroup>().blocksRaycasts);
             var drag = cards[3].GetComponent<PlayerCardDragHandler>();
             drag.OnPointerClick(null);
             drag.OnPointerClick(null);
-            Assert.IsNotNull(manager.homeTeamPanel.transform.Find("Home-9-Longo"));
+            Assert.IsNotNull(manager.homeTeamPanel.transform.Find($"Home-{picks[0].shirt}-{picks[0].player}"));
             Assert.AreEqual("Home", manager.GetCurrentTeamTurn());
+            Assert.IsTrue(cards[2].GetComponent<CanvasGroup>().blocksRaycasts);
+            var required = cards[2].GetComponent<PlayerCardDragHandler>();
+            required.OnPointerClick(null);
+            required.OnPointerClick(null);
+            Assert.IsNotNull(manager.homeTeamPanel.transform.Find($"Home-{picks[1].shirt}"));
             Assert.IsTrue(cards[2].GetComponent<CanvasGroup>().blocksRaycasts);
             manager.AdvanceTutorialOpponent();
             Assert.IsFalse(cards[1].GetComponent<CanvasGroup>().blocksRaycasts);
@@ -333,13 +370,15 @@ public sealed class OfflineDraftPresentationFixture
             drag.OnPointerClick(null);
         }
 
-        QuickPick("Longo");
-        Drop(Card("Fruin").gameObject, 2);
-        Assert.IsFalse(Slot(2).IsSlotPopulated());
-        Assert.IsFalse(Slot(9).IsSlotPopulated());
-        var opponent = new System.Collections.Generic.Queue<string>(new[] {
-            "Longo", "Kalla", "Ruiz", "Gortz", "Ferraro", "Marell", "Gaham", "Sang",
-            "Walton", "Wilson", "Vladoiu", "Muirhead", "Bank", "O'Connor" });
+        var scenario = Resources.Load<TutorialDraftScenario>("TutorialDraftScenario");
+        var picks = scenario.rounds.SelectMany(r => r.picks).ToArray();
+        QuickPick(picks[1].player);
+        int wrong = picks[0].shirt == 2 ? 3 : 2;
+        Drop(Card(picks[0].player).gameObject, wrong);
+        Assert.IsFalse(Slot(wrong).IsSlotPopulated());
+        Assert.IsFalse(Slot(picks[0].shirt).IsSlotPopulated());
+        var opponent = new System.Collections.Generic.Queue<string>(
+            picks.Where(p => p.team == TutorialDraftScenario.Team.Away).Select(p => p.player));
         IEnumerator AdvanceOpponent()
         {
             while (manager.GetCurrentTeamTurn() == "Away" && !manager.IsDraftComplete())
@@ -370,7 +409,7 @@ public sealed class OfflineDraftPresentationFixture
                 }
                 Assert.AreEqual(ui.tutorialInputBlocker, Hit(ui.backMainMenuButton.transform));
                 Assert.AreEqual(ui.tutorialNext, Hit(ui.tutorialNext.transform).GetComponentInParent<Button>());
-                if (expected == "Longo") yield return new WaitForSecondsRealtime(2.2f);
+                if (opponent.Count == 13) yield return new WaitForSecondsRealtime(2.2f);
                 Assert.IsNotNull(Card(expected));
                 ui.tutorialNext.onClick.Invoke();
                 yield return null;
@@ -378,11 +417,10 @@ public sealed class OfflineDraftPresentationFixture
                     .Any(slot => slot.name.EndsWith("-" + expected)));
             }
         }
-        foreach (var (player, shirt) in new[] {
-            ("Fruin",9), ("Stewart",8), ("Denier",5), ("Patras",13), ("Baez",7), ("Rusu",10),
-            ("Petersen",4), ("Buzek",3), ("André Noruega",11), ("Pavlovic",14),
-            ("Kanaras",2), ("Littlewood",15), ("Yaneva",6), ("Ribeiro",16) })
+        foreach (var pick in picks.Where(p => p.team == TutorialDraftScenario.Team.Home))
         {
+            string player = pick.player;
+            int shirt = pick.shirt;
             yield return AdvanceOpponent();
             Assert.IsFalse(ui.tutorialNext.isActiveAndEnabled);
             Assert.IsFalse(ui.tutorialInputBlocker.activeInHierarchy);
@@ -391,34 +429,47 @@ public sealed class OfflineDraftPresentationFixture
             foreach (var card in manager.draftPanel.GetComponentsInChildren<PlayerCard>())
                 Assert.AreEqual(card.assignedPlayer.Name == player, card.GetComponent<CanvasGroup>().blocksRaycasts);
             Assert.That(ui.draftTurnText.text, Does.Contain(player));
-            if (manager.GetCurrentBatchNumber() < 4) Drop(Card(player).gameObject, shirt);
-            else QuickPick(player);
+            QuickPick(player);
+            if (pick.coaching.StartsWith("Drag ", StringComparison.OrdinalIgnoreCase) ||
+                pick.coaching.IndexOf("[Drag ", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                Assert.IsFalse(Slot(shirt).IsSlotPopulated(), player);
+                Assert.IsTrue(Card(player).GetComponent<CanvasGroup>().blocksRaycasts);
+                Drop(Card(player).gameObject, shirt);
+            }
             Assert.AreEqual($"Home-{shirt}-{player}", Slot(shirt).name);
-            if (player == "Fruin") QuickPick("Longo");
+            if (pick == picks[0]) QuickPick(picks[1].player);
             yield return null;
         }
         yield return AdvanceOpponent();
         Assert.IsEmpty(opponent);
         Assert.IsTrue(manager.IsDraftComplete());
-        Drop(Slot(8).gameObject, 14);
-        yield return null;
-        Assert.AreEqual("Home-8-Stewart", Slot(8).name);
-        Assert.IsFalse(ui.startGameButton.interactable);
-        Drop(Slot(8).gameObject, 15);
-        yield return null;
-        Assert.IsFalse(ui.startGameButton.interactable);
-        Drop(Slot(10).gameObject, 14);
-        yield return null;
+        var home = picks.Where(p => p.team == TutorialDraftScenario.Team.Home).ToDictionary(p => p.shirt, p => p.player);
+        var away = picks.Where(p => p.team == TutorialDraftScenario.Team.Away).ToDictionary(p => p.shirt, p => p.player);
+        home[1] = "Mikhailov";
+        home[12] = "Zimmer";
+        away[1] = "Kuzmic";
+        away[12] = "Mooney";
+        foreach (var swap in scenario.swaps)
+        {
+            int from = swap.fromShirt, to = swap.toShirt;
+            Drop(Slot(from).gameObject, 1);
+            yield return null;
+            Assert.AreEqual($"Home-{from}-{home[from]}", Slot(from).name);
+            Assert.IsFalse(ui.startGameButton.interactable);
+            Drop(Slot(from).gameObject, to);
+            yield return null;
+            (home[from], home[to]) = (home[to], home[from]);
+            Assert.AreEqual($"Home-{from}-{home[from]}", Slot(from).name);
+        }
         Assert.IsTrue(ui.startGameButton.interactable);
         ui.startGameButton.onClick.Invoke();
         var path = app.GetLastSavedFilePath();
         Assert.AreNotEqual(temporarySave, path);
         var data = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(path));
-        foreach (var (side, squad) in new[] {
-            ("home", "Mikhailov|Kanaras|Buzek|Petersen|Denier|Yaneva|Baez|Littlewood|Fruin|Pavlovic|André Noruega|Zimmer|Patras|Rusu|Stewart|Ribeiro"),
-            ("away", "Kuzmic|Ferraro|Kalla|Marell|Longo|Sang|Walton|Gortz|Gaham|Ruiz|Wilson|Mooney|Vladoiu|Muirhead|Bank|O'Connor") })
-            CollectionAssert.AreEqual(squad.Split('|'), Enumerable.Range(1,16)
-                .Select(i => (string)data["rosters"][side][i.ToString()]["name"]));
+        foreach (var (side, squad) in new[] { ("home", home), ("away", away) })
+            foreach (var pair in squad)
+                Assert.AreEqual(pair.Value, (string)data["rosters"][side][pair.Key.ToString()]["name"]);
         Assert.AreEqual(ApplicationManager.SinglePlayerGameMode, (string)data["gameSettings"]["gameMode"]);
         Assert.AreEqual("CPU", (string)data["gameSettings"]["awayTeamControl"]);
         Assert.IsFalse((bool)data["openingSetup"]["homeHasFirstHalfKickoff"]);

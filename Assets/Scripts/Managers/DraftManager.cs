@@ -138,7 +138,12 @@ public class DraftManager : MonoBehaviour
         IsDraftOrderPending = true;
         GetDraftUIManager()?.RefreshDraftStateUI();
         if (currentSettings is TutorialDraftSettings lesson)
+        {
+            SetSavingHighlights(true);
+            while (lesson.Page == 0) yield return null;
+            SetSavingHighlights(false);
             while (lesson.BeforeRoll) yield return null;
+        }
         if (draftOrderPanel == null || !draftOrderPanel.Open(currentSettings, rollAutomatically: true))
         {
             Debug.LogError("Draft requires its authored first-pick roll panel.");
@@ -975,6 +980,8 @@ public class DraftManager : MonoBehaviour
     {
         if (currentSettings is not TutorialDraftSettings lesson || IsDraftOrderPending ||
             currentTeamTurn != "Home" || !lesson.Accepts(card)) return false;
+        // Quick picks have no drop target.
+        if (target == null && lesson.RequiresDrag) return false;
         var slot = homeTeamPanel.transform.Find($"Home-{lesson.Shirt}")?.GetComponent<PlayerSlotDropHandler>();
         if (slot == null || (target != null && target != slot)) return false;
         AssignTutorialCard(card, slot);
@@ -1251,6 +1258,12 @@ public class DraftManager : MonoBehaviour
             .ToList();
 
         return topHeaders.Count == 0 ? 0f : (float)topHeaders.Average(player => player.Heading);
+    }
+
+    private void SetSavingHighlights(bool visible)
+    {
+        homeTeamPanel.transform.parent.Find("TutorialSavingHighlight").gameObject.SetActive(visible);
+        awayTeamPanel.transform.parent.Find("TutorialSavingHighlight").gameObject.SetActive(visible);
     }
 
     private PlayerSlotDropHandler FindGoalkeeperSlot(string team, int jerseyNumber)
