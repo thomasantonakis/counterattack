@@ -1,0 +1,192 @@
+Event ID,Event description,Keypress,Token,X,Z,Acting team,Required input,Coaching text,Input type,Recorded chord,Dice event ID,Dice context,Actor,Resolved face,Jackpot,Expected state,Dispatch outcome,Following evidence IDs
+6,Select Soares for kickoff setup,,Home #11 Soares,-4,8,Home,Click Home #11 Soares,,Token,,,,Home:11,,,KickOffSetup,dispatched,
+8,"Move Soares to (0, 8)",,,0,8,Home,"Click hex (0, 8)",,Hex,,,,Home:11,,,KickOffSetup,dispatched,10
+11,Select Fruin for kickoff setup,,Home #9 Fruin,-2,3,Home,Click Home #9 Fruin,,Token,,,,Home:9,,,KickOffSetup,dispatched,
+13,"Move Fruin to (0, 5)",,,0,5,Home,"Click hex (0, 5)",,Hex,,,,Home:9,,,KickOffSetup,dispatched,15
+16,Select Baez for kickoff setup,,Home #10 Baez,-2,-3,Home,Click Home #10 Baez,,Token,,,,Home:10,,,KickOffSetup,dispatched,
+18,"Move Baez to (0, -5)",,,0,-5,Home,"Click hex (0, -5)",,Hex,,,,Home:10,,,KickOffSetup,dispatched,20
+21,Select Moriuchi for kickoff setup,,Home #7 Moriuchi,-4,-8,Home,Click Home #7 Moriuchi,,Token,,,,Home:7,,,KickOffSetup,dispatched,
+23,"Move Moriuchi to (0, -8)",,,0,-8,Home,"Click hex (0, -8)",,Hex,,,,Home:7,,,KickOffSetup,dispatched,25
+26,Select Walton for kickoff setup,,Home #2 Walton,-10,-8,Home,Click Home #2 Walton,,Token,,,,Home:2,,,KickOffSetup,dispatched,
+28,"Move Walton to (-6, -7)",,,-6,-7,Home,"Click hex (-6, -7)",,Hex,,,,Home:2,,,KickOffSetup,dispatched,30
+31,Select Yaneva for kickoff setup,,Home #3 Yaneva,-10,8,Home,Click Home #3 Yaneva,,Token,,,,Home:3,,,KickOffSetup,dispatched,
+33,"Move Yaneva to (-6, 7)",,,-6,7,Home,"Click hex (-6, 7)",,Hex,,,,Home:3,,,KickOffSetup,dispatched,35
+36,Select Manolis for kickoff setup,,Home #4 Manolis,-10,4,Home,Click Home #4 Manolis,,Token,,,,Home:4,,,KickOffSetup,dispatched,
+38,"Move Manolis to (-8, 3)",,,-8,3,Home,"Click hex (-8, 3)",,Hex,,,,Home:4,,,KickOffSetup,dispatched,40
+41,Select Attah for kickoff setup,,Home #5 Attah,-10,-4,Home,Click Home #5 Attah,,Token,,,,Home:5,,,KickOffSetup,dispatched,
+43,"Move Attah to (-8, -3)",,,-8,-3,Home,"Click hex (-8, -3)",,Hex,,,,Home:5,,,KickOffSetup,dispatched,45
+46,Select Werdekker for kickoff setup,,Home #6 Werdekker,-4,-4,Home,Click Home #6 Werdekker,,Token,,,,Home:6,,,KickOffSetup,dispatched,
+48,"Move Werdekker to (-4, -2)",,,-4,-2,Home,"Click hex (-4, -2)",,Hex,,,,Home:6,,,KickOffSetup,dispatched,50
+51,Select Byrne for kickoff setup,,Home #8 Byrne,-4,4,Home,Click Home #8 Byrne,,Token,,,,Home:8,,,KickOffSetup,dispatched,
+53,"Move Byrne to (-4, 2)",,,-4,2,Home,"Click hex (-4, 2)",,Hex,,,,Home:8,,,KickOffSetup,dispatched,55
+56,Select Kucklick for kickoff setup,,Away #7 Kucklick,4,8,Away,Next,,Token,,,,Away:7,,,KickOffSetup,dispatched,
+58,"Move Kucklick to (0, 7)",,,0,7,Away,Next,,Hex,,,,Away:7,,,KickOffSetup,dispatched,60
+61,Select Meloni for kickoff setup,,Away #6 Meloni,4,4,Away,Next,,Token,,,,Away:6,,,KickOffSetup,dispatched,
+63,"Move Meloni to (6, 0)",,,6,0,Away,Next,,Hex,,,,Away:6,,,KickOffSetup,dispatched,65
+66,Select Rusu for kickoff setup,,Away #10 Rusu,2,-3,Away,Next,,Token,,,,Away:10,,,KickOffSetup,dispatched,
+68,"Move Rusu to (0, -1)",,,0,-1,Away,Next,,Hex,,,,Away:10,,,KickOffSetup,dispatched,70
+71,Select K Ozcan for kickoff setup,,Away #8 K Ozcan,4,-4,Away,Next,,Token,,,,Away:8,,,KickOffSetup,dispatched,
+73,"Move K Ozcan to (0, -4)",,,0,-4,Away,Next,,Hex,,,,Away:8,,,KickOffSetup,dispatched,75
+76,Select Poulsen for kickoff setup,,Away #11 Poulsen,4,-8,Away,Next,,Token,,,,Away:11,,,KickOffSetup,dispatched,
+78,"Move Poulsen to (0, -7)",,,0,-7,Away,Next,,Hex,,,,Away:11,,,KickOffSetup,dispatched,80
+81,Select Hrstkova for kickoff setup,,Away #2 Hrstkova,10,8,Away,Next,,Token,,,,Away:2,,,KickOffSetup,dispatched,
+83,"Move Hrstkova to (7, 7)",,,7,7,Away,Next,,Hex,,,,Away:2,,,KickOffSetup,dispatched,85
+86,Select Lessa for kickoff setup,,Away #3 Lessa,10,-8,Away,Next,,Token,,,,Away:3,,,KickOffSetup,dispatched,
+88,"Move Lessa to (7, -8)",,,7,-8,Away,Next,,Hex,,,,Away:3,,,KickOffSetup,dispatched,90
+91,Confirm the Home formation,Enter,,,,Home,Press Enter,,Key,Return,,,,,,KickOffSetup,consumed,
+92,Confirm the Away formation,Enter,,,,Away,Next,,Key,Return,,,,,,KickOffSetup,consumed,
+94,"Choose McNulty to take kickoff from (0, 0)",,Away #9 McNulty,2,3,Away,Next,,Token,,,,Away:9,,,KickOffTakerSelection,dispatched,"95, 98"
+100,Select Meloni as the receiver for McNulty’s pass,,Away #6 Meloni,6,0,Away,Next,,Token,,,,Away:9,,,StandardPass,target_selected,
+101,Confirm Meloni as the receiver for McNulty’s pass,,Away #6 Meloni,6,0,Away,Next,,Token,,,,Away:9,,,StandardPass,target_confirmed,"102, 105, 108"
+114,Start the Away movement phase,M,,,,Away,Next,,Key,M,,,,,,EndOfStandardPass,consumed,
+118,Select Kucklick to move,,Away #7 Kucklick,0,7,Away,Next,,Token,,,,Away:7,,,EndOfStandardPass,selected,
+119,"Move Kucklick to (-5, 6)",,,-5,6,Away,Next,,Hex,,,,Away:7,,,EndOfStandardPass,target_selected,"121, 124"
+127,Select McNulty to move,,Away #9 McNulty,0,0,Away,Next,,Token,,,,Away:9,,,MovementPhase,selected,
+128,"Move McNulty to (-5, 0)",,,-5,0,Away,Next,,Hex,,,,Away:9,,,MovementPhase,target_selected,130
+133,Select Rusu to move,,Away #10 Rusu,0,-1,Away,Next,,Token,,,,Away:10,,,MovementPhase,selected,
+134,"Move Rusu to (-4, -1)",,,-4,-1,Away,Next,,Hex,,,,Away:10,,,MovementPhase,target_selected,136
+139,Select Poulsen to move,,Away #11 Poulsen,0,-7,Away,Next,,Token,,,,Away:11,,,MovementPhase,selected,
+140,"Move Poulsen to (-4, -7)",,,-4,-7,Away,Next,,Hex,,,,Away:11,,,MovementPhase,target_selected,142
+145,Select Baez to move,,Home #10 Baez,0,-5,Home,Click Home #10 Baez,,Token,,,,Home:10,,,MovementPhase,selected,
+146,"Move Baez to (4, -2)",,,4,-2,Home,"Click hex (4, -2)",,Hex,,,,Home:10,,,MovementPhase,target_selected,148
+151,Select Moriuchi to move,,Home #7 Moriuchi,0,-8,Home,Click Home #7 Moriuchi,,Token,,,,Home:7,,,MovementPhase,selected,
+152,"Move Moriuchi to (6, -7)",,,6,-7,Home,"Click hex (6, -7)",,Hex,,,,Home:7,,,MovementPhase,target_selected,154
+157,Select Fruin to move,,Home #9 Fruin,0,5,Home,Click Home #9 Fruin,,Token,,,,Home:9,,,MovementPhase,selected,
+158,"Move Fruin to (4, 3)",,,4,3,Home,"Click hex (4, 3)",,Hex,,,,Home:9,,,MovementPhase,target_selected,160
+163,Select Soares to move,,Home #11 Soares,0,8,Home,Click Home #11 Soares,,Token,,,,Home:11,,,MovementPhase,selected,
+164,"Move Soares to (5, 6)",,,5,6,Home,"Click hex (5, 6)",,Hex,,,,Home:11,,,MovementPhase,target_selected,166
+169,Select Manolis to move,,Home #4 Manolis,-8,3,Home,Click Home #4 Manolis,,Token,,,,Home:4,,,MovementPhase,selected,
+170,"Move Manolis to (-6, 1)",,,-6,1,Home,"Click hex (-6, 1)",,Hex,,,,Home:4,,,MovementPhase,target_selected,172
+175,Select Meloni to move,,Away #6 Meloni,6,0,Away,Next,,Token,,,,Away:6,,,MovementPhase,selected,
+176,"Move Meloni to (5, 0)",,,5,0,Away,Next,,Hex,,,,Away:6,,,MovementPhase,target_selected,"178, 179"
+182,"Move Meloni to (4, 1)",,,4,1,Away,Next,,Hex,,,,Away:6,,,MovementPhase,target_selected,"184, 185"
+188,Select K Ozcan to move,,Away #8 K Ozcan,0,-4,Away,Next,,Token,,,,Away:8,,,MovementPhase,selected,
+189,"Move K Ozcan to (-2, -4)",,,-2,-4,Away,Next,,Hex,,,,Away:8,,,MovementPhase,target_selected,"191, 195"
+200,Start a ground pass with Meloni,P,,,,Away,Next,,Key,P,,,,,,EndOfMovementPhase,consumed,
+204,Select K Ozcan as the receiver for Meloni’s pass,,Away #8 K Ozcan,-2,-4,Away,Next,,Token,,,,Away:6,,,EndOfMovementPhase,target_selected,
+205,Confirm K Ozcan as the receiver for Meloni’s pass,,Away #8 K Ozcan,-2,-4,Away,Next,,Token,,,,Away:6,,,EndOfMovementPhase,target_confirmed,"207, 211, 214"
+217,Choose a first-time pass with K Ozcan,F,,,,Away,Next,,Key,F,,,,,,EndOfStandardPass,consumed,
+221,"Select the initial first-time pass target at (-7, -6)",,,-7,-6,Away,Next,,Hex,,,,Away:8,,,EndOfStandardPass,dispatched,
+222,"Switch the first-time pass target at (-8, -6)",,,-8,-6,Away,Next,,Hex,,,,Away:8,,,EndOfStandardPass,dispatched,
+223,"Confirm the first-time pass at (-8, -6)",,,-8,-6,Away,Next,,Hex,,,,Away:8,,,EndOfStandardPass,dispatched,225
+228,Select Poulsen to move,,Away #11 Poulsen,-4,-7,Away,Next,,Token,,,,Away:11,,,FirstTimePassAttackerMovement,dispatched,
+230,"Move Poulsen to (-5, -7)",,,-5,-7,Away,Next,,Hex,,,,Away:11,,,FirstTimePassAttackerMovement,dispatched,232
+235,Select Walton to move,,Home #2 Walton,-6,-7,Home,Click Home #2 Walton,,Token,,,,Home:2,,,FirstTimePassDefenderMovement,dispatched,
+237,"Move Walton to (-7, -7)",,,-7,-7,Home,"Click hex (-7, -7)",,Hex,,,,Home:2,,,FirstTimePassDefenderMovement,dispatched,239
+242,Roll for Walton’s interception,R,,,,Home,Press R,,Key,Ctrl+Shift+Alpha4,243,ftp_interception,Home:2,4,False,FirstTimePassDefenderMovement,consumed,"243, 247, 251"
+253,Select Ekström to move,,Away #5 Ekström,10,4,Away,Next,,Token,,,,Away:5,,,EndOfFirstTimePass,selected,
+255,"Move Ekström to (7, 3)",,,7,3,Away,Next,,Hex,,,,Away:5,,,EndOfFirstTimePass,target_selected,257
+260,Select Buzek to move,,Away #4 Buzek,10,-4,Away,Next,,Token,,,,Away:4,,,EndOfFirstTimePass,selected,
+262,"Move Buzek to (7, -4)",,,7,-4,Away,Next,,Hex,,,,Away:4,,,EndOfFirstTimePass,target_selected,264
+267,Forfeit the remaining Away final-third move,Enter,,,,Away,Next,,Key,Return,,,,,,EndOfFirstTimePass,consumed,"270, 272"
+274,Select McNulty to move,,Away #9 McNulty,-5,0,Away,Next,,Token,,,,Away:9,,,MovementPhase,selected,
+275,"Move McNulty to (-10, -1)",,,-10,-1,Away,Next,,Hex,,,,Away:9,,,MovementPhase,target_selected,277
+280,Select Rusu to move,,Away #10 Rusu,-4,-1,Away,Next,,Token,,,,Away:10,,,MovementPhase,selected,
+281,"Move Rusu to (-8, -2)",,,-8,-2,Away,Next,,Hex,,,,Away:10,,,MovementPhase,target_selected,283
+286,Select Poulsen to move,,Away #11 Poulsen,-5,-7,Away,Next,,Token,,,,Away:11,,,MovementPhase,selected,
+288,Pick up the ball with Poulsen,V,,,,Away,Next,,Key,V,,,,,,MovementPhase,consumed,290
+295,"Move Poulsen to (-9, -6)",,,-9,-6,Away,Next,,Hex,,,,Away:11,,,MovementPhase,target_selected,"297, 298"
+301,Select K Ozcan to move,,Away #8 K Ozcan,-2,-4,Away,Next,,Token,,,,Away:8,,,MovementPhase,selected,
+302,"Move K Ozcan to (2, -2)",,,2,-2,Away,Next,,Hex,,,,Away:8,,,MovementPhase,target_selected,304
+307,Select Walton to move,,Home #2 Walton,-7,-7,Home,Click Home #2 Walton,,Token,,,,Home:2,,,MovementPhase,selected,
+308,"Move Walton to (-9, -5)",,,-9,-5,Home,"Click hex (-9, -5)",,Hex,,,,Home:2,,,MovementPhase,target_selected,310
+313,Have Walton tackle Poulsen,T,,,,Home,Press T,,Key,T,,,,,,MovementPhase,consumed,
+316,Roll for Walton’s tackle,R,,,,Home,Press R,,Key,Ctrl+Shift+Alpha4,317,movement_tackle_defender,Home:2,4,False,MovementPhase,consumed,317
+319,Roll for Poulsen’s dribbling against Walton,R,,,,Away,Next,,Key,Ctrl+Shift+Alpha3,320,movement_tackle_attacker,Away:11,3,False,MovementPhase,consumed,320
+325,"Reposition Poulsen to (-10, -5)",,,-10,-5,Away,Next,,Hex,,,,Away:11,,,MovementPhase,target_selected,"326, 327"
+329,Select Attah to move,,Home #5 Attah,-8,-3,Home,Click Home #5 Attah,,Token,,,,Home:5,,,MovementPhase,selected,
+330,"Move Attah to (-10, -4)",,,-10,-4,Home,"Click hex (-10, -4)",,Hex,,,,Home:5,,,MovementPhase,target_selected,332
+335,Have Attah tackle Poulsen,T,,,,Home,Press T,,Key,T,,,,,,MovementPhase,consumed,
+338,Roll for Attah’s tackle,R,,,,Home,Press R,,Key,Ctrl+Shift+Alpha5,339,movement_tackle_defender,Home:5,5,False,MovementPhase,consumed,339
+341,Roll for Poulsen’s dribbling against Attah,R,,,,Away,Next,,Key,Ctrl+Shift+Alpha2,342,movement_tackle_attacker,Away:11,2,False,MovementPhase,consumed,"342, 349"
+351,"Reposition Attah to (-9, -6)",,,-9,-6,Home,"Click hex (-9, -6)",,Hex,,,,Home:5,,,MovementPhase,target_selected,"352, 353, 356"
+358,Select Kuzmic to move,,Away #1 Kuzmic,16,0,Away,Next,,Token,,,,Away:1,,,SuccessfulTackle,selected,
+360,"Move Kuzmic to (14, 0)",,,14,0,Away,Next,,Hex,,,,Away:1,,,SuccessfulTackle,target_selected,"362, 365"
+369,Start a ground pass with Attah,P,,,,Home,Press P,,Key,P,,,,,,SuccessfulTackle,consumed,
+373,"Select the target for Attah’s ground pass at (-6, -9)",,,-6,-9,Home,"Click hex (-6, -9)",,Hex,,,,Home:5,,,SuccessfulTackle,target_selected,
+374,"Confirm the target for Attah’s ground pass at (-6, -9)",,,-6,-9,Home,"Click hex (-6, -9)",,Hex,,,,Home:5,,,SuccessfulTackle,target_confirmed,"376, 380, 383, 385"
+387,Select Walton to move,,Home #2 Walton,-9,-5,Home,Click Home #2 Walton,,Token,,,,Home:2,,,MovementPhase,selected,
+389,Pick up the ball with Walton,V,,,,Home,Press V,,Key,V,,,,,,MovementPhase,consumed,391
+396,Select Attah to move,,Home #5 Attah,-9,-6,Home,Click Home #5 Attah,,Token,,,,Home:5,,,MovementPhase,selected,
+397,"Move Attah to (-6, -5)",,,-6,-5,Home,"Click hex (-6, -5)",,Hex,,,,Home:5,,,MovementPhase,target_selected,399
+403,Select Moriuchi to move,,Home #7 Moriuchi,6,-7,Home,Click Home #7 Moriuchi,,Token,,,,Home:7,,,MovementPhase,selected,
+404,"Move Moriuchi to (7, -13)",,,7,-13,Home,"Click hex (7, -13)",,Hex,,,,Home:7,,,MovementPhase,target_selected,406
+409,Select Fruin to move,,Home #9 Fruin,4,3,Home,Click Home #9 Fruin,,Token,,,,Home:9,,,MovementPhase,selected,
+410,"Move Fruin to (6, 0)",,,6,0,Home,"Click hex (6, 0)",,Hex,,,,Home:9,,,MovementPhase,target_selected,412
+415,Select Lessa to move,,Away #3 Lessa,7,-8,Away,Next,,Token,,,,Away:3,,,MovementPhase,selected,
+416,"Move Lessa to (7, -12)",,,7,-12,Away,Next,,Hex,,,,Away:3,,,MovementPhase,target_selected,418
+421,Select K Ozcan to move,,Away #8 K Ozcan,2,-2,Away,Next,,Token,,,,Away:8,,,MovementPhase,selected,
+422,"Move K Ozcan to (1, -6)",,,1,-6,Away,Next,,Hex,,,,Away:8,,,MovementPhase,target_selected,424
+427,Select Rusu to move,,Away #10 Rusu,-8,-2,Away,Next,,Token,,,,Away:10,,,MovementPhase,selected,
+428,"Move Rusu to (-4, -3)",,,-4,-3,Away,Next,,Hex,,,,Away:10,,,MovementPhase,target_selected,430
+433,Select Ekström to move,,Away #5 Ekström,7,3,Away,Next,,Token,,,,Away:5,,,MovementPhase,selected,
+434,"Move Ekström to (7, -1)",,,7,-1,Away,Next,,Hex,,,,Away:5,,,MovementPhase,target_selected,436
+439,Select Meloni to move,,Away #6 Meloni,4,1,Away,Next,,Token,,,,Away:6,,,MovementPhase,selected,
+440,"Move Meloni to (5, -3)",,,5,-3,Away,Next,,Hex,,,,Away:6,,,MovementPhase,target_selected,442
+445,Select Baez to move,,Home #10 Baez,4,-2,Home,Click Home #10 Baez,,Token,,,,Home:10,,,MovementPhase,selected,
+446,"Move Baez to (5, -4)",,,5,-4,Home,"Click hex (5, -4)",,Hex,,,,Home:10,,,MovementPhase,target_selected,448
+451,Select Werdekker to move,,Home #6 Werdekker,-4,-2,Home,Click Home #6 Werdekker,,Token,,,,Home:6,,,MovementPhase,selected,
+452,"Move Werdekker to (-2, -3)",,,-2,-3,Home,"Click hex (-2, -3)",,Hex,,,,Home:6,,,MovementPhase,target_selected,"454, 458"
+461,Start a high pass with Walton,C,,,,Home,Press C,,Key,C,,,,,,EndOfMovementPhase,consumed,
+465,Select Fruin as the receiver for Walton’s pass,,Home #9 Fruin,6,0,Home,Click Home #9 Fruin,,Token,,,,Home:2,,,EndOfMovementPhase,target_selected,
+466,Confirm Fruin as the receiver for Walton’s pass,,Home #9 Fruin,6,0,Home,Click Home #9 Fruin,,Token,,,,Home:2,,,EndOfMovementPhase,target_confirmed,468
+471,Select Baez to move,,Home #10 Baez,5,-4,Home,Click Home #10 Baez,,Token,,,,Home:10,,,HighPass,consumed,
+472,"Move Baez to (7, -5)",,,7,-5,Home,"Click hex (7, -5)",,Hex,,,,Home:10,,,HighPass,consumed,474
+477,Select Meloni to move,,Away #6 Meloni,5,-3,Away,Next,,Token,,,,Away:6,,,HighPass,consumed,
+478,"Move Meloni to (6, -1)",,,6,-1,Away,Next,,Hex,,,,Away:6,,,HighPass,consumed,480
+483,Roll for Walton’s high pass accuracy,R,,,,Home,Press R,,Key,Ctrl+Shift+Alpha5,484,high_pass_accuracy,Home:2,5,False,HighPass,consumed,"484, 488, 489"
+493,Select Ekström to contest the header,,Away #5 Ekström,7,-1,Away,Next,,Token,,,,Away:5,,,HeaderGeneric,dispatched,
+494,Add Meloni to the header contest,,Away #6 Meloni,6,-1,Away,Next,,Token,,,,Away:6,,,HeaderGeneric,dispatched,
+495,Confirm both Away jumpers,Enter,,,,Away,Next,,Key,Return,,,,,,HeaderGeneric,consumed,
+498,Roll for Fruin’s header,R,,,,Home,Press R,,Key,Ctrl+Shift+Alpha6,499,header_challenge,Home:9,6,False,HeaderGeneric,consumed,499
+502,Roll for Ekström’s header,R,,,,Away,Next,,Key,Ctrl+Shift+Alpha4,503,header_challenge,Away:5,4,False,HeaderGeneric,consumed,503
+506,Roll for Meloni’s header,R,,,,Away,Next,,Key,Ctrl+Shift+Alpha5,507,header_challenge,Away:6,5,False,HeaderGeneric,consumed,507
+515,"Direct Fruin’s header to (10, -4)",,,10,-4,Home,"Click hex (10, -4)",,Hex,,,,Home:9,,,HeaderChallengeResolved,dispatched,"518, 522"
+524,Select Mikhailov to move,,Home #1 Mikhailov,-16,0,Home,Click Home #1 Mikhailov,,Token,,,,Home:1,,,HeaderCompleted,selected,
+526,"Move Mikhailov to (-14, 0)",,,-14,0,Home,"Click hex (-14, 0)",,Hex,,,,Home:1,,,HeaderCompleted,target_selected,528
+531,Select McNulty to move,,Away #9 McNulty,-10,-1,Away,Next,,Token,,,,Away:9,,,HeaderCompleted,selected,
+533,"Move McNulty to (-6, 0)",,,-6,0,Away,Next,,Hex,,,,Away:9,,,HeaderCompleted,target_selected,535
+538,Select Poulsen to move,,Away #11 Poulsen,-10,-5,Away,Next,,Token,,,,Away:11,,,HeaderCompleted,selected,
+540,"Move Poulsen to (-4, -8)",,,-4,-8,Away,Next,,Hex,,,,Away:11,,,HeaderCompleted,target_selected,"542, 545, 547"
+549,Select Moriuchi to move,,Home #7 Moriuchi,7,-13,Home,Click Home #7 Moriuchi,,Token,,,,Home:7,,,MovementPhase,selected,
+550,"Move Moriuchi to (6, -8)",,,6,-8,Home,"Click hex (6, -8)",,Hex,,,,Home:7,,,MovementPhase,target_selected,552
+555,Select Soares to move,,Home #11 Soares,5,6,Home,Click Home #11 Soares,,Token,,,,Home:11,,,MovementPhase,selected,
+556,"Move Soares to (9, 4)",,,9,4,Home,"Click hex (9, 4)",,Hex,,,,Home:11,,,MovementPhase,target_selected,558
+561,Select Werdekker to move,,Home #6 Werdekker,-2,-3,Home,Click Home #6 Werdekker,,Token,,,,Home:6,,,MovementPhase,selected,
+562,"Move Werdekker to (0, -5)",,,0,-5,Home,"Click hex (0, -5)",,Hex,,,,Home:6,,,MovementPhase,target_selected,564
+567,Select Baez to move,,Home #10 Baez,7,-5,Home,Click Home #10 Baez,,Token,,,,Home:10,,,MovementPhase,selected,
+569,Pick up the ball with Baez,V,,,,Home,Press V,,Key,V,,,,,,MovementPhase,consumed,571
+576,"Move Baez to (11, -4)",,,11,-4,Home,"Click hex (11, -4)",,Hex,,,,Home:10,,,MovementPhase,target_selected,"578, 579"
+582,"Move Baez to (12, -3)",,,12,-3,Home,"Click hex (12, -3)",,Hex,,,,Home:10,,,MovementPhase,target_selected,"584, 585"
+587,"Move Kuzmic to (15, -1)",,,15,-1,Away,Next,,Hex,,,,Away:1,,,MovementPhase,target_selected,588
+593,Choose a snapshot with Baez,S,,,,Home,Press S,,Key,S,,,,,,MovementPhase,consumed,
+597,Select Kuzmic to block the snapshot,,Away #1 Kuzmic,15,-1,Away,Next,,Token,,,,Away:1,,,MovementPhase,selected,
+599,"Move Kuzmic to (14, -2)",,,14,-2,Away,Next,,Hex,,,,Away:1,,,MovementPhase,target_selected,601
+604,"Aim Baez’s snapshot at (19, 3)",,,19,3,Home,"Click hex (19, 3)",,Hex,,,,Home:10,,,MovementPhase,dispatched,
+606,Roll for Baez’s snapshot,R,,,,Home,Press R,,Key,Ctrl+Shift+Alpha4,607,shot_roll,Home:10,4,False,MovementPhase,consumed,607
+610,Roll for Kuzmic’s save,R,,,,Away,Next,,Key,Ctrl+Shift+Alpha3,611,shot_gk_save,Away:1,3,False,MovementPhase,consumed,"611, 615, 616"
+619,Roll for Kuzmic’s loose ball direction,R,,,,Away,Next,,Key,Ctrl+Shift+Alpha4,620,loose_ball_direction,Away:1,4,False,MovementPhase,consumed,620
+621,Roll for Kuzmic’s loose ball distance,R,,,,Away,Next,,Key,Ctrl+Shift+Alpha6,622,loose_ball_distance,Away:1,6,False,MovementPhase,consumed,"622, 624"
+628,Select Hrstkova to move,,Away #2 Hrstkova,7,7,Away,Next,,Token,,,,Away:2,,,MovementPhase,selected,
+629,"Move Hrstkova to (12, 5)",,,12,5,Away,Next,,Hex,,,,Away:2,,,MovementPhase,target_selected,631
+634,Select Buzek to move,,Away #4 Buzek,7,-4,Away,Next,,Token,,,,Away:4,,,MovementPhase,selected,
+635,"Move Buzek to (12, -1)",,,12,-1,Away,Next,,Hex,,,,Away:4,,,MovementPhase,target_selected,637
+640,Select Lessa to move,,Away #3 Lessa,7,-12,Away,Next,,Token,,,,Away:3,,,MovementPhase,selected,
+641,"Move Lessa to (9, -8)",,,9,-8,Away,Next,,Hex,,,,Away:3,,,MovementPhase,target_selected,643
+646,Select Kuzmic to move,,Away #1 Kuzmic,14,-2,Away,Next,,Token,,,,Away:1,,,MovementPhase,selected,
+648,"Move Kuzmic to (17, 1)",,,17,1,Away,Next,,Hex,,,,Away:1,,,MovementPhase,target_selected,650
+653,Select Kucklick to move,,Away #7 Kucklick,-5,6,Away,Next,,Token,,,,Away:7,,,MovementPhase,selected,
+654,"Move Kucklick to (0, 7)",,,0,7,Away,Next,,Hex,,,,Away:7,,,MovementPhase,target_selected,656
+659,Select Byrne to move,,Home #8 Byrne,-4,2,Home,Click Home #8 Byrne,,Token,,,,Home:8,,,MovementPhase,selected,
+660,"Move Byrne to (-2, 2)",,,-2,2,Home,"Click hex (-2, 2)",,Hex,,,,Home:8,,,MovementPhase,target_selected,662
+665,Select Attah to move,,Home #5 Attah,-6,-5,Home,Click Home #5 Attah,,Token,,,,Home:5,,,MovementPhase,selected,
+666,"Move Attah to (-6, -3)",,,-6,-3,Home,"Click hex (-6, -3)",,Hex,,,,Home:5,,,MovementPhase,target_selected,"668, 672"
+674,Forfeit the Home final-third move,Enter,,,,Home,Press Enter,,Key,Return,,,,,,EndOfMovementPhase,consumed,"677, 678"
+681,Select Soares to move,,Home #11 Soares,9,4,Home,Click Home #11 Soares,,Token,,,,Home:11,,,MovementPhase,selected,
+683,"Move Soares to (14, 4)",,,14,4,Home,"Click hex (14, 4)",,Hex,,,,Home:11,,,MovementPhase,target_selected,685
+689,Choose a snapshot with Soares,S,,,,Home,Press S,,Key,S,,,,,,MovementPhase,consumed,
+693,Select Hrstkova to block the snapshot,,Away #2 Hrstkova,12,5,Away,Next,,Token,,,,Away:2,,,MovementPhase,selected,
+695,"Move Hrstkova to (13, 3)",,,13,3,Away,Next,,Hex,,,,Away:2,,,MovementPhase,target_selected,697
+700,"Aim Soares’s snapshot at (19, 2)",,,19,2,Home,"Click hex (19, 2)",,Hex,,,,Home:11,,,MovementPhase,dispatched,
+702,Roll for Soares’s snapshot,R,,,,Home,Press R,,Key,Ctrl+Shift+Alpha6,703,shot_roll,Home:11,6,False,MovementPhase,consumed,703
+706,Roll for Kuzmic’s save,R,,,,Away,Next,,Key,Ctrl+Shift+Alpha2,707,shot_gk_save,Away:1,2,False,MovementPhase,consumed,"707, 711, 712"

@@ -8,7 +8,7 @@ Use the regular offline Room scene with the squads produced by the tutorial draf
 
 ### Recorded match and next deliverable
 
-The selected take is `Final-GoalScored.json`. Follow the [handoff and CSV specification](RoomRecordingHandoff.md). The next session prepares `RoomActions.csv` with the event IDs, descriptions, exact inputs, acting team and learner controls populated. The author fills in coaching text before runtime integration.
+The selected take is `Final-GoalScored.json`. Follow the [handoff and CSV specification](RoomRecordingHandoff.md). [RoomActions.csv](RoomActions.csv) contains 191 recorded inputs through the scoring play, with one row per learner action. The author fills in coaching text before runtime integration.
 
 | Stage | Recorded sequence |
 |---|---|

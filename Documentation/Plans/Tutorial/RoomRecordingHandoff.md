@@ -1,8 +1,15 @@
 # Tutorial Room recording handoff
 
-## Start here — recording complete, editable script next (3D)
+## Start here — author review (3D)
 
-The author has finished recording. **The next deliverable is an editable CSV for the author to review and fill in.** This handoff is a plan only. No script, playback controller or coaching UI has been created yet. Do not ask for another play-through or filename.
+Fill in **Coaching text** in [RoomActions.csv](RoomActions.csv) before runtime implementation. Keep Event ID unchanged. Any regeneration must merge authored text by ID and flag missing IDs for review. The sheet has 191 inputs, with 91 Home actions and 100 separate Away Next presses. Token coordinates describe the clicked player's position. Following evidence IDs refer to recorded outcomes before the next input. Blank evidence cells can occur for selections and decisions.
+
+### Recording checks
+
+- Checked all 763 sequence numbers. Checkpoint prefixes through 3, 110 and 196 match apart from timestamps. All 32 names match Start by side and shirt. All 28 outfield picks match the local Draft asset after both swaps. Recheck the asset before playback because it has local edits.
+- Replayed token positions from snapshot 1 through 711 against every intervening snapshot and token click. Included all 17 setup moves. Hot Seat resolves neutral Enter 91 as Home, then 92 as Away.
+- Excluded pause 2, camera keys 5, 113 and 198, and empty clicks 402 and 680 while waiting for token selection. Kept 221, 222 and 223 as selection, switch and confirmation. No unresolved input assignments.
+- Checked all 15 forced faces against the chords and R prompts. Verified separate Away steps 693 and 695, target 700, rolls 702 and 706, and goal 712. No restart inputs. CSV round-trip passed with commas, accents, quotes and multiline coaching in memory. Runtime playback and celebration remain untested.
 
 ### Selected recording
 
@@ -12,7 +19,7 @@ The author has finished recording. **The next deliverable is an editable CSV for
 
 ### 3D — prepare the author's spreadsheet
 
-Create `Documentation/Plans/Tutorial/RoomActions.csv` in UTF-8, in play order, with these leading columns. Use standard CSV quoting so commas, quotes, line breaks and accented names survive spreadsheet editing.
+Maintain `Documentation/Plans/Tutorial/RoomActions.csv` in UTF-8, in play order, with these leading columns. Use standard CSV quoting so commas, quotes, line breaks and accented names survive spreadsheet editing.
 
 | Column | Filled by | Meaning |
 |---|---|---|
