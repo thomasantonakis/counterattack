@@ -246,6 +246,139 @@ public sealed class OfflineDraftPresentationFixture
         Assert.AreEqual(before, File.ReadAllText(temporarySave));
     }
 
+    public IEnumerator RunCustomDraft()
+    {
+        var scenario = Object.Instantiate(Resources.Load<TutorialDraftScenario>("TutorialDraftScenario"));
+        var picks = scenario.rounds[0].picks;
+        (picks[0].player, picks[1].player) = (picks[1].player, picks[0].player);
+        (picks[0].displayPosition, picks[3].displayPosition) = (4, 1);
+        (picks[1], picks[2]) = (picks[2], picks[1]);
+        void Configure(Scene scene, LoadSceneMode mode)
+        {
+            if (scene.name == "Draft")
+                Object.FindAnyObjectByType<DraftManager>().currentSettings = new TutorialDraftSettings(scenario);
+        }
+        SceneManager.sceneLoaded += Configure;
+        try
+        {
+            yield return OpenDraft(ApplicationManager.HotSeatGameMode, true);
+            var manager = Object.FindAnyObjectByType<DraftManager>();
+            var cards = manager.draftPanel.GetComponentsInChildren<PlayerCard>();
+            CollectionAssert.AreEqual(new[] { "Kalla", "Fruin", "Stewart", "Longo" },
+                cards.Select(c => c.assignedPlayer.Name));
+            Assert.IsFalse(cards[1].GetComponent<CanvasGroup>().blocksRaycasts);
+            Assert.IsTrue(cards[3].GetComponent<CanvasGroup>().blocksRaycasts);
+            var drag = cards[3].GetComponent<PlayerCardDragHandler>();
+            drag.OnPointerClick(null);
+            drag.OnPointerClick(null);
+            Assert.IsNotNull(manager.homeTeamPanel.transform.Find("Home-9-Longo"));
+            Assert.AreEqual("Home", manager.GetCurrentTeamTurn());
+            Assert.IsTrue(cards[2].GetComponent<CanvasGroup>().blocksRaycasts);
+            manager.AdvanceTutorialOpponent();
+            Assert.IsFalse(cards[1].GetComponent<CanvasGroup>().blocksRaycasts);
+        }
+        finally
+        {
+            SceneManager.sceneLoaded -= Configure;
+            Object.Destroy(scenario);
+        }
+    }
+
+    public IEnumerator RunTutorialDraft()
+    {
+        yield return RunTutorialIntro();
+        var manager = Object.FindAnyObjectByType<DraftManager>();
+        var ui = Object.FindAnyObjectByType<DraftUIManager>();
+        Assert.AreEqual(ApplicationManager.HotSeatGameMode, manager.currentSettings.gameMode);
+        Assert.IsTrue(manager.draftOrderPanel.HomeWon);
+        string original = File.ReadAllText(temporarySave);
+        PlayerCard Card(string name) => manager.draftPanel.GetComponentsInChildren<PlayerCard>()
+            .Single(card => card.assignedPlayer.Name == name);
+        PlayerSlotDropHandler Slot(int shirt) => manager.homeTeamPanel.GetComponentsInChildren<PlayerSlotDropHandler>()
+            .Single(slot => slot.GetJerseyNumber() == shirt);
+        void Drop(GameObject source, int shirt)
+        {
+            var data = new PointerEventData(EventSystem.current) { pointerDrag = source };
+            ExecuteEvents.Execute(source, data, ExecuteEvents.beginDragHandler);
+            Slot(shirt).OnDrop(data);
+            ExecuteEvents.Execute(source, data, ExecuteEvents.endDragHandler);
+        }
+        void QuickPick(string name)
+        {
+            var drag = Card(name).GetComponent<PlayerCardDragHandler>();
+            drag.OnPointerClick(null);
+            drag.OnPointerClick(null);
+        }
+
+        QuickPick("Longo");
+        Drop(Card("Fruin").gameObject, 2);
+        Assert.IsFalse(Slot(2).IsSlotPopulated());
+        Assert.IsFalse(Slot(9).IsSlotPopulated());
+        var opponent = new System.Collections.Generic.Queue<string>(new[] {
+            "Longo", "Kalla", "Ruiz", "Gortz", "Ferraro", "Marell", "Gaham", "Sang",
+            "Walton", "Wilson", "Vladoiu", "Muirhead", "Bank", "O'Connor" });
+        IEnumerator AdvanceOpponent()
+        {
+            while (manager.GetCurrentTeamTurn() == "Away" && !manager.IsDraftComplete())
+            {
+                string expected = opponent.Dequeue();
+                Assert.That(ui.draftTurnText.text, Does.Contain(expected));
+                Assert.IsTrue(ui.randomDraftButton.isActiveAndEnabled);
+                if (expected == "Longo") yield return new WaitForSecondsRealtime(2.2f);
+                Assert.IsNotNull(Card(expected));
+                ui.randomDraftButton.onClick.Invoke();
+                yield return null;
+                Assert.IsTrue(manager.awayTeamPanel.GetComponentsInChildren<PlayerSlotDropHandler>()
+                    .Any(slot => slot.name.EndsWith("-" + expected)));
+            }
+        }
+        foreach (var (player, shirt) in new[] {
+            ("Fruin",9), ("Stewart",8), ("Denier",5), ("Patras",13), ("Baez",7), ("Rusu",10),
+            ("Petersen",4), ("Buzek",3), ("André Noruega",11), ("Pavlovic",14),
+            ("Kanaras",2), ("Littlewood",15), ("Yaneva",6), ("Ribeiro",16) })
+        {
+            yield return AdvanceOpponent();
+            Assert.IsFalse(ui.randomDraftButton.isActiveAndEnabled);
+            foreach (var card in manager.draftPanel.GetComponentsInChildren<PlayerCard>())
+                Assert.AreEqual(card.assignedPlayer.Name == player, card.GetComponent<CanvasGroup>().blocksRaycasts);
+            Assert.That(ui.draftTurnText.text, Does.Contain(player));
+            if (manager.GetCurrentBatchNumber() < 4) Drop(Card(player).gameObject, shirt);
+            else QuickPick(player);
+            Assert.AreEqual($"Home-{shirt}-{player}", Slot(shirt).name);
+            if (player == "Fruin") QuickPick("Longo");
+            yield return null;
+        }
+        yield return AdvanceOpponent();
+        Assert.IsEmpty(opponent);
+        Assert.IsTrue(manager.IsDraftComplete());
+        Drop(Slot(8).gameObject, 14);
+        yield return null;
+        Assert.AreEqual("Home-8-Stewart", Slot(8).name);
+        Assert.IsFalse(ui.startGameButton.interactable);
+        Drop(Slot(8).gameObject, 15);
+        yield return null;
+        Assert.IsFalse(ui.startGameButton.interactable);
+        Drop(Slot(10).gameObject, 14);
+        yield return null;
+        Assert.IsTrue(ui.startGameButton.interactable);
+        ui.startGameButton.onClick.Invoke();
+        var path = app.GetLastSavedFilePath();
+        Assert.AreNotEqual(temporarySave, path);
+        var data = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(path));
+        foreach (var (side, squad) in new[] {
+            ("home", "Mikhailov|Kanaras|Buzek|Petersen|Denier|Yaneva|Baez|Littlewood|Fruin|Pavlovic|André Noruega|Zimmer|Patras|Rusu|Stewart|Ribeiro"),
+            ("away", "Kuzmic|Ferraro|Kalla|Marell|Longo|Sang|Walton|Gortz|Gaham|Ruiz|Wilson|Mooney|Vladoiu|Muirhead|Bank|O'Connor") })
+            CollectionAssert.AreEqual(squad.Split('|'), Enumerable.Range(1,16)
+                .Select(i => (string)data["rosters"][side][i.ToString()]["name"]));
+        Assert.AreEqual(ApplicationManager.SinglePlayerGameMode, (string)data["gameSettings"]["gameMode"]);
+        Assert.AreEqual("CPU", (string)data["gameSettings"]["awayTeamControl"]);
+        Assert.IsFalse((bool)data["openingSetup"]["homeHasFirstHalfKickoff"]);
+        float end = Time.realtimeSinceStartup + 60;
+        while (SceneManager.GetActiveScene().name != "Room" && Time.realtimeSinceStartup < end) yield return null;
+        Assert.AreEqual("Room", SceneManager.GetActiveScene().name);
+        Assert.AreEqual(original, File.ReadAllText(temporarySave));
+    }
+
     public IEnumerator Cleanup()
     {
         if (app == null) yield break;

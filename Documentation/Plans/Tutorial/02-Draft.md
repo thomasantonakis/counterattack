@@ -29,3 +29,19 @@ Retain the detailed coaching instructions and card presentation order from the a
 - All seven rounds follow the script.
 - The user learns how to select and rearrange their squad.
 - The final roster matches the agreed tutorial lineup.
+
+### Editing the lesson
+
+Select `Assets/Resources/TutorialDraftScenario.asset` in the Unity Inspector.
+Each round lists four picks in **turn order**. Set **Player** to the exact name in
+`Assets/Resources/outfield_players.csv`. **Display Position** controls where that
+card appears from left to right, independently of turn order. Use positions 1–4
+once each per round. Set **Team** to Home for the learner or Away for the CPU.
+Draft uses Hot Seat. Home always wins the opening roll and takes the first pick. Each Away pick waits
+for a separate **Next** click, including consecutive Away turns across rounds.
+
+Use all 28 distinct players and give each side shirts 2–11 and 13–16 once each.
+Shirts 1 and 12 are reserved for the dealt goalkeepers. **Swaps** uses home
+shirt numbers in order. Update **Coaching** and **Completion** when changing the
+lineup. The shipped scenario starts Littlewood at 8 and Pavlovic at 10 after
+the two swaps. Room currently uses Single Player with the resulting rosters and the opponent kicks off.

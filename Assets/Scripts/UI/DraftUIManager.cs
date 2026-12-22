@@ -96,13 +96,26 @@ public class DraftUIManager : MonoBehaviour
 
         int currentBatch = draftManager.GetCurrentBatchNumber();
         int totalBatches = draftManager.GetTotalBatchCount();
+        if (draftManager.currentSettings is TutorialDraftSettings lesson)
+        {
+            foreach (var card in draftManager.draftPanel.GetComponentsInChildren<PlayerCard>())
+            {
+                if (card.TryGetComponent<CanvasGroup>(out var group))
+                    group.blocksRaycasts = lesson.Accepts(card);
+            }
+            draftTurnText.text = lesson.Picking
+                ? (draftManager.GetCurrentTeamTurn() == "Home" ? "YOUR PICK" : "OPPONENT PICKS") + $" • {lesson.Expected}"
+                : lesson.Ready ? "SQUAD READY" : "SWAP PLAYERS";
+            draftBatchText.text = lesson.Picking ? $"Round {currentBatch} of {totalBatches}"
+                : lesson.Ready ? "Opponent kicks off" : $"Swap {lesson.Swaps + 1} of 2";
+            draftMetaText.text = lesson.Instruction;
+            return;
+        }
         if (draftManager.IsDraftComplete())
         {
             draftTurnText.text = "DRAFT COMPLETE";
             draftBatchText.text = $"Batch {currentBatch} of {totalBatches}";
-            draftMetaText.text = draftManager.currentSettings is TutorialDraftSettings
-                ? "Practice complete. Return to the main menu."
-                : "All cards assigned. Start Game is now available.";
+            draftMetaText.text = "All cards assigned. Start Game is now available.";
             return;
         }
 
@@ -163,6 +176,12 @@ public class DraftUIManager : MonoBehaviour
             return;
         }
 
+        if (draftManager.currentSettings is TutorialDraftSettings)
+        {
+            draftManager.AdvanceTutorialOpponent();
+            return;
+        }
+
         draftManager.CompleteRegularDraftWithConfiguredProfile();
         CheckIfDraftIsComplete();
     }
@@ -172,7 +191,15 @@ public class DraftUIManager : MonoBehaviour
     {
         if (isStartingMatch) return;
         if (draftManager == null) draftManager = FindAnyObjectByType<DraftManager>();
-        if (draftManager == null || draftManager.currentSettings is TutorialDraftSettings || !draftManager.IsDraftComplete()) return;
+        if (draftManager == null || !draftManager.IsDraftComplete()) return;
+        if (draftManager.currentSettings is TutorialDraftSettings lesson)
+        {
+            if (!lesson.Ready) return;
+            isStartingMatch = true;
+            startGameButton.interactable = false;
+            SaveDraftAndStartRoom(new MatchOpeningSetup { homeHasFirstHalfKickoff = false });
+            return;
+        }
         if (coinTossPanel == null || !coinTossPanel.Open(draftManager.currentSettings))
         {
             Debug.LogError("Cannot start match: Coin Toss Flip requires its scene-authored panel and loaded settings.");
@@ -213,29 +240,40 @@ public class DraftUIManager : MonoBehaviour
         // Persist the final drafted lineups back into the same JSON that created this draft.
         var homeRoster = GatherRosterData(homeTeamPanel);
         var awayRoster = GatherRosterData(awayTeamPanel);
-        string filePath = ApplicationManager.Instance.GetLastSavedFilePath();
-
-        // Ensure the file path is available
-        if (string.IsNullOrEmpty(filePath) || !File.Exists(filePath))
+        var tutorial = draftManager.currentSettings as TutorialDraftSettings;
+        string filePath;
+        Dictionary<string, object> jsonData;
+        if (tutorial != null)
         {
-            Debug.LogError("Failed to locate the game settings file to update.");
-            return false;
+            filePath = Path.Combine(Application.temporaryCachePath, $"Tutorial-{Guid.NewGuid():N}.json");
+            jsonData = new Dictionary<string, object> { ["gameSettings"] = tutorial.RoomSettings() };
         }
-
-        // If Draft was started from the protected Room fixture, fork it into a fresh save before
-        // persisting rosters so the canonical editor test save remains unchanged.
-        filePath = ResolveWritableSavePath(filePath);
-        if (string.IsNullOrEmpty(filePath))
+        else
         {
-            return false;
+            filePath = ApplicationManager.Instance.GetLastSavedFilePath();
+
+            // Ensure the file path is available
+            if (string.IsNullOrEmpty(filePath) || !File.Exists(filePath))
+            {
+                Debug.LogError("Failed to locate the game settings file to update.");
+                return false;
+            }
+
+            // If Draft was started from the protected Room fixture, fork it into a fresh save before
+            // persisting rosters so the canonical editor test save remains unchanged.
+            filePath = ResolveWritableSavePath(filePath);
+            if (string.IsNullOrEmpty(filePath))
+            {
+                return false;
+            }
+
+            ApplicationManager.Instance.SetActiveSaveFilePath(filePath);
+            PlayerPrefs.SetString("currentGameSettings", filePath);
+            PlayerPrefs.Save();
+
+            string json = File.ReadAllText(filePath);
+            jsonData = JsonConvert.DeserializeObject<Dictionary<string, object>>(json);
         }
-
-        ApplicationManager.Instance.SetActiveSaveFilePath(filePath);
-        PlayerPrefs.SetString("currentGameSettings", filePath);
-        PlayerPrefs.Save();
-
-        string json = File.ReadAllText(filePath);
-        var jsonData = JsonConvert.DeserializeObject<Dictionary<string, object>>(json);
 
         // Add rosters to JSON
         var rosters = new
@@ -255,6 +293,7 @@ public class DraftUIManager : MonoBehaviour
         string updatedJson = JsonConvert.SerializeObject(jsonData, Formatting.Indented);
         File.WriteAllText(filePath, updatedJson);
 
+        if (tutorial != null) ApplicationManager.Instance.BeginTutorialRoom(filePath);
         Debug.Log($"Rosters saved to JSON: {filePath}");
 
         // Proceed to the game scene
@@ -394,7 +433,8 @@ public class DraftUIManager : MonoBehaviour
 
         if (draftManager != null && draftManager.IsDraftComplete())
         {
-            startGameButton.interactable = !isStartingMatch && draftManager.currentSettings is not TutorialDraftSettings;
+            startGameButton.interactable = !isStartingMatch &&
+                (draftManager.currentSettings is not TutorialDraftSettings lesson || lesson.Ready);
         }
 
         RefreshDraftStateUI();
@@ -412,7 +452,16 @@ public class DraftUIManager : MonoBehaviour
             draftManager = FindAnyObjectByType<DraftManager>();
         }
 
-        bool isAvailable = draftManager != null && draftManager.currentSettings is not TutorialDraftSettings
+        // The scene-authored draft action doubles as Next during guided play.
+        if (draftManager?.currentSettings is TutorialDraftSettings lesson)
+        {
+            randomDraftButton.GetComponentInChildren<TMP_Text>(true).text = "Next";
+            randomDraftButton.gameObject.SetActive(!draftManager.IsDraftOrderPending && lesson.CpuTurn);
+            randomDraftButton.interactable = lesson.CpuTurn;
+            return;
+        }
+
+        bool isAvailable = draftManager != null
             && draftManager.CanCompleteRegularDraftWithConfiguredProfile();
         randomDraftButton.gameObject.SetActive(isAvailable);
         randomDraftButton.interactable = isAvailable;
