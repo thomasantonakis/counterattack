@@ -27,7 +27,7 @@ public class ApplicationManager : MonoBehaviour
     {
         var previous = new RoomSaveContext(this);
         SetActiveSaveFilePath(path);
-        SetSelectedRoomGameMode(SinglePlayerGameMode);
+        SetSelectedRoomGameMode(HotSeatGameMode);
         UnityEngine.SceneManagement.SceneManager.sceneUnloaded += RestoreAfterRoom;
 
         void RestoreAfterRoom(UnityEngine.SceneManagement.Scene scene)

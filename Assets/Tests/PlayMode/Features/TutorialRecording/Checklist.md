@@ -1,0 +1,3 @@
+- Verify finalized Home and Away squads and toss in TutorialDraftPlayModeTests.SevenRoundsAndTwoSwapsReachRoom.
+- Verify selection, checkpoint retry, move and forced roll in TutorialRecordingPlayModeTests.
+- Smoke test Editor menu capture, reopen Start, checkpoint and finish. Compare the final export with the board.

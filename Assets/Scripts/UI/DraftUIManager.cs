@@ -295,7 +295,7 @@ public class DraftUIManager : MonoBehaviour
         if (tutorial != null)
         {
             filePath = Path.Combine(Application.temporaryCachePath, $"Tutorial-{Guid.NewGuid():N}.json");
-            jsonData = new Dictionary<string, object> { ["gameSettings"] = tutorial.RoomSettings() };
+            jsonData = new Dictionary<string, object> { ["gameSettings"] = tutorial };
         }
         else
         {
@@ -340,7 +340,17 @@ public class DraftUIManager : MonoBehaviour
 
         // Write updated JSON back to the file
         string updatedJson = JsonConvert.SerializeObject(jsonData, Formatting.Indented);
-        File.WriteAllText(filePath, updatedJson);
+#if UNITY_EDITOR
+        if (tutorial != null && TutorialRecording.Armed)
+        {
+            filePath = TutorialRecording.Start(TutorialRecording.Root, updatedJson);
+            TutorialRecording.Armed = false;
+        }
+        else
+#endif
+        {
+            File.WriteAllText(filePath, updatedJson);
+        }
 
         if (tutorial != null) ApplicationManager.Instance.BeginTutorialRoom(filePath);
         Debug.Log($"Rosters saved to JSON: {filePath}");

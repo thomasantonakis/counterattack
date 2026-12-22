@@ -70,20 +70,11 @@ public sealed class TutorialDraftSettings : GameSettings
         weatherConditions = "Clear";
         ballColor = "White";
         homeTeamAbbreviation = "YOU";
-        awayTeamAbbreviation = "CPU";
+        awayTeamAbbreviation = "AWY";
         homeKit = "088";
         awayKit = "021";
         homeGKKit = "gk2";
         awayGKKit = "gk3";
-    }
-
-    internal GameSettings RoomSettings()
-    {
-        var room = (GameSettings)MemberwiseClone();
-        room.gameMode = ApplicationManager.SinglePlayerGameMode;
-        room.awayTeamControl = "CPU";
-        room.awayRoomPersona = "1 step";
-        return room;
     }
 
     public List<Player> CreateDeck(List<Player> players)

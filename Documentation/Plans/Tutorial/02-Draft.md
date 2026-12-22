@@ -66,7 +66,7 @@ Use all 28 distinct players and give each side shirts 2–11 and 13–16 once ea
 Shirts 1 and 12 are reserved for the dealt goalkeepers. **Swaps** uses home
 shirt numbers in order. Update **Coaching** and **Completion** when changing the
 lineup. The shipped scenario starts Littlewood at 8 and Pavlovic at 10 after
-the two swaps. Room currently uses Single Player with the resulting rosters and the opponent kicks off.
+the two swaps. Room uses Hot Seat with the resulting rosters and the opponent kicks off.
 
 ### Scene transitions
 

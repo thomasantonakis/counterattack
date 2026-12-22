@@ -1,5 +1,7 @@
 # 03-Room.md — Tutorial Match
 
+See [the recording handoff](RoomRecordingHandoff.md) for phases 3A–3G and the Editor workflow.
+
 ### Implementation
 
 Use the regular offline Room scene with the squads produced by the tutorial draft.
@@ -19,6 +21,8 @@ Use the regular offline Room scene with the squads produced by the tutorial draf
 | Finish | Pavlovic enters the penalty area and scores a snapshot |
 
 - Author a deterministic board setup and exact action sequence.
+- Show coaching before each Away action. Each Next click permits exactly one Away action.
+- While coaching Home, accept only the instructed input and keep pause and exit available.
 - Highlight expected controls, tokens and target hexes.
 - Use real gameplay mechanics and scripted dice outcomes.
 - Preserve normal animations, dice panels and possession transitions.

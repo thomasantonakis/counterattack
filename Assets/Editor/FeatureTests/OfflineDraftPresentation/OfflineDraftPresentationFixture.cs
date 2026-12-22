@@ -551,8 +551,9 @@ public sealed class OfflineDraftPresentationFixture
         foreach (var (side, squad) in new[] { ("home", home), ("away", away) })
             foreach (var pair in squad)
                 Assert.AreEqual(pair.Value, (string)data["rosters"][side][pair.Key.ToString()]["name"]);
-        Assert.AreEqual(ApplicationManager.SinglePlayerGameMode, (string)data["gameSettings"]["gameMode"]);
-        Assert.AreEqual("CPU", (string)data["gameSettings"]["awayTeamControl"]);
+        Assert.AreEqual(ApplicationManager.HotSeatGameMode, app.SelectedRoomGameMode);
+        Assert.AreEqual(ApplicationManager.HotSeatGameMode, (string)data["gameSettings"]["gameMode"]);
+        Assert.AreEqual("Human", (string)data["gameSettings"]["awayTeamControl"]);
         Assert.IsFalse((bool)data["openingSetup"]["coinTossWinnerIsHome"]);
         Assert.IsFalse((bool)data["openingSetup"]["homeHasFirstHalfKickoff"]);
         Assert.IsTrue((bool)data["openingSetup"]["homeAttacksLeftToRight"]);
