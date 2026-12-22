@@ -1,5 +1,14 @@
 # Tutorial Room recording handoff
 
+## Start here — awaiting the author’s full recording (3C)
+
+The author will now try to record the full tutorial in Hot Seat. **Their next message may be just a JSON filename. Treat that as the instruction to continue with the chosen recording.** Do not ask them to repeat the plan, supply a full path, collect logs or replay the draft.
+
+1. Locate the named JSON recursively under the current user’s Unity save folder. On this Mac start at `~/Library/Application Support/DefaultCompany/CA from Chatgpt/SavedGames/__TutorialRecording/`. Accept a basename with or without the generated prefix or .json extension. Prefer an exact filename. If multiple matches remain, inspect metadata and ask only for the distinction needed to choose safely. Never assume the latest attempt is the chosen one.
+2. Read the chosen file and its matching Start.json, checkpoint lineage and run diagnostics as described below. Preserve all originals. Verify the actual squads, opening setup, event sequence and ending. A checkpoint may contain only part of the match. Report any specific missing segment or ambiguous decision.
+3. Proceed to 3D. Reconstruct the accepted sequence, including Home coaching prompts and allowed inputs, separate Away actions, targets, resolved rolls and observable completion conditions. Use the actual recording as the source of truth. **Every Away action requires its own coaching panel and Next click**, including consecutive Away actions.
+4. Update this handoff with the chosen filename, session identity, verified coverage, gaps, script location and next unfinished step. Keep personal recordings and logs out of Git.
+
 ## Scope and decisions
 
 3A prepares a two-human Hot Seat Room from the actual finalized tutorial Draft panels and opening setup. Keep an immutable start outside ordinary saves. Allow fresh attempts without Intro or Draft, named checkpoints, retries and a final take.
@@ -20,7 +29,7 @@
 - 20261222T182139680Z/results.xml — TutorialRecordingPlayModeTests verified a forced stoppage roll through keyboard dispatch, selection, checkpoint restore, new session, hex move, discarded branch exclusion, resolved dice and final token position.
 - 20261222T182215498Z/results.xml — TutorialDraftPlayModeTests.SevenRoundsAndTwoSwapsReachRoom verified the finalized drafted outfield players on both sides, Hot Seat, human Away, kickoff and direction through Room loading.
 
-Next is a short author trial. Manual window interaction, native open dialog, full-match coverage of UI choices, every individual roll prompt and a complete scripted replay remain unverified. No final author take yet. After the trial, record the chosen file and any gaps here. The draft scenario in the local checkout had uncommitted designer edits during verification. Keep the actual seed with the recording. Packaged version 0.15.32 pending verification assuming #117 ships first.
+The author is proceeding to the full recording. Manual window interaction, native open dialog, full-match coverage of UI choices, every individual roll prompt and a complete scripted replay remain unverified. No final author take yet. When the author names the file, follow the instructions above. The draft scenario in the local checkout had uncommitted designer edits during verification. Keep the actual seed with the recording. Packaged version 0.15.32 pending verification assuming #117 ships first.
 
 ## Recording in the Unity Editor
 
