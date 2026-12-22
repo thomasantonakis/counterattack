@@ -6,23 +6,21 @@ See [the recording handoff](RoomRecordingHandoff.md) for phases 3A–3G and the 
 
 Use the regular offline Room scene with the squads produced by the tutorial draft.
 
-| Stage | Script |
-|---|---|
-| Kickoff | Opposition kickoff and back pass |
-| Movement | Opposition advances its forwards, user covers attackers and presses the ball |
-| 2f2 | Opposition creates a passing outlet |
-| Passing | Opposition passes towards No. 10 |
-| Dribbling | Ruiz advances and stops, three teammates move |
-| First tackle | Denier challenges and loses without fouling |
-| Second tackle | Petersen wins the ball and repositions |
-| Counterattack | User creates a passing lane, passes and advances |
-| High pass | Baez delivers to Fruin |
-| Header | Fruin wins the challenge and heads to Pavlovic |
-| Finish | Pavlovic enters the penalty area and scores a snapshot |
+### Recorded match and next deliverable
 
-- Author a deterministic board setup and exact action sequence.
-- Show coaching before each Away action. Each Next click permits exactly one Away action.
-- While coaching Home, accept only the instructed input and keep pause and exit available.
+The selected take is `Final-GoalScored.json`. Follow the [handoff and CSV specification](RoomRecordingHandoff.md). The next session prepares `RoomActions.csv` with the event IDs, descriptions, exact inputs, acting team and learner controls populated. The author fills in coaching text before runtime integration.
+
+| Stage | Recorded sequence |
+|---|---|
+| Opening | Set the recorded formation, then play Away kickoff and back pass |
+| Away attack | Movement, passing, first-time pass, interception attempt and tackles |
+| Home counterattack | Attah wins possession, Walton delivers the high pass and Fruin contests the header |
+| First attempt | Baez shoots, Kuzmic saves and the ball breaks loose |
+| Finish | Soares scores for 1–0 at 11′. Let the full celebration play before completion. Skip post-goal pre-kickoff and restart. |
+
+- Show the author's text on a separate Room coaching panel before every Home and Away action.
+- Home must click the exact token or hex (x, z) or press the required key. Reject unrelated input while preserving pause and exit.
+- Away waits for Next before each individual input, including consecutive selections and confirmations.
 - Highlight expected controls, tokens and target hexes.
 - Use real gameplay mechanics and scripted dice outcomes.
 - Preserve normal animations, dice panels and possession transitions.
