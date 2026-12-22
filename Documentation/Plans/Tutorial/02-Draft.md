@@ -33,7 +33,15 @@ Retain the detailed coaching instructions and card presentation order from the a
 ### Editing the lesson
 
 Open **Tools → Tutorial → Edit Draft** or select
-`Assets/Resources/TutorialDraftScenario.asset` in the Project window. Select a round.
+`Assets/Resources/TutorialDraftScenario.asset` in the Project window.
+
+Under **Before the first roll**, set **Panels** to 1, 2 or 3. Edit each message
+in order. The same footer shows each page. Only **Next** is available until the
+last page, which begins the first-pick roll. On Away turns, **Next** assigns the
+displayed player directly to the configured shirt. During a Home pick or swap
+the button disappears and the coaching text uses the full panel.
+
+Select a round to edit its cards.
 
 1. Under **Deal**, search by name, country or pack, then open a card's dropdown.
    Choosing an unused player replaces that card. Choosing an existing player

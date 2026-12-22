@@ -41,7 +41,7 @@ public sealed class OfflineDraftPresentationFixture
         UnityEngine.Random.InitState(20261123);
     }
 
-    private IEnumerator OpenDraft(string mode, bool? homeWins)
+    private IEnumerator OpenDraft(string mode, bool? homeWins, string[] opening = null)
     {
         PrepareTemporarySave(mode);
         yield return EditorSceneManager.LoadSceneAsyncInPlayMode(
@@ -50,6 +50,7 @@ public sealed class OfflineDraftPresentationFixture
         var view = Object.FindAnyObjectByType<OnlineDraftView>();
         Assert.That(view.source.isActiveAndEnabled, Is.True);
         Assert.That(view.onlineRoots.All(root => root == null || !root.activeInHierarchy), Is.True);
+        if (opening != null) yield return ReadOpening(view.source, opening);
         var dice = view.source.draftOrderPanel;
         float readyBy = Time.realtimeSinceStartup + 5f;
         while (!dice.IsOpen && Time.realtimeSinceStartup < readyBy) yield return null;
@@ -232,6 +233,7 @@ public sealed class OfflineDraftPresentationFixture
         yield return null;
         var manager = Object.FindAnyObjectByType<DraftManager>();
         Assert.IsInstanceOf<TutorialDraftSettings>(manager.currentSettings);
+        yield return ReadOpening(manager, Resources.Load<TutorialDraftScenario>("TutorialDraftScenario").beforeRoll);
         var dice = manager.draftOrderPanel;
         Assert.IsTrue(dice.IsOpen);
         dice.Roll();
@@ -246,9 +248,30 @@ public sealed class OfflineDraftPresentationFixture
         Assert.AreEqual(before, File.ReadAllText(temporarySave));
     }
 
-    public IEnumerator RunCustomDraft()
+    private static IEnumerator ReadOpening(DraftManager manager, string[] messages)
+    {
+        var ui = Object.FindAnyObjectByType<DraftUIManager>();
+        yield return null;
+        foreach (var message in messages)
+        {
+            Assert.IsFalse(manager.draftOrderPanel.IsOpen);
+            Assert.IsEmpty(manager.draftPanel.GetComponentsInChildren<PlayerCard>());
+            Assert.IsTrue(ui.tutorialNext.isActiveAndEnabled);
+            Assert.IsTrue(ui.tutorialInputBlocker.activeInHierarchy);
+            Assert.IsFalse(ui.backMainMenuButton.IsInteractable());
+            Assert.AreEqual(message, ui.tutorialCoaching.text);
+            ui.tutorialNext.onClick.Invoke();
+            yield return null;
+        }
+        yield return null;
+        Assert.IsTrue(manager.draftOrderPanel.IsOpen);
+        Assert.IsFalse(ui.tutorialFooter.activeInHierarchy);
+    }
+
+    public IEnumerator RunCustomDraft(int count)
     {
         var scenario = Object.Instantiate(Resources.Load<TutorialDraftScenario>("TutorialDraftScenario"));
+        scenario.beforeRoll = Enumerable.Range(1, count).Select(i => "Message " + i).ToArray();
         var picks = scenario.rounds[0].picks;
         (picks[0].player, picks[1].player) = (picks[1].player, picks[0].player);
         (picks[0].displayPosition, picks[3].displayPosition) = (4, 1);
@@ -261,7 +284,7 @@ public sealed class OfflineDraftPresentationFixture
         SceneManager.sceneLoaded += Configure;
         try
         {
-            yield return OpenDraft(ApplicationManager.HotSeatGameMode, true);
+            yield return OpenDraft(ApplicationManager.HotSeatGameMode, true, scenario.beforeRoll);
             var manager = Object.FindAnyObjectByType<DraftManager>();
             var cards = manager.draftPanel.GetComponentsInChildren<PlayerCard>();
             CollectionAssert.AreEqual(new[] { "Kalla", "Fruin", "Stewart", "Longo" },
@@ -323,10 +346,33 @@ public sealed class OfflineDraftPresentationFixture
             {
                 string expected = opponent.Dequeue();
                 Assert.That(ui.draftTurnText.text, Does.Contain(expected));
-                Assert.IsTrue(ui.randomDraftButton.isActiveAndEnabled);
+                Assert.IsTrue(ui.tutorialNext.isActiveAndEnabled);
+                Assert.IsTrue(ui.tutorialInputBlocker.activeInHierarchy);
+                Assert.IsFalse(ui.backMainMenuButton.IsInteractable());
+                Assert.IsFalse(ui.backSettingsButton.isActiveAndEnabled);
+                Assert.IsFalse(ui.randomDraftButton.isActiveAndEnabled);
+                Assert.IsFalse(ui.startGameButton.isActiveAndEnabled);
+                Assert.IsTrue(ui.tutorialCoaching.transform.IsChildOf(ui.tutorialFooter.transform));
+                Assert.IsTrue(ui.tutorialNext.transform.IsChildOf(ui.tutorialFooter.transform));
+                Assert.IsNotEmpty(ui.tutorialCoaching.text);
+                Assert.IsEmpty(ui.draftMetaText.text);
+                Canvas.ForceUpdateCanvases();
+                GameObject Hit(Transform button)
+                {
+                    var rect = (RectTransform)button;
+                    var pointer = new PointerEventData(EventSystem.current)
+                    {
+                        position = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center))
+                    };
+                    var hits = new System.Collections.Generic.List<RaycastResult>();
+                    EventSystem.current.RaycastAll(pointer, hits);
+                    return hits.First().gameObject;
+                }
+                Assert.AreEqual(ui.tutorialInputBlocker, Hit(ui.backMainMenuButton.transform));
+                Assert.AreEqual(ui.tutorialNext, Hit(ui.tutorialNext.transform).GetComponentInParent<Button>());
                 if (expected == "Longo") yield return new WaitForSecondsRealtime(2.2f);
                 Assert.IsNotNull(Card(expected));
-                ui.randomDraftButton.onClick.Invoke();
+                ui.tutorialNext.onClick.Invoke();
                 yield return null;
                 Assert.IsTrue(manager.awayTeamPanel.GetComponentsInChildren<PlayerSlotDropHandler>()
                     .Any(slot => slot.name.EndsWith("-" + expected)));
@@ -338,6 +384,9 @@ public sealed class OfflineDraftPresentationFixture
             ("Kanaras",2), ("Littlewood",15), ("Yaneva",6), ("Ribeiro",16) })
         {
             yield return AdvanceOpponent();
+            Assert.IsFalse(ui.tutorialNext.isActiveAndEnabled);
+            Assert.IsFalse(ui.tutorialInputBlocker.activeInHierarchy);
+            Assert.IsTrue(ui.backMainMenuButton.IsInteractable());
             Assert.IsFalse(ui.randomDraftButton.isActiveAndEnabled);
             foreach (var card in manager.draftPanel.GetComponentsInChildren<PlayerCard>())
                 Assert.AreEqual(card.assignedPlayer.Name == player, card.GetComponent<CanvasGroup>().blocksRaycasts);

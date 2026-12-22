@@ -6,6 +6,12 @@ public sealed class TutorialDraftSettings : GameSettings
 {
     private readonly TutorialDraftScenario scenario;
 
+    internal int Page { get; private set; }
+    internal int PageCount => scenario.beforeRoll.Length;
+    internal bool BeforeRoll => Page < PageCount;
+    internal string OpeningMessage => scenario.beforeRoll[Page];
+    internal void NextPage() => Page++;
+
     internal int Index { get; private set; }
     internal int Swaps { get; private set; }
     internal bool Picking => Index < scenario.rounds.Length * 4;

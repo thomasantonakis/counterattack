@@ -25,6 +25,17 @@ public class DraftUIManager : MonoBehaviour
     public TMP_Text draftBatchText;
     public TMP_Text draftMetaText;
 
+    [Header("Tutorial footer")]
+    public GameObject tutorialFooter;
+    public TMP_Text tutorialCoaching;
+    public Button tutorialNext;
+    public GameObject tutorialInputBlocker;
+    public Button backMainMenuButton;
+    public Button backSettingsButton;
+
+    private bool WaitingForNext => draftManager?.currentSettings is TutorialDraftSettings lesson &&
+        (lesson.BeforeRoll || (!draftManager.IsDraftOrderPending && lesson.CpuTurn));
+
     void Start()
     {
         // Find the DraftManager script in the scene
@@ -55,6 +66,25 @@ public class DraftUIManager : MonoBehaviour
         }
 
         RefreshRandomDraftButtonState();
+
+        if (draftManager.currentSettings is TutorialDraftSettings tutorial)
+        {
+            bool waiting = WaitingForNext;
+            tutorialFooter.SetActive(tutorial.BeforeRoll || !draftManager.IsDraftOrderPending);
+            tutorialNext.gameObject.SetActive(waiting);
+            tutorialInputBlocker.SetActive(waiting);
+            backMainMenuButton.interactable = !waiting;
+            backSettingsButton.gameObject.SetActive(false);
+            startGameButton.gameObject.SetActive(tutorial.Ready);
+            draftMetaText.text = string.Empty;
+            if (tutorial.BeforeRoll)
+            {
+                draftTurnText.text = "BUILD YOUR SQUAD";
+                draftBatchText.text = $"Before the roll • {tutorial.Page + 1} of {tutorial.PageCount}";
+                tutorialCoaching.text = tutorial.OpeningMessage;
+                return;
+            }
+        }
 
         if (draftManager.IsDraftOrderPending)
         {
@@ -108,7 +138,7 @@ public class DraftUIManager : MonoBehaviour
                 : lesson.Ready ? "SQUAD READY" : "SWAP PLAYERS";
             draftBatchText.text = lesson.Picking ? $"Round {currentBatch} of {totalBatches}"
                 : lesson.Ready ? "Opponent kicks off" : $"Swap {lesson.Swaps + 1} of 2";
-            draftMetaText.text = lesson.Instruction;
+            tutorialCoaching.text = lesson.Instruction;
             return;
         }
         if (draftManager.IsDraftComplete())
@@ -144,8 +174,21 @@ public class DraftUIManager : MonoBehaviour
         }
     }
     // Method to load the previous scene
+    public void OnTutorialNext()
+    {
+        if (!WaitingForNext) return;
+        var lesson = (TutorialDraftSettings)draftManager.currentSettings;
+        if (lesson.BeforeRoll)
+        {
+            lesson.NextPage();
+            RefreshDraftStateUI();
+        }
+        else draftManager.AdvanceTutorialOpponent();
+    }
+
     public void OnBackButtonPressed()
     {
+        if (WaitingForNext) return;
         if (draftManager?.currentSettings is TutorialDraftSettings)
         {
             OnBackToMainButtonPressed();
@@ -158,6 +201,7 @@ public class DraftUIManager : MonoBehaviour
     }
     public void OnBackToMainButtonPressed()
     {
+        if (WaitingForNext) return;
         // Assuming you want to load a previous scene, change "PreviousSceneName" to the actual scene name
         MenuAudioPlayer.Play(GameplayAudioPool.MenuBack);
         SceneManager.LoadScene("MainMenu");
@@ -176,11 +220,7 @@ public class DraftUIManager : MonoBehaviour
             return;
         }
 
-        if (draftManager.currentSettings is TutorialDraftSettings)
-        {
-            draftManager.AdvanceTutorialOpponent();
-            return;
-        }
+        if (draftManager.currentSettings is TutorialDraftSettings) return;
 
         draftManager.CompleteRegularDraftWithConfiguredProfile();
         CheckIfDraftIsComplete();
@@ -452,16 +492,7 @@ public class DraftUIManager : MonoBehaviour
             draftManager = FindAnyObjectByType<DraftManager>();
         }
 
-        // The scene-authored draft action doubles as Next during guided play.
-        if (draftManager?.currentSettings is TutorialDraftSettings lesson)
-        {
-            randomDraftButton.GetComponentInChildren<TMP_Text>(true).text = "Next";
-            randomDraftButton.gameObject.SetActive(!draftManager.IsDraftOrderPending && lesson.CpuTurn);
-            randomDraftButton.interactable = lesson.CpuTurn;
-            return;
-        }
-
-        bool isAvailable = draftManager != null
+        bool isAvailable = draftManager != null && draftManager.currentSettings is not TutorialDraftSettings
             && draftManager.CanCompleteRegularDraftWithConfiguredProfile();
         randomDraftButton.gameObject.SetActive(isAvailable);
         randomDraftButton.interactable = isAvailable;

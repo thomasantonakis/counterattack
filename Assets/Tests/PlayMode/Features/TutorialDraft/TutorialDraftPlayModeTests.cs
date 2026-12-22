@@ -20,7 +20,11 @@ public sealed class TutorialDraftPlayModeTests
 
     [UnityTest]
     public IEnumerator CustomDealAndConsecutiveHomePicksChangeCardAccess()
-        => (IEnumerator)Bridge.GetMethod("RunCustomDraft").Invoke(fixture, null);
+        => (IEnumerator)Bridge.GetMethod("RunCustomDraft").Invoke(fixture, new object[] { 1 });
+
+    [UnityTest]
+    public IEnumerator ThreeMessagesBeforeDraftRoll()
+        => (IEnumerator)Bridge.GetMethod("RunCustomDraft").Invoke(fixture, new object[] { 3 });
 
     [UnityTearDown]
     public IEnumerator Cleanup() => (IEnumerator)Bridge.GetMethod("Cleanup").Invoke(fixture, null);

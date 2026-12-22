@@ -12,6 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 153ba6dc9b224ddabd083f50728ee215, type: 3}
   m_Name: TutorialDraftScenario
   m_EditorClassIdentifier: Assembly-CSharp::TutorialDraftScenario
+  beforeRoll:
+  - "Your team is on the left. Both teams already have two goalkeepers. Now you’ll pick 14 outfield players each."
+  - "Four cards appear each round. The higher roll gets the first pick, then the starting team alternates. Press Next to roll."
   rounds:
   - picks:
     - player: "Fruin"

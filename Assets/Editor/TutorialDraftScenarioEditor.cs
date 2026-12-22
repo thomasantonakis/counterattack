@@ -31,6 +31,15 @@ public sealed class TutorialDraftScenarioEditor : Editor
 
     public override void OnInspectorGUI()
     {
+        serializedObject.Update();
+        var messages = serializedObject.FindProperty("beforeRoll");
+        EditorGUILayout.LabelField("Before the first roll", EditorStyles.boldLabel);
+        int count = EditorGUILayout.IntSlider("Panels", messages.arraySize, 1, 3);
+        if (messages.arraySize != count) messages.arraySize = count;
+        for (int i = 0; i < messages.arraySize; i++)
+            EditorGUILayout.PropertyField(messages.GetArrayElementAtIndex(i), new GUIContent($"Panel {i + 1}"));
+        serializedObject.ApplyModifiedProperties();
+        EditorGUILayout.Space();
         try { Scenario.ValidateScenario(); }
         catch (InvalidOperationException error)
         {

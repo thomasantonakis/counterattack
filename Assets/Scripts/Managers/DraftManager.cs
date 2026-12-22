@@ -137,6 +137,8 @@ public class DraftManager : MonoBehaviour
     {
         IsDraftOrderPending = true;
         GetDraftUIManager()?.RefreshDraftStateUI();
+        if (currentSettings is TutorialDraftSettings lesson)
+            while (lesson.BeforeRoll) yield return null;
         if (draftOrderPanel == null || !draftOrderPanel.Open(currentSettings, rollAutomatically: true))
         {
             Debug.LogError("Draft requires its authored first-pick roll panel.");

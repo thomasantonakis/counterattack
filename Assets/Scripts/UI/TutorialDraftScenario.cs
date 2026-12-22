@@ -30,12 +30,15 @@ public sealed class TutorialDraftScenario : ScriptableObject
         [TextArea] public string coaching;
     }
 
+    [TextArea(2, 5)] public string[] beforeRoll;
     public Round[] rounds;
     public Swap[] swaps;
     [TextArea] public string completion;
 
     public void ValidateScenario()
     {
+        if (beforeRoll == null || beforeRoll.Length < 1 || beforeRoll.Length > 3 || beforeRoll.Any(string.IsNullOrWhiteSpace))
+            throw new InvalidOperationException("Enter one to three coaching messages before the first roll.");
         if (rounds.Length != 7 || rounds.Any(r => r.picks.Length != 4 ||
             !r.picks.Select(p => p.displayPosition).OrderBy(n => n).SequenceEqual(Enumerable.Range(1, 4))))
             throw new InvalidOperationException("Each of seven rounds needs display positions 1 through 4.");
