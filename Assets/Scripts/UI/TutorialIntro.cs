@@ -3,7 +3,6 @@ using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-using UnityEngine.SceneManagement;
 
 public sealed class TutorialIntro : MonoBehaviour
 {
@@ -183,19 +182,12 @@ public sealed class TutorialIntro : MonoBehaviour
     public void RequestDraft()
     {
         if (!panel.activeSelf || index != lessons.Length - 1) return;
-        Close();
+        if (RoomLoadingScreen.IsVisible) return;
         ApplicationManager.EnsureInstanceExists();
-        SceneManager.sceneLoaded += AttachTutorial;
-        SceneManager.LoadScene("Draft");
-    }
-
-    private static void AttachTutorial(Scene scene, LoadSceneMode mode)
-    {
-        if (mode == LoadSceneMode.Additive) return;
-        SceneManager.sceneLoaded -= AttachTutorial;
-        if (scene.name != "Draft") return;
-        var manager = scene.GetRootGameObjects()
-            .SelectMany(root => root.GetComponentsInChildren<DraftManager>(true)).Single();
-        manager.currentSettings = new TutorialDraftSettings();
+        startDraft.interactable = back.interactable = exit.interactable = next.interactable = false;
+        // The overlay only receives raycasts after its first canvas render.
+        foreach (var raycaster in transform.root.GetComponentsInChildren<GraphicRaycaster>(true))
+            raycaster.enabled = false;
+        RoomLoadingScreen.OpenTutorialDraft();
     }
 }

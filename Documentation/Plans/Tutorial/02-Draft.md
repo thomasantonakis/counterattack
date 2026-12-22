@@ -67,3 +67,11 @@ Shirts 1 and 12 are reserved for the dealt goalkeepers. **Swaps** uses home
 shirt numbers in order. Update **Coaching** and **Completion** when changing the
 lineup. The shipped scenario starts Littlewood at 8 and Pavlovic at 10 after
 the two swaps. Room currently uses Single Player with the resulting rosters and the opponent kicks off.
+
+### Scene transitions
+
+Start Draft immediately blocks the intro buttons and shows the loading screen
+while Draft loads. Start Match opens the first-half coin toss. Press **R** or
+wait five seconds. Away wins, rolls automatically on its turn and takes kickoff.
+Choose **Left to Right** to continue to Room. The saved opening setup includes
+the result and attacking direction.

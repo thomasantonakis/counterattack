@@ -15,13 +15,47 @@ public sealed class RoomLoadingScreen : MonoBehaviour
 
     public static void OpenRoom()
     {
-        if (IsVisible) return;
+        if (Show()) current.StartCoroutine(current.LoadRoom());
+    }
 
+    internal static void OpenTutorialDraft()
+    {
+        if (!Show()) return;
+        current.GetComponentInChildren<PlayerCard>(true).playerNameText.text = "Draft";
+        current.StartCoroutine(current.LoadDraft());
+    }
+
+    private static bool Show()
+    {
+        if (IsVisible) return false;
         var prefab = Resources.Load<RoomLoadingScreen>("UI/RoomLoadingScreen");
         current = Instantiate(prefab);
         DontDestroyOnLoad(current.gameObject);
         EventSystem.current?.SetSelectedGameObject(null);
-        current.StartCoroutine(current.LoadRoom());
+        return true;
+    }
+
+    private IEnumerator LoadDraft()
+    {
+        // Paint the blocking canvas before starting scene integration.
+        yield return null;
+        SceneManager.sceneLoaded += AttachTutorial;
+        try
+        {
+            yield return SceneManager.LoadSceneAsync("Draft");
+            yield return null;
+        }
+        finally
+        {
+            SceneManager.sceneLoaded -= AttachTutorial;
+            Hide();
+        }
+    }
+
+    private void AttachTutorial(Scene scene, LoadSceneMode mode)
+    {
+        if (scene.name != "Draft" || mode != LoadSceneMode.Single) return;
+        FindAnyObjectByType<DraftManager>().currentSettings = new TutorialDraftSettings();
     }
 
     private IEnumerator LoadRoom()

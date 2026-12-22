@@ -188,7 +188,7 @@ public class DraftUIManager : MonoBehaviour
 
     public void OnBackButtonPressed()
     {
-        if (WaitingForNext) return;
+        if (isStartingMatch || WaitingForNext) return;
         if (draftManager?.currentSettings is TutorialDraftSettings)
         {
             OnBackToMainButtonPressed();
@@ -201,7 +201,7 @@ public class DraftUIManager : MonoBehaviour
     }
     public void OnBackToMainButtonPressed()
     {
-        if (WaitingForNext) return;
+        if (isStartingMatch || WaitingForNext) return;
         // Assuming you want to load a previous scene, change "PreviousSceneName" to the actual scene name
         MenuAudioPlayer.Play(GameplayAudioPool.MenuBack);
         SceneManager.LoadScene("MainMenu");
@@ -232,14 +232,7 @@ public class DraftUIManager : MonoBehaviour
         if (isStartingMatch) return;
         if (draftManager == null) draftManager = FindAnyObjectByType<DraftManager>();
         if (draftManager == null || !draftManager.IsDraftComplete()) return;
-        if (draftManager.currentSettings is TutorialDraftSettings lesson)
-        {
-            if (!lesson.Ready) return;
-            isStartingMatch = true;
-            startGameButton.interactable = false;
-            SaveDraftAndStartRoom(new MatchOpeningSetup { homeHasFirstHalfKickoff = false });
-            return;
-        }
+        if (draftManager.currentSettings is TutorialDraftSettings lesson && !lesson.Ready) return;
         if (coinTossPanel == null || !coinTossPanel.Open(draftManager.currentSettings))
         {
             Debug.LogError("Cannot start match: Coin Toss Flip requires its scene-authored panel and loaded settings.");
@@ -248,12 +241,28 @@ public class DraftUIManager : MonoBehaviour
         MenuAudioPlayer.Play(GameplayAudioPool.MenuAdvance);
         isStartingMatch = true;
         startGameButton.interactable = false;
+        if (draftManager.currentSettings is TutorialDraftSettings)
+        {
+            backMainMenuButton.interactable = false;
+            tutorialInputBlocker.SetActive(true);
+            coinTossPanel.transform.SetAsLastSibling();
+            tutorialFooter.transform.SetAsLastSibling();
+            tutorialCoaching.text = "Press [R] to roll for kickoff. Your die rolls automatically after five seconds.";
+        }
         StartCoroutine(WaitForCoinToss());
     }
 
     private System.Collections.IEnumerator WaitForCoinToss()
     {
-        while (coinTossPanel.IsOpen) yield return null;
+        bool tutorial = draftManager.currentSettings is TutorialDraftSettings;
+        while (coinTossPanel.IsOpen)
+        {
+            if (tutorial && !coinTossPanel.dicePanel.IsAwaitingHomeRoll)
+                tutorialCoaching.text = coinTossPanel.Decision == null
+                    ? "The higher roll gets to choose kickoff or direction."
+                    : "Your opponent has chosen kickoff. Select Left to Right to attack the goal on the right.";
+            yield return null;
+        }
         bool loadingRoom = false;
         try
         {

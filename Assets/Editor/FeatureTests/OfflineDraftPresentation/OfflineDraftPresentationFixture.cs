@@ -227,9 +227,29 @@ public sealed class OfflineDraftPresentationFixture
         }
         Assert.IsTrue(intro.startDraft.isActiveAndEnabled);
         intro.startDraft.onClick.Invoke();
+        Assert.IsTrue(RoomLoadingScreen.IsVisible);
+        Assert.IsFalse(intro.startDraft.interactable);
+        Assert.IsFalse(intro.exit.interactable);
+        Assert.IsFalse(intro.back.interactable);
+        intro.RequestDraft();
+        var loading = Object.FindObjectsByType<RoomLoadingScreen>().Single();
+        Assert.AreEqual("Draft", loading.GetComponentInChildren<PlayerCard>(true).playerNameText.text);
+        Canvas.ForceUpdateCanvases();
+        var blocked = new System.Collections.Generic.List<RaycastResult>();
+        var pointer = new PointerEventData(EventSystem.current)
+        {
+            position = RectTransformUtility.WorldToScreenPoint(null, intro.exit.transform.position)
+        };
+        EventSystem.current.RaycastAll(pointer, blocked);
+        Assert.IsFalse(blocked.Any(hit => hit.gameObject.transform.IsChildOf(intro.transform.root)));
+        yield return null;
+        blocked.Clear();
+        EventSystem.current.RaycastAll(pointer, blocked);
+        Assert.IsTrue(blocked.First().gameObject.transform.IsChildOf(loading.transform));
         float deadline = Time.realtimeSinceStartup + 30f;
-        while (SceneManager.GetActiveScene().name != "Draft" && Time.realtimeSinceStartup < deadline)
-            yield return null;
+        while ((RoomLoadingScreen.IsVisible || SceneManager.GetActiveScene().name != "Draft") &&
+            Time.realtimeSinceStartup < deadline) yield return null;
+        Assert.IsFalse(RoomLoadingScreen.IsVisible);
         yield return null;
         var manager = Object.FindAnyObjectByType<DraftManager>();
         Assert.IsInstanceOf<TutorialDraftSettings>(manager.currentSettings);
@@ -342,6 +362,33 @@ public sealed class OfflineDraftPresentationFixture
             SceneManager.sceneLoaded -= Configure;
             Object.Destroy(scenario);
         }
+    }
+
+    public IEnumerator RunTutorialKickoffTimeout()
+    {
+        yield return OpenDraft(ApplicationManager.HotSeatGameMode, true);
+        var coin = Object.FindAnyObjectByType<DraftUIManager>().coinTossPanel;
+        Assert.IsTrue(coin.Open(new TutorialDraftSettings()));
+        var dice = coin.dicePanel;
+        float start = Time.unscaledTime;
+        Assert.That(dice.footer.text, Does.Contain("5s"));
+        dice.AdvanceRollWait(start + 4.99f);
+        Assert.IsTrue(dice.IsAwaitingHomeRoll);
+        dice.AdvanceRollWait(start + 5f);
+        Assert.IsTrue(dice.IsAwaitingAwayRoll);
+        Assert.AreEqual(3, dice.homeDie.DisplayedRoll);
+        dice.HandleKey(new KeyPressData(KeyCode.R, false, false, false));
+        Assert.IsTrue(dice.IsAwaitingAwayRoll);
+        dice.AdvanceRollWait(start + 6f);
+        dice.AdvanceResult(start + 9f);
+        coin.AdvanceChoices();
+        Assert.IsFalse(dice.HomeWon);
+        Assert.IsTrue(coin.Decision.ChoosingHome);
+        Assert.IsFalse(coin.Decision.CanChooseKickoff);
+        coin.leftToRightButton.onClick.Invoke();
+        Assert.IsFalse(coin.IsOpen);
+        Assert.IsTrue(coin.Result.homeAttacksLeftToRight);
+        Assert.IsFalse(coin.Result.homeHasFirstHalfKickoff);
     }
 
     public IEnumerator RunTutorialDraft()
@@ -464,6 +511,40 @@ public sealed class OfflineDraftPresentationFixture
         }
         Assert.IsTrue(ui.startGameButton.interactable);
         ui.startGameButton.onClick.Invoke();
+        var coin = ui.coinTossPanel;
+        var dice = coin.dicePanel;
+        Assert.IsTrue(coin.IsOpen);
+        Assert.IsTrue(dice.IsAwaitingHomeRoll);
+        Assert.IsFalse(ui.backMainMenuButton.IsInteractable());
+        Assert.IsTrue(dice.HandleKey(new KeyPressData(KeyCode.R, false, false, false)));
+        Assert.IsTrue(dice.IsAwaitingAwayRoll);
+        float deadline = Time.realtimeSinceStartup + 10f;
+        while (coin.Decision == null && Time.realtimeSinceStartup < deadline) yield return null;
+        yield return null;
+        Assert.IsFalse(coin.Decision.WinnerIsHome);
+        Assert.IsTrue(coin.Decision.ChoosingHome);
+        Assert.IsFalse(coin.kickoffButton.IsInteractable());
+        Assert.IsFalse(coin.rightToLeftButton.IsInteractable());
+        Assert.IsTrue(coin.leftToRightButton.IsInteractable());
+        Assert.That(ui.tutorialCoaching.text, Does.Contain("Left to Right"));
+        coin.rightToLeftButton.onClick.Invoke();
+        coin.kickoffButton.onClick.Invoke();
+        Assert.IsTrue(coin.IsOpen);
+        Assert.IsNull(coin.Result);
+        Assert.AreEqual(temporarySave, app.GetLastSavedFilePath());
+        var button = (RectTransform)coin.leftToRightButton.transform;
+        var pointer = new PointerEventData(EventSystem.current)
+        {
+            position = RectTransformUtility.WorldToScreenPoint(null, button.TransformPoint(button.rect.center)),
+            button = PointerEventData.InputButton.Left
+        };
+        var hits = new System.Collections.Generic.List<RaycastResult>();
+        EventSystem.current.RaycastAll(pointer, hits);
+        Assert.AreEqual(coin.leftToRightButton, hits.First().gameObject.GetComponentInParent<Button>());
+        ExecuteEvents.ExecuteHierarchy(hits.First().gameObject, pointer, ExecuteEvents.pointerClickHandler);
+        Assert.IsFalse(coin.IsOpen);
+        yield return null;
+        yield return null;
         var path = app.GetLastSavedFilePath();
         Assert.AreNotEqual(temporarySave, path);
         var data = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(path));
@@ -472,7 +553,9 @@ public sealed class OfflineDraftPresentationFixture
                 Assert.AreEqual(pair.Value, (string)data["rosters"][side][pair.Key.ToString()]["name"]);
         Assert.AreEqual(ApplicationManager.SinglePlayerGameMode, (string)data["gameSettings"]["gameMode"]);
         Assert.AreEqual("CPU", (string)data["gameSettings"]["awayTeamControl"]);
+        Assert.IsFalse((bool)data["openingSetup"]["coinTossWinnerIsHome"]);
         Assert.IsFalse((bool)data["openingSetup"]["homeHasFirstHalfKickoff"]);
+        Assert.IsTrue((bool)data["openingSetup"]["homeAttacksLeftToRight"]);
         float end = Time.realtimeSinceStartup + 60;
         while (SceneManager.GetActiveScene().name != "Room" && Time.realtimeSinceStartup < end) yield return null;
         Assert.AreEqual("Room", SceneManager.GetActiveScene().name);

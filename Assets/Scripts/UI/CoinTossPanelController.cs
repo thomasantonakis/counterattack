@@ -81,6 +81,7 @@ public sealed partial class CoinTossPanelController : MonoBehaviour
     public void Choose(CoinTossChoice choice)
     {
         if(FullOnlineRoom && !onlineChoice)return;
+        if (settings is TutorialDraftSettings && choice != CoinTossChoice.LeftToRight) return;
         if (Decision == null || !IsOpen || !Decision.Choose(choice)) return;
         dicePanel.roomMatch?.RecordGameplayOutcome("coin_toss.choice", "coin_toss", "selected",
             details: new System.Collections.Generic.Dictionary<string, string>
@@ -109,6 +110,7 @@ public sealed partial class CoinTossPanelController : MonoBehaviour
         if (Decision == null)
         {
             Decision = new CoinTossDecision(dicePanel.HomeWon.Value, Purpose);
+            if (settings is TutorialDraftSettings) Decision.Choose(CoinTossChoice.Kickoff);
             dicePanel.panel.sizeDelta = new Vector2(1440, 1080);
             SetTop(dicePanel.footer.rectTransform, 995);
             choices.SetActive(true);
@@ -160,7 +162,13 @@ public sealed partial class CoinTossPanelController : MonoBehaviour
             : $"{winner} takes {opening} · {chooser} chooses {(shootout ? "shootout end" : "direction")}";
         bool human = !CoinTossDecision.IsCpuManager(settings, Decision.ChoosingHome);
         kickoffButton.interactable = human && Decision.CanChooseKickoff;
-        leftToRightButton.interactable = rightToLeftButton.interactable = human;
+        leftToRightButton.interactable = human;
+        rightToLeftButton.interactable = human && settings is not TutorialDraftSettings;
+        if (settings is TutorialDraftSettings)
+        {
+            dicePanel.footer.text = "Select Left to Right to continue.";
+            return;
+        }
         dicePanel.footer.text = $"{chooser} manager · {(human ? "Click your choice" : "CPU choosing")} · {(shootout ? "Side selects the goal used by both teams" : "Directions describe your team's attack")}";
     }
 

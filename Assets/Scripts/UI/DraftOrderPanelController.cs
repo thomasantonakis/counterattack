@@ -19,7 +19,8 @@ public sealed partial class DraftOrderPanelController : MonoBehaviour
     private const float CpuRollSeconds = 1f;
     private GameSettings cpuRollSettings;
     private bool CpuOwnsRoll => stage is Stage.Home or Stage.Away
-        && CoinTossDecision.IsCpuManager(cpuRollSettings, stage == Stage.Home);
+        && ((tutorialRoll && coinToss && stage == Stage.Away)
+            || CoinTossDecision.IsCpuManager(cpuRollSettings, stage == Stage.Home));
     private int displayedRollSeconds;
     private bool coinToss;
     private string coinTossChoices;
@@ -58,7 +59,7 @@ public sealed partial class DraftOrderPanelController : MonoBehaviour
         if (!HasSceneBindings || settings == null || IsOpen) return false;
         HomeWon = null;
         coinToss = forCoinToss;
-        tutorialRoll = settings is TutorialDraftSettings && !forCoinToss;
+        tutorialRoll = settings is TutorialDraftSettings;
         this.rollAutomatically = rollAutomatically || !OnlineRoomControlled;
         cpuRollSettings = automateCpuRolls && !OnlineRoomControlled ? settings : null;
         roomAudioDirector = roomMatch != null ? FindAnyObjectByType<GameplayAudioDirector>() : null;
@@ -110,6 +111,7 @@ public sealed partial class DraftOrderPanelController : MonoBehaviour
     public bool HandleKey(KeyPressData key)
     {
         if (!IsOpen) return false;
+        if (tutorialRoll && coinToss && key.key != KeyCode.R) return false;
         bool hasOverride = RollInputOverride.TryParse(key, out var rollOverride) && !rollOverride.isJackpot;
         if (key.key != KeyCode.R && !hasOverride) return false;
         key.Consume(nameof(DraftOrderPanelController));
@@ -124,7 +126,8 @@ public sealed partial class DraftOrderPanelController : MonoBehaviour
         if (stage is not (Stage.Home or Stage.Away)) return;
         StopWaitAudio();
         if (roomMatch == null) MenuAudioPlayer.Play(GameplayAudioPool.Dice);
-        int roll = tutorialRoll ? (stage == Stage.Home ? 5 : 3)
+        // Home wins the draft roll. Away wins the separate kickoff roll.
+        int roll = tutorialRoll ? ((stage == Stage.Home) != coinToss ? 5 : 3)
             : roomMatch != null
             ? roomMatch.ResolveGameplayDiceRoll("coin_toss", rollOverride, jackpotEnabled: false,
                 details: new System.Collections.Generic.Dictionary<string, string>

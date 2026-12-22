@@ -30,6 +30,10 @@ public sealed class TutorialDraftPlayModeTests
     public IEnumerator SavingFramesClearAndPlainDragPromptRejectsDoubleClick()
         => (IEnumerator)Bridge.GetMethod("RunCustomDraft").Invoke(fixture, new object[] { 2 });
 
+    [UnityTest]
+    public IEnumerator KickoffRollWaitsFiveSecondsAndOpponentTakesKickoff()
+        => (IEnumerator)Bridge.GetMethod("RunTutorialKickoffTimeout").Invoke(fixture, null);
+
     [UnityTearDown]
     public IEnumerator Cleanup() => (IEnumerator)Bridge.GetMethod("Cleanup").Invoke(fixture, null);
 }
