@@ -1,35 +1,59 @@
 # Tutorial Room recording handoff
 
-## Start here — awaiting the author’s full recording (3C)
+## Start here — recording complete, editable script next (3D)
 
-The author will now try to record the full tutorial in Hot Seat. **Their next message may be just a JSON filename. Treat that as the instruction to continue with the chosen recording.** Do not ask them to repeat the plan, supply a full path, collect logs or replay the draft.
+The author has finished recording. **The next deliverable is an editable CSV for the author to review and fill in.** This handoff is a plan only. No script, playback controller or coaching UI has been created yet. Do not ask for another play-through or filename.
 
-1. Locate the named JSON recursively under the current user’s Unity save folder. On this Mac start at `~/Library/Application Support/DefaultCompany/CA from Chatgpt/SavedGames/__TutorialRecording/`. Accept a basename with or without the generated prefix or .json extension. Prefer an exact filename. If multiple matches remain, inspect metadata and ask only for the distinction needed to choose safely. Never assume the latest attempt is the chosen one.
-2. Read the chosen file and its matching Start.json, checkpoint lineage and run diagnostics as described below. Preserve all originals. Verify the actual squads, opening setup, event sequence and ending. A checkpoint may contain only part of the match. Report any specific missing segment or ambiguous decision.
-3. Proceed to 3D. Reconstruct the accepted sequence, including Home coaching prompts and allowed inputs, separate Away actions, targets, resolved rolls and observable completion conditions. Use the actual recording as the source of truth. **Every Away action requires its own coaching panel and Next click**, including consecutive Away actions.
-4. Update this handoff with the chosen filename, session identity, verified coverage, gaps, script location and next unfinished step. Keep personal recordings and logs out of Git.
+### Selected recording
 
-## Scope and decisions
+- Keep the original local file intact at `~/Library/Application Support/DefaultCompany/CA from Chatgpt/SavedGames/__TutorialRecording/20261222-185218-8477a3cba694462e829e398acdb6d6da/Final-GoalScored.json`. Use the same folder's `Start.json`. Keep raw recordings and personal paths out of the shipped script.
+- The attempted GoalScored checkpoint stayed queued. The final export was recovered directly from session `37aae1535b9d4ee3af0e262f6a2e6251`, started `2026-12-22T19:34:45.922012Z`. Its 763 ordered events include 15 dice rolls. The inherited prefix ends at 196 from `Checkpoint-AwayMove.json`, via `Checkpoint-PreKickoff and Pass_2.json` (110) and `Checkpoint-PreKick Off and Pass.json` (3). Never append those events again.
+- The recorded squads and outcomes supersede earlier outline names. Match the finalized tutorial Draft by side and shirt and verify the names before playback. Home 11 Soares scores at 11′ for 1–0. The export includes a subsequent restart, so its final board is later than the intended ending.
 
-3A prepares a two-human Hot Seat Room from the actual finalized tutorial Draft panels and opening setup. Keep an immutable start outside ordinary saves. Allow fresh attempts without Intro or Draft, named checkpoints, retries and a final take.
-3B checks capture and reconstruction before the author spends time on a full match. Preserve the successful prefix once and exclude abandoned branches. Verify the starting squads, opening, accepted inputs, targets, dice and resulting board.
+### 3D — prepare the author's spreadsheet
 
-## Later sessions
+Create `Documentation/Plans/Tutorial/RoomActions.csv` in UTF-8, in play order, with these leading columns. Use standard CSV quoting so commas, quotes, line breaks and accented names survive spreadsheet editing.
 
-3C is the author's recording. Follow [the match outline](03-Room.md), saving before difficult decisions. Identify the chosen final take explicitly.
-3D converts its ordered events into editable steps. Ignore incidental inputs, match dice by context and actor, and verify state transitions against checkpoints. Flag ambiguous inputs for review.
-3E requires a coaching panel BEFORE EVERY Away action. Each Next authorizes exactly one action, even for consecutive Away actions. Wait for gameplay to settle and show the next panel. Never advance on a timer.
-3F gates Home clicks, keys and UI to the instructed action, highlights the target and preserves pause and exit. Use authored scene or prefab panels. Both sides use real gameplay, animations and recorded dice.
-3G verifies the complete lesson, restart and cleanup. Recording mode itself must allow the author to play both teams freely.
+| Column | Filled by | Meaning |
+|---|---|---|
+| Event ID | Agent | Original recording sequenceNumber of the input. Preserve IDs and gaps when filtering. |
+| Event description | Agent | Plain-language action with the player, purpose and target where applicable. |
+| Keypress | Agent | Required key and modifiers for a key action. Keep the recorded roll shortcut traceable separately from the learner's normal roll control. |
+| Token | Agent | Clicked token by side, shirt and name. Distinguish token clicks from clicks on a hex. |
+| X | Agent | Signed target hex x coordinate for a click. |
+| Z | Agent | Signed target hex z coordinate for a click. |
+| Acting team | Agent | Home or Away, determined from the acting player or decision, even when defending. |
+| Required input | Agent | Exact Home click or keypress, or Next for Away. Retain the underlying Away command in the preceding fields. |
+| Coaching text | Author | Leave blank for the author on every row. Display this text in the dedicated Room panel. |
 
-## Status
+Append technical columns as needed for input type, original key chord, dice event ID, context, actor, resolved face, jackpot, expected state and completion evidence. Leave irrelevant fields empty. Preserve zero coordinates. Keep coaching attached to stable event IDs across edits and regeneration. Never overwrite the author's text.
+
+1. Reconstruct the initial formation and accepted steps from the selected history. Include each required selection, target, confirmation, decision and roll separately. Exclude incidental camera, pause, invalid and duplicate inputs. Treat automatic outcomes, movement frames and telemetry as evidence for the corresponding step. Review dispatched clicks even when consumed is false. Use subsequent moves, instructions and outcomes to resolve them.
+2. Check the sequence against the board, both squads and all 15 dice outcomes. Distinguish genuine repeated confirmations from noise. Flag ambiguities with their source IDs instead of guessing. For forced rolls keep the captured chord and result, and identify the normal player-facing equivalent for review.
+3. Spot-check the finish. Away selects Hrstkova (#2) at event 693 and moves to (13, 3) at 695. These need **two separate Next presses**. Home clicks (19, 2) at 700, then rolls at 702 (result 6 at 703). Away rolls at 706 (result 2 at 707). Goal event 712 is the terminal gameplay outcome.
+4. Deliver the populated CSV and any review questions. The author fills in Coaching text. Update this handoff with the CSV location, validation results and unresolved rows. Leave runtime work for the subsequent implementation phase.
+
+### 3E–3F — guided Room after author review
+
+- Use the regular Hot Seat Room and the actual settled Draft rosters. Author a separate, inspectable Room coaching panel in the scene or prefab. Keep the normal gameplay UI and designer-owned stats layout intact. Read the current row's coaching text before **every** action on either side.
+- **Home** waits for exactly the recorded token, hex (x, z) or required keypress. Highlight that target. Reject unrelated clicks, keys, shortcuts and UI actions before gameplay handles them. No Next bypass. Keep deliberate pause and exit available.
+- **Away** waits for the learner to click Next. One press executes exactly one recorded Away input through normal gameplay. Block other gameplay input and prevent double presses or held input from advancing another row. Show the next coaching box even on consecutive Away actions.
+- Wait for actual gameplay acceptance and completion before advancing. Preserve dice presentation, animations, possession changes and deterministic outcomes. If the board diverges, stop at the affected event and report the mismatch.
+
+### 3G — celebration, completion and checks
+
+Event 712 starts the ending. Stop requesting player actions and let scoring, ball movement, score updates and the **entire normal celebration** finish. Use the celebration completion signal, not a fixed delay. Intercept the transition before post-goal pre-kickoff setup. No restart positioning, kickoff confirmation, second kickoff or restart pass. Then show tutorial completion and return to Main Menu. Preserve the opening kickoff.
+
+Verify both input gates, consecutive Away steps, CSV text round-tripping, recorded dice and the 1–0 finish. Confirm the celebration plays once in full, the restart never begins, and exit or retry clears tutorial state without affecting ordinary Hot Seat matches.
+
+## Recording tools and prior verification
 
 3A implemented on feature/tutorial-recording, dependent on PR #117. 3B focused verification passed on 2026-12-22. Unity compilation clean. Native PlayMode results under TestResults/GameplayRegression/Runs/ (local only), 2 passed, 0 failed, 0 skipped on final runs.
 
 - 20261222T182139680Z/results.xml — TutorialRecordingPlayModeTests verified a forced stoppage roll through keyboard dispatch, selection, checkpoint restore, new session, hex move, discarded branch exclusion, resolved dice and final token position.
 - 20261222T182215498Z/results.xml — TutorialDraftPlayModeTests.SevenRoundsAndTwoSwapsReachRoom verified the finalized drafted outfield players on both sides, Hot Seat, human Away, kickoff and direction through Room loading.
 
-The author is proceeding to the full recording. Manual window interaction, native open dialog, full-match coverage of UI choices, every individual roll prompt and a complete scripted replay remain unverified. No final author take yet. When the author names the file, follow the instructions above. The draft scenario in the local checkout had uncommitted designer edits during verification. Keep the actual seed with the recording. Packaged version 0.15.32 pending verification assuming #117 ships first.
+The draft scenario had uncommitted designer edits during recording. Verify against the captured squads. Packaged version 0.15.32 pending verification assuming #117 ships first.
 
 ## Recording in the Unity Editor
 
