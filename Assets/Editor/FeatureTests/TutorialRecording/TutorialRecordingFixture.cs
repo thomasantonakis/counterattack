@@ -9,7 +9,7 @@ using UnityEngine;
 
 public sealed partial class GoalkeeperBoxEntryFixture
 {
-    public IEnumerator RunTutorialRecording()
+    public IEnumerator RunTutorialRecording(bool repeat)
     {
         StartAutomaticMovementOpening(1);
         var previous = ApplicationManager.Instance;
@@ -37,11 +37,32 @@ public sealed partial class GoalkeeperBoxEntryFixture
             match.isHalfExpired = true;
             match.isClockRunning = false;
             Assert.IsTrue(match.TryEnterExtraActionsRollBeforeRestart(null));
+            const string label = "PreKick Off and Pass.json";
+            string pending = repeat ? label : null;
+            if (repeat)
+            {
+                Assert.Throws<ArgumentException>(() => TutorialRecording.NextPath(folder, "../bad", false));
+                Assert.IsNull(TutorialRecording.FlushPending(match, run, ref pending));
+                Assert.AreEqual(label, pending);
+            }
             input.SimulateKeyDataPress(KeyCode.Alpha4, shift: true, ctrl: true);
+            string earlier = repeat ? TutorialRecording.FlushPending(match, run, ref pending) : null;
+            Assert.IsNull(pending);
+            string before = repeat ? File.ReadAllText(earlier) : null;
             Assert.IsTrue(input.TryExecuteSyntheticTokenClick(attacker, "Recording", out string reason), reason);
             Assert.AreSame(attacker, movement.selectedToken);
             string checkpoint = Path.Combine(Path.GetDirectoryName(seed), "Checkpoint-test.json");
-            Assert.IsTrue(RoomSaveService.SaveToPath(match, checkpoint, false, out _, out reason), reason);
+            if (repeat)
+            {
+                Assert.AreEqual("Checkpoint-PreKick Off and Pass.json", Path.GetFileName(earlier));
+                Assert.IsNull(TutorialRecording.FlushPending(match, run, ref pending));
+                checkpoint = TutorialRecording.Write(match, run, label, false);
+                Assert.AreEqual("Checkpoint-PreKick Off and Pass (2).json", Path.GetFileName(checkpoint));
+                Assert.AreEqual(before, File.ReadAllText(earlier));
+                Assert.Greater(JObject.Parse(File.ReadAllText(checkpoint))["events"].Count(),
+                    JObject.Parse(before)["events"].Count());
+            }
+            else Assert.IsTrue(RoomSaveService.SaveToPath(match, checkpoint, false, out _, out reason), reason);
             Assert.AreEqual(run, app.GetLastSavedFilePath());
             string saved = File.ReadAllText(checkpoint);
             match.ResolveGameplayDiceRoll("discarded", actor: attacker);

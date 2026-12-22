@@ -80,40 +80,60 @@ public static class TutorialRecording
         string run = ApplicationManager.Instance?.GetLastSavedFilePath();
         if (!Application.isPlaying || match == null || !Owns(run) ||
             Path.GetFileName(Path.GetDirectoryName(run)) != "PlaySessions" ||
-            string.IsNullOrEmpty(match.gameData?.playSessionId) ||
-            JObject.Parse(File.ReadAllText(run)).Value<string>("playSessionId") != match.gameData.playSessionId)
+            string.IsNullOrEmpty(match.gameData?.playSessionId))
         {
-            Debug.LogWarning("Open a tutorial recording in Room first.");
+            EditorUtility.DisplayDialog("Tutorial recording", "Open a tutorial recording in Room first.", "OK");
             return;
         }
-        string folder = Path.GetDirectoryName(Path.GetDirectoryName(run));
+        TutorialRecordingWindow.ShowFor(match, run, final);
+    }
+
+    public static string NextPath(string folder, string name, bool final)
+    {
         string prefix = final ? "Final-" : "Checkpoint-";
-        string path = EditorUtility.SaveFilePanel("Keep the filename prefix", folder,
-            prefix + DateTime.Now.ToString("yyyyMMdd-HHmmss"), "json");
-        if (string.IsNullOrEmpty(path)) return;
-        if (Path.GetDirectoryName(path) != folder || !Path.GetFileName(path).StartsWith(prefix) ||
-            !path.EndsWith(".json") || File.Exists(path))
-        {
-            Debug.LogWarning($"Use a new {prefix}*.json name in {folder}");
-            return;
-        }
+        name = name.Trim();
+        if (name.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) name = name[..^5].Trim();
+        if (name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) name = name[prefix.Length..].Trim();
+        if (name.Length == 0 || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+            name.IndexOfAny("\\:*?\"<>|".ToCharArray()) >= 0 || name.Any(char.IsControl))
+            throw new ArgumentException("Enter a filename without folders or special characters.");
+        string stem = Path.Combine(folder, prefix + name);
+        string path = stem + ".json";
+        for (int copy = 2; File.Exists(path) || Directory.Exists(path); copy++)
+            path = $"{stem} ({copy}).json";
+        return path;
+    }
+
+    public static string FlushPending(MatchManager match, string run, ref string pending)
+    {
+        if (pending == null || !match.CanCreateRuntimeSnapshot(out _)) return null;
+        string name = pending;
+        pending = null;
+        return Write(match, run, name, false);
+    }
+
+    public static string Write(MatchManager match, string run, string name, bool final)
+    {
+        if (match != MatchManager.Instance || run != ApplicationManager.Instance.GetLastSavedFilePath() ||
+            string.IsNullOrEmpty(match.gameData.playSessionId) ||
+            JObject.Parse(File.ReadAllText(run)).Value<string>("playSessionId") != match.gameData.playSessionId)
+            throw new InvalidOperationException("The recording changed. Reopen the recorder.");
+        string path = NextPath(Path.GetDirectoryName(Path.GetDirectoryName(run)), name, final);
         if (final)
         {
-            File.WriteAllText(path, Export(match).ToString(Formatting.Indented));
+            string json = Export(match).ToString(Formatting.Indented);
+            using var writer = new StreamWriter(new FileStream(path, FileMode.CreateNew, FileAccess.Write));
+            writer.Write(json);
         }
         else
         {
-            // SaveToPath updates the normal menu preference. Keep recording isolated.
             const string key = "currentGameSettings";
             bool had = PlayerPrefs.HasKey(key);
             string previous = PlayerPrefs.GetString(key);
             try
             {
                 if (!RoomSaveService.SaveToPath(match, path, false, out _, out string reason))
-                {
-                    Debug.LogWarning(reason);
-                    return;
-                }
+                    throw new InvalidOperationException(reason);
             }
             finally
             {
@@ -123,6 +143,7 @@ public static class TutorialRecording
             }
         }
         Debug.Log($"Recorded {match.gameData.events.Count} events in {path}");
+        return path;
     }
 
     // A final take is evidence, never a resumable save. Capture even outside a save window.
