@@ -1,14 +1,14 @@
 # Tutorial Room recording handoff
 
-## Start here — author review (3D)
+## Start here — guided Room implementation (3E–3F)
 
-Fill in **Coaching text** in [RoomActions.csv](RoomActions.csv) before runtime implementation. Keep Event ID unchanged. Any regeneration must merge authored text by ID and flag missing IDs for review. The sheet has 193 rows. There are 191 gameplay inputs, with 91 Home actions and 100 separate Away Next presses. Token coordinates describe the clicked player's position. Following evidence IDs refer to recorded outcomes before the next input. Blank evidence cells can occur for selections and decisions.
+The author’s **Coaching text** in [RoomActions.csv](RoomActions.csv) has been proofread. All 196 rows have one bracketed learner prompt. Keep Event ID unchanged. Any regeneration must merge authored text by ID and flag missing IDs for review. There are 191 gameplay inputs, with 91 Home actions and 100 separate Away Next clicks, followed by five coaching-only Next clicks. Token coordinates describe the clicked player's position. Following evidence IDs refer to recorded outcomes before the next input. Blank evidence cells can occur for selections and decisions.
 
 ### Script overrides and closing prompts
 
 At 683 use V with Soares selected to pick up the ball at (14, 4). The key and dispatch fields describe the intended replacement for the recorded click. Keep movement evidence 685.
 
-IDs 764 and 765 are reserved for coaching beyond the 763-event recording. Both have input type Coaching, no acting team and required input Next. Preserve these rows on regeneration. Neither dispatches a match command or waits for a recorded event.
+IDs 764 through 768 are reserved for coaching beyond the 763-event recording. All five have input type Coaching, no acting team and required input Next. Preserve these rows on regeneration. No closing row dispatches a match command or waits for a recorded event.
 
 ### Keeper change after recording
 
@@ -35,15 +35,15 @@ Maintain `Documentation/Plans/Tutorial/RoomActions.csv` in UTF-8, in play order,
 
 | Column | Filled by | Meaning |
 |---|---|---|
-| Event ID | Agent | Original recording sequenceNumber of the input. Preserve IDs and gaps when filtering. |
+| Event ID | Agent | Original recording sequenceNumber for gameplay, or 764–768 for closing prompts. Preserve IDs and gaps when filtering. |
 | Event description | Agent | Plain-language action with the player, purpose and target where applicable. |
 | Keypress | Agent | Required key and modifiers for a key action. Keep the recorded roll shortcut traceable separately from the learner's normal roll control. |
 | Token | Agent | Clicked token by side, shirt and name. Distinguish token clicks from clicks on a hex. |
 | X | Agent | Signed target hex x coordinate for a click. |
 | Z | Agent | Signed target hex z coordinate for a click. |
 | Acting team | Agent | Home or Away, determined from the acting player or decision, even when defending. |
-| Required input | Agent | Exact Home click or keypress, or Next for Away. Retain the underlying Away command in the preceding fields. |
-| Coaching text | Author | Leave blank for the author on every row. Display this text in the dedicated Room panel. |
+| Required input | Agent | Exact Home click or keypress, or Next for Away and closing prompts. Retain the underlying Away command in the preceding fields. |
+| Coaching text | Author | Preserve the authored text and display it in the dedicated Room panel. |
 
 Append technical columns as needed for input type, original key chord, dice event ID, context, actor, resolved face, jackpot, expected state and completion evidence. Leave irrelevant fields empty. Preserve zero coordinates. Keep coaching attached to stable event IDs across edits and regeneration. Never overwrite the author's text.
 
@@ -61,7 +61,7 @@ Append technical columns as needed for input type, original key chord, dice even
 
 ### 3G — celebration, completion and checks
 
-Event 712 starts the ending. Stop requesting player actions and let scoring, ball movement, score updates and the **entire normal celebration** finish. Use the celebration completion signal, not a fixed delay. Intercept the transition before post-goal pre-kickoff setup. No restart positioning, kickoff confirmation, second kickoff or restart pass. Show 764 after the celebration. One Next displays 765 and a second Next ends the recap. Then show tutorial completion and return to Main Menu. Preserve the opening kickoff.
+Event 712 starts the ending. Stop requesting player actions and let scoring, ball movement, score updates and the **entire normal celebration** finish. Use the celebration completion signal, not a fixed delay. Intercept the transition before post-goal pre-kickoff setup. No restart positioning, kickoff confirmation, second kickoff or restart pass. Show 764 after the celebration. Each Next click advances one row through 768. The last click ends the recap. Then show tutorial completion and return to Main Menu. Preserve the opening kickoff.
 
 Verify both input gates, consecutive Away steps, CSV text round-tripping, recorded dice and the 1–0 finish. Confirm the celebration plays once in full, the restart never begins, and exit or retry clears tutorial state without affecting ordinary Hot Seat matches.
 
