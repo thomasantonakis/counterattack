@@ -357,7 +357,8 @@ public static class EndGamePanelPrefabEditorTools
         EndGamePanelManager manager = prefab.GetComponent<EndGamePanelManager>();
         ScrollRect scroll = prefab.GetComponentInChildren<ScrollRect>(true);
         Button button = prefab.GetComponentsInChildren<Button>(true).FirstOrDefault(candidate => candidate != null && candidate.name == "BackToMainMenuButton");
-        TMP_Text title = prefab.transform.Find("RecapPanel/Title")?.GetComponent<TMP_Text>();
+        TMP_Text title = prefab.transform.Find("RecapPanel/RecapScroll/Viewport/Content/ScoreRecap/ScoreRow/Title")?.GetComponent<TMP_Text>()
+            ?? prefab.transform.Find("RecapPanel/Title")?.GetComponent<TMP_Text>();
         TMP_Text recap = prefab.transform.Find("RecapPanel/RecapScroll/Viewport/Content/ScoreRecap/ScoreRecapText")?.GetComponent<TMP_Text>();
         TMP_Text homeTeam = prefab.transform.Find("RecapPanel/RecapScroll/Viewport/Content/ScoreRecap/ScoreRow/HomeTeamText")?.GetComponent<TMP_Text>();
         TMP_Text centerScore = prefab.transform.Find("RecapPanel/RecapScroll/Viewport/Content/ScoreRecap/ScoreRow/CenterScoreText")?.GetComponent<TMP_Text>();

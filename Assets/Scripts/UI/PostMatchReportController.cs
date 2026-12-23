@@ -82,6 +82,8 @@ public sealed class PostMatchReportController : MonoBehaviour
     {
         // Explicit initialization also supports inspecting the authored report in Edit Mode.
         // Rebinding owns only our listeners and is safe after a runtime OnEnable callback.
+        aurora = GetComponent<AuroraReport>();
+        aurora?.Present(data);
         Bind();
         matchData = data;
         reportRoster = roster;
@@ -180,6 +182,11 @@ public sealed class PostMatchReportController : MonoBehaviour
 
     private void SelectTab(int tab)
     {
+        if (aurora)
+        {
+            aurora.scroll.StopMovement();
+            aurora.scroll.verticalNormalizedPosition = 1;
+        }
         bool players = tab == 1;
         ShowingPlayers = players;
         ShowingPitch = tab == 2;
@@ -246,6 +253,8 @@ public sealed class PostMatchReportController : MonoBehaviour
                 : row.TeamSide == "Away" ? matchData?.gameSettings?.awayTeamName ?? "Away" : "Unassigned";
             view.team.color = row.TeamSide == "Home" ? new Color(.12f, .39f, .55f)
                 : row.TeamSide == "Away" ? new Color(.65f, .29f, .10f) : new Color(.12f, .26f, .33f);
+            if (aurora) view.team.color = row.TeamSide == "Home" ? aurora.Home
+                : row.TeamSide == "Away" ? aurora.Away : Color.white;
             view.value.text = row.DisplayValue;
         }
         emptyMessage.gameObject.SetActive(leaders.Count == 0);
@@ -257,9 +266,20 @@ public sealed class PostMatchReportController : MonoBehaviour
         for (int i = 0; i < (teamButtons?.Length ?? 0); i++) MarkSelected(teamButtons[i], i == (int)team);
     }
 
-    private static void MarkSelected(UnityEngine.UI.Button button, bool selected)
+    private AuroraReport aurora;
+
+    private void MarkSelected(UnityEngine.UI.Button button, bool selected)
     {
         if (button?.targetGraphic == null) return;
+        if (aurora)
+        {
+            Color accent = button == teamButtons[1] ? aurora.Home
+                : button == teamButtons[2] ? aurora.Away : AuroraReport.Mint;
+            button.targetGraphic.color = selected ? accent : new Color(.22f,.21f,.33f,.92f);
+            button.GetComponentInChildren<TMP_Text>(true).color = selected
+                ? new Color(.06f,.08f,.17f) : Color.white;
+            return;
+        }
         button.targetGraphic.color = selected ? new Color(.19f, .39f, .48f, 1f) : new Color(.10f, .15f, .22f, 1f);
     }
 }

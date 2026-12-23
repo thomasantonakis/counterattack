@@ -54,7 +54,9 @@ public sealed class PostMatchRatingView : MonoBehaviour
             row.team.text = player.Side == "Home" ? data?.gameSettings?.homeTeamName ?? "Home"
                 : player.Side == "Away" ? data?.gameSettings?.awayTeamName ?? "Away" : "Unassigned";
             row.rating.text = player.DisplayRating;
-            row.button.targetGraphic.color = index == selected ? new Color(.83f,.91f,.95f) : i % 2 == 0 ? new Color(.92f,.95f,.97f) : new Color(.97f,.98f,.99f);
+            row.button.targetGraphic.color = GetComponentInParent<AuroraReport>(true)
+                ? (index == selected ? new Color(.12f,.36f,.38f) : i % 2 == 0 ? new Color(.15f,.14f,.23f) : new Color(.11f,.10f,.19f))
+                : (index == selected ? new Color(.83f,.91f,.95f) : i % 2 == 0 ? new Color(.92f,.95f,.97f) : new Color(.97f,.98f,.99f));
         }
         pageLabel.text = players.Count == 0 ? "No recorded players" : $"{players.Count} players · Page {page + 1}/{pages}";
         previous.interactable = page > 0; next.interactable = page + 1 < pages;
