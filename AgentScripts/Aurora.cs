@@ -188,6 +188,52 @@ public static class Aurora
         }
     }
 
+    // Serialized examples are overwritten by EndGamePanelManager before it activates the report.
+    static void Preview(GameObject root)
+    {
+        var a=root.GetComponent<AuroraReport>();
+        var c=a.scroll.content;
+        c.GetComponent<VerticalLayoutGroup>().childControlHeight=true;
+        foreach(string page in new[]{"TopPerformers","Pitch","Luck","Ratings"})
+            c.Find(page).GetComponent<ContentSizeFitter>().enabled=false;
+        a.header.GetComponent<LayoutElement>().preferredHeight=224;
+        c.Find("StatsGrid").GetComponent<LayoutElement>().preferredHeight=612;
+        c.Find("ReportTabs").GetComponent<LayoutElement>().preferredHeight=51;
+        c.Find("TeamFilters").GetComponent<LayoutElement>().preferredHeight=51;
+        foreach(string name in new[]{"TopPerformers","TeamFilters","Pitch","Luck","Ratings"})
+            c.Find(name).gameObject.SetActive(false);
+        c.Find("StatsGrid").gameObject.SetActive(true);
+        c.Find("ReportTabs").gameObject.SetActive(true);
+        a.panel.Find("Footer/Paging").gameObject.SetActive(false);
+        a.header.Find("ScoreRow/HomeTeamText").GetComponent<TMP_Text>().text="Inverness Caledonian Thistle";
+        a.header.Find("ScoreRow/AwayTeamText").GetComponent<TMP_Text>().text="Aurora F.C.";
+        a.header.Find("ScoreRow/Title").GetComponent<TMP_Text>().text="FULL TIME";
+        a.score.text="3 - 2";
+        a.message.text="";
+        a.homeScorers.text="Fraser 12', 76'\nRoss 41'";
+        a.awayScorers.text="Vega 27'\nSilva 64'";
+        var tab=c.Find("ReportTabs/MatchStatsTab");
+        tab.GetComponent<Image>().color=mint;
+        tab.GetComponentInChildren<TMP_Text>(true).color=ink;
+        foreach(var g in a.homeAccents) g.color=new Color32(96,220,255,255);
+        foreach(var g in a.awayAccents) g.color=new Color32(255,144,108,255);
+        string[] home={"12/2.64","7/4","2/3","3","48/39","8/6/4","358","54%","17/10","11/5","2/0","0/2","8.36/9","5.24/6","6.47/7"};
+        string[] away={"9/1.87","4/3","1/3","2","43/35","7/5/3","331","46%","17/7","11/6","1/0","1/3","9.14/8","4.12/3","5.28/5"};
+        float First(string value) => float.Parse(value.Split('/')[0].TrimEnd('%'),System.Globalization.CultureInfo.InvariantCulture);
+        for(int i=0;i<a.comparisons.Length;i++)
+        {
+            var row=a.comparisons[i];
+            row.home.text=home[i]; row.away.text=away[i];
+            float share=First(home[i])/(First(home[i])+First(away[i]));
+            row.left.localScale=new Vector3(share,1,1);
+            row.right.localScale=new Vector3(1-share,1,1);
+        }
+        foreach(var t in c.Find("StatsGrid/HomeStats").GetComponentsInChildren<TMP_Text>(true))
+            if(!a.comparisons.Any(row=>row.home==t)) t.text="";
+        foreach(var t in c.Find("StatsGrid/AwayStats").GetComponentsInChildren<TMP_Text>(true))
+            if(!a.comparisons.Any(row=>row.away==t)) t.text="";
+    }
+
     public static string Run()
     {
         var scene=SceneManager.GetActiveScene();
@@ -197,10 +243,12 @@ public static class Aurora
         if(!body||!display) return "missing fonts";
         string path=PostMatchReportEditorTools.PrefabPath;
         var prefab=PrefabUtility.LoadPrefabContents(path);
-        try { Apply(prefab); PrefabUtility.SaveAsPrefabAsset(prefab,path); }
+        try { Apply(prefab); Preview(prefab); PrefabUtility.SaveAsPrefabAsset(prefab,path); }
         finally { PrefabUtility.UnloadPrefabContents(prefab); }
         var go=GameObject.Find("MainCanvas").transform.Find("EndGamePanel").gameObject;
-        Apply(go);
+        Apply(go); Preview(go);
+        go.SetActive(false);
+        Selection.activeGameObject=go;
         EditorSceneManager.MarkSceneDirty(scene);
         return "saved "+EditorSceneManager.SaveScene(scene);
     }

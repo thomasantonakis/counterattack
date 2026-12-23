@@ -43,7 +43,7 @@ public sealed class AuroraReport : MonoBehaviour
         float width = panel.sizeDelta.x * .34f;
         float Height(TMP_Text t) => t.GetPreferredValues(t.text, width, Mathf.Infinity).y;
         float lines = Mathf.Max(Height(homeScorers), Height(awayScorers));
-        header.sizeDelta = new Vector2(0, 174 + Mathf.Max(50, lines));
+        header.GetComponent<LayoutElement>().preferredHeight = 174 + Mathf.Max(50, lines);
     }
 
     static Color Accent(Color kit)
@@ -66,6 +66,7 @@ public sealed class AuroraReport : MonoBehaviour
             float a = First(row.home.text), b = First(row.away.text);
             row.share = a + b > 0 ? a / (a + b) : -1;
         }
+        if (!Application.isPlaying) return;
         StopAllCoroutines();
         StartCoroutine(Reveal());
     }
