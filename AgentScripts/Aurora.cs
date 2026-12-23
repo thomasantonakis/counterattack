@@ -234,6 +234,66 @@ public static class Aurora
             if(!a.comparisons.Any(row=>row.away==t)) t.text="";
     }
 
+    // Leave room for TMP dropdowns (30000) and their click blockers (29999).
+    static void Finish(GameObject root, Button reference)
+    {
+        var canvas=root.GetComponent<Canvas>(); if(!canvas) canvas=root.AddComponent<Canvas>();
+        // Inactive panels have no registered parent Canvas during authoring.
+        var serialized=new SerializedObject(canvas);
+        serialized.FindProperty("m_OverrideSorting").boolValue=true;
+        serialized.ApplyModifiedPropertiesWithoutUndo();
+        canvas.sortingOrder=29998;
+        canvas.additionalShaderChannels=AdditionalCanvasShaderChannels.TexCoord1 |
+            AdditionalCanvasShaderChannels.TexCoord2 | AdditionalCanvasShaderChannels.Normal |
+            AdditionalCanvasShaderChannels.Tangent;
+        if(!root.GetComponent<GraphicRaycaster>()) root.AddComponent<GraphicRaycaster>();
+
+        var button=root.transform.Find("RecapPanel/Footer/BackToMainMenuButton").GetComponent<Button>();
+        if(button.image.sprite==reference.image.sprite && button.transform.Find("ArrowPanel")
+            && button.GetComponentInChildren<TMP_Text>(true).font==reference.GetComponentInChildren<TMP_Text>(true).font) return;
+        var rect=button.image.rectTransform;
+        Place(rect,.025f,.5f,0,0);
+        rect.pivot=new Vector2(0,.5f);
+        rect.sizeDelta=reference.image.rectTransform.rect.size;
+        rect.localScale=Vector3.one*.64f;
+        button.image.sprite=reference.image.sprite;
+        button.image.color=reference.image.color;
+        button.image.type=reference.image.type;
+        button.image.pixelsPerUnitMultiplier=reference.image.pixelsPerUnitMultiplier;
+        button.transition=reference.transition;
+        button.animationTriggers=reference.animationTriggers;
+        var animator=button.GetComponent<Animator>(); if(!animator) animator=button.gameObject.AddComponent<Animator>();
+        animator.runtimeAnimatorController=reference.GetComponent<Animator>().runtimeAnimatorController;
+        animator.updateMode=AnimatorUpdateMode.UnscaledTime;
+
+        // Preserve the actual button, its serialized reference and its click handler.
+        foreach(Transform child in reference.transform)
+        {
+            Transform old=rect.Find(child.name);
+            if(!old && child.name=="Text (TMP)") old=rect.Find("Text");
+            if(old) UnityEngine.Object.DestroyImmediate(old.gameObject);
+            var copy=UnityEngine.Object.Instantiate(child.gameObject,rect,false);
+            copy.name=child.name;
+        }
+    }
+
+    public static string FinishRoom()
+    {
+        var scene=SceneManager.GetActiveScene();
+        if(scene.name!="Room"||scene.isDirty||EditorApplication.isPlaying) return "Blocked";
+        var root=GameObject.Find("MainCanvas").transform.Find("EndGamePanel").gameObject;
+        var reference=UnityEngine.Object.FindObjectsByType<Button>(FindObjectsInactive.Include)
+            .Single(b=>b.name=="BackToMainMenuButton" && b.transform.parent.name=="MenuCard_Pause");
+        var path=PostMatchReportEditorTools.PrefabPath;
+        var prefab=PrefabUtility.LoadPrefabContents(path);
+        try { Finish(prefab,reference); PrefabUtility.SaveAsPrefabAsset(prefab,path); }
+        finally { PrefabUtility.UnloadPrefabContents(prefab); }
+        root.SetActive(false);
+        Finish(root,reference);
+        EditorSceneManager.MarkSceneDirty(scene);
+        return "saved "+EditorSceneManager.SaveScene(scene)+" size "+reference.image.rectTransform.rect.size;
+    }
+
     public static string Run()
     {
         var scene=SceneManager.GetActiveScene();
@@ -250,6 +310,7 @@ public static class Aurora
         go.SetActive(false);
         Selection.activeGameObject=go;
         EditorSceneManager.MarkSceneDirty(scene);
-        return "saved "+EditorSceneManager.SaveScene(scene);
+        if(!EditorSceneManager.SaveScene(scene)) return "Save failed";
+        return FinishRoom();
     }
 }
