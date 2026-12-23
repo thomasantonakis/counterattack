@@ -13,161 +13,162 @@ MonoBehaviour:
   m_Name: TutorialDraftScenario
   m_EditorClassIdentifier: Assembly-CSharp::TutorialDraftScenario
   beforeRoll:
-  - "Your team is on the left. Both teams already have two goalkeepers. Now you’ll pick 14 outfield players each."
-  - "Four cards appear each round. The higher roll gets the first pick, then the starting team alternates. Press Next to roll."
+  - This is the regular draft scene, Goalkeepers were dealt to both teams and the ones with the best saving attributes were preferred to start in goal.
+  - Since the roster will be 16 players, and 2 GK are already in, we are left with 14 outfield slots to fill in. In each round we will be picking 2 players among the 4 dealt, taking turns on who picks first
+  - We will now flip a coin to determine who gets the advantage to pick first draft 4 rounds, the loser will pick first in 3 rounds. [Click Next] and when the coinflip panel appears, press [R] to roll.
   rounds:
   - picks:
-    - player: "Fruin"
+    - player: Fruin
       team: 0
       shirt: 9
-      displayPosition: 1
-      coaching: "Drag Fruin to #9. Heading 6 makes him the target for high passes."
-    - player: "Longo"
+      displayPosition: 2
+      coaching: 'There''s Fruin, we met him earlier, looks like a towering attacker, let''s draft him in shirt No 9. [Drag Fruin in the 9 slot or our roster]'
+    - player: "Ekstr\xF6m"
       team: 1
       shirt: 5
-      displayPosition: 2
-      coaching: "Longo has Heading 6 and Tackling 6. Avoid his side of defence."
-    - player: "Stewart"
+      displayPosition: 3
+      coaching: 'The opponent manager, will have to prepare defensively against Fruin. Ekstrom looks like a good option for now  [Click Next]'
+    - player: Ezzine
       team: 0
       shirt: 8
-      displayPosition: 3
-      coaching: "Drag Stewart to #8. Pace 5 helps him carry the ball through midfield."
-    - player: "Kalla"
-      team: 1
-      shirt: 3
-      displayPosition: 4
-      coaching: "Kalla can launch a counter with High Pass 6."
-  - picks:
-    - player: "Ruiz"
-      team: 1
-      shirt: 10
       displayPosition: 1
-      coaching: "They pick first this round. Watch Ruiz \u2014 Pace 6 and Dribbling 5."
-    - player: "Denier"
-      team: 0
-      shirt: 5
-      displayPosition: 2
-      coaching: "Drag Denier to #5. Tackling 6 can stop Ruiz. Pass after winning it."
-    - player: "Gortz"
+      coaching: 'Ezzine is tall and decent tackler but is slow. We''ll use them as a Defensive midfielder [Drag Ezzine to #8]'
+    - player: Rupnik
       team: 1
-      shirt: 8
-      displayPosition: 3
-      coaching: "Gortz can dribble or switch play with High Pass 6."
-    - player: "Patras"
-      team: 0
       shirt: 13
       displayPosition: 4
-      coaching: "Drag Patras to #13. Use the bench early to keep starting places open."
+      coaching: 'Opponent is left with Rupnik, who will probably start a the bench! [Click Next] '
   - picks:
-    - player: "Baez"
-      team: 0
-      shirt: 7
-      displayPosition: 1
-      coaching: "Drag Baez to #7. High Pass 6 can find Fruin over the defence."
-    - player: "Ferraro"
-      team: 1
-      shirt: 2
-      displayPosition: 2
-      coaching: "Ferraro has Pace 6. Look for space behind him when he pushes up."
-    - player: "Rusu"
-      team: 0
-      shirt: 10
-      displayPosition: 3
-      coaching: "Drag Rusu to #10. Shooting 6 gives you a finisher alongside Fruin."
-    - player: "Marell"
+    - player: Buzek
       team: 1
       shirt: 4
       displayPosition: 4
-      coaching: "Marell gives them another defender with Heading 6."
-  - picks:
-    - player: "Gaham"
-      team: 1
-      shirt: 9
-      displayPosition: 1
-      coaching: "Gaham wins headers but has Shooting 4. Cover the second ball."
-    - player: "Petersen"
-      team: 0
-      shirt: 4
-      displayPosition: 2
-      coaching: "Petersen adds Tackling 6 beside Denier. Double-click to fill #4."
-    - player: "Sang"
-      team: 1
-      shirt: 6
-      displayPosition: 3
-      coaching: "Sang can win tackles and start attacks with High Pass 6."
-    - player: "Buzek"
+      coaching: 'An even better option for the opponents on defense. Buzek will wear #4 and mark Fruin closely. [Click Next]'
+    - player: Yaneva
       team: 0
       shirt: 3
-      displayPosition: 4
-      coaching: "Buzek has Tackling 5 and Pace 5. Double-click for #3."
-  - picks:
-    - player: "Andr\u00e9 Noruega"
-      team: 0
-      shirt: 11
-      displayPosition: 1
-      coaching: "Dribbling 6 can beat a marker out wide. Double-click for #11."
-    - player: "Walton"
-      team: 1
-      shirt: 7
-      displayPosition: 2
-      coaching: "Walton has Pace 6. Leave a defender ready to cover his runs."
-    - player: "Pavlovic"
-      team: 0
-      shirt: 14
       displayPosition: 3
-      coaching: "Bank another aerial threat on the bench. Double-click for #14."
-    - player: "Wilson"
+      coaching: 'Yaneva is very quick, a decent tackler. We''ll start them as a LB, and we''ll see if we get better options later. [Drag  Yaneva to #3]'
+    - player: Baas
       team: 1
-      shirt: 11
-      displayPosition: 4
-      coaching: "Wilson can dribble past a defender but rarely wins tackles."
-  - picks:
-    - player: "Vladoiu"
-      team: 1
-      shirt: 13
+      shirt: 14
       displayPosition: 1
-      coaching: "Vladoiu gives them fresh legs off the bench."
-    - player: "Kanaras"
+      coaching: 'Baas is tall, but poor on everything else. Opponent will start them at teh bench. [Click Next]'
+    - player: Bank
+      team: 0
+      shirt: 13
+      displayPosition: 2
+      coaching: 'We are stuck with Bank. To be used only as last resort. [Drag Bank to #13]'
+  - picks:
+    - player: Manolis
+      team: 0
+      shirt: 4
+      displayPosition: 4
+      coaching: 'Manolis is a good option for our defense, good header, good tackling [Drag Manolis to #4]'
+    - player: McNulty
+      team: 1
+      shirt: 9
+      displayPosition: 2
+      coaching: 'McNulty looks very dangerous in attack but, if he is fouled, he will be injured. [Click Next]'
+    - player: Walton
       team: 0
       shirt: 2
-      displayPosition: 2
-      coaching: "Pace 6 helps Kanaras recover after overlapping. Double-click for #2."
-    - player: "Muirhead"
+      displayPosition: 1
+      coaching: 'Walton is very similar to Yaneva, it seems we will have very fast Full backs [Drag Walton to #2]'
+    - player: Meloni
       team: 1
-      shirt: 14
+      shirt: 6
       displayPosition: 3
-      coaching: "Muirhead adds passing cover on the bench."
-    - player: "Littlewood"
-      team: 0
-      shirt: 15
-      displayPosition: 4
-      coaching: "Save Littlewood\u2019s High Pass 6 for a midfield swap. Double-click for #15."
+      coaching: 'Meloni is decent as a Defensive midfielder, slow but strong tackler. [Click Next]'
   - picks:
-    - player: "Yaneva"
+    - player: Rusu
+      team: 1
+      shirt: 10
+      displayPosition: 3
+      coaching: 'Rusu will be a great threat for our defense if they are given the ball to feet near our penalty area. [Click Next]'
+    - player: Werdekker
       team: 0
       shirt: 6
       displayPosition: 1
-      coaching: "Yaneva has Pace 6 to cover midfield. Double-click for #6."
-    - player: "Bank"
+      coaching: 'Werdekker can cover in our midfield, with good tackling. [Drag Werdekker to #6]'
+    - player: K Ozcan
+      team: 1
+      shirt: 8
+      displayPosition: 2
+      coaching: 'K. Ozcan is another heading option for our opponents in midfield, to be used as a DM [Click Next]'
+    - player: Byrne
+      team: 0
+      shirt: 14
+      displayPosition: 4
+      coaching: 'Byrne will be assigned to the bench for now, and we will reconsider our options in the end of the draft [Drag Byrne to #14]'
+  - picks:
+    - player: Soares
+      team: 0
+      shirt: 10
+      displayPosition: 3
+      coaching: 'A great and fast dribbler is available to us. Soares will dictate our attacks. [Drag Soares to #10]'
+    - player: Poulsen
+      team: 1
+      shirt: 11
+      displayPosition: 2
+      coaching: 'Poulsen is a good dribbler for the opponents, will be placed in the side as a Left Winger [Click Next]'
+    - player: Iwu
+      team: 0
+      shirt: 15
+      displayPosition: 1
+      coaching: 'Iwu will be our pick, but will not improve our current starters, so let''s put him in bench for now. [Drag Iwu to #15]'
+    - player: Ribeiro
       team: 1
       shirt: 15
+      displayPosition: 4
+      coaching: 'Will Ribeiro get his first ever minutes? Probably not, starting from bench. [Click Next]'
+  - picks:
+    - player: Lessa
+      team: 1
+      shirt: 3
+      displayPosition: 3
+      coaching: 'Lessa will be used as a Left Back from the opponents [Click Next]'
+    - player: Moriuchi
+      team: 0
+      shirt: 7
       displayPosition: 2
-      coaching: "Bank joins their substitutes."
-    - player: "Ribeiro"
+      coaching: 'Finally a good  and fast winger for us. Great crosser, but we''d better keep him away from tackles. [Drag Moriuchi to #7]'
+    - player: Hrstkova
+      team: 1
+      shirt: 2
+      displayPosition: 1
+      coaching: 'Hrstkova will be considered the first option for Right Back for the opponents team. [Click Next]'
+    - player: Attah
+      team: 0
+      shirt: 5
+      displayPosition: 4
+      coaching: 'A faster Center back for us, we are placing Attah next to Manolis. [Double click Attah]'
+  - picks:
+    - player: Baez
+      team: 0
+      shirt: 11
+      displayPosition: 1
+      coaching: 'We were luck after all, Baez fits perfectly well for out #11 jersey as a Left Winger [Double Click Baez]'
+    - player: Kucklick
+      team: 1
+      shirt: 7
+      displayPosition: 4
+      coaching: 'Kucklick will be the opponent team''s Left Winger, beware of them. [Click Next]'
+    - player: Orresta
       team: 0
       shirt: 16
-      displayPosition: 3
-      coaching: "Finish the bench with a High Pass 5 option. Double-click for #16."
-    - player: "O'Connor"
+      displayPosition: 2
+      coaching: 'Orresta joining the bench for our team too. [Double Click Orresta]'
+    - player: Yugar
       team: 1
       shirt: 16
-      displayPosition: 4
-      coaching: "Their last substitute completes the draft."
+      displayPosition: 3
+      coaching: 'Yugar will keep company to Ribero in the bench [Click Next]'
   swaps:
+  - fromShirt: 11
+    toShirt: 10
+    coaching: 'It seems that Baez will be better to be in the center than Soares who fits more as a winger. [Drag Baez on Soares]'
   - fromShirt: 8
-    toShirt: 15
-    coaching: Drag Stewart (#8) onto Littlewood (#15) to start the stronger passer.
-  - fromShirt: 10
     toShirt: 14
-    coaching: Drag Rusu (#10) onto Pavlovic (#14) to pair two Heading 6 forwards.
-  completion: Start Game. Look for Baez to find Fruin, then head it on to Pavlovic.
+    coaching: 'It also seems that Byrne is better than Ezzine to start as a DM. [Drag Ezzine on Byrne]'
+  completion: 'Solid team, fast full backs, good CB and DMs, excellent wingers, lethal 10 and a tower in CF. Let''s run the coin toss on which team gets kick off and who gets to pick sides. [Click START MATCH]'

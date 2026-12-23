@@ -97,7 +97,7 @@ public partial class CameraController : MonoBehaviour
         }
     }
 
-    private bool IsCameraInputBlocked => shootoutCameraActive || onlinePresentationHeld || RoomInputOwnership.BlocksCamera
+    private bool IsCameraInputBlocked => TutorialRoom.Active != null || shootoutCameraActive || onlinePresentationHeld || RoomInputOwnership.BlocksCamera
         || !CounterAttack.Online.OnlineRoomSession.IsSpectator
             && GameInputManager.IsPresentationModalActive && !HeaderChallengePanelController.IsVisible
             && !DuelResolutionPanelController.IsVisible && !StoppageActionsPanelController.IsVisible

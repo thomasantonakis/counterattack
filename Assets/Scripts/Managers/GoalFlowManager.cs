@@ -280,6 +280,8 @@ public class GoalFlowManager : MonoBehaviour
         postGoalResetFinalized = false;
         suppressPostGoalResetAfterCelebration = false;
         postGoalResetSuppressedCallback = null;
+        if (TutorialRoom.Active != null)
+            CompleteAfterCelebrationWithoutPostGoalReset(TutorialRoom.Active.CelebrationFinished);
         DetachNonPlayingTokensFromHexes();
         bool scoringTeamIsHome = scoringTeamIsHomeOverride ?? (shooterToken != null && shooterToken.isHomeTeam);
         CaptureGoalInstructionContext(shooterToken, scoringTeamIsHome, isOwnGoal);

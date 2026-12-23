@@ -598,6 +598,108 @@ public sealed class OfflineDraftPresentationFixture
         Assert.AreEqual(0, manager.CalculateGoalkeeperWallPenalty(keeper, contact));
     }
 
+    public IEnumerator RunTutorialExit()
+    {
+        yield return RunTutorialDraft();
+        var end = Time.realtimeSinceStartup + 90;
+        while (TutorialRoom.Active?.Ready != true && Time.realtimeSinceStartup < end) yield return null;
+        var tutorial = TutorialRoom.Active;
+        Assert.AreEqual(6, tutorial.EventId);
+        float speed = Time.timeScale;
+        tutorial.pause.onClick.Invoke();
+        tutorial.exit.onClick.Invoke();
+        end = Time.realtimeSinceStartup + 30;
+        while (SceneManager.GetActiveScene().name != "MainMenu" && Time.realtimeSinceStartup < end) yield return null;
+        Assert.AreEqual("MainMenu", SceneManager.GetActiveScene().name);
+        Assert.IsTrue(TutorialRoom.Active == null);
+        Assert.IsFalse(app.GuidedRoom);
+        Assert.AreEqual(speed, Time.timeScale);
+    }
+
+    public IEnumerator RunGuidedRoom()
+    {
+        yield return RunTutorialDraft();
+        var rows = Newtonsoft.Json.Linq.JArray.Parse(Resources.Load<TextAsset>("TutorialRoomActions").text);
+        var end = Time.realtimeSinceStartup + 90;
+        while (TutorialRoom.Active == null && Time.realtimeSinceStartup < end) yield return null;
+        var tutorial = TutorialRoom.Active;
+        Assert.IsNotNull(tutorial);
+        var match = MatchManager.Instance;
+        Time.timeScale = 4;
+        for (int i = 0; i < rows.Count; i++)
+        {
+            var row = rows[i];
+            int id = (int)row["id"];
+            end = Time.realtimeSinceStartup + 60;
+            while (tutorial.Error == null && (!tutorial.Ready || tutorial.Index != i) && Time.realtimeSinceStartup < end)
+                yield return null;
+            Assert.IsNull(tutorial.Error);
+            Assert.AreEqual(id, tutorial.EventId);
+            Assert.IsTrue(tutorial.Ready, $"Timed out on {id}");
+            Assert.AreEqual((string)row["text"], tutorial.instruction.text.Replace("<color=#FFDF75>", "").Replace("</color>", ""));
+            Debug.Log($"[GuidedTest] {id} {match.currentState}");
+            int count = match.gameData.events.Count;
+            tutorial.TryKey(KeyCode.F1, false);
+            tutorial.TryClick(null, null);
+            if (i == 0)
+            {
+                tutorial.pause.onClick.Invoke();
+                Assert.AreEqual(0, Time.timeScale);
+                tutorial.pause.onClick.Invoke();
+            }
+            if ((string)row["team"] != "Home")
+            {
+                tutorial.TryKey(KeyCode.R, false);
+                Assert.AreEqual(count, match.gameData.events.Count);
+                if (id >= 764)
+                {
+                    Assert.AreEqual(1, match.homeScorers.Count);
+                    Assert.AreEqual(0, match.awayScorers.Count);
+                    Assert.AreEqual(11, match.homeScorers[0].minute);
+                    StringAssert.Contains("Soares", match.homeScorers[0].scorer);
+                    Assert.AreEqual(15, match.gameData.events.Count(e => e.kind == "dice.roll"));
+                    Assert.AreNotEqual(MatchManager.GameState.PostGoalKickOffSetup, match.currentState);
+                }
+                tutorial.next.onClick.Invoke();
+                if (i < rows.Count - 1) tutorial.next.onClick.Invoke();
+            }
+            else
+            {
+                tutorial.next.onClick.Invoke();
+                Assert.AreEqual(count, match.gameData.events.Count);
+                Assert.AreEqual(i, tutorial.Index);
+                if ((string)row["kind"] == "Key")
+                {
+                    var key = (string)row["key"];
+                    var code = key == "Enter" ? KeyCode.Return : Enum.Parse<KeyCode>(key);
+                    tutorial.TryKey(code, true);
+                    Assert.IsTrue(tutorial.Ready);
+                    tutorial.TryKey(code, false);
+                }
+                else
+                {
+                    var cell = match.hexGrid.GetHexCellAt(new Vector3Int((int)row["x"], 0, (int)row["z"]));
+                    var wrong = match.hexGrid.GetHexCellAt(new Vector3Int(-15, 0, 3));
+                    tutorial.TryClick(wrong.GetOccupyingToken(), wrong);
+                    Assert.IsTrue(tutorial.Ready);
+                    var pointer = new PointerEventData(EventSystem.current)
+                    {
+                        position = Camera.main.WorldToScreenPoint(cell.GetHexCenter()),
+                        button = PointerEventData.InputButton.Left
+                    };
+                    tutorial.OnPointerClick(pointer);
+                    Assert.IsFalse(tutorial.Ready, $"Pointer missed event {id}");
+                }
+            }
+            yield return null;
+        }
+        end = Time.realtimeSinceStartup + 30;
+        while (SceneManager.GetActiveScene().name != "MainMenu" && Time.realtimeSinceStartup < end) yield return null;
+        Assert.AreEqual("MainMenu", SceneManager.GetActiveScene().name);
+        Assert.IsTrue(TutorialRoom.Active == null);
+        Assert.IsFalse(app.GuidedRoom);
+    }
+
     public IEnumerator Cleanup()
     {
         if (app == null) yield break;

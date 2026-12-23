@@ -284,8 +284,33 @@ public class GameInputManager : MonoBehaviour
     private static ClickInputData currentClick;
     private bool suppressMouseClickUntilReleased;
 
+    private void Start()
+    {
+        if (ApplicationManager.Instance?.GuidedRoom == true)
+            Instantiate(Resources.Load<TutorialRoom>("TutorialRoom")).Bind(this);
+    }
+
+    internal bool TutorialClick(PlayerToken token, HexCell hex) =>
+        DispatchSyntheticClick(token, hex, "Tutorial", guided: true);
+
+    internal bool TutorialKey(KeyCode key, int face, bool jackpot)
+    {
+        // Use the same forced-roll path as the recorder, after validating the learner's R.
+        var data = face == 0 ? new KeyPressData(key, false, false, false)
+            : new KeyPressData((KeyCode)((int)KeyCode.Alpha0 + (jackpot ? 8 : face)), true, true, false);
+        return DispatchSyntheticKeyPress(data, "Tutorial", guided: true);
+    }
+
+    internal void TutorialPointer(Vector2 position)
+    {
+        if (!TryRaycastGameplay(Camera.main.ScreenPointToRay(position), out var hit)) return;
+        var (token, hex, outside) = DetectTokenOrHexClicked(hit);
+        if (!outside) TutorialRoom.Active?.TryClick(token, hex);
+    }
+
     void Update()
     {
+        if (TutorialRoom.Active != null) return;
         if (CounterAttack.Online.OnlineRoomSession.Current?.HasInitialData == true) return;
         // cameraController.HandleCameraInput();
         ProcessInputs();
@@ -1228,8 +1253,9 @@ public class GameInputManager : MonoBehaviour
         return consumed;
     }
 
-    private bool DispatchSyntheticClick(PlayerToken token, HexCell hex, string source)
+    private bool DispatchSyntheticClick(PlayerToken token, HexCell hex, string source, bool guided = false)
     {
+        if (TutorialRoom.Active != null && !guided) return false;
         if (IsDiceRollModalVisible) return false;
         if (IsGameplayInputBlocked()) return false;
         bool? inputTeam = ResolveInputTeamBeforeDispatch();
@@ -1296,8 +1322,9 @@ public class GameInputManager : MonoBehaviour
         return consumed;
     }
 
-    private bool DispatchSyntheticKeyPress(KeyPressData keyData, string source)
+    private bool DispatchSyntheticKeyPress(KeyPressData keyData, string source, bool guided = false)
     {
+        if (TutorialRoom.Active != null && !guided) return false;
         if (IsGameplayInputBlocked()) return false;
         bool? inputTeam = ResolveInputTeamBeforeDispatch();
         Debug.Log($"{source} key press -> {FormatKeyChord(keyData)}");

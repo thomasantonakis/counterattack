@@ -338,12 +338,14 @@ public class DraftUIManager : MonoBehaviour
         // A newly drafted match starts at kickoff, rather than resuming a source save's live state.
         jsonData["runtimeSnapshot"] = null;
 
+        bool guided = tutorial != null;
         // Write updated JSON back to the file
         string updatedJson = JsonConvert.SerializeObject(jsonData, Formatting.Indented);
 #if UNITY_EDITOR
         if (tutorial != null && TutorialRecording.Armed)
         {
             filePath = TutorialRecording.Start(TutorialRecording.Root, updatedJson);
+            guided = false;
             TutorialRecording.Armed = false;
         }
         else
@@ -352,12 +354,12 @@ public class DraftUIManager : MonoBehaviour
             File.WriteAllText(filePath, updatedJson);
         }
 
-        if (tutorial != null) ApplicationManager.Instance.BeginTutorialRoom(filePath);
+        if (tutorial != null) ApplicationManager.Instance.BeginTutorialRoom(filePath, guided);
         Debug.Log($"Rosters saved to JSON: {filePath}");
 
         // Proceed to the game scene
         ApplicationManager.Instance.PrepareRoomLaunchWithRegularFormation();
-        ApplicationManager.Instance.PrepareDraftRoomIntro();
+        if (!guided) ApplicationManager.Instance.PrepareDraftRoomIntro();
         MenuAudioPlayer.Play(GameplayAudioPool.MenuAdvance);
         RoomLoadingScreen.OpenRoom();
         return true;

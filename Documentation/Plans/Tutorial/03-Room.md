@@ -4,11 +4,15 @@ See [the recording handoff](RoomRecordingHandoff.md) for phases 3A–3G and the 
 
 ### Implementation
 
-Use the regular offline Room scene with the squads produced by the tutorial draft.
+Choose Tutorial in Main Menu and complete the guided Draft. Choose Left to Right to play the recorded formation. Room uses the actual Hot Seat squads. Recording mode and manually opened checkpoints bypass the guide.
 
-### Recorded match and next deliverable
+Inspect the panel and marker in `Assets/Resources/TutorialRoom.prefab`. Use Pause or Escape to pause and resume. Exit returns to Main Menu. In the closing sequence, click Next five times to read through the recap and return to Main Menu.
 
-The selected take is `Final-GoalScored.json`. Follow the [handoff and CSV specification](RoomRecordingHandoff.md). [RoomActions.csv](RoomActions.csv) contains 191 gameplay inputs and five coaching-only Next prompts after the celebration, with one row per learner action. All 196 coaching prompts are ready for runtime integration.
+After editing [RoomActions.csv](RoomActions.csv), run `python3 Tools/tutorial_room.py` from the checkout root and commit the regenerated `Assets/Resources/TutorialRoomActions.json`. This script reads the author’s text without rewriting the spreadsheet. [RoomEvidence.csv](RoomEvidence.csv) supplies match time and expected token and ball destinations, keyed by the original event ID. Change those only when the scenario itself changes. The guide waits for actual moves and dice outcomes before presenting the next step.
+
+### Recorded match
+
+The selected take is `Final-GoalScored.json`. Follow the [handoff and CSV specification](RoomRecordingHandoff.md). [RoomActions.csv](RoomActions.csv) contains 191 gameplay inputs and five coaching-only Next prompts after the celebration, with one row per learner action. The packaged script contains all 196 prompts.
 
 | Stage | Recorded sequence |
 |---|---|

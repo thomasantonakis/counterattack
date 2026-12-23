@@ -120,6 +120,7 @@ public class PauseMenuManager : MonoBehaviour
 
     void Update()
     {
+        if (TutorialRoom.Active != null) return;
         if (leaveMatchConfirmation?.IsOpen == true)
         {
             if (Input.GetKeyUp(KeyCode.Escape)) leaveMatchConfirmation.Close();

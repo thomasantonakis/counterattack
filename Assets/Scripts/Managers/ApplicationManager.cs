@@ -23,8 +23,11 @@ public class ApplicationManager : MonoBehaviour
         SetSelectedRoomGameMode(OnlineGameMode);
         return lease;
     }
-    public void BeginTutorialRoom(string path)
+    public bool GuidedRoom { get; private set; }
+
+    public void BeginTutorialRoom(string path, bool guided = false)
     {
+        GuidedRoom = guided;
         var previous = new RoomSaveContext(this);
         SetActiveSaveFilePath(path);
         SetSelectedRoomGameMode(HotSeatGameMode);
@@ -34,6 +37,7 @@ public class ApplicationManager : MonoBehaviour
         {
             if (scene.name != "Room") return;
             UnityEngine.SceneManagement.SceneManager.sceneUnloaded -= RestoreAfterRoom;
+            GuidedRoom = false;
             previous.Dispose();
         }
     }
