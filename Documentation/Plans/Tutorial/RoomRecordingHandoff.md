@@ -2,7 +2,13 @@
 
 ## Start here — author review (3D)
 
-Fill in **Coaching text** in [RoomActions.csv](RoomActions.csv) before runtime implementation. Keep Event ID unchanged. Any regeneration must merge authored text by ID and flag missing IDs for review. The sheet has 191 inputs, with 91 Home actions and 100 separate Away Next presses. Token coordinates describe the clicked player's position. Following evidence IDs refer to recorded outcomes before the next input. Blank evidence cells can occur for selections and decisions.
+Fill in **Coaching text** in [RoomActions.csv](RoomActions.csv) before runtime implementation. Keep Event ID unchanged. Any regeneration must merge authored text by ID and flag missing IDs for review. The sheet has 193 rows. There are 191 gameplay inputs, with 91 Home actions and 100 separate Away Next presses. Token coordinates describe the clicked player's position. Following evidence IDs refer to recorded outcomes before the next input. Blank evidence cells can occur for selections and decisions.
+
+### Script overrides and closing prompts
+
+At 683 use V with Soares selected to pick up the ball at (14, 4). The key and dispatch fields describe the intended replacement for the recorded click. Keep movement evidence 685.
+
+IDs 764 and 765 are reserved for coaching beyond the 763-event recording. Both have input type Coaching, no acting team and required input Next. Preserve these rows on regeneration. Neither dispatches a match command or waits for a recorded event.
 
 ### Keeper change after recording
 
@@ -55,7 +61,7 @@ Append technical columns as needed for input type, original key chord, dice even
 
 ### 3G — celebration, completion and checks
 
-Event 712 starts the ending. Stop requesting player actions and let scoring, ball movement, score updates and the **entire normal celebration** finish. Use the celebration completion signal, not a fixed delay. Intercept the transition before post-goal pre-kickoff setup. No restart positioning, kickoff confirmation, second kickoff or restart pass. Then show tutorial completion and return to Main Menu. Preserve the opening kickoff.
+Event 712 starts the ending. Stop requesting player actions and let scoring, ball movement, score updates and the **entire normal celebration** finish. Use the celebration completion signal, not a fixed delay. Intercept the transition before post-goal pre-kickoff setup. No restart positioning, kickoff confirmation, second kickoff or restart pass. Show 764 after the celebration. One Next displays 765 and a second Next ends the recap. Then show tutorial completion and return to Main Menu. Preserve the opening kickoff.
 
 Verify both input gates, consecutive Away steps, CSV text round-tripping, recorded dice and the 1–0 finish. Confirm the celebration plays once in full, the restart never begins, and exit or retry clears tutorial state without affecting ordinary Hot Seat matches.
 

@@ -183,10 +183,12 @@ Event ID,Event description,Keypress,Token,X,Z,Acting team,Required input,Coachin
 666,"Move Attah to (-6, -3)",,,-6,-3,Home,"Click hex (-6, -3)",,Hex,,,,Home:5,,,MovementPhase,target_selected,"668, 672"
 674,Forfeit the Home final-third move,Enter,,,,Home,Press Enter,,Key,Return,,,,,,EndOfMovementPhase,consumed,"677, 678"
 681,Select Soares to move,,Home #11 Soares,9,4,Home,Click Home #11 Soares,,Token,,,,Home:11,,,MovementPhase,selected,
-683,"Move Soares to (14, 4)",,,14,4,Home,"Click hex (14, 4)",,Hex,,,,Home:11,,,MovementPhase,target_selected,685
+683,Pick up the ball with Soares,V,,,,Home,Press V,,Key,V,,,Home:11,,,MovementPhase,consumed,685
 689,Choose a snapshot with Soares,S,,,,Home,Press S,,Key,S,,,,,,MovementPhase,consumed,
 693,Select Hrstkova to block the snapshot,,Away #2 Hrstkova,12,5,Away,Next,,Token,,,,Away:2,,,MovementPhase,selected,
 695,"Move Hrstkova to (13, 3)",,,13,3,Away,Next,,Hex,,,,Away:2,,,MovementPhase,target_selected,697
 700,"Aim Soares’s snapshot at (19, 2)",,,19,2,Home,"Click hex (19, 2)",,Hex,,,,Home:11,,,MovementPhase,dispatched,
 702,Roll for Soares’s snapshot,R,,,,Home,Press R,,Key,Ctrl+Shift+Alpha6,703,shot_roll,Home:11,6,False,MovementPhase,consumed,703
 706,Roll for Zimmer’s save,R,,,,Away,Next,,Key,Ctrl+Shift+Alpha2,707,shot_gk_save,Away:1,2,False,MovementPhase,consumed,"707, 711, 712"
+764,Explain why Soares beat Zimmer,,,,,,Next,,Coaching,,,,,,,,,
+765,Recap the goal and the 1–0 score,,,,,,Next,,Coaching,,,,,,,,,
