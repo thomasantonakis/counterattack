@@ -71,7 +71,7 @@ public sealed class TutorialDraftSettings : GameSettings
         ballColor = "White";
         homeTeamAbbreviation = "YOU";
         awayTeamAbbreviation = "AWY";
-        homeKit = "088";
+        homeKit = "Juventus";
         awayKit = "021";
         homeGKKit = "gk2";
         awayGKKit = "gk3";

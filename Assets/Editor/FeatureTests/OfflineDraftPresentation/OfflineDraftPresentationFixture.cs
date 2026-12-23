@@ -637,6 +637,13 @@ public sealed class OfflineDraftPresentationFixture
             Assert.AreEqual(id, tutorial.EventId);
             Assert.IsTrue(tutorial.Ready, $"Timed out on {id}");
             Assert.AreEqual((string)row["text"], tutorial.instruction.text.Replace("<color=#FFDF75>", "").Replace("</color>", ""));
+            Assert.AreEqual("Juventus", match.gameData.gameSettings.homeKit);
+            Assert.AreEqual(new Vector2(0.5f, 1), tutorial.panel.anchorMax);
+            Assert.AreEqual(new Vector2(760, 126), tutorial.panel.rect.size);
+            Assert.AreEqual((i + 1f) / rows.Count, tutorial.progressFill.anchorMax.x, 0.0001f);
+            StringAssert.DoesNotContain(" OF ", tutorial.heading.text);
+            tutorial.instruction.ForceMeshUpdate();
+            Assert.IsFalse(tutorial.instruction.isTextOverflowing, $"Coaching overflow at {id}");
             Debug.Log($"[GuidedTest] {id} {match.currentState}");
             int count = match.gameData.events.Count;
             tutorial.TryKey(KeyCode.F1, false);

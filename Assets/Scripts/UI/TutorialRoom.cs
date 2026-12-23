@@ -22,7 +22,7 @@ public sealed class TutorialRoom : MonoBehaviour, IPointerClickHandler
     }
 
     public TextAsset script;
-    public RectTransform panel, marker;
+    public RectTransform panel, marker, progressFill;
     public TMP_Text heading, instruction, pauseLabel;
     public Button next, pause, exit;
     public static TutorialRoom Active { get; private set; }
@@ -108,7 +108,8 @@ public sealed class TutorialRoom : MonoBehaviour, IPointerClickHandler
         match.SetTutorialClock(row.seconds);
         panel.gameObject.SetActive(true);
         var label = row.kind == "Coaching" ? "FULL TIME" : row.Next ? "OPPONENT" : "YOUR MOVE";
-        heading.text = $"{label}   /   {Index + 1} OF {steps.Length}";
+        heading.text = label;
+        progressFill.anchorMax = new Vector2((Index + 1f) / steps.Length, 1f);
         int cue = row.text.LastIndexOf('[');
         instruction.text = row.text.Insert(cue, "<color=#FFDF75>") + "</color>";
         next.gameObject.SetActive(row.Next);
@@ -137,17 +138,12 @@ public sealed class TutorialRoom : MonoBehaviour, IPointerClickHandler
     {
         bool point = !paused && Error == null && target != null && Current?.Next == false && panel.gameObject.activeSelf;
         marker.gameObject.SetActive(point);
-        bool bottom = false;
         if (point)
         {
             var screen = Camera.main.WorldToScreenPoint(target.GetHexCenter());
             marker.position = new Vector3(screen.x, screen.y, 0);
             marker.localScale = Vector3.one * (1 + 0.08f * Mathf.Sin(Time.unscaledTime * 5));
-            bottom = screen.y > Camera.main.pixelHeight * 0.72f;
         }
-        float edge = bottom ? 0 : 1;
-        panel.anchorMin = panel.anchorMax = panel.pivot = new Vector2(.5f, edge);
-        panel.anchoredPosition = new Vector2(0, bottom ? 16 : -16);
     }
 
     public void OnPointerClick(PointerEventData data)
