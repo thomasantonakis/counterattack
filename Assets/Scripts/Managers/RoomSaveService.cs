@@ -434,6 +434,9 @@ public static class RoomSaveService
             return false;
         }
 
+#if UNITY_EDITOR
+        if (TutorialRecording.Owns(filePath) && File.Exists(filePath)) return true;
+#endif
         return string.Equals(Path.GetFileName(filePath), ProtectedRoomFixtureSaveFileName, StringComparison.OrdinalIgnoreCase);
     }
 

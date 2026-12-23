@@ -4022,8 +4022,13 @@ public partial class MatchManager : MonoBehaviour
         // }
         if (CounterAttack.Online.OnlineRoomSession.Current?.HasInitialData != true)
         {
-            AdvanceDecisionTiming(Time.unscaledDeltaTime);
-            UpdateMatchClock();
+            // The learner can read indefinitely. Never let a timer submit a tutorial action.
+            if (TutorialRoom.Active != null) RefreshDecisionTiming();
+            else
+            {
+                AdvanceDecisionTiming(Time.unscaledDeltaTime);
+                UpdateMatchClock();
+            }
         }
         FlushLiveLogIfDue();
     }
@@ -4168,6 +4173,13 @@ public partial class MatchManager : MonoBehaviour
         {
             helperFunctions = FindAnyObjectByType<HelperFunctions>();
         }
+    }
+
+    internal void SetTutorialClock(int seconds)
+    {
+        if (TutorialRoom.Active == null || seconds <= currentHalfRegulationSeconds) return;
+        CreditPossessionTime(teamInAttack, seconds - currentHalfRegulationSeconds);
+        currentHalfRegulationSeconds = seconds;
     }
 
     private void UpdateMatchClock()

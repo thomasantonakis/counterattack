@@ -110,3 +110,7 @@ For Unity-specific behavior, remember that CodeGraph indexes source code but may
 - Use the terms interchangeably when discussing goal-line shooting targets.
 
 Always use the OpenAI developer documentation MCP server if you need to work with the OpenAI API, plugins, ChatGPT, Codex,… without me having to explicitly ask.
+
+## Trello board
+
+- This repository's task board is **Counter Attack**: https://trello.com/b/cF7YBVq1/counter-attack (lists: To Do, Doing, Done). When asked about tasks, cards or "the board", use this board.
