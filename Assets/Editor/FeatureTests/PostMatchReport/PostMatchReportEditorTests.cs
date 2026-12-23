@@ -190,7 +190,10 @@ public class PostMatchReportEditorTests
         WithView((root, view) =>
         {
             var stats = root.transform.Find(PostMatchReportEditorTools.ContentPath + "/StatsGrid");
-            Assert.That(stats.GetComponentsInChildren<TMP_Text>(true).Length, Is.EqualTo(78));
+            var cells = stats.GetComponentsInChildren<TMP_Text>(true);
+            Assert.That(cells.Length, Is.EqualTo(75));
+            Assert.That(cells.Select(cell => cell.text), Does.Not.Contain("Substitutions"));
+            Assert.That(cells.Select(cell => cell.text), Does.Contain("Injuries"));
             Assert.That(root.transform.Find("RecapPanel").GetComponent<RectTransform>().sizeDelta, Is.EqualTo(new Vector2(1920, 1080)));
             var serialized = new SerializedObject(view);
             foreach (string field in new[] { "statsPage", "playersPage", "tabBar", "statsTab", "playersTab", "heading", "description", "emptyMessage", "pageLabel", "previousPage", "nextPage" })

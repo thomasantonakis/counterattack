@@ -15,7 +15,7 @@ public sealed class AuroraReport : MonoBehaviour
     {
         Shots, OnTarget, Blocked, Assists, GroundPasses, AerialPasses, Distance, Possession,
         GroundDuels, AirDuels, Yellow, Injuries, Recoveries, Dribbles, Tackles,
-        Corners, OffTarget, Red, Substitutions, Goals
+        Corners, OffTarget, Red, Goals = 19 // Preserve the serialized Goals ID.
     }
 
     [System.Serializable]
@@ -116,7 +116,6 @@ public sealed class AuroraReport : MonoBehaviour
             case Metric.Yellow: label.text = team.totalYellowCards.ToString(); break;
             case Metric.Red: label.text = team.totalRedCards.ToString(); break;
             case Metric.Injuries: label.text = team.totalInjuries.ToString(); break;
-            case Metric.Substitutions: label.text = team.totalSubstiutions.ToString(); break;
             case Metric.GroundPasses:
                 return Rate(team.totalPassesCompleted, team.totalPassesAttempted,
                     $"{team.totalPassesCompleted}/{team.totalPassesAttempted}");

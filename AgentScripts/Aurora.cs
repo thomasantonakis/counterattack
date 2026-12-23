@@ -316,7 +316,8 @@ public static class Aurora
         top.Find("Description").GetComponent<TMP_Text>().fontSize=17;
         top.Find("PlayerRows").GetComponent<VerticalLayoutGroup>().childForceExpandHeight=false;
         if(!c.Find("Ratings/Teams")) Ratings(c.Find("Ratings"));
-        if(a.comparisons.Length==15) Stats(a,c.Find("StatsGrid"));
+        var grid=c.Find("StatsGrid");
+        if(a.comparisons.Length==15) Stats(a,grid);
     }
 
     static void Ratings(Transform page)
@@ -377,19 +378,20 @@ public static class Aurora
     static void Stats(AuroraReport a, Transform grid)
     {
         // Original three arrays stay in order. Extra counts live inside their own rows.
-        int[] positions={0,1,2,3,6,7,8,9,10,11,12,13,14,15,16,17,19,21,23,24,25,5,4,18,20,22};
+        int[] positions={0,1,2,3,6,7,8,9,10,11,12,13,14,15,16,17,19,20,22,23,24,5,4,18,21};
         string[] labels={"Attacking","Total shots","On target","Blocked","Passing","Assists",
             "Ground · made / att.","Aerial · made / target / att.","Game play","Distance covered","Possession",
             "Duels","Ground · won / att.","Air · won / att.","Discipline","Yellow cards","Injuries",
             "Actual / expected (difference)","Recoveries","Dribbles","Tackles","Corners","Off target",
-            "Red cards","Substitutions","Goals"};
+            "Red cards","Goals"};
         var rows=a.comparisons.ToList();
         var home=a.homeAccents.ToList(); var away=a.awayAccents.ToList();
         int index=0;
         for(int i=0;i<positions.Length;i++)
         {
             int pos=positions[i];
-            float x=pos<13?.05f:.525f, y=1-(pos%13+1)/13f, w=.425f, h=1/13f;
+            float h=pos<13?1/13f:1/12f;
+            float x=pos<13?.05f:.525f, y=1-(pos%13+1)*h, w=.425f;
             bool heading=new[]{0,4,8,11,14,17}.Contains(i);
             bool rate=new[]{6,7,10,12,13}.Contains(i);
             var line=grid.Find("Comparison "+i);
@@ -422,7 +424,8 @@ public static class Aurora
                 home.Add(left); away.Add(right);
             }
             var row=rows[index];
-            row.metric=(AuroraReport.Metric)index++;
+            row.metric=i==24?AuroraReport.Metric.Goals:(AuroraReport.Metric)index;
+            index++;
             if(!rate)
             {
                 foreach(var track in line.Cast<Transform>().Where(t=>t.name=="Track").ToArray())
@@ -442,14 +445,14 @@ public static class Aurora
             totalShotsBlocked=2,totalShotsOffTarget=3,totalPassesAttempted=48,totalPassesCompleted=39,
             totalAerialPassesAttempted=8,totalAerialPassesTargeted=6,totalAerialPassesCompleted=4,
             totalGroundDuelsInvolved=17,totalGroundDuelsWon=10,totalAerialChallengesInvolved=11,totalAerialChallengesWon=5,
-            totalYellowCards=2,totalSubstiutions=2,totalPossessionWon=14,totalXRecoveries=13.36f,
+            totalYellowCards=2,totalPossessionWon=14,totalXRecoveries=13.36f,
             totalDribblesMade=6,totalXDribbles=5.24f,totalTacklesMade=7,totalXTackles=6.47f
         },new MatchManager.TeamStats {
             totalGoals=2,totalXGoals=1.87f,totalShots=9,totalShotsOnTarget=5,totalCorners=3,
             totalShotsBlocked=1,totalShotsOffTarget=3,totalPassesAttempted=43,totalPassesCompleted=35,
             totalAerialPassesAttempted=7,totalAerialPassesTargeted=5,totalAerialPassesCompleted=3,
             totalGroundDuelsInvolved=17,totalGroundDuelsWon=7,totalAerialChallengesInvolved=11,totalAerialChallengesWon=6,
-            totalYellowCards=1,totalInjuries=1,totalSubstiutions=3,totalPossessionWon=12,totalXRecoveries=12.14f,
+            totalYellowCards=1,totalInjuries=1,totalPossessionWon=12,totalXRecoveries=12.14f,
             totalDribblesMade=3,totalXDribbles=4.12f,totalTacklesMade=5,totalXTackles=5.28f
         });
     }
