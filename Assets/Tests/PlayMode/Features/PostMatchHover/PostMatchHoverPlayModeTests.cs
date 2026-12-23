@@ -13,4 +13,6 @@ public sealed class PostMatchHoverPlayModeTests
     [UnityTearDown] public IEnumerator TearDown() => (IEnumerator)Bridge.GetMethod("Cleanup").Invoke(fixture, null);
     [UnityTest] public IEnumerator FullTimeSuppressesPitchAndLineupNamesAndRestoresInspection([Values(false, true)] bool lineup)
         => (IEnumerator)Bridge.GetMethod("RunPostMatchHover").Invoke(fixture, new object[] { lineup });
+    [UnityTest] public IEnumerator PreviewBarsReplayOnEnableTabReturnAndHover()
+        => (IEnumerator)Bridge.GetMethod("RunPreviewBars").Invoke(fixture, null);
 }

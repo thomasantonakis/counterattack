@@ -49,4 +49,40 @@ public sealed partial class GoalkeeperBoxEntryFixture
         }
         finally { if (panel != null) Object.DestroyImmediate(panel); }
     }
+
+    public IEnumerator RunPreviewBars()
+    {
+        Board(1);
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PostMatchReportEditorTools.PrefabPath);
+        var panel = Object.Instantiate(prefab, root.transform);
+        try
+        {
+            panel.SetActive(true);
+            var controller = panel.GetComponent<PostMatchReportController>();
+            var row = System.Array.Find(panel.GetComponent<AuroraReport>().comparisons,
+                r => r.metric == AuroraReport.Metric.AerialPasses);
+            IEnumerator CheckFill()
+            {
+                Assert.That(row.left.localScale.x, Is.Zero);
+                Assert.That(row.right.localScale.x, Is.Zero);
+                float deadline = Time.realtimeSinceStartup + 4;
+                while (row.left.localScale.x < .5f && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+                Assert.That(row.left.localScale.x, Is.EqualTo(.5f).Within(.0001f));
+                Assert.That(row.right.localScale.x, Is.EqualTo(3f / 7f).Within(.0001f));
+            }
+
+            yield return CheckFill();
+            controller.ShowPlayers();
+            Assert.That(row.left.gameObject.activeInHierarchy, Is.False);
+            controller.ShowStats();
+            yield return CheckFill();
+            var target = row.left.GetComponentInParent<UnityEngine.UI.Selectable>();
+            var pointer = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+            UnityEngine.EventSystems.ExecuteEvents.Execute(target.gameObject, pointer,
+                UnityEngine.EventSystems.ExecuteEvents.pointerEnterHandler);
+            yield return CheckFill();
+        }
+        finally { Object.DestroyImmediate(panel); }
+    }
 }

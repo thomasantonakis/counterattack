@@ -32,7 +32,13 @@ public sealed class AuroraReport : MonoBehaviour
     public Color Home { get; private set; } = Mint;
     public Color Away { get; private set; } = Mint;
 
-    void OnEnable() => Fit();
+    private bool ratesReady;
+
+    void OnEnable()
+    {
+        Fit();
+        if (Application.isPlaying) BindBars();
+    }
     void OnRectTransformDimensionsChange() => Fit();
 
     void Fit()
@@ -72,15 +78,29 @@ public sealed class AuroraReport : MonoBehaviour
         if (!Application.isPlaying) return;
         StopAllCoroutines();
         StartCoroutine(RevealScore());
+        BindBars();
+    }
+
+    private void BindBars()
+    {
+        if (comparisons == null) return;
         foreach (var row in comparisons)
         {
             if (!row.left || !row.right) continue;
+            // Room can open directly with the authored preview and no match data.
+            // Capture its widths once, before the first animation resets them.
+            if (!ratesReady)
+            {
+                row.homeRate = row.left.localScale.x;
+                row.awayRate = row.right.localScale.x;
+            }
             var target = row.left.GetComponentInParent<Selectable>(true);
             if (!target) continue;
             if (!target.TryGetComponent<BarReplay>(out var replay))
                 replay = target.gameObject.AddComponent<BarReplay>();
             replay.Bind(row);
         }
+        ratesReady = true;
     }
 
     // The existing labels and values remain serialized. Only split pairs, rates and
@@ -93,6 +113,7 @@ public sealed class AuroraReport : MonoBehaviour
             row.awayRate = ShowValue(row.metric, row.away, away, home);
             SetBars(row, 1);
         }
+        ratesReady = true;
     }
 
     static float ShowValue(Metric metric, TMP_Text label, MatchManager.TeamStats team, MatchManager.TeamStats other)
