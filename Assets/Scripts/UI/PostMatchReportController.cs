@@ -130,7 +130,11 @@ public sealed class PostMatchReportController : MonoBehaviour
         if (luckPage != null) luckPage.Show(matchData);
     }
 
-    private void OnEnable() => Bind();
+    private void OnEnable()
+    {
+        aurora = GetComponent<AuroraReport>();
+        Bind();
+    }
     private void OnDisable() => Unbind();
 
     private void Bind()
@@ -275,8 +279,11 @@ public sealed class PostMatchReportController : MonoBehaviour
         {
             Color accent = button == teamButtons[1] ? aurora.Home
                 : button == teamButtons[2] ? aurora.Away : AuroraReport.Mint;
-            button.targetGraphic.color = selected ? accent : new Color(.22f,.21f,.33f,.92f);
-            button.GetComponentInChildren<TMP_Text>(true).color = selected
+            bool tab = button.transform.parent.gameObject == tabBar;
+            button.targetGraphic.color = selected
+                ? (tab ? new Color(.14f,.38f,.46f) : accent)
+                : new Color(.14f,.15f,.25f,.95f);
+            button.GetComponentInChildren<TMP_Text>(true).color = selected && !tab
                 ? new Color(.06f,.08f,.17f) : Color.white;
             return;
         }

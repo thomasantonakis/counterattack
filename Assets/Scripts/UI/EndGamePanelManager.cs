@@ -519,6 +519,7 @@ public class EndGamePanelManager : MonoBehaviour
             homeStatsTexts[i].text = homeValue;
             awayStatsTexts[i].text = awayValue;
         }
+        GetComponent<AuroraReport>()?.ShowComparisons(showStats ? homeTeam : null, showStats ? awayTeam : null);
     }
 
     private static (string homeValue, string awayValue) ResolveEndGameStatValues(string label, MatchManager.TeamStats homeTeam, MatchManager.TeamStats awayTeam)

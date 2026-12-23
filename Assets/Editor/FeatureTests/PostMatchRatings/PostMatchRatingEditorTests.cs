@@ -114,29 +114,32 @@ public sealed class PostMatchRatingEditorTests
     }
 
     [Test]
-    public void AuthoredPrototypeSupportsSelectionPagingEmptyStateAndTabIsolationWithoutCreatingObjects()
+    public void AuthoredPrototypeSupportsTeamColumnsSelectionEmptyStateAndTabIsolationWithoutCreatingObjects()
     {
         var root=Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(PostMatchReportEditorTools.PrefabPath));
         try
         {
             var data=new MatchManager.GameData(); data.gameSettings.homeTeamName="Inverness"; data.gameSettings.awayTeamName="Aurora";
             for(int i=1;i<=12;i++) data.stats.playerStats.Add(Entry("Home:"+i,"Player "+i,new MatchManager.PlayerStats {goals=i}));
+            data.stats.playerStats.Add(Entry("Away:1","Low",new MatchManager.PlayerStats {yellowCards=1},"Away"));
+            data.stats.playerStats.Add(Entry("Away:2","High",new MatchManager.PlayerStats {goals=2},"Away"));
             var report=root.GetComponent<PostMatchReportController>(); int count=root.GetComponentsInChildren<Transform>(true).Length;
             report.ShowReport(data,true); var content=root.transform.Find(PostMatchReportEditorTools.ContentPath);
             content.Find("ReportTabs/RatingsTab").GetComponent<Button>().onClick.Invoke();
             Assert.That(report.ShowingRatings,Is.True); Assert.That(report.ShowingPlayers||report.ShowingPitch||report.ShowingLuck,Is.False);
             Assert.That(content.Find("TeamFilters").gameObject.activeSelf,Is.False);
-            var page=content.Find("Ratings"); page.Find("RatingRow1").GetComponent<Button>().onClick.Invoke();
+            var page=content.Find("Ratings"); page.Find("Teams/Home/RatingRow1").GetComponent<Button>().onClick.Invoke();
             Assert.That(page.Find("RatingBreakdown").GetComponent<TMP_Text>().text,Does.Contain("Base 6.00"));
             Assert.That(page.GetComponentsInChildren<PostMatchRatingView>(true).Single(), Is.Not.Null);
-            Assert.That(page.Find("RatingRow10").gameObject.activeSelf, Is.True, "The first page shows eleven ratings.");
-            page.Find("RatingPaging/RatingNext").GetComponent<Button>().onClick.Invoke();
-            Assert.That(page.Find("RatingPaging/RatingPage").GetComponent<TMP_Text>().text,Does.Contain("Page 2/2"));
-            Assert.That(page.Find("RatingRow0/Rank").GetComponent<TMP_Text>().text,Is.EqualTo("12"));
+            Assert.That(page.Find("Teams/Home/RatingRow11").gameObject.activeSelf, Is.True);
+            Assert.That(page.Find("Teams/Home/RatingRow11/Rank").GetComponent<TMP_Text>().text,Is.EqualTo("12"));
+            Assert.That(page.Find("Teams/Away/RatingRow0/Player").GetComponent<TMP_Text>().text,Does.Contain("High"));
+            Assert.That(page.Find("Teams/Away/RatingRow1/Player").GetComponent<TMP_Text>().text,Does.Contain("Low"));
+            Assert.That(page.Find("RatingPaging").gameObject.activeSelf, Is.False);
             Assert.That(page.Find("RatingFormula").GetComponent<TMP_Text>().text,Is.EqualTo(PostMatchRatingData.FormulaText));
             report.ShowReport(data,true); report.ShowRatings();
-            page.Find("RatingPaging/RatingNext").GetComponent<Button>().onClick.Invoke();
-            Assert.That(page.Find("RatingPaging/RatingPage").GetComponent<TMP_Text>().text,Does.Contain("Page 2/2"),"Reopening must not duplicate listeners.");
+            page.Find("Teams/Away/RatingRow1").GetComponent<Button>().onClick.Invoke();
+            Assert.That(page.Find("RatingBreakdown").GetComponent<TMP_Text>().text,Does.Contain("Low"));
             Assert.That(root.GetComponentsInChildren<Transform>(true).Length,Is.EqualTo(count));
             report.ShowStats(); Assert.That(report.ShowingRatings,Is.False);
             report.ShowReport(new MatchManager.GameData(),true); report.ShowRatings();

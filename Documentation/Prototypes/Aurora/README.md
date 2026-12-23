@@ -1,12 +1,20 @@
 # Aurora full-time report · Trello 259
 
-## Resume in a fresh session
+## Unity report
 
-The owner selected full-screen Aurora with Broadcast typography, no badges, team-colored headers, filters and bars, and a visible Room background. This branch is a browser prototype only. Review the owner's feedback before starting the Unity implementation. The card is in Doing.
+In Room, enable `MainCanvas/EndGamePanel` for the populated Edit Mode preview. Disable it before saving or playing. The prefab and Room instance contain the authored controls. The browser prototype below records the original design study.
+
+The Unity report splits unrelated counts into separate rows. The only bars show possession, successful passes divided by attempts, and duels won divided by involvements. Each side uses a 0–100% scale. Aerial counts are completed, targeted and attempted in that order. A dash indicates no attempts. Actual / expected rows show the signed difference in parentheses, computed from the displayed values. For example, 7 tackles against 6.47 expected reads as +0.53.
+
+Top Performers has five metrics in one row. Ratings ranks each team separately using the existing appearance rules and rating formula. Select any player for the breakdown. Check the EditMode fixtures `PostMatchReportEditorTests`, `PostMatchRatingEditorTests` and `EndGamePanelOwnershipEditorTests` after report changes.
+
+## Original prototype handoff
+
+The owner selected full-screen Aurora with Broadcast typography, no badges, team-colored headers, filters and bars, and a visible Room background. The original design study was browser-only.
 
 Open index.html in the Counterattack VS Code window and the browser. The preview loads Anton and Poppins directly from the checkout. Room.png is a Unity Edit Mode capture from the adaptive preset 1 pose with the side-panel projection shift. Runtime grass, players and HUD are absent. In Unity keep the live Room visible under the overlay and check contrast against the populated pitch. Do not ship the screenshot as a backdrop.
 
-## Unity implementation checklist
+## Original Unity implementation checklist
 
 - Follow AGENTS.md and CONTRIBUTING.md. Check branch and PR state first. Start new product work from fresh origin/master and align the version with the next release tag. Preserve unrelated edits including local font assets. Use Unity CLI for loaded scene changes. Room was clean and stopped during capture. Recheck before editing.
 - Inspect Room/MainCanvas/EndGamePanel and the serialized references in Assets/Scripts/UI/EndGamePanelManager.cs and PostMatchReportController.cs. Author the overlay, team tint layers, tabs, row fills and hover states in Edit Mode. Keep Canvas/MatchStatsUI/Stats untouched. Review Assets/Editor/PostMatch*EditorTools.cs for any authoring steps that might overwrite changes.

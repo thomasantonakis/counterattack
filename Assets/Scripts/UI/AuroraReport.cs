@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Globalization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -12,12 +11,20 @@ public sealed class AuroraReport : MonoBehaviour
     public Row[] comparisons;
     public ScrollRect scroll;
 
+    public enum Metric
+    {
+        Shots, OnTarget, Blocked, Assists, GroundPasses, AerialPasses, Distance, Possession,
+        GroundDuels, AirDuels, Yellow, Injuries, Recoveries, Dribbles, Tackles,
+        Corners, OffTarget, Red, Substitutions, Goals
+    }
+
     [System.Serializable]
     public class Row
     {
         public TMP_Text home, away;
         public RectTransform left, right;
-        [System.NonSerialized] public float share;
+        public Metric metric;
+        [System.NonSerialized] public float homeRate, awayRate;
     }
 
     public static readonly Color Mint = new Color32(113,255,224,255);
@@ -61,22 +68,83 @@ public sealed class AuroraReport : MonoBehaviour
         Away = Accent(TokenKitCatalog.ResolveInstructionPalette(settings?.awayKit, new Color(1,.48f,.3f), Color.white).Primary);
         foreach (var graphic in homeAccents) graphic.color = Home;
         foreach (var graphic in awayAccents) graphic.color = Away;
-        foreach (var row in comparisons)
-        {
-            float a = First(row.home.text), b = First(row.away.text);
-            row.share = a + b > 0 ? a / (a + b) : -1;
-        }
         if (!Application.isPlaying) return;
         StopAllCoroutines();
         StartCoroutine(Reveal());
     }
 
-    // Use the rounded quantities shown by the report, including possession percentages.
-    static float First(string value)
+    // The existing labels and values remain serialized. Only split pairs, rates and
+    // expected values need different formatting from the original match report.
+    public void ShowComparisons(MatchManager.TeamStats home, MatchManager.TeamStats away)
     {
-        float.TryParse(value.Split('/')[0].TrimEnd('%'), NumberStyles.Float,
-            CultureInfo.CurrentCulture, out float result);
-        return result;
+        foreach (var row in comparisons)
+        {
+            row.homeRate = ShowValue(row.metric, row.home, home, away);
+            row.awayRate = ShowValue(row.metric, row.away, away, home);
+            SetBars(row, 1);
+        }
+    }
+
+    static float ShowValue(Metric metric, TMP_Text label, MatchManager.TeamStats team, MatchManager.TeamStats other)
+    {
+        if (team == null || other == null)
+        {
+            label.text = "";
+            return 0;
+        }
+
+        float Rate(int made, int attempts, string counts)
+        {
+            float rate = attempts > 0 ? Mathf.Clamp01((float)made / attempts) : 0;
+            label.text = attempts > 0 ? $"{counts}  {rate:0%}" : $"{counts}  —";
+            return rate;
+        }
+
+        string Expected(int made, float expected)
+        {
+            float rounded = Mathf.Round(expected * 100f) / 100f;
+            return $"{made} / {rounded:0.00}  ({made - rounded:+0.00;-0.00;0.00})";
+        }
+
+        switch (metric)
+        {
+            case Metric.Shots: label.text = team.totalShots.ToString(); break;
+            case Metric.OnTarget: label.text = team.totalShotsOnTarget.ToString(); break;
+            case Metric.Corners: label.text = team.totalCorners.ToString(); break;
+            case Metric.Blocked: label.text = team.totalShotsBlocked.ToString(); break;
+            case Metric.OffTarget: label.text = team.totalShotsOffTarget.ToString(); break;
+            case Metric.Yellow: label.text = team.totalYellowCards.ToString(); break;
+            case Metric.Red: label.text = team.totalRedCards.ToString(); break;
+            case Metric.Injuries: label.text = team.totalInjuries.ToString(); break;
+            case Metric.Substitutions: label.text = team.totalSubstiutions.ToString(); break;
+            case Metric.GroundPasses:
+                return Rate(team.totalPassesCompleted, team.totalPassesAttempted,
+                    $"{team.totalPassesCompleted}/{team.totalPassesAttempted}");
+            case Metric.AerialPasses:
+                return Rate(team.totalAerialPassesCompleted, team.totalAerialPassesAttempted,
+                    $"{team.totalAerialPassesCompleted}/{team.totalAerialPassesTargeted}/{team.totalAerialPassesAttempted}");
+            case Metric.GroundDuels:
+                return Rate(team.totalGroundDuelsWon, team.totalGroundDuelsInvolved,
+                    $"{team.totalGroundDuelsWon}/{team.totalGroundDuelsInvolved}");
+            case Metric.AirDuels:
+                return Rate(team.totalAerialChallengesWon, team.totalAerialChallengesInvolved,
+                    $"{team.totalAerialChallengesWon}/{team.totalAerialChallengesInvolved}");
+            case Metric.Possession:
+                int total = team.totalPossessionWon + other.totalPossessionWon;
+                return total > 0 ? (float)team.totalPossessionWon / total : .5f;
+            case Metric.Goals: label.text = Expected(team.totalGoals, team.totalXGoals); break;
+            case Metric.Recoveries: label.text = Expected(team.totalPossessionWon, team.totalXRecoveries); break;
+            case Metric.Dribbles: label.text = Expected(team.totalDribblesMade, team.totalXDribbles); break;
+            case Metric.Tackles: label.text = Expected(team.totalTacklesMade, team.totalXTackles); break;
+        }
+        return 0;
+    }
+
+    static void SetBars(Row row, float progress)
+    {
+        if (!row.left || !row.right) return;
+        row.left.localScale = new Vector3(row.homeRate * progress, 1, 1);
+        row.right.localScale = new Vector3(row.awayRate * progress, 1, 1);
     }
 
     IEnumerator Reveal()
@@ -85,11 +153,7 @@ public sealed class AuroraReport : MonoBehaviour
         {
             float t = Mathf.SmoothStep(0, 1, time / .65f);
             score.transform.localScale = Vector3.one * Mathf.Lerp(.78f, 1, t);
-            foreach (var row in comparisons)
-            {
-                row.left.localScale = new Vector3(Mathf.Max(0, row.share) * t, 1, 1);
-                row.right.localScale = new Vector3(row.share < 0 ? 0 : (1 - row.share) * t, 1, 1);
-            }
+            foreach (var row in comparisons) SetBars(row, t);
             if (t >= 1) yield break;
             yield return null;
         }

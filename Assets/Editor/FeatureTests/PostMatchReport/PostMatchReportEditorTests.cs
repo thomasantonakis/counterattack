@@ -93,8 +93,8 @@ public class PostMatchReportEditorTests
             Assert.That(content.Find("TopPerformers/ColumnHeadings/Value").GetComponent<TMP_Text>().text, Is.EqualTo("Passes / Accuracy"));
             Click(root, "Metric_Recoveries");
             Assert.That(content.Find("TopPerformers/ColumnHeadings/Value").GetComponent<TMP_Text>().text, Is.EqualTo("Recoveries / xRecoveries"));
-            Assert.That(root.transform.Find("RecapPanel/Paging"), Is.Not.Null);
-            Assert.That(Button(root, "Previous").transform.parent, Is.EqualTo(root.transform.Find("RecapPanel/Paging")));
+            Assert.That(root.transform.Find("RecapPanel/Footer/Paging"), Is.Not.Null);
+            Assert.That(Button(root, "Previous").transform.parent, Is.EqualTo(root.transform.Find("RecapPanel/Footer/Paging")));
             Assert.That(root.GetComponentsInChildren<UnityEngine.UI.Button>(true).Any(b => b.name == "Metric_PassAccuracy" || b.name == "Metric_Saves"), Is.False);
             Click(root, "PitchTab");
             Assert.That(content.Find("TeamFilters").gameObject.activeSelf, Is.True);
@@ -160,17 +160,42 @@ public class PostMatchReportEditorTests
     }
 
     [Test]
+    public void AccuracyUsesEachTeamsAttemptsAndExpectedValuesShowSignedDifferences()
+    {
+        WithView((root, view) =>
+        {
+            var report = root.GetComponent<AuroraReport>();
+            var home = new MatchManager.TeamStats { totalPassesCompleted = 3, totalPassesAttempted = 4,
+                totalAerialPassesAttempted = 10, totalAerialPassesTargeted = 8, totalAerialPassesCompleted = 4,
+                totalTacklesMade = 5, totalXTackles = 4, totalCorners = 7, totalShotsOnTarget = 2 };
+            var away = new MatchManager.TeamStats { totalPassesCompleted = 1, totalPassesAttempted = 2, totalXTackles = 2 };
+            report.ShowComparisons(home, away);
+            AuroraReport.Row Row(AuroraReport.Metric kind) => report.comparisons.Single(r => r.metric == kind);
+            Assert.That(Row(AuroraReport.Metric.GroundPasses).left.localScale.x, Is.EqualTo(.75f));
+            Assert.That(Row(AuroraReport.Metric.GroundPasses).right.localScale.x, Is.EqualTo(.5f));
+            Assert.That(Row(AuroraReport.Metric.AerialPasses).left.localScale.x, Is.EqualTo(.4f));
+            Assert.That(Row(AuroraReport.Metric.AerialPasses).right.localScale.x, Is.Zero);
+            Assert.That(Row(AuroraReport.Metric.Corners).home.text, Is.EqualTo("7"));
+            Assert.That(Row(AuroraReport.Metric.OnTarget).home.text, Is.EqualTo("2"));
+            Assert.That(Row(AuroraReport.Metric.Tackles).home.text, Does.Contain("(+1"));
+            Assert.That(Row(AuroraReport.Metric.Tackles).away.text, Does.Contain("(-2"));
+            report.ShowComparisons(null, null);
+            Assert.That(Row(AuroraReport.Metric.Corners).home.text, Is.Empty);
+        });
+    }
+
+    [Test]
     public void AuthoredPrefabHasCompleteTabControlsAndPreservesExistingStats()
     {
         WithView((root, view) =>
         {
             var stats = root.transform.Find(PostMatchReportEditorTools.ContentPath + "/StatsGrid");
-            Assert.That(stats.GetComponentsInChildren<TMP_Text>(true).Length, Is.EqualTo(63));
-            Assert.That(root.transform.Find("RecapPanel").GetComponent<RectTransform>().sizeDelta, Is.EqualTo(new Vector2(1400, 1240)));
+            Assert.That(stats.GetComponentsInChildren<TMP_Text>(true).Length, Is.EqualTo(78));
+            Assert.That(root.transform.Find("RecapPanel").GetComponent<RectTransform>().sizeDelta, Is.EqualTo(new Vector2(1920, 1080)));
             var serialized = new SerializedObject(view);
             foreach (string field in new[] { "statsPage", "playersPage", "tabBar", "statsTab", "playersTab", "heading", "description", "emptyMessage", "pageLabel", "previousPage", "nextPage" })
                 Assert.That(serialized.FindProperty(field).objectReferenceValue, Is.Not.Null, field);
-            Assert.That(serialized.FindProperty("metricButtons").arraySize, Is.EqualTo(6));
+            Assert.That(serialized.FindProperty("metricButtons").arraySize, Is.EqualTo(5));
             Assert.That(serialized.FindProperty("teamButtons").arraySize, Is.EqualTo(3));
             Assert.That(serialized.FindProperty("rows").arraySize, Is.EqualTo(PostMatchReportEditorTools.PageSize));
             Assert.That(root.GetComponentInChildren<UnityEngine.UI.ScrollRect>(true).viewport.GetComponent<UnityEngine.UI.Image>().raycastTarget, Is.True);
@@ -187,14 +212,25 @@ public class PostMatchReportEditorTests
         {
             var content = root.transform.Find(PostMatchReportEditorTools.ContentPath).GetComponent<RectTransform>();
             var stats = content.Find("StatsGrid").GetComponent<RectTransform>();
-            var originalStatsSize = stats.sizeDelta;
+            var data = Data();
+            data.stats.playerStats = Enumerable.Range(1, PostMatchReportEditorTools.PageSize)
+                .Select(i => Player(i.ToString(), $"Player {i}", "Home", new MatchManager.PlayerStats { pacesRan = i })).ToList();
             root.SetActive(true);
-            view.ShowReport(Data(), true);
+            view.ShowReport(data, true);
+            // The layout group first assigns the grid width when the report becomes visible.
+            UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(content);
+            var originalStatsSize = stats.rect.size;
+            Assert.That(originalStatsSize.x, Is.GreaterThan(0));
             view.ShowPlayers();
             UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(content);
             UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(content);
             var players = content.Find("TopPerformers").GetComponent<RectTransform>();
             Assert.That(players.rect.height, Is.GreaterThan(300));
+            Assert.That(players.Find("PlayerRows/PlayerRow_12").gameObject.activeSelf, Is.True);
+            Assert.That(players.Find("Metrics1").childCount, Is.EqualTo(5));
+            Assert.That(players.Find("Metrics2"), Is.Null);
+            Assert.That(players.Find("Metrics1/Metric_Goals"), Is.Null);
+            Assert.That(content.rect.height, Is.LessThanOrEqualTo(1000.1f), "One full page fits above the fixed footer.");
             Assert.That(players.Find("Heading").GetComponent<RectTransform>().rect.height, Is.GreaterThan(30));
             Assert.That(players.Find("PlayerRows/PlayerRow_01").GetComponent<RectTransform>().rect.height, Is.GreaterThan(30));
             Assert.That(players.pivot.y, Is.EqualTo(1f), "Fitted page must expand downwards, away from the score and tabs.");
@@ -203,7 +239,9 @@ public class PostMatchReportEditorTests
             players.GetWorldCorners(pageCorners);
             content.Find("ReportTabs").GetComponent<RectTransform>().GetWorldCorners(tabCorners);
             Assert.That(pageCorners[1].y, Is.LessThanOrEqualTo(tabCorners[0].y), "The player page must not overlap the tabs or score.");
-            Assert.That(stats.sizeDelta, Is.EqualTo(originalStatsSize));
+            view.ShowStats();
+            UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate(content);
+            Assert.That(stats.rect.size, Is.EqualTo(originalStatsSize));
         });
     }
 
@@ -226,8 +264,9 @@ public class PostMatchReportEditorTests
             Assert.That(PlayerName(root, 1), Does.Contain("Away player"));
             Click(root, "HomeTeam");
             Assert.That(PlayerName(root, 1), Does.Contain("Home player"));
-            Click(root, "Metric_Goals");
-            Assert.That(Label(root, "Heading"), Is.EqualTo("Goals"));
+            Assert.That(Button(root, "MatchStatsTab").GetComponentInChildren<TMP_Text>(true).color, Is.EqualTo(Color.white));
+            Click(root, "Metric_Assists");
+            Assert.That(Label(root, "Heading"), Is.EqualTo("Assists"));
             Click(root, "MatchStatsTab");
             Assert.That(view.ShowingPlayers, Is.False);
             Assert.That(grid.gameObject.activeSelf, Is.True);
