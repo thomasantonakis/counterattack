@@ -85,6 +85,13 @@ public static class TutorialIntroAuthoring
         intro.pitch = Photo(area, "The pitch");
         intro.zonesOfInfluence = Photo(area, "Zones of influence");
         intro.finalThirds = Photo(area, "Final thirds");
+        intro.pitch.texture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Photos/Pitch.png");
+        intro.zonesOfInfluence.texture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Photos/ZOI.png");
+        intro.finalThirds.texture = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Photos/F3.png");
+        intro.pitch.rectTransform.anchoredPosition = new Vector2(-95, 0);
+        if (intro.pitch.texture)
+            intro.pitch.rectTransform.sizeDelta = new Vector2(area.rect.width,
+                area.rect.width * intro.pitch.texture.height / intro.pitch.texture.width);
     }
 
     private static RawImage Photo(Transform area, string name)

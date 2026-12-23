@@ -77,9 +77,9 @@ public sealed class TutorialIntroTests
     {
         var x = intro.highlight.anchoredPosition.x;
         var size = intro.highlight.sizeDelta;
-        intro.pitch.texture = Texture2D.whiteTexture;
-        intro.zonesOfInfluence.texture = Texture2D.blackTexture;
-        intro.finalThirds.texture = Texture2D.grayTexture;
+        Assert.AreEqual("Pitch", intro.pitch.texture.name);
+        Assert.AreEqual("ZOI", intro.zonesOfInfluence.texture.name);
+        Assert.AreEqual("F3", intro.finalThirds.texture.name);
         intro.tutorial.onClick.Invoke();
         var photos = new[] { intro.pitch, intro.zonesOfInfluence, intro.finalThirds };
         int shown = 0;
@@ -93,6 +93,15 @@ public sealed class TutorialIntroTests
             }
             foreach (var photo in photos)
                 Assert.AreEqual(photo == lesson.photo, photo.gameObject.activeSelf);
+            if (lesson.photo == intro.pitch)
+            {
+                var pitch = intro.pitch.rectTransform;
+                var area = (RectTransform)pitch.parent;
+                var body = intro.body.rectTransform;
+                float right = area.anchoredPosition.x + pitch.anchoredPosition.x + pitch.rect.xMax;
+                Assert.GreaterOrEqual(body.anchoredPosition.x + body.rect.xMin - right, 80f);
+                Assert.AreEqual(1222f / 952f, pitch.rect.width / pitch.rect.height, 0.001f);
+            }
             if (lesson.photo != null) shown++;
             intro.next.onClick.Invoke();
         }
