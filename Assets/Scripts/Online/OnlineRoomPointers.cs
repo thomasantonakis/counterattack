@@ -230,7 +230,6 @@ namespace CounterAttack.Online
                     const int size = 32;
                     blankCursor = new Texture2D(size, size, TextureFormat.RGBA32, false)
                     {
-                        alphaIsTransparency = true,
                         hideFlags = HideFlags.HideAndDontSave
                     };
                     blankCursor.SetPixels32(new Color32[size * size]);
