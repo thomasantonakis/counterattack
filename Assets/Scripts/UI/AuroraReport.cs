@@ -2,6 +2,7 @@ using System.Collections;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 public sealed class AuroraReport : MonoBehaviour
 {
@@ -70,7 +71,16 @@ public sealed class AuroraReport : MonoBehaviour
         foreach (var graphic in awayAccents) graphic.color = Away;
         if (!Application.isPlaying) return;
         StopAllCoroutines();
-        StartCoroutine(Reveal());
+        StartCoroutine(RevealScore());
+        foreach (var row in comparisons)
+        {
+            if (!row.left || !row.right) continue;
+            var target = row.left.GetComponentInParent<Selectable>(true);
+            if (!target) continue;
+            if (!target.TryGetComponent<BarReplay>(out var replay))
+                replay = target.gameObject.AddComponent<BarReplay>();
+            replay.Bind(row);
+        }
     }
 
     // The existing labels and values remain serialized. Only split pairs, rates and
@@ -146,13 +156,43 @@ public sealed class AuroraReport : MonoBehaviour
         row.right.localScale = new Vector3(row.awayRate * progress, 1, 1);
     }
 
-    IEnumerator Reveal()
+    // The authored row owns the hover area and follows the Stats tab's active state.
+    private sealed class BarReplay : MonoBehaviour, IPointerEnterHandler
+    {
+        private Row row;
+        private float elapsed;
+
+        public void Bind(Row comparison)
+        {
+            row = comparison;
+            Restart();
+        }
+
+        private void OnEnable() => Restart();
+        public void OnPointerEnter(PointerEventData eventData) => Restart();
+
+        private void Restart()
+        {
+            if (row == null) return;
+            elapsed = 0;
+            SetBars(row, 0);
+        }
+
+        private void Update()
+        {
+            const float duration = .65f;
+            if (row == null || elapsed >= duration) return;
+            elapsed += Time.unscaledDeltaTime;
+            SetBars(row, Mathf.SmoothStep(0, 1, elapsed / duration));
+        }
+    }
+
+    IEnumerator RevealScore()
     {
         for (float time = 0;; time += Time.unscaledDeltaTime)
         {
             float t = Mathf.SmoothStep(0, 1, time / .65f);
             score.transform.localScale = Vector3.one * Mathf.Lerp(.78f, 1, t);
-            foreach (var row in comparisons) SetBars(row, t);
             if (t >= 1) yield break;
             yield return null;
         }
