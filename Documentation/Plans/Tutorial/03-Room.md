@@ -15,7 +15,7 @@ The selected take is `Final-GoalScored.json`. Follow the [handoff and CSV specif
 | Opening | Set the recorded formation, then play Away kickoff and back pass |
 | Away attack | Movement, passing, first-time pass, interception attempt and tackles |
 | Home counterattack | Attah wins possession, Walton delivers the high pass and Fruin contests the header |
-| First attempt | Baez shoots, Kuzmic saves and the ball breaks loose |
+| First attempt | Baez shoots, Zimmer saves and the ball breaks loose |
 | Finish | Soares scores for 1–0 at 11′. Let the full celebration play before completion. Skip post-goal pre-kickoff and restart. |
 
 - Show the author's text on a separate Room coaching panel before every Home and Away action.

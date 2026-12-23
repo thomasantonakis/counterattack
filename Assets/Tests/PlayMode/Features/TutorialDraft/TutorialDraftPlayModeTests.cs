@@ -34,6 +34,10 @@ public sealed class TutorialDraftPlayModeTests
     public IEnumerator KickoffRollWaitsFiveSecondsAndOpponentTakesKickoff()
         => (IEnumerator)Bridge.GetMethod("RunTutorialKickoffTimeout").Invoke(fixture, null);
 
+    [UnityTest]
+    public IEnumerator ZimmerCanRetreatAndFaceSoaresButCannotRecoverLooseBall()
+        => (IEnumerator)Bridge.GetMethod("RunTutorialKeeper").Invoke(fixture, null);
+
     [UnityTearDown]
     public IEnumerator Cleanup() => (IEnumerator)Bridge.GetMethod("Cleanup").Invoke(fixture, null);
 }

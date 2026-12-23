@@ -494,9 +494,9 @@ public sealed class OfflineDraftPresentationFixture
         var home = picks.Where(p => p.team == TutorialDraftScenario.Team.Home).ToDictionary(p => p.shirt, p => p.player);
         var away = picks.Where(p => p.team == TutorialDraftScenario.Team.Away).ToDictionary(p => p.shirt, p => p.player);
         home[1] = "Mikhailov";
-        home[12] = "Zimmer";
-        away[1] = "Kuzmic";
-        away[12] = "Mooney";
+        home[12] = "Kuzmic";
+        away[1] = "Zimmer";
+        away[12] = "Doxakis";
         foreach (var swap in scenario.swaps)
         {
             int from = swap.fromShirt, to = swap.toShirt;
@@ -561,6 +561,41 @@ public sealed class OfflineDraftPresentationFixture
         while (SceneManager.GetActiveScene().name != "Room" && Time.realtimeSinceStartup < end) yield return null;
         Assert.AreEqual("Room", SceneManager.GetActiveScene().name);
         Assert.AreEqual(original, File.ReadAllText(temporarySave));
+    }
+
+    public IEnumerator RunTutorialKeeper()
+    {
+        yield return RunTutorialDraft();
+        float deadline = Time.realtimeSinceStartup + 45;
+        PlayerToken keeper;
+        do
+        {
+            yield return null;
+            keeper = Object.FindObjectsByType<PlayerToken>()
+                .SingleOrDefault(token => !token.isHomeTeam && token.jerseyNumber == 1);
+        } while ((keeper == null || keeper.GetCurrentHex() == null) && Time.realtimeSinceStartup < deadline);
+
+        Assert.IsNotNull(keeper);
+        Assert.AreEqual("Zimmer", keeper.playerName);
+        Assert.AreEqual(4, keeper.pace);
+        Assert.AreEqual(5, keeper.saving);
+        var grid = Object.FindAnyObjectByType<HexGrid>();
+        HexCell At(int x, int z) => grid.GetHexCellAt(new Vector3Int(x, 0, z));
+        var start = At(14, -2);
+        var retreat = At(17, 0);
+        var looseBall = At(14, 4);
+        var reachable = HexGridUtils.GetReachableHexes(grid, start, keeper.pace).reachableHexes;
+        Assert.Contains(retreat, reachable);
+        Assert.AreEqual(4, HexGridUtils.GetHexStepDistance(start, retreat));
+        Assert.IsFalse(reachable.Contains(At(17, 1)));
+        Assert.IsTrue(reachable.All(hex => HexGridUtils.GetHexStepDistance(hex, looseBall) > 1));
+
+        var shot = At(14, 4).ShootingPaths[At(19, 2)];
+        var manager = Object.FindAnyObjectByType<GoalKeeperManager>();
+        keeper.SetCurrentHex(retreat);
+        var contact = manager.FindClosestGoalkeeperWallHexOnPath(shot, keeper, true);
+        Assert.IsNotNull(contact);
+        Assert.AreEqual(0, manager.CalculateGoalkeeperWallPenalty(keeper, contact));
     }
 
     public IEnumerator Cleanup()

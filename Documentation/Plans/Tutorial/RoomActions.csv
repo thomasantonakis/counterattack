@@ -100,8 +100,8 @@ Event ID,Event description,Keypress,Token,X,Z,Acting team,Required input,Coachin
 338,Roll for Attah’s tackle,R,,,,Home,Press R,,Key,Ctrl+Shift+Alpha5,339,movement_tackle_defender,Home:5,5,False,MovementPhase,consumed,339
 341,Roll for Poulsen’s dribbling against Attah,R,,,,Away,Next,,Key,Ctrl+Shift+Alpha2,342,movement_tackle_attacker,Away:11,2,False,MovementPhase,consumed,"342, 349"
 351,"Reposition Attah to (-9, -6)",,,-9,-6,Home,"Click hex (-9, -6)",,Hex,,,,Home:5,,,MovementPhase,target_selected,"352, 353, 356"
-358,Select Kuzmic to move,,Away #1 Kuzmic,16,0,Away,Next,,Token,,,,Away:1,,,SuccessfulTackle,selected,
-360,"Move Kuzmic to (14, 0)",,,14,0,Away,Next,,Hex,,,,Away:1,,,SuccessfulTackle,target_selected,"362, 365"
+358,Select Zimmer to move,,Away #1 Zimmer,16,0,Away,Next,,Token,,,,Away:1,,,SuccessfulTackle,selected,
+360,"Move Zimmer to (14, 0)",,,14,0,Away,Next,,Hex,,,,Away:1,,,SuccessfulTackle,target_selected,"362, 365"
 369,Start a ground pass with Attah,P,,,,Home,Press P,,Key,P,,,,,,SuccessfulTackle,consumed,
 373,"Select the target for Attah’s ground pass at (-6, -9)",,,-6,-9,Home,"Click hex (-6, -9)",,Hex,,,,Home:5,,,SuccessfulTackle,target_selected,
 374,"Confirm the target for Attah’s ground pass at (-6, -9)",,,-6,-9,Home,"Click hex (-6, -9)",,Hex,,,,Home:5,,,SuccessfulTackle,target_confirmed,"376, 380, 383, 385"
@@ -158,23 +158,23 @@ Event ID,Event description,Keypress,Token,X,Z,Acting team,Required input,Coachin
 569,Pick up the ball with Baez,V,,,,Home,Press V,,Key,V,,,,,,MovementPhase,consumed,571
 576,"Move Baez to (11, -4)",,,11,-4,Home,"Click hex (11, -4)",,Hex,,,,Home:10,,,MovementPhase,target_selected,"578, 579"
 582,"Move Baez to (12, -3)",,,12,-3,Home,"Click hex (12, -3)",,Hex,,,,Home:10,,,MovementPhase,target_selected,"584, 585"
-587,"Move Kuzmic to (15, -1)",,,15,-1,Away,Next,,Hex,,,,Away:1,,,MovementPhase,target_selected,588
+587,"Move Zimmer to (15, -1)",,,15,-1,Away,Next,,Hex,,,,Away:1,,,MovementPhase,target_selected,588
 593,Choose a snapshot with Baez,S,,,,Home,Press S,,Key,S,,,,,,MovementPhase,consumed,
-597,Select Kuzmic to block the snapshot,,Away #1 Kuzmic,15,-1,Away,Next,,Token,,,,Away:1,,,MovementPhase,selected,
-599,"Move Kuzmic to (14, -2)",,,14,-2,Away,Next,,Hex,,,,Away:1,,,MovementPhase,target_selected,601
+597,Select Zimmer to block the snapshot,,Away #1 Zimmer,15,-1,Away,Next,,Token,,,,Away:1,,,MovementPhase,selected,
+599,"Move Zimmer to (14, -2)",,,14,-2,Away,Next,,Hex,,,,Away:1,,,MovementPhase,target_selected,601
 604,"Aim Baez’s snapshot at (19, 3)",,,19,3,Home,"Click hex (19, 3)",,Hex,,,,Home:10,,,MovementPhase,dispatched,
 606,Roll for Baez’s snapshot,R,,,,Home,Press R,,Key,Ctrl+Shift+Alpha4,607,shot_roll,Home:10,4,False,MovementPhase,consumed,607
-610,Roll for Kuzmic’s save,R,,,,Away,Next,,Key,Ctrl+Shift+Alpha3,611,shot_gk_save,Away:1,3,False,MovementPhase,consumed,"611, 615, 616"
-619,Roll for Kuzmic’s loose ball direction,R,,,,Away,Next,,Key,Ctrl+Shift+Alpha4,620,loose_ball_direction,Away:1,4,False,MovementPhase,consumed,620
-621,Roll for Kuzmic’s loose ball distance,R,,,,Away,Next,,Key,Ctrl+Shift+Alpha6,622,loose_ball_distance,Away:1,6,False,MovementPhase,consumed,"622, 624"
+610,Roll for Zimmer’s save,R,,,,Away,Next,,Key,Ctrl+Shift+Alpha3,611,shot_gk_save,Away:1,3,False,MovementPhase,consumed,"611, 615, 616"
+619,Roll for Zimmer’s loose ball direction,R,,,,Away,Next,,Key,Ctrl+Shift+Alpha4,620,loose_ball_direction,Away:1,4,False,MovementPhase,consumed,620
+621,Roll for Zimmer’s loose ball distance,R,,,,Away,Next,,Key,Ctrl+Shift+Alpha6,622,loose_ball_distance,Away:1,6,False,MovementPhase,consumed,"622, 624"
 628,Select Hrstkova to move,,Away #2 Hrstkova,7,7,Away,Next,,Token,,,,Away:2,,,MovementPhase,selected,
 629,"Move Hrstkova to (12, 5)",,,12,5,Away,Next,,Hex,,,,Away:2,,,MovementPhase,target_selected,631
 634,Select Buzek to move,,Away #4 Buzek,7,-4,Away,Next,,Token,,,,Away:4,,,MovementPhase,selected,
 635,"Move Buzek to (12, -1)",,,12,-1,Away,Next,,Hex,,,,Away:4,,,MovementPhase,target_selected,637
 640,Select Lessa to move,,Away #3 Lessa,7,-12,Away,Next,,Token,,,,Away:3,,,MovementPhase,selected,
 641,"Move Lessa to (9, -8)",,,9,-8,Away,Next,,Hex,,,,Away:3,,,MovementPhase,target_selected,643
-646,Select Kuzmic to move,,Away #1 Kuzmic,14,-2,Away,Next,,Token,,,,Away:1,,,MovementPhase,selected,
-648,"Move Kuzmic to (17, 1)",,,17,1,Away,Next,,Hex,,,,Away:1,,,MovementPhase,target_selected,650
+646,Select Zimmer to move,,Away #1 Zimmer,14,-2,Away,Next,,Token,,,,Away:1,,,MovementPhase,selected,
+648,"Move Zimmer to (17, 0)",,,17,0,Away,Next,,Hex,,,,Away:1,,,MovementPhase,target_selected,650
 653,Select Kucklick to move,,Away #7 Kucklick,-5,6,Away,Next,,Token,,,,Away:7,,,MovementPhase,selected,
 654,"Move Kucklick to (0, 7)",,,0,7,Away,Next,,Hex,,,,Away:7,,,MovementPhase,target_selected,656
 659,Select Byrne to move,,Home #8 Byrne,-4,2,Home,Click Home #8 Byrne,,Token,,,,Home:8,,,MovementPhase,selected,
@@ -189,4 +189,4 @@ Event ID,Event description,Keypress,Token,X,Z,Acting team,Required input,Coachin
 695,"Move Hrstkova to (13, 3)",,,13,3,Away,Next,,Hex,,,,Away:2,,,MovementPhase,target_selected,697
 700,"Aim Soares’s snapshot at (19, 2)",,,19,2,Home,"Click hex (19, 2)",,Hex,,,,Home:11,,,MovementPhase,dispatched,
 702,Roll for Soares’s snapshot,R,,,,Home,Press R,,Key,Ctrl+Shift+Alpha6,703,shot_roll,Home:11,6,False,MovementPhase,consumed,703
-706,Roll for Kuzmic’s save,R,,,,Away,Next,,Key,Ctrl+Shift+Alpha2,707,shot_gk_save,Away:1,2,False,MovementPhase,consumed,"707, 711, 712"
+706,Roll for Zimmer’s save,R,,,,Away,Next,,Key,Ctrl+Shift+Alpha2,707,shot_gk_save,Away:1,2,False,MovementPhase,consumed,"707, 711, 712"

@@ -466,7 +466,7 @@ public class DraftManager : MonoBehaviour
     {
         if (currentSettings is TutorialDraftSettings)
         {
-            selectedGks = new[] { "Mikhailov", "Zimmer", "Kuzmic", "Mooney" }
+            selectedGks = new[] { "Mikhailov", "Kuzmic", "Zimmer", "Doxakis" }
                 .Select(name => allGks.Single(gk => gk.Name == name)).ToList();
             return;
         }
