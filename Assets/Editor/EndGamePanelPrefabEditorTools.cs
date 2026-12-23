@@ -45,7 +45,9 @@ public static class EndGamePanelPrefabEditorTools
     [InitializeOnLoadMethod]
     private static void EnsurePrefabExistsOnEditorLoad()
     {
-        if (!File.Exists(PrefabPath) || PrefabNeedsRebuild())
+        // AssetDatabase can return incomplete references during a domain reload.
+        // Never replace an existing, designer-authored report with the legacy template.
+        if (!File.Exists(PrefabPath))
         {
             CreateEndGamePanelPrefab();
         }
@@ -344,54 +346,6 @@ public static class EndGamePanelPrefabEditorTools
         {
             text.font = font;
         }
-    }
-
-    private static bool PrefabNeedsRebuild()
-    {
-        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
-        if (prefab == null)
-        {
-            return true;
-        }
-
-        EndGamePanelManager manager = prefab.GetComponent<EndGamePanelManager>();
-        ScrollRect scroll = prefab.GetComponentInChildren<ScrollRect>(true);
-        Button button = prefab.GetComponentsInChildren<Button>(true).FirstOrDefault(candidate => candidate != null && candidate.name == "BackToMainMenuButton");
-        TMP_Text title = prefab.transform.Find("RecapPanel/Title")?.GetComponent<TMP_Text>();
-        TMP_Text recap = prefab.transform.Find("RecapPanel/RecapScroll/Viewport/Content/ScoreRecap/ScoreRecapText")?.GetComponent<TMP_Text>();
-        TMP_Text homeTeam = prefab.transform.Find("RecapPanel/RecapScroll/Viewport/Content/ScoreRecap/ScoreRow/HomeTeamText")?.GetComponent<TMP_Text>();
-        TMP_Text centerScore = prefab.transform.Find("RecapPanel/RecapScroll/Viewport/Content/ScoreRecap/ScoreRow/CenterScoreText")?.GetComponent<TMP_Text>();
-        TMP_Text awayTeam = prefab.transform.Find("RecapPanel/RecapScroll/Viewport/Content/ScoreRecap/ScoreRow/AwayTeamText")?.GetComponent<TMP_Text>();
-        TMP_Text homeScorers = prefab.transform.Find("RecapPanel/RecapScroll/Viewport/Content/ScoreRecap/ScorersRow/HomeScorersText")?.GetComponent<TMP_Text>();
-        TMP_Text awayScorers = prefab.transform.Find("RecapPanel/RecapScroll/Viewport/Content/ScoreRecap/ScorersRow/AwayScorersText")?.GetComponent<TMP_Text>();
-        Transform homeStats = prefab.transform.Find("RecapPanel/RecapScroll/Viewport/Content/StatsGrid/HomeStats");
-        Transform statTitles = prefab.transform.Find("RecapPanel/RecapScroll/Viewport/Content/StatsGrid/StatTitles");
-        Transform awayStats = prefab.transform.Find("RecapPanel/RecapScroll/Viewport/Content/StatsGrid/AwayStats");
-        return manager == null
-            || title == null
-            || recap == null
-            || scroll == null
-            || scroll.viewport == null
-            || scroll.content == null
-            || button == null
-            || homeTeam == null
-            || centerScore == null
-            || awayTeam == null
-            || homeScorers == null
-            || awayScorers == null
-            || CountDirectTextChildren(homeStats) != StatsRowCount
-            || CountDirectTextChildren(statTitles) != StatsRowCount
-            || CountDirectTextChildren(awayStats) != StatsRowCount;
-    }
-
-    private static int CountDirectTextChildren(Transform parent)
-    {
-        if (parent == null)
-        {
-            return 0;
-        }
-
-        return parent.Cast<Transform>().Count(child => child.GetComponent<TMP_Text>() != null);
     }
 
     private static Canvas ResolveMainCanvas(Scene scene)

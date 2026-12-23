@@ -64,6 +64,7 @@ public static class PostMatchReportEditorTools
 
     public static void Author(GameObject root)
     {
+        if (root.GetComponent<AuroraReport>() != null) return;
         // Once authored, subsequent calls preserve all designer adjustments.
         if (root.GetComponent<PostMatchReportController>() != null)
         {

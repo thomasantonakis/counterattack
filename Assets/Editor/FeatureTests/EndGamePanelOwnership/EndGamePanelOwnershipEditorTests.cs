@@ -19,7 +19,7 @@ public class EndGamePanelOwnershipEditorTests
             Assert.That(panels[0].transform.parent.name, Is.EqualTo("MainCanvas"));
             Assert.That(panels[0].gameObject.activeSelf, Is.False);
             var recap = panels[0].transform.Find("RecapPanel").GetComponent<RectTransform>();
-            Assert.That(recap.sizeDelta, Is.EqualTo(new Vector2(1400, 1240)));
+            Assert.That(recap.sizeDelta, Is.EqualTo(new Vector2(1920, 1080)));
             Assert.That(recap.anchorMin, Is.EqualTo(new Vector2(.5f, .5f)));
             Assert.That(recap.anchorMax, Is.EqualTo(recap.anchorMin));
         }
@@ -57,7 +57,7 @@ public class EndGamePanelOwnershipEditorTests
             Assert.That(resolvedCanvas == null ? null : resolvedCanvas.name, Is.EqualTo(includeMain ? "MainCanvas" : null));
             if (expected != null)
                 Assert.That(expected.transform.Find("RecapPanel").GetComponent<RectTransform>().sizeDelta,
-                    Is.EqualTo(new Vector2(1400, 1240)));
+                    Is.EqualTo(new Vector2(1920, 1080)));
         }
         finally
         {
