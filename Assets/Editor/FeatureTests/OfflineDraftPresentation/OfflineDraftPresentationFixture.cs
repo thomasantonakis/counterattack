@@ -20,7 +20,7 @@ public sealed class OfflineDraftPresentationFixture
     private UnityEngine.Random.State random;
     private float previousScale;
 
-    private IEnumerator OpenDraft(string mode, bool? homeWins)
+    private void PrepareTemporarySave(string mode)
     {
         random = UnityEngine.Random.state;
         previousScale = Time.timeScale;
@@ -39,12 +39,18 @@ public sealed class OfflineDraftPresentationFixture
         File.WriteAllText(temporarySave, JsonConvert.SerializeObject(new { gameSettings = settings }));
         app.SetActiveSaveFilePath(temporarySave);
         UnityEngine.Random.InitState(20261123);
+    }
+
+    private IEnumerator OpenDraft(string mode, bool? homeWins, string[] opening = null)
+    {
+        PrepareTemporarySave(mode);
         yield return EditorSceneManager.LoadSceneAsyncInPlayMode(
             "Assets/Scenes/Draft.unity", new LoadSceneParameters(LoadSceneMode.Single));
 
         var view = Object.FindAnyObjectByType<OnlineDraftView>();
         Assert.That(view.source.isActiveAndEnabled, Is.True);
         Assert.That(view.onlineRoots.All(root => root == null || !root.activeInHierarchy), Is.True);
+        if (opening != null) yield return ReadOpening(view.source, opening);
         var dice = view.source.draftOrderPanel;
         float readyBy = Time.realtimeSinceStartup + 5f;
         while (!dice.IsOpen && Time.realtimeSinceStartup < readyBy) yield return null;
@@ -170,6 +176,390 @@ public sealed class OfflineDraftPresentationFixture
         Assert.That(border.gameObject.activeSelf, Is.False);
         Assert.That(permitted.transform.Find("ContentWrapper/PlayerNameInSlot").GetComponent<TMPro.TMP_Text>().text,
             Is.EqualTo(expected));
+    }
+
+    public IEnumerator RunTutorialIntro()
+    {
+        PrepareTemporarySave(ApplicationManager.SinglePlayerGameMode);
+        string before = File.ReadAllText(temporarySave);
+        yield return EditorSceneManager.LoadSceneAsyncInPlayMode(
+            "Assets/Scenes/MainMenu.unity", new LoadSceneParameters(LoadSceneMode.Single));
+        yield return null;
+        var intro = Object.FindAnyObjectByType<TutorialIntro>();
+        Assert.IsTrue(intro.tutorial.isActiveAndEnabled);
+        intro.tutorial.onClick.Invoke();
+        yield return null;
+        var panel = (RectTransform)intro.panel.transform;
+        var canvas = (RectTransform)intro.transform;
+        Assert.That(panel.rect.width, Is.EqualTo(canvas.rect.width * .75f).Within(1));
+        Assert.That(panel.rect.height, Is.EqualTo(canvas.rect.height * .75f).Within(1));
+        Assert.IsFalse(intro.tutorial.transform.IsChildOf(intro.menu.transform));
+        var lessons = TutorialIntroLessons.Create(intro);
+        var authoredSize = intro.highlight.sizeDelta;
+        var authoredX = intro.highlight.anchoredPosition.x;
+        bool checkedSlide = false;
+        for (int step = 0; step < lessons.Length; step++)
+        {
+            yield return null;
+            Assert.IsTrue(intro.panel.activeInHierarchy);
+            Assert.IsFalse(intro.body.isTextOverflowing, intro.heading.text);
+            Assert.AreEqual(lessons[step].target != null, intro.highlight.gameObject.activeInHierarchy);
+            Assert.AreEqual(authoredSize, intro.highlight.sizeDelta);
+            Assert.AreEqual(authoredX, intro.highlight.anchoredPosition.x);
+            if (step == lessons.Length - 1) break;
+            var current = lessons[step].target;
+            var next = lessons[step + 1].target;
+            if (!checkedSlide && current && next && current.IsChildOf(intro.fruin.transform)
+                && next.IsChildOf(intro.fruin.transform))
+            {
+                yield return new WaitForSecondsRealtime(.32f);
+                var origin = intro.highlight.anchoredPosition;
+                intro.next.onClick.Invoke();
+                Assert.AreEqual(origin, intro.highlight.anchoredPosition);
+                yield return new WaitForSecondsRealtime(.32f);
+                Assert.Greater(Vector2.Distance(origin, intro.highlight.anchoredPosition), 1f);
+                intro.back.onClick.Invoke();
+                yield return new WaitForSecondsRealtime(.32f);
+                Assert.Less(Vector2.Distance(origin, intro.highlight.anchoredPosition), 1f);
+                checkedSlide = true;
+            }
+            intro.next.onClick.Invoke();
+        }
+        Assert.IsTrue(intro.startDraft.isActiveAndEnabled);
+        intro.startDraft.onClick.Invoke();
+        Assert.IsTrue(RoomLoadingScreen.IsVisible);
+        Assert.IsFalse(intro.startDraft.interactable);
+        Assert.IsFalse(intro.exit.interactable);
+        Assert.IsFalse(intro.back.interactable);
+        intro.RequestDraft();
+        var loading = Object.FindObjectsByType<RoomLoadingScreen>().Single();
+        Assert.AreEqual("Draft", loading.GetComponentInChildren<PlayerCard>(true).playerNameText.text);
+        Canvas.ForceUpdateCanvases();
+        var blocked = new System.Collections.Generic.List<RaycastResult>();
+        var pointer = new PointerEventData(EventSystem.current)
+        {
+            position = RectTransformUtility.WorldToScreenPoint(null, intro.exit.transform.position)
+        };
+        EventSystem.current.RaycastAll(pointer, blocked);
+        Assert.IsFalse(blocked.Any(hit => hit.gameObject.transform.IsChildOf(intro.transform.root)));
+        yield return null;
+        blocked.Clear();
+        EventSystem.current.RaycastAll(pointer, blocked);
+        Assert.IsTrue(blocked.First().gameObject.transform.IsChildOf(loading.transform));
+        float deadline = Time.realtimeSinceStartup + 30f;
+        while ((RoomLoadingScreen.IsVisible || SceneManager.GetActiveScene().name != "Draft") &&
+            Time.realtimeSinceStartup < deadline) yield return null;
+        Assert.IsFalse(RoomLoadingScreen.IsVisible);
+        yield return null;
+        var manager = Object.FindAnyObjectByType<DraftManager>();
+        Assert.IsInstanceOf<TutorialDraftSettings>(manager.currentSettings);
+        yield return ReadOpening(manager, Resources.Load<TutorialDraftScenario>("TutorialDraftScenario").beforeRoll);
+        var dice = manager.draftOrderPanel;
+        Assert.IsTrue(dice.IsOpen);
+        dice.Roll();
+        dice.Roll();
+        dice.AdvanceResult(Time.unscaledTime + 3f);
+        yield return null;
+        yield return null;
+        Assert.AreEqual("Home", manager.GetCurrentTeamTurn());
+        CollectionAssert.AreEqual(Resources.Load<TutorialDraftScenario>("TutorialDraftScenario")
+                .rounds[0].picks.OrderBy(p => p.displayPosition).Select(p => p.player),
+            manager.draftPanel.GetComponentsInChildren<PlayerCard>().Select(card => card.assignedPlayer.Name));
+        Assert.AreEqual(temporarySave, app.GetLastSavedFilePath());
+        Assert.AreEqual(before, File.ReadAllText(temporarySave));
+    }
+
+    private static IEnumerator ReadOpening(DraftManager manager, string[] messages)
+    {
+        var ui = Object.FindAnyObjectByType<DraftUIManager>();
+        yield return null;
+        void CheckSavingFrames(bool visible)
+        {
+            foreach (var team in new[] { manager.homeTeamPanel, manager.awayTeamPanel })
+            {
+                var frame = (RectTransform)team.transform.parent.Find("TutorialSavingHighlight");
+                Assert.AreEqual(visible, frame.gameObject.activeInHierarchy);
+                Assert.AreEqual(4, frame.childCount);
+                if (!visible) continue;
+                Canvas.ForceUpdateCanvases();
+                var slots = team.GetComponentsInChildren<PlayerSlotDropHandler>();
+                Assert.AreEqual(16, slots.Length);
+                foreach (var slot in slots)
+                {
+                    var badge = (RectTransform)slot.transform.Find("ContentWrapper/ShootingBadge");
+                    var corners = new Vector3[4];
+                    badge.GetWorldCorners(corners);
+                    foreach (var corner in corners)
+                    {
+                        Vector2 point = frame.InverseTransformPoint(corner);
+                        Assert.IsTrue(frame.rect.Contains(point), $"{team.name} {slot.name} corner {point} outside {frame.rect}");
+                    }
+                }
+            }
+        }
+        for (int page = 0; page < messages.Length; page++)
+        {
+            CheckSavingFrames(page == 0);
+            var message = messages[page];
+            Assert.IsFalse(manager.draftOrderPanel.IsOpen);
+            Assert.IsEmpty(manager.draftPanel.GetComponentsInChildren<PlayerCard>());
+            Assert.IsTrue(ui.tutorialNext.isActiveAndEnabled);
+            Assert.IsTrue(ui.tutorialInputBlocker.activeInHierarchy);
+            Assert.IsFalse(ui.backMainMenuButton.IsInteractable());
+            Assert.AreEqual(message, ui.tutorialCoaching.text);
+            ui.tutorialNext.onClick.Invoke();
+            yield return null;
+        }
+        yield return null;
+        CheckSavingFrames(false);
+        Assert.IsTrue(manager.draftOrderPanel.IsOpen);
+        Assert.IsFalse(ui.tutorialFooter.activeInHierarchy);
+    }
+
+    public IEnumerator RunCustomDraft(int count)
+    {
+        var scenario = Object.Instantiate(Resources.Load<TutorialDraftScenario>("TutorialDraftScenario"));
+        scenario.beforeRoll = Enumerable.Range(1, count).Select(i => "Message " + i).ToArray();
+        var picks = scenario.rounds[0].picks;
+        (picks[0].player, picks[1].player) = (picks[1].player, picks[0].player);
+        for (int i = 0; i < 4; i++) picks[i].displayPosition = i + 1;
+        picks[0].displayPosition = 4;
+        picks[3].displayPosition = 1;
+        picks[0].coaching = "[Double click to pick]";
+        picks[2].coaching = count == 2 ? "Drag the card to the shirt." : "Try this [Drag the card to the shirt]";
+        (picks[1], picks[2]) = (picks[2], picks[1]);
+        void Configure(Scene scene, LoadSceneMode mode)
+        {
+            if (scene.name == "Draft")
+                Object.FindAnyObjectByType<DraftManager>().currentSettings = new TutorialDraftSettings(scenario);
+        }
+        SceneManager.sceneLoaded += Configure;
+        try
+        {
+            yield return OpenDraft(ApplicationManager.HotSeatGameMode, true, scenario.beforeRoll);
+            var manager = Object.FindAnyObjectByType<DraftManager>();
+            var cards = manager.draftPanel.GetComponentsInChildren<PlayerCard>();
+            CollectionAssert.AreEqual(new[] { picks[3].player, picks[2].player, picks[1].player, picks[0].player },
+                cards.Select(c => c.assignedPlayer.Name));
+            Assert.IsFalse(cards[1].GetComponent<CanvasGroup>().blocksRaycasts);
+            Assert.IsTrue(cards[3].GetComponent<CanvasGroup>().blocksRaycasts);
+            var drag = cards[3].GetComponent<PlayerCardDragHandler>();
+            drag.OnPointerClick(null);
+            drag.OnPointerClick(null);
+            Assert.IsNotNull(manager.homeTeamPanel.transform.Find($"Home-{picks[0].shirt}-{picks[0].player}"));
+            Assert.AreEqual("Home", manager.GetCurrentTeamTurn());
+            Assert.IsTrue(cards[2].GetComponent<CanvasGroup>().blocksRaycasts);
+            var required = cards[2].GetComponent<PlayerCardDragHandler>();
+            required.OnPointerClick(null);
+            required.OnPointerClick(null);
+            Assert.IsNotNull(manager.homeTeamPanel.transform.Find($"Home-{picks[1].shirt}"));
+            Assert.IsTrue(cards[2].GetComponent<CanvasGroup>().blocksRaycasts);
+            manager.AdvanceTutorialOpponent();
+            Assert.IsFalse(cards[1].GetComponent<CanvasGroup>().blocksRaycasts);
+        }
+        finally
+        {
+            SceneManager.sceneLoaded -= Configure;
+            Object.Destroy(scenario);
+        }
+    }
+
+    public IEnumerator RunTutorialKickoffTimeout()
+    {
+        yield return OpenDraft(ApplicationManager.HotSeatGameMode, true);
+        var coin = Object.FindAnyObjectByType<DraftUIManager>().coinTossPanel;
+        Assert.IsTrue(coin.Open(new TutorialDraftSettings()));
+        var dice = coin.dicePanel;
+        float start = Time.unscaledTime;
+        Assert.That(dice.footer.text, Does.Contain("5s"));
+        dice.AdvanceRollWait(start + 4.99f);
+        Assert.IsTrue(dice.IsAwaitingHomeRoll);
+        dice.AdvanceRollWait(start + 5f);
+        Assert.IsTrue(dice.IsAwaitingAwayRoll);
+        Assert.AreEqual(3, dice.homeDie.DisplayedRoll);
+        dice.HandleKey(new KeyPressData(KeyCode.R, false, false, false));
+        Assert.IsTrue(dice.IsAwaitingAwayRoll);
+        dice.AdvanceRollWait(start + 6f);
+        dice.AdvanceResult(start + 9f);
+        coin.AdvanceChoices();
+        Assert.IsFalse(dice.HomeWon);
+        Assert.IsTrue(coin.Decision.ChoosingHome);
+        Assert.IsFalse(coin.Decision.CanChooseKickoff);
+        coin.leftToRightButton.onClick.Invoke();
+        Assert.IsFalse(coin.IsOpen);
+        Assert.IsTrue(coin.Result.homeAttacksLeftToRight);
+        Assert.IsFalse(coin.Result.homeHasFirstHalfKickoff);
+    }
+
+    public IEnumerator RunTutorialDraft()
+    {
+        yield return RunTutorialIntro();
+        var manager = Object.FindAnyObjectByType<DraftManager>();
+        var ui = Object.FindAnyObjectByType<DraftUIManager>();
+        Assert.AreEqual(ApplicationManager.HotSeatGameMode, manager.currentSettings.gameMode);
+        Assert.IsTrue(manager.draftOrderPanel.HomeWon);
+        string original = File.ReadAllText(temporarySave);
+        PlayerCard Card(string name) => manager.draftPanel.GetComponentsInChildren<PlayerCard>()
+            .Single(card => card.assignedPlayer.Name == name);
+        PlayerSlotDropHandler Slot(int shirt) => manager.homeTeamPanel.GetComponentsInChildren<PlayerSlotDropHandler>()
+            .Single(slot => slot.GetJerseyNumber() == shirt);
+        void Drop(GameObject source, int shirt)
+        {
+            var data = new PointerEventData(EventSystem.current) { pointerDrag = source };
+            ExecuteEvents.Execute(source, data, ExecuteEvents.beginDragHandler);
+            Slot(shirt).OnDrop(data);
+            ExecuteEvents.Execute(source, data, ExecuteEvents.endDragHandler);
+        }
+        void QuickPick(string name)
+        {
+            var drag = Card(name).GetComponent<PlayerCardDragHandler>();
+            drag.OnPointerClick(null);
+            drag.OnPointerClick(null);
+        }
+
+        var scenario = Resources.Load<TutorialDraftScenario>("TutorialDraftScenario");
+        var picks = scenario.rounds.SelectMany(r => r.picks).ToArray();
+        QuickPick(picks[1].player);
+        int wrong = picks[0].shirt == 2 ? 3 : 2;
+        Drop(Card(picks[0].player).gameObject, wrong);
+        Assert.IsFalse(Slot(wrong).IsSlotPopulated());
+        Assert.IsFalse(Slot(picks[0].shirt).IsSlotPopulated());
+        var opponent = new System.Collections.Generic.Queue<string>(
+            picks.Where(p => p.team == TutorialDraftScenario.Team.Away).Select(p => p.player));
+        IEnumerator AdvanceOpponent()
+        {
+            while (manager.GetCurrentTeamTurn() == "Away" && !manager.IsDraftComplete())
+            {
+                string expected = opponent.Dequeue();
+                Assert.That(ui.draftTurnText.text, Does.Contain(expected));
+                Assert.IsTrue(ui.tutorialNext.isActiveAndEnabled);
+                Assert.IsTrue(ui.tutorialInputBlocker.activeInHierarchy);
+                Assert.IsFalse(ui.backMainMenuButton.IsInteractable());
+                Assert.IsFalse(ui.backSettingsButton.isActiveAndEnabled);
+                Assert.IsFalse(ui.randomDraftButton.isActiveAndEnabled);
+                Assert.IsFalse(ui.startGameButton.isActiveAndEnabled);
+                Assert.IsTrue(ui.tutorialCoaching.transform.IsChildOf(ui.tutorialFooter.transform));
+                Assert.IsTrue(ui.tutorialNext.transform.IsChildOf(ui.tutorialFooter.transform));
+                Assert.IsNotEmpty(ui.tutorialCoaching.text);
+                Assert.IsEmpty(ui.draftMetaText.text);
+                Canvas.ForceUpdateCanvases();
+                GameObject Hit(Transform button)
+                {
+                    var rect = (RectTransform)button;
+                    var pointer = new PointerEventData(EventSystem.current)
+                    {
+                        position = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center))
+                    };
+                    var hits = new System.Collections.Generic.List<RaycastResult>();
+                    EventSystem.current.RaycastAll(pointer, hits);
+                    return hits.First().gameObject;
+                }
+                Assert.AreEqual(ui.tutorialInputBlocker, Hit(ui.backMainMenuButton.transform));
+                Assert.AreEqual(ui.tutorialNext, Hit(ui.tutorialNext.transform).GetComponentInParent<Button>());
+                if (opponent.Count == 13) yield return new WaitForSecondsRealtime(2.2f);
+                Assert.IsNotNull(Card(expected));
+                ui.tutorialNext.onClick.Invoke();
+                yield return null;
+                Assert.IsTrue(manager.awayTeamPanel.GetComponentsInChildren<PlayerSlotDropHandler>()
+                    .Any(slot => slot.name.EndsWith("-" + expected)));
+            }
+        }
+        foreach (var pick in picks.Where(p => p.team == TutorialDraftScenario.Team.Home))
+        {
+            string player = pick.player;
+            int shirt = pick.shirt;
+            yield return AdvanceOpponent();
+            Assert.IsFalse(ui.tutorialNext.isActiveAndEnabled);
+            Assert.IsFalse(ui.tutorialInputBlocker.activeInHierarchy);
+            Assert.IsTrue(ui.backMainMenuButton.IsInteractable());
+            Assert.IsFalse(ui.randomDraftButton.isActiveAndEnabled);
+            foreach (var card in manager.draftPanel.GetComponentsInChildren<PlayerCard>())
+                Assert.AreEqual(card.assignedPlayer.Name == player, card.GetComponent<CanvasGroup>().blocksRaycasts);
+            Assert.That(ui.draftTurnText.text, Does.Contain(player));
+            QuickPick(player);
+            if (pick.coaching.StartsWith("Drag ", StringComparison.OrdinalIgnoreCase) ||
+                pick.coaching.IndexOf("[Drag ", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                Assert.IsFalse(Slot(shirt).IsSlotPopulated(), player);
+                Assert.IsTrue(Card(player).GetComponent<CanvasGroup>().blocksRaycasts);
+                Drop(Card(player).gameObject, shirt);
+            }
+            Assert.AreEqual($"Home-{shirt}-{player}", Slot(shirt).name);
+            if (pick == picks[0]) QuickPick(picks[1].player);
+            yield return null;
+        }
+        yield return AdvanceOpponent();
+        Assert.IsEmpty(opponent);
+        Assert.IsTrue(manager.IsDraftComplete());
+        var home = picks.Where(p => p.team == TutorialDraftScenario.Team.Home).ToDictionary(p => p.shirt, p => p.player);
+        var away = picks.Where(p => p.team == TutorialDraftScenario.Team.Away).ToDictionary(p => p.shirt, p => p.player);
+        home[1] = "Mikhailov";
+        home[12] = "Zimmer";
+        away[1] = "Kuzmic";
+        away[12] = "Mooney";
+        foreach (var swap in scenario.swaps)
+        {
+            int from = swap.fromShirt, to = swap.toShirt;
+            Drop(Slot(from).gameObject, 1);
+            yield return null;
+            Assert.AreEqual($"Home-{from}-{home[from]}", Slot(from).name);
+            Assert.IsFalse(ui.startGameButton.interactable);
+            Drop(Slot(from).gameObject, to);
+            yield return null;
+            (home[from], home[to]) = (home[to], home[from]);
+            Assert.AreEqual($"Home-{from}-{home[from]}", Slot(from).name);
+        }
+        Assert.IsTrue(ui.startGameButton.interactable);
+        ui.startGameButton.onClick.Invoke();
+        var coin = ui.coinTossPanel;
+        var dice = coin.dicePanel;
+        Assert.IsTrue(coin.IsOpen);
+        Assert.IsTrue(dice.IsAwaitingHomeRoll);
+        Assert.IsFalse(ui.backMainMenuButton.IsInteractable());
+        Assert.IsTrue(dice.HandleKey(new KeyPressData(KeyCode.R, false, false, false)));
+        Assert.IsTrue(dice.IsAwaitingAwayRoll);
+        float deadline = Time.realtimeSinceStartup + 10f;
+        while (coin.Decision == null && Time.realtimeSinceStartup < deadline) yield return null;
+        yield return null;
+        Assert.IsFalse(coin.Decision.WinnerIsHome);
+        Assert.IsTrue(coin.Decision.ChoosingHome);
+        Assert.IsFalse(coin.kickoffButton.IsInteractable());
+        Assert.IsFalse(coin.rightToLeftButton.IsInteractable());
+        Assert.IsTrue(coin.leftToRightButton.IsInteractable());
+        Assert.That(ui.tutorialCoaching.text, Does.Contain("Left to Right"));
+        coin.rightToLeftButton.onClick.Invoke();
+        coin.kickoffButton.onClick.Invoke();
+        Assert.IsTrue(coin.IsOpen);
+        Assert.IsNull(coin.Result);
+        Assert.AreEqual(temporarySave, app.GetLastSavedFilePath());
+        var button = (RectTransform)coin.leftToRightButton.transform;
+        var pointer = new PointerEventData(EventSystem.current)
+        {
+            position = RectTransformUtility.WorldToScreenPoint(null, button.TransformPoint(button.rect.center)),
+            button = PointerEventData.InputButton.Left
+        };
+        var hits = new System.Collections.Generic.List<RaycastResult>();
+        EventSystem.current.RaycastAll(pointer, hits);
+        Assert.AreEqual(coin.leftToRightButton, hits.First().gameObject.GetComponentInParent<Button>());
+        ExecuteEvents.ExecuteHierarchy(hits.First().gameObject, pointer, ExecuteEvents.pointerClickHandler);
+        Assert.IsFalse(coin.IsOpen);
+        yield return null;
+        yield return null;
+        var path = app.GetLastSavedFilePath();
+        Assert.AreNotEqual(temporarySave, path);
+        var data = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(path));
+        foreach (var (side, squad) in new[] { ("home", home), ("away", away) })
+            foreach (var pair in squad)
+                Assert.AreEqual(pair.Value, (string)data["rosters"][side][pair.Key.ToString()]["name"]);
+        Assert.AreEqual(ApplicationManager.SinglePlayerGameMode, (string)data["gameSettings"]["gameMode"]);
+        Assert.AreEqual("CPU", (string)data["gameSettings"]["awayTeamControl"]);
+        Assert.IsFalse((bool)data["openingSetup"]["coinTossWinnerIsHome"]);
+        Assert.IsFalse((bool)data["openingSetup"]["homeHasFirstHalfKickoff"]);
+        Assert.IsTrue((bool)data["openingSetup"]["homeAttacksLeftToRight"]);
+        float end = Time.realtimeSinceStartup + 60;
+        while (SceneManager.GetActiveScene().name != "Room" && Time.realtimeSinceStartup < end) yield return null;
+        Assert.AreEqual("Room", SceneManager.GetActiveScene().name);
+        Assert.AreEqual(original, File.ReadAllText(temporarySave));
     }
 
     public IEnumerator Cleanup()

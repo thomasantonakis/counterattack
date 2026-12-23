@@ -14,6 +14,7 @@ public class PlayerSlotDropHandler : MonoBehaviour, IDropHandler, IPointerEnterH
     {
         var source=eventData?.pointerDrag;
         if(source==null || !eventData.dragging)return;
+        if (draftManager?.currentSettings is TutorialDraftSettings lesson && !lesson.CanDrop(source, name)) return;
         bool keeper=IsGoalkeeperRosterSlot();
         bool eligible;
         if (TryGetComponent<CampaignFormationSlot>(out var formation))
@@ -84,6 +85,20 @@ public class PlayerSlotDropHandler : MonoBehaviour, IDropHandler, IPointerEnterH
         Debug.Log($"OnDrop called for {gameObject.name}");
         if (eventData == null || eventData.pointerDrag == null)
         {
+            return;
+        }
+
+        if (draftManager?.currentSettings is TutorialDraftSettings lesson)
+        {
+            if (!lesson.CanDrop(eventData.pointerDrag, name)) return;
+            if (lesson.Picking)
+                draftManager.TryTutorialPick(eventData.pointerDrag.GetComponent<PlayerCard>(), this);
+            else
+            {
+                SwapSlotData(eventData.pointerDrag);
+                lesson.Swapped();
+                FindAnyObjectByType<DraftUIManager>().CheckIfDraftIsComplete();
+            }
             return;
         }
 

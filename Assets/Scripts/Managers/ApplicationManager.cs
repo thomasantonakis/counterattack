@@ -18,17 +18,32 @@ public class ApplicationManager : MonoBehaviour
     public System.IDisposable BeginOnlineRoomSaveContext(string path)
     {
         if (!Path.IsPathFullyQualified(path)) throw new System.ArgumentException("An absolute online session path is required", nameof(path));
-        var lease = new OnlineSaveContext(this);
+        var lease = new RoomSaveContext(this);
         SetActiveSaveFilePath(path);
         SetSelectedRoomGameMode(OnlineGameMode);
         return lease;
     }
-    private sealed class OnlineSaveContext : System.IDisposable
+    public void BeginTutorialRoom(string path)
+    {
+        var previous = new RoomSaveContext(this);
+        SetActiveSaveFilePath(path);
+        SetSelectedRoomGameMode(SinglePlayerGameMode);
+        UnityEngine.SceneManagement.SceneManager.sceneUnloaded += RestoreAfterRoom;
+
+        void RestoreAfterRoom(UnityEngine.SceneManagement.Scene scene)
+        {
+            if (scene.name != "Room") return;
+            UnityEngine.SceneManagement.SceneManager.sceneUnloaded -= RestoreAfterRoom;
+            previous.Dispose();
+        }
+    }
+
+    private sealed class RoomSaveContext : System.IDisposable
     {
         private ApplicationManager owner;
         private readonly string path, mode;
         private readonly bool explicitContext, intro;
-        public OnlineSaveContext(ApplicationManager app)
+        public RoomSaveContext(ApplicationManager app)
         { owner=app;path=app.LastSavedFileName;mode=app.SelectedRoomGameMode;explicitContext=app.HasExplicitSaveContext;intro=app.playIntroOnNextRoomLoad; }
         public void Dispose()
         {

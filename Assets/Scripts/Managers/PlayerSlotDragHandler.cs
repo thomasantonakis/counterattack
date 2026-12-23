@@ -27,6 +27,7 @@ public class PlayerSlotDragHandler : MonoBehaviour, IBeginDragHandler, IDragHand
 
     public void OnBeginDrag(PointerEventData eventData)
     {
+        if (draftManager?.currentSettings is TutorialDraftSettings lesson && !lesson.CanDragSlot(name)) return;
         if (TryGetComponent<CampaignDraftTarget>(out var campaign) && !campaign.CanDragRosterSlot())
             return;
 

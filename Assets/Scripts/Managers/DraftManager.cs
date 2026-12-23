@@ -112,7 +112,7 @@ public class DraftManager : MonoBehaviour
         // 2. Filter/shuffle the outfielder and goalkeeper pools from the setup toggles.
         // 3. Create roster slots for both teams and auto-assign the two GKs per side.
         // 4. Both managers roll for first pick, then deal alternating 4-card batches.
-        LoadGameSettings();
+        if (currentSettings is not TutorialDraftSettings) LoadGameSettings();
         ApplySettingsToDraft();
         LoadPlayersFromCSV("outfield_players");  // Load players from the CSV
         CreateDraftPool();  // Create the draft pool
@@ -126,7 +126,7 @@ public class DraftManager : MonoBehaviour
             return;
         }
 
-        if (!RestoreSelectedGoalkeepers())
+        if (currentSettings is TutorialDraftSettings || !RestoreSelectedGoalkeepers())
         {
             AssignGoalkeepersToSlots();
         }
@@ -137,6 +137,13 @@ public class DraftManager : MonoBehaviour
     {
         IsDraftOrderPending = true;
         GetDraftUIManager()?.RefreshDraftStateUI();
+        if (currentSettings is TutorialDraftSettings lesson)
+        {
+            SetSavingHighlights(true);
+            while (lesson.Page == 0) yield return null;
+            SetSavingHighlights(false);
+            while (lesson.BeforeRoll) yield return null;
+        }
         if (draftOrderPanel == null || !draftOrderPanel.Open(currentSettings, rollAutomatically: true))
         {
             Debug.LogError("Draft requires its authored first-pick roll panel.");
@@ -425,6 +432,14 @@ public class DraftManager : MonoBehaviour
 
     void CreateDraftPool()
     {
+        if (currentSettings is TutorialDraftSettings tutorial)
+        {
+            selectedDeck = tutorial.CreateDeck(allPlayers);
+            draftPool = new List<Player>(selectedDeck);
+            totalBatchCount = draftPool.Count / 4;
+            return;
+        }
+
         // Filter players based on the three boolean settings
         selectedDeck = allPlayers.Where(IsOutfielderAllowedBySettings).ToList();
         Debug.Log($"Filtered players based on settings. Total players in selectedDeck: {selectedDeck.Count}");
@@ -449,6 +464,12 @@ public class DraftManager : MonoBehaviour
 
     private void FilterAndShuffleGoalkeepers()
     {
+        if (currentSettings is TutorialDraftSettings)
+        {
+            selectedGks = new[] { "Mikhailov", "Zimmer", "Kuzmic", "Mooney" }
+                .Select(name => allGks.Single(gk => gk.Name == name)).ToList();
+            return;
+        }
         // Filter players based on the three boolean settings
         selectedGks = allGks.Where(IsGoalkeeperAllowedBySettings).ToList();
         Debug.Log($"Filtered GKs based on settings. Total players in selectedDeck: {selectedGks.Count}");
@@ -528,7 +549,7 @@ public class DraftManager : MonoBehaviour
             return;
         }
 
-        ShuffleGKDeck(selectedGks);
+        if (currentSettings is not TutorialDraftSettings) ShuffleGKDeck(selectedGks);
         List<Goalkeeper> homeGoalkeepers = GetGoalkeeperDealOrder(selectedGks.Take(2)).ToList();
         List<Goalkeeper> awayGoalkeepers = GetGoalkeeperDealOrder(selectedGks.Skip(2).Take(2)).ToList();
 
@@ -828,6 +849,7 @@ public class DraftManager : MonoBehaviour
 
     private string GetRegularDraftAutomationBlockReason()
     {
+        if (currentSettings is TutorialDraftSettings) return "guided tutorial in progress.";
         if (IsDraftOrderPending) return "managers are rolling for first draft pick.";
         if (SceneManager.GetActiveScene().name != DraftSceneName)
         {
@@ -952,6 +974,33 @@ public class DraftManager : MonoBehaviour
 
         isResolvingSinglePlayerCpuDraftTurn = false;
         singlePlayerCpuDraftCoroutine = null;
+    }
+
+    internal bool TryTutorialPick(PlayerCard card, PlayerSlotDropHandler target = null)
+    {
+        if (currentSettings is not TutorialDraftSettings lesson || IsDraftOrderPending ||
+            currentTeamTurn != "Home" || !lesson.Accepts(card)) return false;
+        // Quick picks have no drop target.
+        if (target == null && lesson.RequiresDrag) return false;
+        var slot = homeTeamPanel.transform.Find($"Home-{lesson.Shirt}")?.GetComponent<PlayerSlotDropHandler>();
+        if (slot == null || (target != null && target != slot)) return false;
+        AssignTutorialCard(card, slot);
+        return true;
+    }
+
+    private void AssignTutorialCard(PlayerCard card, PlayerSlotDropHandler slot)
+    {
+        slot.UpdateSlot(card);
+        Destroy(card.gameObject);
+        CardAssignedToSlot(card);
+    }
+
+    public void AdvanceTutorialOpponent()
+    {
+        if (currentSettings is not TutorialDraftSettings lesson || IsDraftOrderPending || !lesson.CpuTurn) return;
+        var card = GetVisibleRegularDraftCards().Single(c => c.assignedPlayer.Name == lesson.Expected);
+        var slot = awayTeamPanel.transform.Find($"Away-{lesson.Shirt}").GetComponent<PlayerSlotDropHandler>();
+        AssignTutorialCard(card, slot);
     }
 
     private bool TryCompleteRegularDraftPick()
@@ -1211,6 +1260,12 @@ public class DraftManager : MonoBehaviour
         return topHeaders.Count == 0 ? 0f : (float)topHeaders.Average(player => player.Heading);
     }
 
+    private void SetSavingHighlights(bool visible)
+    {
+        homeTeamPanel.transform.parent.Find("TutorialSavingHighlight").gameObject.SetActive(visible);
+        awayTeamPanel.transform.parent.Find("TutorialSavingHighlight").gameObject.SetActive(visible);
+    }
+
     private PlayerSlotDropHandler FindGoalkeeperSlot(string team, int jerseyNumber)
     {
         GameObject rosterPanel = GetRosterPanel(team);
@@ -1366,6 +1421,7 @@ public class DraftManager : MonoBehaviour
         // draftPool tracks the undealt outfielders that remain after the current 4-card batch.
         // This extra remove is harmless if the player was already removed during DealNewDraftCards.
         draftPool.Remove(card.assignedPlayer);
+        if (currentSettings is TutorialDraftSettings lesson) lesson.Picked();
         // Increment cards assigned in this round
         cardsAssignedThisRound++;
         // Alternate the current team turn after each card assignment
@@ -1390,7 +1446,7 @@ public class DraftManager : MonoBehaviour
         }
         else if (cardsAssignedThisRound >= 4)
         {
-            PerformRegularDraftPostDraftAssortment();
+            if (currentSettings is not TutorialDraftSettings) PerformRegularDraftPostDraftAssortment();
             // Check if the draft is complete
             DraftUIManager draftUIManager = FindAnyObjectByType<DraftUIManager>();
             draftUIManager.CheckIfDraftIsComplete();  // Enable the Start Game button if the draft is complete
@@ -1398,6 +1454,12 @@ public class DraftManager : MonoBehaviour
         if (draftPool.Count == 0)
         {
             Debug.Log("No more cards to deal. Draft pool is empty.");
+        }
+
+        if (currentSettings is TutorialDraftSettings scenario && scenario.Picking)
+        {
+            currentTeamTurn = scenario.CpuTurn ? "Away" : "Home";
+            if (cardsAssignedThisRound == 0) currentBatchStarter = currentTeamTurn;
         }
 
         DraftUIManager liveDraftUi = FindAnyObjectByType<DraftUIManager>();

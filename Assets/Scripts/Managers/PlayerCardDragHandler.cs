@@ -30,6 +30,7 @@ public class PlayerCardDragHandler : MonoBehaviour, IBeginDragHandler, IDragHand
     {
         // Room previews share the draft card prefab, but have no draft interactions.
         if (draftManager == null || !draftManager.isActiveAndEnabled || canvasGroup == null || layoutElement == null) return;
+        if (draftManager.currentSettings is TutorialDraftSettings lesson && !lesson.Accepts(GetComponent<PlayerCard>())) return;
         isDragging = true;
         // Save original parent and position
         originalParent = transform.parent;
@@ -81,6 +82,11 @@ public class PlayerCardDragHandler : MonoBehaviour, IBeginDragHandler, IDragHand
     private void HandleDoubleClick(PlayerCard card)
     {
         if (card == null || draftManager == null || !draftManager.isActiveAndEnabled) return;
+        if (draftManager.currentSettings is TutorialDraftSettings)
+        {
+            draftManager.TryTutorialPick(card);
+            return;
+        }
         Debug.Log($"Double-click detected on {gameObject.name}");
 
         // Double-click is the "quick pick" interaction:

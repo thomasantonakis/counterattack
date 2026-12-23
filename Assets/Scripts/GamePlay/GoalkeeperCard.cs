@@ -41,6 +41,8 @@ public class GoalkeeperCard : MonoBehaviour, UnityEngine.EventSystems.IPointerCl
         savingValueText.text = goalkeeper.Saving.ToString();
         handlingValueText.text = goalkeeper.Handling.ToString();
         highPassValueText.text = goalkeeper.HighPass.ToString();
+        PlayerCard.RefreshAttributeBadges(aerialValueText, dribblingValueText, paceValueText,
+            resilienceValueText, savingValueText, handlingValueText, highPassValueText);
         UpdateFlag(goalkeeper.Country);
     }
 
@@ -61,6 +63,8 @@ public class GoalkeeperCard : MonoBehaviour, UnityEngine.EventSystems.IPointerCl
         savingValueText.text = token.saving.ToString();
         handlingValueText.text = token.handling.ToString();
         highPassValueText.text = token.highPass.ToString();
+        PlayerCard.RefreshAttributeBadges(aerialValueText, dribblingValueText, paceValueText,
+            resilienceValueText, savingValueText, handlingValueText, highPassValueText);
         UpdateFlag(secondaryText);
     }
 
