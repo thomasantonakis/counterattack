@@ -1,0 +1,38 @@
+using System;
+using System.Collections;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine.TestTools;
+
+public sealed class CpuMatchPlayerPlayModeTests
+{
+    private object fixture;
+    private static Type Bridge => UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies()
+        .Single(a => a.GetName().Name == "Assembly-CSharp-Editor").GetType("CpuMatchPlayerFixture", true);
+
+    [SetUp] public void SetUp() => fixture = Activator.CreateInstance(Bridge);
+
+    [UnityTearDown]
+    public IEnumerator TearDown()
+    {
+        if (fixture != null) yield return Call("Cleanup");
+        fixture = null;
+    }
+
+    [UnityTest, Category("CpuMatchPlayer")]
+    public IEnumerator FixedStepCoversEveryTimer() => Call("RunFixedStepCoversEveryTimer");
+
+    [UnityTest, Category("CpuMatchPlayer")]
+    public IEnumerator BallMovementKeepsItsDuration([Values(3, -8)] int distance)
+        => Call("RunBallMovementKeepsItsDuration", distance);
+
+    // Whole matches take minutes, so they run only when selected by name.
+    [UnityTest, Explicit, Category("CpuMatch"), Timeout(6000000)]
+    public IEnumerator ShortMatch([Values(1, 2, 3)] int seed) => Call("RunMatch", 15, 1, seed);
+
+    [UnityTest, Explicit, Category("CpuMatch"), Timeout(6000000)]
+    public IEnumerator FullMatch([Values(1)] int seed) => Call("RunMatch", 45, 2, seed);
+
+    private IEnumerator Call(string method, params object[] arguments)
+        => (IEnumerator)Bridge.GetMethod(method).Invoke(fixture, arguments);
+}

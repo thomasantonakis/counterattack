@@ -16,6 +16,8 @@ public class RoomDecisionManager : MonoBehaviour
     private string automatedAnalysisStateKey;
     private GameplayInstructionSnapshot executionInstruction;
     public bool IsThinking => automatedAnalysis != null;
+    /// <summary>Raised just before a CPU decision is submitted: team, action, analysis milliseconds.</summary>
+    public static event System.Action<string, string, double> AutomatedDecisionExecuting;
 
     public void SuspendThinking()
     {
@@ -1055,6 +1057,9 @@ public class RoomDecisionManager : MonoBehaviour
                 + $"candidateEnumerationSkips={codexCandidateEnumerationSkips}, "
                 + $"candidates={decision.candidateCount}, action={lastAutomatedSelectedAction}, "
                 + $"plan={decision.plan?.planType}, reason={decision.reasonSummary}");
+            AutomatedDecisionExecuting?.Invoke(
+                string.IsNullOrEmpty(activeKickoffAutomationTeam) ? snapshot.expectedTeam : activeKickoffAutomationTeam,
+                lastAutomatedSelectedAction, codexDecisionWall.Elapsed.TotalMilliseconds);
             ExecuteCandidate(decision.selectedCandidate);
             if (appliedSuccessfulTackleContinuation
                 && (pendingSuccessfulTackleAction != RoomActionType.GroundPass

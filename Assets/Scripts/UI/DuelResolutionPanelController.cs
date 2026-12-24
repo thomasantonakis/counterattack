@@ -113,11 +113,11 @@ public sealed class DuelResolutionPanelController : MonoBehaviour
     {
         bool nextHeld = controlled && held;
         if (nextHeld && !onlineAuthorityHeld && IsComplete)
-            onlineSecondsRemaining = IsResultHeld ? heldSecondsRemaining : Mathf.Max(0f, closeAt - Time.unscaledTime);
+            onlineSecondsRemaining = IsResultHeld ? heldSecondsRemaining : Mathf.Max(0f, closeAt - GameClock.Now);
         if (!nextHeld && onlineAuthorityHeld && IsComplete)
         {
             if (IsResultHeld) heldSecondsRemaining = onlineSecondsRemaining;
-            else closeAt = Time.unscaledTime + onlineSecondsRemaining;
+            else closeAt = GameClock.Now + onlineSecondsRemaining;
         }
         onlineAuthorityControlled = controlled;
         onlineAuthorityHeld = nextHeld;
@@ -888,7 +888,7 @@ public sealed class DuelResolutionPanelController : MonoBehaviour
         stage = Stage.Complete;
         IsResultHeld = false;
         float duration = onlineAuthorityControlled ? Mathf.Min(5f, resultSeconds) : resultSeconds;
-        closeAt = Time.unscaledTime + duration;
+        closeAt = GameClock.Now + duration;
         if (onlineAuthorityHeld) onlineSecondsRemaining = duration;
         UpdateFooter();
     }
@@ -1001,7 +1001,7 @@ public sealed class DuelResolutionPanelController : MonoBehaviour
         if (IsComplete)
         {
             UpdateFooter();
-            if (!onlineAuthorityHeld && !IsResultHeld && Time.unscaledTime >= closeAt) Dismiss();
+            if (!onlineAuthorityHeld && !IsResultHeld && GameClock.Now >= closeAt) Dismiss();
         }
     }
 
@@ -1010,12 +1010,12 @@ public sealed class DuelResolutionPanelController : MonoBehaviour
         if (!IsComplete || onlineAuthorityHeld) return;
         if (IsResultHeld)
         {
-            closeAt = Time.unscaledTime + heldSecondsRemaining;
+            closeAt = GameClock.Now + heldSecondsRemaining;
             IsResultHeld = false;
         }
         else
         {
-            heldSecondsRemaining = Mathf.Max(0f, closeAt - Time.unscaledTime);
+            heldSecondsRemaining = Mathf.Max(0f, closeAt - GameClock.Now);
             IsResultHeld = true;
         }
         UpdateFooter();
@@ -1027,11 +1027,11 @@ public sealed class DuelResolutionPanelController : MonoBehaviour
         {
             footer.text = onlineAuthorityHeld ? "Waiting for the match to resume"
                 : IsResultHeld ? "Result held"
-                : $"Closes automatically in {Mathf.Max(0, Mathf.CeilToInt(closeAt - Time.unscaledTime))} seconds";
+                : $"Closes automatically in {Mathf.Max(0, Mathf.CeilToInt(closeAt - GameClock.Now))} seconds";
             return;
         }
         footer.text = IsResultHeld ? "Result held — match clock stopped. [Enter] resume · [Esc] close"
-            : $"Closes automatically in {Mathf.Max(0, Mathf.CeilToInt(closeAt - Time.unscaledTime))} seconds — [Enter] hold · [Esc] close now";
+            : $"Closes automatically in {Mathf.Max(0, Mathf.CeilToInt(closeAt - GameClock.Now))} seconds — [Enter] hold · [Esc] close now";
     }
 
     public void MovePanel(Vector2 position)

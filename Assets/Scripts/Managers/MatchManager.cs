@@ -4030,7 +4030,7 @@ public partial class MatchManager : MonoBehaviour
             if (TutorialRoom.Active != null) RefreshDecisionTiming();
             else
             {
-                AdvanceDecisionTiming(Time.unscaledDeltaTime);
+                AdvanceDecisionTiming(GameClock.DeltaTime);
                 UpdateMatchClock();
             }
         }
@@ -4188,7 +4188,7 @@ public partial class MatchManager : MonoBehaviour
 
     private void UpdateMatchClock()
     {
-        AdvanceMatchTime(Time.unscaledDeltaTime);
+        AdvanceMatchTime(GameClock.DeltaTime);
     }
 
     private void AdvanceMatchTime(float elapsedSeconds)
