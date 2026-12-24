@@ -153,6 +153,12 @@ public partial class MatchEventBannerController : MonoBehaviour
         if (visibility == null || caption == null || icon == null) return;
         if (OnlineRoomSession.Current?.HasInitialData == true && !OnlineRoomSession.IsGuest)
             RetainOnlineEvent(kind, description);
+        QueueLocal(kind, description);
+    }
+
+    private void QueueLocal(MatchBannerEvent kind, string description)
+    {
+        if (visibility == null || caption == null || icon == null) return;
         pending.Enqueue((kind, description, illustration ? ResolveKit(kind, description) : null));
         if (!OnlineRoomSession.IsGuest) SetTimingStatus(lastTiming);
         if (!showing) ShowNext();
@@ -219,18 +225,17 @@ public partial class MatchEventBannerController : MonoBehaviour
     }
 
     [ContextMenu("Preview selected event in Edit Mode")]
-    private void PreviewSelectedEvent()
+    public void PreviewSelectedEvent()
     {
-        if (Application.isPlaying) return;
-        Clear();
-        Enqueue(previewEvent, "Player / team");
-        Advance(0.2f);
+        if (!Application.isPlaying) Clear();
+        QueueLocal(previewEvent, "Player / team");
+        if (!Application.isPlaying) Advance(.5f);
     }
 
     [ContextMenu("Preview queued match events (Play Mode)")]
-    private void PreviewEvents()
+    public void PreviewEvents()
     {
         if (!Application.isPlaying) return;
-        foreach (MatchBannerEvent kind in Enum.GetValues(typeof(MatchBannerEvent))) Enqueue(kind, "Preview");
+        foreach (MatchBannerEvent kind in Enum.GetValues(typeof(MatchBannerEvent))) QueueLocal(kind, "Preview");
     }
 }

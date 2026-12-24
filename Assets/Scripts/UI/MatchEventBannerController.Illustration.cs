@@ -59,10 +59,11 @@ public partial class MatchEventBannerController
     private void AnimateIllustration(float time)
     {
         if (!illustration || !illustration.enabled || !illustrationRest.HasValue) return;
-        if (time >= 2f) { HideIllustration(); return; }
+        float duration = Mathf.Min(4f, Mathf.Clamp(displaySeconds, 3f, 5f));
+        if (time >= duration) { HideIllustration(); return; }
         var rect = illustration.rectTransform;
         var rest = illustrationRest.Value;
-        float progress = Mathf.Clamp01(Mathf.Min(time, 2f - time) / .25f);
+        float progress = Mathf.Clamp01(Mathf.Min(time, duration - time) / .5f);
         rect.anchoredPosition = new Vector2(Mathf.SmoothStep(-rect.rect.width - 8, rest.x, progress), rest.y);
     }
 

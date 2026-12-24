@@ -38,19 +38,20 @@ public class BannerIllustrationTests
                 Assert.IsNotNull(image.texture);
                 Assert.Less(rect.anchoredPosition.x, -rect.rect.width);
                 panel.Advance(.25f);
-                Assert.AreEqual(rest, rect.anchoredPosition);
-                panel.Advance(1.5f);
-                Assert.AreEqual(rest, rect.anchoredPosition);
-                panel.Advance(.125f);
                 Assert.Less(rect.anchoredPosition.x, rest.x);
-                panel.Advance(.125f);
-                Assert.IsFalse(image.enabled);
-                Assert.IsTrue(panel.IsShowing);
-                panel.Advance(2f);
+                panel.Advance(.25f);
+                Assert.AreEqual(rest, rect.anchoredPosition);
+                panel.Advance(3f);
+                Assert.AreEqual(rest, rect.anchoredPosition);
+                panel.Advance(.25f);
+                Assert.Less(rect.anchoredPosition.x, rest.x);
+                panel.Advance(.25f);
+
             }
+            Assert.IsFalse(image.enabled);
             Assert.IsFalse(panel.IsShowing);
             panel.Enqueue(MatchBannerEvent.Foul, "");
-            panel.Advance(.125f);
+            panel.Advance(.25f);
             panel.Clear();
             Assert.IsFalse(image.enabled);
             Assert.AreEqual(rest, rect.anchoredPosition);
