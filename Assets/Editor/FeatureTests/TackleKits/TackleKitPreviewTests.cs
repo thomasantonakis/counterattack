@@ -32,6 +32,16 @@ public class TackleKitPreviewTests
         Assert.AreEqual(kit.Style.bodyColor, TackleKitRenderer.Fabric(kit, 192, 201, Color.white));
     }
 
+    [Test]
+    public void RearHemUsesShortsColourBesideTheForwardSock()
+    {
+        var kit = TokenKitCatalog.GetPresetByIdOrAlias("Hull");
+        var trim = new Color32(220, 90, 30, 255);
+        Assert.AreEqual(kit.ShortsColor, TackleKitRenderer.Fabric(kit, 186, 310, trim));
+        Assert.AreEqual(kit.SocksColor, TackleKitRenderer.Fabric(kit, 232, 310, trim));
+        Assert.AreEqual(kit.SocksColor, TackleKitRenderer.Fabric(kit, 180, 350, trim));
+    }
+
     [TestCase("Arsenal", true)]
     [TestCase("Celtic", true)]
     [TestCase("Roma", true)]

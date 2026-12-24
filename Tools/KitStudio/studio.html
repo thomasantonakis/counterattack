@@ -100,7 +100,8 @@ Promise.all(sources.map(read)).then(([base,trim])=>{
  let col=null,r=base[j],orange=trim[k]>120&&trim[k]>trim[k+1]*1.65;
  if(r>75&&Math.abs(r-base[j+2])<16){
  let v=(y-132-.13*(x-155))/99,u=.5+(x-155-5*v)/(100-27*v),sleeve=(y<190&&x<109+(165-y)*.25)||(y<169&&x>197+Math.max(0,166-y)*.23);
- if(y>305)col=x>141&&y<378?socks.value:null;
+ // Keep the rear shorts hem separate from the forward sock at the same height.
+ if(y>305)col=x>141&&y<378?(x<200&&y<317?shorts.value:socks.value):null;
  else if(y>230+.003*(x-164)**2 || (y>217&&trim[k]<80&&y>224))col=orange?line.value:shorts.value;
  else{
  col=m;

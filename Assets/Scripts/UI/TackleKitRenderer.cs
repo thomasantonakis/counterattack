@@ -55,7 +55,8 @@ public static class TackleKitRenderer
 
     public static Color Fabric(TokenKitPreset kit, float x, float y, Color32 reference)
     {
-        if (y > 305) return kit.SocksColor;
+        // The rear shorts hem extends below the top of the forward sock.
+        if (y > 305) return x < 200 && y < 317 ? kit.ShortsColor : kit.SocksColor;
         bool orange = reference.r > 120 && reference.r > reference.g * 1.65f;
         if (y > 230 + .003f * (x - 164) * (x - 164) || (reference.r < 80 && y > 224))
             return orange ? kit.ShortsStripeColor : kit.ShortsColor;
