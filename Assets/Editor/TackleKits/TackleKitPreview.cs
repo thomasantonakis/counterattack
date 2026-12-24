@@ -90,7 +90,7 @@ public sealed class TackleKitPreview : EditorWindow
         {
             float side = Mathf.Min(rect.width, rect.height);
             GUI.DrawTextureWithTexCoords(new Rect(rect.center.x - side/2, rect.center.y - side/2, side, side),
-                preview, new Rect(208f/692, (preview.height - 220f)/preview.height, 220f/692, 220f/preview.height));
+                preview, new Rect(166f/692, (preview.height - 232f)/preview.height, 232f/692, 232f/preview.height));
         }
         else GUI.DrawTexture(rect, preview, ScaleMode.ScaleToFit);
         EditorGUILayout.LabelField("Preview only • Changes are not saved", EditorStyles.centeredGreyMiniLabel);

@@ -71,8 +71,7 @@ internal static class TackleAppearance
                     (Oval(x,y,334,137,19,14) || Oval(x,y,321,130,13,12)))
                     pixel = Tone(beard, .79f + Grain(x,y) * .22f, 255);
 
-                bool behind = false;
-                bool coverHair = cut != Hair.Bald && scalp && ink;
+                bool coverHair = (cut is Hair.BuzzCut or Hair.ShortCurly or Hair.Afro or Hair.ManBun) && scalp && ink;
                 float crest = Mathf.Sqrt(Mathf.Max(0, 1 - Mathf.Pow((x - 317) / 40f, 2)));
                 if (cut == Hair.ShortCurly || cut == Hair.Afro)
                 {
@@ -83,33 +82,24 @@ internal static class TackleAppearance
                     coverHair |= dx * dx + dy * dy < radius * radius &&
                         (x < 302 || y < 54 + 3 * Mathf.Sin(x * .5f) - Mathf.Max(0, x - 352) * .7f);
                 }
-                if (cut == Hair.Medium || cut == Hair.Long || cut == Hair.ManBun)
+                if (cut == Hair.ManBun)
                 {
                     coverHair |= Oval(x,y,315,38,43,26) && (x < 303 || y < 52 - (x - 320) * .12f);
                     coverHair |= Oval(x,y,285,56,12,23) && y < 73;
-                    if (cut == Hair.ManBun) coverHair |= Oval(x,y,276,24,21,19);
-                    if (cut != Hair.ManBun)
-                    {
-                        float length = cut == Hair.Long ? 66 : 31;
-                        float flow = x + (y - 55) * .25f + 2 * Mathf.Sin(y * .08f);
-                        behind = (Oval(flow,y,284,50 + length * .63f,20,length) ||
-                            Oval(flow,y,274,53 + length * .61f,11,length * .85f)) &&
-                            (x < 280 || y > 91 && x < 292 || y < 72 && x < 288);
-                    }
+                    coverHair |= Oval(x,y,276,24,21,19);
                 }
-                if (coverHair || behind)
+                if (coverHair)
                 {
                     float highlight = .18f * Mathf.Clamp01((64 - crest * 36 - (cut == Hair.Afro ? 28 : 0) - y) / 18f);
                     float shade = .86f + highlight + .09f * Grain(x,y);
-                    if (behind) shade = .76f + .1f * Mathf.Sin(x * .41f + y * .11f);
-                    if (cut == Hair.ShortStraight) shade = c.r > 40 ? 1.24f : .93f;
                     if (cut == Hair.BuzzCut) shade = .75f + .27f * Grain(x,y);
                     var tint = cut == Hair.BuzzCut ? Color.Lerp(skin, hair, .72f) : hair;
-                    pixel = Tone(tint, shade, cut is Hair.ShortStraight or Hair.BuzzCut ? c.a : (byte)255);
+                    pixel = Tone(tint, shade, cut == Hair.BuzzCut ? c.a : (byte)255);
                 }
             }
             result[index] = pixel;
         }
+        TackleHair.Draw(result, cut, hair);
         image.Reinitialize(692, 680 + Headroom);
         image.SetPixels32(result);
         image.Apply(false);
