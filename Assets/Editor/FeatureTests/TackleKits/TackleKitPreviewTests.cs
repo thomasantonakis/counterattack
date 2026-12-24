@@ -1,0 +1,55 @@
+using Newtonsoft.Json.Linq;
+using NUnit.Framework;
+using UnityEngine;
+
+public class TackleKitPreviewTests
+{
+    [Test]
+    public void CatalogueLoadsAllThreeColoursForEveryKit()
+    {
+        var root = JObject.Parse(Resources.Load<TextAsset>("Kits/kit-picker-v1-11-supported").text);
+        foreach (var item in root.Properties())
+        {
+            var kit = TokenKitCatalog.GetPresetByIdOrAlias(item.Name);
+            Assert.AreEqual(item.Name, kit.Id);
+            var config = item.Value["config"];
+            void Check(string field, Color actual)
+            {
+                Assert.AreEqual(((string)config[field]).ToUpperInvariant(),
+                    "#" + ColorUtility.ToHtmlStringRGB(actual), item.Name + " " + field);
+            }
+            Check("shortsColor", kit.ShortsColor);
+            Check("shortsStripeColor", kit.ShortsStripeColor);
+            Check("socksColor", kit.SocksColor);
+        }
+    }
+
+    [Test]
+    public void SleeveStopsAtArmpit()
+    {
+        var kit = TokenKitCatalog.GetPresetByIdOrAlias("Arsenal");
+        Assert.AreEqual(kit.Style.ringColor, TackleKitPreview.Fabric(kit, 210, 155, Color.white));
+        Assert.AreEqual(kit.Style.bodyColor, TackleKitPreview.Fabric(kit, 192, 201, Color.white));
+    }
+
+    [TestCase("Everton")]
+    [TestCase("Arsenal")]
+    [TestCase("Inter")]
+    [TestCase("Celtic")]
+    [TestCase("Roma")]
+    [TestCase("Boca")]
+    public void RendersShadedKitOnTransparentCanvas(string id)
+    {
+        var kit = TokenKitCatalog.GetPresetByIdOrAlias(id);
+        var image = TackleKitPreview.Render(kit);
+        try
+        {
+            Assert.Zero(image.GetPixel(0, 0).a);
+            Assert.Greater(image.GetPixel(310, 469).a, .9f);
+            Assert.AreEqual(kit.ShortsStripeColor, TackleKitPreview.Fabric(kit, 143, 260, new Color32(220, 90, 30, 255)));
+            Assert.AreEqual(kit.ShortsColor, TackleKitPreview.Fabric(kit, 155, 260, Color.black));
+            Assert.AreEqual(kit.SocksColor, TackleKitPreview.Fabric(kit, 245, 340, Color.white));
+        }
+        finally { Object.DestroyImmediate(image); }
+    }
+}

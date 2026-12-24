@@ -11,6 +11,9 @@ public sealed class TokenKitPreset
     public string EntitlementId { get; internal set; }
     internal bool CpuOnly { get; set; }
     public TokenStyleDefinition Style { get; }
+    public Color ShortsColor { get; internal set; }
+    public Color ShortsStripeColor { get; internal set; }
+    public Color SocksColor { get; internal set; }
     public IReadOnlyList<string> LegacyAliases { get; }
 
     public TokenKitPreset(string id, string displayName, TokenStyleDefinition style, params string[] legacyAliases)
@@ -18,6 +21,8 @@ public sealed class TokenKitPreset
         Id = id;
         DisplayName = displayName;
         Style = style;
+        ShortsColor = SocksColor = style.bodyColor;
+        ShortsStripeColor = style.ringColor;
         LegacyAliases = legacyAliases ?? Array.Empty<string>();
     }
 }
@@ -623,8 +628,12 @@ public static class TokenKitCatalog
 
                 string displayName = BuildDisplayName(property.Name, presetObject);
                 List<string> aliases = ExtractAliases(presetObject);
+                var config = (JObject)presetObject["config"];
                 presets.Add(new TokenKitPreset(property.Name, displayName, style, aliases.ToArray())
                 {
+                    ShortsColor = ParseColor(config.Value<string>("shortsColor"), style.bodyColor),
+                    ShortsStripeColor = ParseColor(config.Value<string>("shortsStripeColor"), style.ringColor),
+                    SocksColor = ParseColor(config.Value<string>("socksColor"), style.bodyColor),
                     EntitlementId = (presetObject["entitlement_id"] as JValue)?.Value as string,
                     CpuOnly = presetObject.Value<bool?>("cpu_only") == true
                 });
