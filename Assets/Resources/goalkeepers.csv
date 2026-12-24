@@ -1,53 +1,53 @@
-Name,Nationality,Aerial,Dribbling,Pace,Resilience,Saving,Handling,High Pass,Type,entitlement_id
-Kuzmic,Serbia,5,2,6,4,5,4,6,TableTopia,base
-Zimmer,Germany,5,2,4,6,5,4,5,TableTopia,base
-Aziz,Egypt,6,1,5,6,5,2,4,TableTopia,base
-Mooney,Northern Ireland,6,1,6,4,4,5,3,TableTopia,base
-Kalkanov,Bulgaria,5,1,5,5,3,4,5,Not TableTopia,players_expansion
-Ikonic,Bosnia,4,1,5,3,2,4,6,Not TableTopia,players_expansion
-Mikhailov,Ukraine,6,1,5,6,6,4,4,TableTopia,base
-Walker,England,5,1,6,6,5,2,4,TableTopia,base
-Doxakis,Greece,5,2,6,6,4,6,2,TableTopia,base
-Bosic,USA,6,1,5,4,4,5,4,TableTopia,base
-Nkosi,South Africa,5,2,6,6,4,4,4,TableTopia,base
-Eubsinho,Brazil,6,3,5,6,4,4,6,TableTopia,base
-Horna,Peru,4,1,4,4,3,5,5,TableTopia,base
-Chapman,England,6,1,5,5,3,4,6,TableTopia,base
-Firrell,Australia,6,1,5,6,3,4,5,TableTopia,base
-Choya,Spain,4,1,5,6,3,3,5,TableTopia,base
-Corte-Real,Portugal,6,1,4,4,6,4,5,World Cup,international_teams
-Ammirati,Italy,4,2,6,4,6,3,5,World Cup,international_teams
-Waltz,Germany,5,1,4,6,6,3,4,World Cup,international_teams
-Al-Dabagh,England,4,1,4,3,6,2,5,World Cup,international_teams
-Debruyne,USA,5,2,6,5,5,4,5,World Cup,international_teams
-Gaitán,Argentina,5,3,5,5,4,4,4,World Cup,international_teams
-Tsolakou,Greece,5,2,4,6,5,4,4,World Cup,international_teams
-van der Klaauw,Netherlands,4,2,3,3,5,4,5,World Cup,international_teams
-Misawa,Japan,3,1,6,6,5,2,5,World Cup,international_teams
-Ortuño,Spain,5,3,6,4,5,2,5,World Cup,international_teams
-Édson,Brazil,3,4,4,3,5,2,4,World Cup,international_teams
-Van Looy,Belgium,4,2,6,6,4,5,5,World Cup,international_teams
-Brown,England,6,1,5,4,4,5,6,World Cup,international_teams
-Lois,Argentina,6,2,5,6,4,5,6,World Cup,international_teams
-Jonet-Pastré,France,6,1,5,5,4,4,5,World Cup,international_teams
-Sala,Spain,6,3,5,3,4,4,4,World Cup,international_teams
-Graham,Scotland,6,1,4,6,4,4,5,World Cup,international_teams
-Ikhana,Nigeria,4,2,6,4,4,3,5,World Cup,international_teams
-Kinski,Germany,4,2,6,1,4,3,5,World Cup,international_teams
-Saunders,Ireland,6,2,6,3,4,3,5,World Cup,international_teams
-Brizio,Mexico,6,4,6,5,4,3,3,World Cup,international_teams
-Tiago Neves,Portugal,4,2,5,4,4,3,6,World Cup,international_teams
-Irie,Ivory Coast,5,2,5,4,4,3,5,World Cup,international_teams
-Grondelaers,Belgium,4,1,4,6,4,3,6,World Cup,international_teams
-Meppelink,Netherlands,5,1,6,5,3,6,4,World Cup,international_teams
-Lindsay,Scotland,5,2,6,5,3,5,5,World Cup,international_teams
-Zamboni,Italy,4,1,6,3,3,5,4,World Cup,international_teams
-Elizeu,Brazil,6,3,5,4,3,5,5,World Cup,international_teams
-Gyftokostas,Greece,4,3,5,3,3,5,5,World Cup,international_teams
-Satsano,Japan,3,2,6,3,3,4,6,World Cup,international_teams
-Vega,Mexico,4,3,6,4,3,4,6,World Cup,international_teams
-Nwosu,Nigeria,4,1,6,3,3,4,4,World Cup,international_teams
-Langford,Ireland,4,1,5,5,3,4,5,World Cup,international_teams
-Gawlo,France,6,3,6,3,3,3,6,World Cup,international_teams
-McAtee,USA,4,1,5,5,3,3,6,World Cup,international_teams
-Vodoungbo,Ivory Coast,6,1,4,4,3,3,4,World Cup,international_teams
+Name,Nationality,Aerial,Dribbling,Pace,Resilience,Saving,Handling,High Pass,Type,skincolor,facial_type,facial_color,hair_type,hair_color,entitlement_id
+Kuzmic,Serbia,5,2,6,4,5,4,6,TableTopia,#845136,None,#39271F,Bald,#39271F,base
+Zimmer,Germany,5,2,4,6,5,4,5,TableTopia,#845136,None,#4F3326,Afro,#4F3326,base
+Aziz,Egypt,6,1,5,6,5,2,4,TableTopia,#A66E48,Goatee,#211B19,Medium,#211B19,base
+Mooney,Northern Ireland,6,1,6,4,4,5,3,TableTopia,#A66E48,ShortBeard,#39271F,Long,#39271F,base
+Kalkanov,Bulgaria,5,1,5,5,3,4,5,Not TableTopia,#492F23,FullBeard,#211B19,ManBun,#211B19,players_expansion
+Ikonic,Bosnia,4,1,5,3,2,4,6,Not TableTopia,#845136,None,#80412D,ShortCurly,#80412D,players_expansion
+Mikhailov,Ukraine,6,1,5,6,6,4,4,TableTopia,#492F23,Moustache,#4F3326,ShortStraight,#4F3326,base
+Walker,England,5,1,6,6,5,2,4,TableTopia,#C48C63,Goatee,#4F3326,Medium,#4F3326,base
+Doxakis,Greece,5,2,6,6,4,6,2,TableTopia,#C48C63,None,#4F3326,ShortCurly,#4F3326,base
+Bosic,USA,6,1,5,4,4,5,4,TableTopia,#492F23,None,#4F3326,Bald,#4F3326,base
+Nkosi,South Africa,5,2,6,6,4,4,4,TableTopia,#F0C6A4,None,#4F3326,Medium,#4F3326,base
+Eubsinho,Brazil,6,3,5,6,4,4,6,TableTopia,#492F23,Goatee,#211B19,Medium,#211B19,base
+Horna,Peru,4,1,4,4,3,5,5,TableTopia,#F0C6A4,Stubble,#211B19,Long,#211B19,base
+Chapman,England,6,1,5,5,3,4,6,TableTopia,#845136,ShortBeard,#92613D,BuzzCut,#92613D,base
+Firrell,Australia,6,1,5,6,3,4,5,TableTopia,#DFAB84,FullBeard,#39271F,Afro,#39271F,base
+Choya,Spain,4,1,5,6,3,3,5,TableTopia,#C48C63,ShortBeard,#39271F,Bald,#39271F,base
+Corte-Real,Portugal,6,1,4,4,6,4,5,World Cup,#A66E48,Goatee,#211B19,ManBun,#211B19,international_teams
+Ammirati,Italy,4,2,6,4,6,3,5,World Cup,#633D2B,None,#C19762,BuzzCut,#C19762,international_teams
+Waltz,Germany,5,1,4,6,6,3,4,World Cup,#C48C63,FullBeard,#80412D,ManBun,#80412D,international_teams
+Al-Dabagh,England,4,1,4,3,6,2,5,World Cup,#A66E48,Goatee,#4F3326,ShortStraight,#4F3326,international_teams
+Debruyne,USA,5,2,6,5,5,4,5,World Cup,#DFAB84,None,#39271F,ShortStraight,#39271F,international_teams
+Gaitán,Argentina,5,3,5,5,4,4,4,World Cup,#C48C63,Goatee,#92613D,Long,#92613D,international_teams
+Tsolakou,Greece,5,2,4,6,5,4,4,World Cup,#633D2B,None,#4F3326,ShortCurly,#4F3326,international_teams
+van der Klaauw,Netherlands,4,2,3,3,5,4,5,World Cup,#C48C63,None,#211B19,Bald,#211B19,international_teams
+Misawa,Japan,3,1,6,6,5,2,5,World Cup,#845136,None,#211B19,Bald,#211B19,international_teams
+Ortuño,Spain,5,3,6,4,5,2,5,World Cup,#DFAB84,Goatee,#80412D,BuzzCut,#80412D,international_teams
+Édson,Brazil,3,4,4,3,5,2,4,World Cup,#DFAB84,FullBeard,#80412D,ManBun,#80412D,international_teams
+Van Looy,Belgium,4,2,6,6,4,5,5,World Cup,#633D2B,FullBeard,#211B19,Long,#211B19,international_teams
+Brown,England,6,1,5,4,4,5,6,World Cup,#845136,Moustache,#211B19,Bald,#211B19,international_teams
+Lois,Argentina,6,2,5,6,4,5,6,World Cup,#C48C63,Moustache,#80412D,ShortStraight,#80412D,international_teams
+Jonet-Pastré,France,6,1,5,5,4,4,5,World Cup,#845136,Goatee,#4F3326,ManBun,#4F3326,international_teams
+Sala,Spain,6,3,5,3,4,4,4,World Cup,#633D2B,None,#80412D,Bald,#80412D,international_teams
+Graham,Scotland,6,1,4,6,4,4,5,World Cup,#633D2B,None,#211B19,Bald,#211B19,international_teams
+Ikhana,Nigeria,4,2,6,4,4,3,5,World Cup,#C48C63,FullBeard,#39271F,ShortStraight,#39271F,international_teams
+Kinski,Germany,4,2,6,1,4,3,5,World Cup,#492F23,Goatee,#39271F,BuzzCut,#39271F,international_teams
+Saunders,Ireland,6,2,6,3,4,3,5,World Cup,#A66E48,ShortBeard,#39271F,Bald,#39271F,international_teams
+Brizio,Mexico,6,4,6,5,4,3,3,World Cup,#DFAB84,Moustache,#211B19,ManBun,#211B19,international_teams
+Tiago Neves,Portugal,4,2,5,4,4,3,6,World Cup,#633D2B,Moustache,#39271F,ShortCurly,#39271F,international_teams
+Irie,Ivory Coast,5,2,5,4,4,3,5,World Cup,#A66E48,None,#211B19,Long,#211B19,international_teams
+Grondelaers,Belgium,4,1,4,6,4,3,6,World Cup,#F0C6A4,Stubble,#39271F,Medium,#39271F,international_teams
+Meppelink,Netherlands,5,1,6,5,3,6,4,World Cup,#845136,ShortBeard,#39271F,Afro,#39271F,international_teams
+Lindsay,Scotland,5,2,6,5,3,5,5,World Cup,#DFAB84,None,#92613D,BuzzCut,#92613D,international_teams
+Zamboni,Italy,4,1,6,3,3,5,4,World Cup,#A66E48,Goatee,#92613D,Medium,#92613D,international_teams
+Elizeu,Brazil,6,3,5,4,3,5,5,World Cup,#A66E48,None,#39271F,ShortCurly,#39271F,international_teams
+Gyftokostas,Greece,4,3,5,3,3,5,5,World Cup,#C48C63,None,#4F3326,Medium,#4F3326,international_teams
+Satsano,Japan,3,2,6,3,3,4,6,World Cup,#A66E48,ShortBeard,#92613D,Bald,#92613D,international_teams
+Vega,Mexico,4,3,6,4,3,4,6,World Cup,#C48C63,Stubble,#39271F,Medium,#39271F,international_teams
+Nwosu,Nigeria,4,1,6,3,3,4,4,World Cup,#C48C63,FullBeard,#211B19,Bald,#211B19,international_teams
+Langford,Ireland,4,1,5,5,3,4,5,World Cup,#845136,None,#92613D,BuzzCut,#92613D,international_teams
+Gawlo,France,6,3,6,3,3,3,6,World Cup,#DFAB84,None,#39271F,ShortStraight,#39271F,international_teams
+McAtee,USA,4,1,5,5,3,3,6,World Cup,#DFAB84,Moustache,#211B19,Long,#211B19,international_teams
+Vodoungbo,Ivory Coast,6,1,4,4,3,3,4,World Cup,#C48C63,None,#39271F,BuzzCut,#39271F,international_teams

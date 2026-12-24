@@ -42,11 +42,12 @@ public sealed class DlcContentClassificationTests
         Assert.That(inspection.Issues, Is.Empty);
 
         var nonNational = kits.Where(kit => kit.EntitlementId != "international_teams").ToArray();
-        var baseKits = nonNational.Where(kit => kit.Id.StartsWith("gk", System.StringComparison.Ordinal)
-            || kit.Style.family == TokenStyleFamily.Plain).ToArray();
-        Assert.That(baseKits, Has.Length.EqualTo(30));
-        Assert.That(baseKits.All(kit => kit.EntitlementId == "base"), Is.True);
-        Assert.That(nonNational.Except(baseKits).Count(kit => kit.EntitlementId == "kits_expansion"), Is.EqualTo(48));
+        // Base membership is curated independently of shirt pattern.
+        var baseIds = new[] { "Everton", "Liverpool", "Villarreal", "Ajax", "Betis", "Juventus",
+            "gk1", "gk2", "gk3", "gk4", "gk5", "gk6" };
+        Assert.That(nonNational.Where(kit => kit.EntitlementId == "base").Select(kit => kit.Id),
+            Is.EquivalentTo(baseIds));
+        Assert.That(nonNational.Count(kit => kit.EntitlementId == "kits_expansion"), Is.EqualTo(66));
     }
 
     [Test]

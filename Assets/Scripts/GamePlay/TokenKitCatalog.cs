@@ -21,8 +21,8 @@ public sealed class TokenKitPreset
         Id = id;
         DisplayName = displayName;
         Style = style;
-        ShortsColor = SocksColor = style.bodyColor;
-        ShortsStripeColor = style.ringColor;
+        ShortsColor = SocksColor = style?.bodyColor ?? Color.white;
+        ShortsStripeColor = style?.ringColor ?? Color.white;
         LegacyAliases = legacyAliases ?? Array.Empty<string>();
     }
 }
