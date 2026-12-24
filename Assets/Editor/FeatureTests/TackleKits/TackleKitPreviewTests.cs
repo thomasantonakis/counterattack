@@ -28,8 +28,8 @@ public class TackleKitPreviewTests
     public void SleeveStopsAtArmpit()
     {
         var kit = TokenKitCatalog.GetPresetByIdOrAlias("Arsenal");
-        Assert.AreEqual(kit.Style.ringColor, TackleKitPreview.Fabric(kit, 210, 155, Color.white));
-        Assert.AreEqual(kit.Style.bodyColor, TackleKitPreview.Fabric(kit, 192, 201, Color.white));
+        Assert.AreEqual(kit.Style.ringColor, TackleKitRenderer.Fabric(kit, 210, 155, Color.white));
+        Assert.AreEqual(kit.Style.bodyColor, TackleKitRenderer.Fabric(kit, 192, 201, Color.white));
     }
 
     [TestCase("Everton")]
@@ -41,14 +41,14 @@ public class TackleKitPreviewTests
     public void RendersShadedKitOnTransparentCanvas(string id)
     {
         var kit = TokenKitCatalog.GetPresetByIdOrAlias(id);
-        var image = TackleKitPreview.Render(kit);
+        var image = TackleKitRenderer.Render(kit);
         try
         {
             Assert.Zero(image.GetPixel(0, 0).a);
             Assert.Greater(image.GetPixel(310, 469).a, .9f);
-            Assert.AreEqual(kit.ShortsStripeColor, TackleKitPreview.Fabric(kit, 143, 260, new Color32(220, 90, 30, 255)));
-            Assert.AreEqual(kit.ShortsColor, TackleKitPreview.Fabric(kit, 155, 260, Color.black));
-            Assert.AreEqual(kit.SocksColor, TackleKitPreview.Fabric(kit, 245, 340, Color.white));
+            Assert.AreEqual(kit.ShortsStripeColor, TackleKitRenderer.Fabric(kit, 143, 260, new Color32(220, 90, 30, 255)));
+            Assert.AreEqual(kit.ShortsColor, TackleKitRenderer.Fabric(kit, 155, 260, Color.black));
+            Assert.AreEqual(kit.SocksColor, TackleKitRenderer.Fabric(kit, 245, 340, Color.white));
         }
         finally { Object.DestroyImmediate(image); }
     }
