@@ -100,7 +100,7 @@ public sealed class StoppageActionsPanelController : MonoBehaviour
             + (sum > total ? " (maximum 7)" : "");
         stage = Stage.Complete;
         IsResultHeld = false;
-        closeAt = Time.unscaledTime + (manager.IsOnlineAuthorityControlled ? Mathf.Min(5f, resultSeconds) : resultSeconds);
+        closeAt = GameClock.Now + (manager.IsOnlineAuthorityControlled ? Mathf.Min(5f, resultSeconds) : resultSeconds);
         UpdateFooter();
         return WaitUntilClosed();
     }
@@ -187,20 +187,20 @@ public sealed class StoppageActionsPanelController : MonoBehaviour
         }
         if (stage != Stage.Complete) return;
         UpdateFooter();
-        if (!IsResultHeld && Time.unscaledTime >= closeAt) Dismiss();
+        if (!IsResultHeld && GameClock.Now >= closeAt) Dismiss();
     }
 
     public void ToggleResultHold()
     {
         if (stage != Stage.Complete) return;
-        if (IsResultHeld) { closeAt = Time.unscaledTime + heldSecondsRemaining; IsResultHeld = false; }
-        else { heldSecondsRemaining = Mathf.Max(0f, closeAt - Time.unscaledTime); IsResultHeld = true; }
+        if (IsResultHeld) { closeAt = GameClock.Now + heldSecondsRemaining; IsResultHeld = false; }
+        else { heldSecondsRemaining = Mathf.Max(0f, closeAt - GameClock.Now); IsResultHeld = true; }
         UpdateFooter();
     }
 
     private void UpdateFooter()
         => footer.text = IsResultHeld ? "Result held — match clock stopped. [Enter] resume · [Esc] close"
-            : $"Closes automatically in {Mathf.Max(0, Mathf.CeilToInt(closeAt - Time.unscaledTime))} seconds — [Enter] hold · [Esc] close now";
+            : $"Closes automatically in {Mathf.Max(0, Mathf.CeilToInt(closeAt - GameClock.Now))} seconds — [Enter] hold · [Esc] close now";
 
     public void MovePanel(Vector2 position)
     {

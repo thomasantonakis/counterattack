@@ -1,0 +1,89 @@
+using System.IO;
+using NUnit.Framework;
+
+[Category("CpuMatchPlayer")]
+public sealed class CpuMatchPlayerEditorTests
+{
+    private const string Roster = "Assets/Tests/Fixtures/LegacyMatchRoster.json";
+
+    private static CpuMatchWatchdog Watchdog() => new(new CpuMatchWatchdog.Limits
+    {
+        stalledGameSeconds = 10, loopingGameSeconds = 30, thinkingRealSeconds = 5, matchRealSeconds = 100
+    });
+
+    [Test]
+    public void StopsWhenNothingChanges()
+    {
+        var watchdog = Watchdog();
+        Assert.That(watchdog.Observe(1, 1, false, 0, 0), Is.Null);
+        Assert.That(watchdog.Observe(1, 1, false, 9.9, 1), Is.Null);
+        Assert.That(watchdog.Observe(1, 1, false, 10, 1), Does.StartWith("Soft lock"));
+    }
+
+    [Test]
+    public void ProgressRestartsTheStallLimit()
+    {
+        var watchdog = Watchdog();
+        watchdog.Observe(1, 1, false, 0, 0);
+        Assert.That(watchdog.Observe(2, 1, false, 9, 1), Is.Null);
+        Assert.That(watchdog.Observe(2, 1, false, 18, 2), Is.Null);
+        Assert.That(watchdog.Observe(2, 1, false, 19, 2), Does.StartWith("Soft lock"));
+    }
+
+    [Test]
+    public void RepeatedDecisionsWithoutBoardProgressAreALoop()
+    {
+        var watchdog = Watchdog();
+        for (int second = 0; second < 30; second++)
+            Assert.That(watchdog.Observe(second, 1, false, second, 0), Is.Null, $"at {second}s");
+        Assert.That(watchdog.Observe(30, 1, false, 30, 0), Does.StartWith("Loop"));
+    }
+
+    [Test]
+    public void SlowThinkingIsHealthyUntilItsOwnLimit()
+    {
+        var watchdog = Watchdog();
+        watchdog.Observe(1, 1, true, 0, 0);
+        Assert.That(watchdog.Observe(1, 1, true, 20, 4.9), Is.Null, "Thinking is not a stall");
+        Assert.That(watchdog.Observe(1, 1, true, 21, 5), Does.StartWith("CPU analysis"));
+    }
+
+    [Test]
+    public void ANewDecisionRestartsTheThinkingLimit()
+    {
+        var watchdog = Watchdog();
+        watchdog.Observe(1, 1, true, 0, 0);
+        Assert.That(watchdog.Observe(2, 1, true, 1, 4), Is.Null);
+        Assert.That(watchdog.Observe(2, 1, true, 2, 8.5), Is.Null);
+    }
+
+    [Test]
+    public void AHealthyMatchStillHasAnOverallLimit()
+    {
+        var watchdog = Watchdog();
+        Assert.That(watchdog.Observe(1, 1, false, 1, 99), Is.Null);
+        Assert.That(watchdog.Observe(2, 2, false, 2, 100), Does.StartWith("Match exceeded"));
+    }
+
+    [Test]
+    public void BothTeamsBelongToTheCpuWithoutTimeoutHelp()
+    {
+        var options = new CpuMatchOptions { halfMinutes = 45, halves = 2, seed = 7 };
+        var match = CpuMatchPlayer.BuildMatch(File.ReadAllText(Roster), options);
+        var settings = match.gameSettings;
+        Assert.That(AIManager.ResolveRoomPersona(settings, "Home"), Is.EqualTo(AIManager.RoomPersona.CodexTactician));
+        Assert.That(AIManager.ResolveRoomPersona(settings, "Away"), Is.EqualTo(AIManager.RoomPersona.CodexTactician));
+        Assert.That(settings.gameMode, Is.EqualTo(ApplicationManager.SinglePlayerGameMode));
+        Assert.That(settings.playerAssistance, Is.LessThan(3), "Experienced timeouts would hide a soft lock");
+        Assert.That((settings.halfDuration, settings.numberOfHalfs), Is.EqualTo((45, 2)));
+        Assert.That(match.rosters.home, Has.Count.EqualTo(16));
+        Assert.That(match.rosters.away, Has.Count.EqualTo(16));
+        Assert.That(match.runtimeSnapshot, Is.Null);
+        Assert.That(match.openingSetup, Is.Not.Null);
+    }
+
+    [Test]
+    public void ASourceWithoutTwoTeamsIsRejected() =>
+        Assert.That(() => CpuMatchPlayer.BuildMatch("{\"gameSettings\":{}}", new CpuMatchOptions()),
+            Throws.TypeOf<InvalidDataException>());
+}

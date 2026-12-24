@@ -1,0 +1,117 @@
+using System;
+using System.Collections;
+using System.IO;
+using NUnit.Framework;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
+
+/// <summary>Runs the match player inside the test framework and restores the Editor's save context.</summary>
+public sealed class CpuMatchPlayerFixture
+{
+    private ApplicationManager app;
+    private CpuMatchPlayer player;
+    private GoalkeeperBoxEntryFixture board;
+    private string previousSave, previousMode;
+    private bool createdApp, previousExplicit;
+    private UnityEngine.Random.State random;
+
+    public IEnumerator RunFixedStepCoversEveryTimer()
+    {
+        GameClock.StartStepping(0.05f);
+        yield return null;
+        float scaled = Time.time, panels = GameClock.Now;
+        double clock = 0;
+        for (int frame = 0; frame < 40; frame++)
+        {
+            yield return null;
+            clock += GameClock.DeltaTime;
+        }
+        Assert.That(Time.time - scaled, Is.EqualTo(2f).Within(0.02f), "movement");
+        Assert.That(GameClock.Now - panels, Is.EqualTo(2f).Within(0.02f), "result panels");
+        Assert.That(clock, Is.EqualTo(2f).Within(0.02f), "match clock");
+
+        GameClock.StopStepping();
+        Assert.That(Time.captureDeltaTime, Is.Zero);
+        Assert.That(GameClock.Now, Is.EqualTo(Time.unscaledTime));
+        Assert.That(GameClock.DeltaTime, Is.EqualTo(Time.unscaledDeltaTime));
+    }
+
+    /// <summary>The ball must cost the same game time in fast mode as it does at normal speed.</summary>
+    public IEnumerator RunBallMovementKeepsItsDuration(int distance)
+    {
+        board = new GoalkeeperBoxEntryFixture();
+        var target = board.Hex(distance);
+        float expected = board.ball.CalculateMoveDuration(target);
+        GameClock.StartStepping(new CpuMatchOptions().gameSecondsPerFrame);
+        yield return null;
+        float started = GameClock.Now, realStarted = Time.realtimeSinceStartup;
+        yield return board.ball.MoveToCell(target, allowGKBoxMove: false);
+        Assert.That(board.ball.GetCurrentHex(), Is.SameAs(target));
+        Assert.That(GameClock.Now - started, Is.EqualTo(expected).Within(3 * GameClock.DeltaTime));
+        TestContext.WriteLine($"Ball moved {distance} hexes: game {expected:0.00}s, real {Time.realtimeSinceStartup - realStarted:0.00}s");
+    }
+
+    public IEnumerator RunMatch(int halfMinutes, int halves, int seed)
+    {
+        // The report collects gameplay errors, so one error must not cut the match short.
+        LogAssert.ignoreFailingMessages = true;
+        random = UnityEngine.Random.state;
+        createdApp = ApplicationManager.Instance == null;
+        ApplicationManager.EnsureInstanceExists();
+        app = ApplicationManager.Instance;
+        previousSave = app.LastSavedFileName;
+        previousMode = app.SelectedRoomGameMode;
+        previousExplicit = app.HasExplicitSaveContext;
+
+        player = CpuMatchPlayer.Launch(new CpuMatchOptions
+        {
+            sourcePath = Path.GetFullPath("Assets/Tests/Fixtures/LegacyMatchRoster.json"),
+            outputDirectory = Path.GetFullPath(Path.Combine("TestResults", "CpuMatches",
+                $"{DateTime.UtcNow:yyyyMMddTHHmmssZ}-{halves}x{halfMinutes}-seed{seed}")),
+            halfMinutes = halfMinutes, halves = halves, seed = seed
+        });
+        while (!player.IsDone) yield return null;
+        TestContext.WriteLine(player.Report.Summary);
+        TestContext.WriteLine(player.ReportPath);
+        Assert.That(player.Report.finished, Is.True, player.Report.Summary);
+        Assert.That(player.Report.homeDecisions, Is.GreaterThan(0));
+        Assert.That(player.Report.awayDecisions, Is.GreaterThan(0));
+        Assert.That(player.Report.automaticFallbacks, Is.Zero, "The game made a choice for a CPU");
+        Assert.That(player.Report.errorCount, Is.Zero, string.Join("\n", player.Report.firstErrors));
+    }
+
+    public IEnumerator Cleanup()
+    {
+        if (board != null) yield return board.Cleanup();
+        board = null;
+        if (player != null)
+        {
+            Object.Destroy(player.gameObject);
+            yield return null;
+            // Leave Room while its own temporary save is still active: it writes on close.
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/MainMenu.unity",
+                new LoadSceneParameters(LoadSceneMode.Single));
+            player = null;
+        }
+        if (app != null)
+        {
+            if (previousExplicit) app.SetActiveSaveFilePath(previousSave);
+            else
+            {
+                app.ClearActiveSaveContext();
+                app.LastSavedFileName = previousSave;
+            }
+            app.SetSelectedRoomGameMode(previousMode);
+            app.ConsumeRegularFormationRoomLaunch();
+            if (createdApp) Object.Destroy(app.gameObject);
+            UnityEngine.Random.state = random;
+            app = null;
+        }
+        GameClock.StopStepping();
+        LogAssert.ignoreFailingMessages = false;
+        yield return null;
+    }
+}

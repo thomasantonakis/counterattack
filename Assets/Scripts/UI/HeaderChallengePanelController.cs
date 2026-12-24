@@ -41,11 +41,11 @@ public sealed class HeaderChallengePanelController : MonoBehaviour
     {
         bool nextHeld = controlled && held;
         if (nextHeld && !onlineAuthorityHeld && complete)
-            onlineSecondsRemaining = IsResultHeld ? remaining : Mathf.Max(0f, closeAt - Time.unscaledTime);
+            onlineSecondsRemaining = IsResultHeld ? remaining : Mathf.Max(0f, closeAt - GameClock.Now);
         if (!nextHeld && onlineAuthorityHeld && complete)
         {
             if (IsResultHeld) remaining = onlineSecondsRemaining;
-            else closeAt = Time.unscaledTime + onlineSecondsRemaining;
+            else closeAt = GameClock.Now + onlineSecondsRemaining;
         }
         onlineAuthorityControlled = controlled;
         onlineAuthorityHeld = nextHeld;
@@ -317,7 +317,7 @@ public sealed class HeaderChallengePanelController : MonoBehaviour
     private IEnumerator WaitForDismissal()
     {
         float duration = onlineAuthorityControlled ? Mathf.Min(5f, resultSeconds) : resultSeconds;
-        complete = true; closeAt = Time.unscaledTime + duration;
+        complete = true; closeAt = GameClock.Now + duration;
         if (onlineAuthorityHeld) onlineSecondsRemaining = duration;
         UpdateFooter();
         while (IsOpen) yield return null;
@@ -366,8 +366,8 @@ public sealed class HeaderChallengePanelController : MonoBehaviour
         var current = Instance;
         if ((key.key is KeyCode.Return or KeyCode.KeypadEnter) && current.complete)
         {
-            if (current.IsResultHeld) current.closeAt = Time.unscaledTime + current.remaining;
-            else current.remaining = Mathf.Max(0, current.closeAt - Time.unscaledTime);
+            if (current.IsResultHeld) current.closeAt = GameClock.Now + current.remaining;
+            else current.remaining = Mathf.Max(0, current.closeAt - GameClock.Now);
             current.IsResultHeld = !current.IsResultHeld;
             current.UpdateFooter();
         }
@@ -380,7 +380,7 @@ public sealed class HeaderChallengePanelController : MonoBehaviour
         if (owner == null || !(onlineAuthorityControlled ? owner.gameObject.activeInHierarchy : owner.isActiveAndEnabled))
         { CloseCore(); return; }
         if (!onlineAuthorityControlled && Input.GetKeyDown(KeyCode.Escape)) { escapeHeld = true; if (complete) { Close(); return; } }
-        if (complete) { UpdateFooter(); if (!onlineAuthorityHeld && !IsResultHeld && Time.unscaledTime >= closeAt) Close(); }
+        if (complete) { UpdateFooter(); if (!onlineAuthorityHeld && !IsResultHeld && GameClock.Now >= closeAt) Close(); }
         FitAndClamp();
     }
     private void UpdateFooter()
@@ -389,12 +389,12 @@ public sealed class HeaderChallengePanelController : MonoBehaviour
         {
             footer.text = onlineAuthorityHeld ? "Waiting for the match to resume"
                 : IsResultHeld ? "Result held"
-                : $"Closes automatically in {Mathf.Max(0, Mathf.CeilToInt(closeAt - Time.unscaledTime))} seconds";
+                : $"Closes automatically in {Mathf.Max(0, Mathf.CeilToInt(closeAt - GameClock.Now))} seconds";
             return;
         }
         footer.text = IsResultHeld
         ? "Result held · Match clock stopped · [Enter] resume · [Esc] close"
-        : $"Closes in {Mathf.Max(0, Mathf.CeilToInt(closeAt - Time.unscaledTime))}s · [Enter] hold · [Esc] close";
+        : $"Closes in {Mathf.Max(0, Mathf.CeilToInt(closeAt - GameClock.Now))}s · [Enter] hold · [Esc] close";
     }
     public void MovePanel(Vector2 position) { panel.anchoredPosition = position; remembered = true; FitAndClamp(); }
     public void FitAndClamp()
