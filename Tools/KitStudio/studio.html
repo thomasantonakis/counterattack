@@ -90,6 +90,7 @@ Promise.all(sources.map(read)).then(([base,trim])=>{
  if(!overrides.has(line))line.value=c.shortsStripeColor||(shorts.value.toLowerCase()===m.toLowerCase()?s:m);
  paint()
  }
+ const plainCuff=['Sleeved','HorizontalStripes','Roma'].includes(p);
  function paint(){
  let c=kits[sel.value].config,m=c.bodyColor,colors={},out=ctx.createImageData(W,680),d=out.data;
  let bands=(p==='VerticalStripes'?['left','leftMid','center','rightMid','right']:['top','topMid','center','bottomMid','bottom']).map(k=>c[k+'StripeColor']);
@@ -109,7 +110,7 @@ Promise.all(sources.map(read)).then(([base,trim])=>{
  if(p==='singleStriped'&&Math.abs(c.stripeRotation===90?u-.5:c.stripeRotation===135?(u+v-1)*.707:v-.44)<c.stripeWidth*.35)col=c.stripeColor;
  if(p==='Roma'&&v>.3&&v<.52)col=v<.41?c.topStripeColor:c.bottomStripeColor;
  }
- if(orange)col=c.ringColor||c.stripeColor||c.topStripeColor||m;
+ if(orange&&!(sleeve&&plainCuff))col=c.ringColor||c.stripeColor||c.topStripeColor||m;
  }}
  let rgb=col&&(colors[col]??=[1,3,5].map(t=>parseInt(col.slice(t,t+2),16)));
  for(let n=0;n<3;n++)d[i+n]=rgb?rgb[n]*r/214:base[j+n]

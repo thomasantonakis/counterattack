@@ -32,6 +32,25 @@ public class TackleKitPreviewTests
         Assert.AreEqual(kit.Style.bodyColor, TackleKitRenderer.Fabric(kit, 192, 201, Color.white));
     }
 
+    [TestCase("Arsenal", true)]
+    [TestCase("Celtic", true)]
+    [TestCase("Roma", true)]
+    [TestCase("Everton", false)]
+    [TestCase("Boca", false)]
+    [TestCase("Inter", false)]
+    public void CuffChoicePreservesCollar(string id, bool plain)
+    {
+        var kit = TokenKitCatalog.GetPresetByIdOrAlias(id);
+        var trim = new Color32(220, 90, 30, 255);
+        Color collar = kit.Style.family == TokenStyleFamily.Sleeved ? kit.Style.bodyColor : kit.Style.ringColor;
+        Assert.AreEqual(collar, TackleKitRenderer.Fabric(kit, 150, 140, trim));
+        foreach (var point in new[] { new Vector2(82, 180), new Vector2(219, 154) })
+        {
+            var fabric = TackleKitRenderer.Fabric(kit, point.x, point.y, Color.white);
+            Assert.AreEqual(plain ? fabric : collar, TackleKitRenderer.Fabric(kit, point.x, point.y, trim));
+        }
+    }
+
     [TestCase("Everton")]
     [TestCase("Arsenal")]
     [TestCase("Inter")]

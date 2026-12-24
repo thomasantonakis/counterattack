@@ -61,9 +61,11 @@ public static class TackleKitRenderer
             return orange ? kit.ShortsStripeColor : kit.ShortsColor;
 
         var s = kit.Style;
-        if (orange) return s.family == TokenStyleFamily.Sleeved ? s.bodyColor : s.ringColor;
         bool sleeve = (y < 190 && x < 109 + (165 - y) * .25f)
                    || (y < 169 && x > 197 + Mathf.Max(0, 166 - y) * .23f);
+        bool plainCuff = sleeve && s.family is TokenStyleFamily.Sleeved
+            or TokenStyleFamily.HorizontalStripes or TokenStyleFamily.Roma;
+        if (orange && !plainCuff) return s.family == TokenStyleFamily.Sleeved ? s.bodyColor : s.ringColor;
         if (sleeve) return s.family == TokenStyleFamily.Sleeved ? s.ringColor : s.bodyColor;
 
         // Follow the shoulder slope and narrow the shirt at the waist.
