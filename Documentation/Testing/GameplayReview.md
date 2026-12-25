@@ -429,3 +429,10 @@ A stunned or just-jumped defender inside the two-hex zone could never leave it, 
 refused and the match stopped. Such a defender now stays where they are and the phase can end.
 Question for the owner: should the defender stay, or be placed outside the zone?
 Tests: `ThrowInZoneTests`.
+
+## High passes, found by unattended CPU matches (2026-12-25)
+
+- [M] was offered while a high pass was being aimed, but did nothing. It now starts the Movement Phase, following the rule
+  already required for First-Time Passes. After the target is confirmed it stays closed. Tests: `HighPassSwitchTests`.
+- An inaccurate high pass that landed where nobody could jump still counted as the attack's ball. A defender arriving beside
+  it was offered a tackle on nobody and the match froze. It is now a loose ball. Tests: `UnreachedHighPassTests`.
