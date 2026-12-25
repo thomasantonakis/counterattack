@@ -589,6 +589,183 @@ public sealed class QuickManagerTests
         Assert.That(Away(chosen.targetHex), Is.EqualTo(hexes.Min(Away)));
     }
 
+    /// <summary>
+    /// A free kick is set up in turns. Moving one player again and again lets the opponents answer with one marker, so every
+    /// move brings another player.
+    /// </summary>
+    [Test]
+    public void EachSetPieceMoveBringsAnotherPlayer([Values(1, -1)] int side, [Values(true, false)] bool attacking)
+    {
+        var team = SetPiece(side, attacking);
+        var kick = board.match.freeKickManager;
+        kick.isActivated = true;
+        var manager = new QuickManager(null, 1);
+        var moved = new List<PlayerToken>();
+        int situation = 0;
+        var states = attacking
+            ? new[] { MatchManager.GameState.FreeKickAtt1, MatchManager.GameState.FreeKickAtt2, MatchManager.GameState.FreeKickAtt3 }
+            : new[] { MatchManager.GameState.FreeKickDef1, MatchManager.GameState.FreeKickDef2, MatchManager.GameState.FreeKickDef3 };
+        int furthest = 0;
+        foreach (var state in states)
+            for (int move = 0; move < 2; move++)
+            {
+                board.match.currentState = state;
+                var chosen = manager.Choose(board.match, team[0].isHomeTeam, team.Select(p => SetUp(p, null)).Append(Skip()).ToList(), ++situation);
+                if (chosen.isForfeit) break;
+                var player = chosen.actor;
+                var free = board.grid.cells.Cast<HexCell>().Where(hex => hex != null && !hex.isOutOfBounds && hex.GetOccupyingToken() == null
+                    && (attacking || TacticalBoard.Distance(hex, board.ball.GetCurrentHex()) > 2));
+                chosen = manager.Choose(board.match, team[0].isHomeTeam, free.Select(hex => SetUp(player, hex)).Append(Skip()).ToList(), ++situation);
+                Assert.That(chosen.isForfeit, Is.False, "a chosen player also gets a place");
+                furthest = System.Math.Max(furthest, TacticalBoard.Distance(player.GetCurrentHex(), chosen.targetHex));
+                board.Place(player, chosen.targetHex);
+                moved.Add(player);
+            }
+        Assert.That(moved.Count, Is.GreaterThanOrEqualTo(3));
+        CollectionAssert.AllItemsAreUnique(moved.Select(p => p.name));
+        if (attacking) Assert.That(furthest, Is.GreaterThan(6), "a set-up move may cross the pitch");
+
+        // The next set piece starts with everybody again.
+        board.match.currentState = MatchManager.GameState.StandardPass;
+        kick.isActivated = false;
+        manager.Choose(board.match, team[0].isHomeTeam, new List<RoomActionCandidate> { Key("P", RoomActionType.GroundPass) }, ++situation);
+        kick.isActivated = true;
+        board.match.currentState = states[0];
+        var again = manager.Choose(board.match, team[0].isHomeTeam, new List<RoomActionCandidate> { SetUp(moved[0], null), Skip() }, ++situation);
+        Assert.That(again, Is.Not.Null);
+    }
+
+    private static RoomActionCandidate SetUp(PlayerToken player, HexCell hex) => new() { manager = nameof(FreeKickManager), targetHex = hex,
+        actionType = RoomActionType.FreeKick, step = hex == null ? RoomDecisionStep.ChooseActor : RoomDecisionStep.ChooseTarget,
+        actor = player, targetToken = hex == null ? player : null, isExecutableNow = true };
+
+    private static RoomActionCandidate Skip()
+    {
+        var skip = Key("X", RoomActionType.FreeKick);
+        skip.step = RoomDecisionStep.Confirm;
+        skip.isForfeit = true;
+        return skip;
+    }
+
+    /// <summary>Both teams in their formation, and a free kick for the attack in the opposing half.</summary>
+    private List<PlayerToken> SetPiece(int side, bool attacking)
+    {
+        var teams = Formation(side);
+        var ball = board.Hex(7 * side, 2);
+        board.Place(teams[true][7], ball);
+        board.ball.PlaceAtCell(ball);
+        board.match.attackHasPossession = true;
+        return teams[attacking].Where(p => p != teams[true][7]).ToList();
+    }
+
+    private Dictionary<bool, List<PlayerToken>> Formation(int side)
+    {
+        board.Board(side);
+        bool attackHome = board.attacker.isHomeTeam;
+        var formation = new[] { (-10, -8), (-10, 8), (-10, 4), (-10, -4), (-4, -4), (-4, -8), (-4, 4), (-2, 3), (-2, -3), (-4, 8) };
+        var teams = new Dictionary<bool, List<PlayerToken>> { [true] = new(), [false] = new() };
+        foreach (bool attacks in new[] { true, false })
+            for (int i = 0; i < formation.Length; i++)
+            {
+                int shirt = i + 2, forward = attacks ? side : -side;
+                var token = i == 0 ? attacks ? board.attacker : board.defender : board.Token((attacks ? "A" : "D") + shirt, attacks == attackHome, false, shirt);
+                token.jerseyNumber = shirt;
+                token.pace = 5; token.dribbling = 4; token.tackling = 4; token.shooting = 4;
+                board.Place(token, board.Hex(formation[i].Item1 * forward, formation[i].Item2 * forward));
+                teams[attacks].Add(token);
+            }
+        return teams;
+    }
+
+    /// <summary>
+    /// After a kick-off the ball goes to somebody no opponent can run up to and tackle, so that the team completes its
+    /// Movement Phase. The best dribbler waits in the middle, in reach.
+    /// </summary>
+    [TestCase(1)]
+    [TestCase(-1)]
+    public void TheKickOffGoesToAPlayerOutOfReach(int side)
+    {
+        var teams = Formation(side);
+        var taker = teams[true][7];
+        board.Place(taker, board.Hex(0));
+        board.ball.PlaceAtCell(board.Hex(0));
+        board.match.attackHasPossession = true;
+        var dribbler = teams[true][8];
+        dribbler.dribbling = 6;
+        var ground = board.match.groundBallManager;
+        ground.isKickoffPass = true;
+        var passes = teams[true].Where(p => p != taker).Select(p => new RoomActionCandidate { manager = nameof(GroundBallManager), actionType = RoomActionType.GroundPass,
+            step = RoomDecisionStep.ChooseTarget, targetHex = p.GetCurrentHex(), targetToken = p, isExecutableNow = true }).ToList();
+        PlayerToken Receiver() => new QuickManager(null, 1).Choose(board.match, taker.isHomeTeam, passes, 1).targetToken;
+        var receiver = Receiver();
+        ground.isKickoffPass = false;
+        int nearest = teams[false].Min(d => TacticalBoard.Distance(d.GetCurrentHex(), receiver.GetCurrentHex()) - 1 - d.pace);
+        Assert.That(nearest, Is.GreaterThan(0), $"{receiver.name} can be tackled");
+        Assert.That(teams[false].Min(d => TacticalBoard.Distance(d.GetCurrentHex(), dribbler.GetCurrentHex()) - 1 - d.pace), Is.LessThanOrEqualTo(0));
+    }
+
+    /// <summary>In the box the snapshot costs one point of shooting. That is cheaper than a likely tackle.</summary>
+    [Test]
+    public void ADribblerInTheBoxShootsBeforeTheTackleComes([Values(1, -1)] int side, [Values(true, false)] bool defendersClose)
+    {
+        board.Board(side);
+        GoalkeeperBoxEntryFixture.Invoke(board.grid, "LoadPrecomputedShootingPaths");
+        var spot = board.Hex(13 * side, 0);
+        board.Place(board.attacker, spot);
+        board.ball.PlaceAtCell(spot);
+        board.match.attackHasPossession = true;
+        board.match.SetLastToken(board.attacker);
+        board.attacker.shooting = 4; board.attacker.dribbling = 3; board.attacker.pace = 5;
+        board.defender.pace = 5; board.defender.tackling = 6;
+        board.Place(board.defender, defendersClose ? board.Hex(11 * side, 4) : board.Hex(-12 * side, 5));
+        board.movement.isActivated = board.movement.isMovementPhaseAttack = true;
+        board.movement.isDribblerRunning = false;
+        board.movement.remainingDribblerPace = 0;
+        var shoot = Key("S", RoomActionType.Shot);
+        shoot.step = RoomDecisionStep.InterruptionChoice;
+        var carryOn = Key("X", RoomActionType.ContinueWithoutShot);
+        carryOn.step = RoomDecisionStep.InterruptionChoice;
+        carryOn.isForfeit = true;
+        var chosen = new QuickManager(null, 1).Choose(board.match, board.attacker.isHomeTeam, new List<RoomActionCandidate> { shoot, carryOn }, 1);
+        Assert.That(chosen, Is.SameAs(defendersClose ? shoot : carryOn));
+    }
+
+    /// <summary>A dribbler who can get into the box in this run goes there, for the snapshot.</summary>
+    [TestCase(1)]
+    [TestCase(-1)]
+    public void ADribblerRunsIntoTheBoxForTheSnapshot(int side)
+    {
+        board.Board(side);
+        foreach (var hex in board.grid.cells)
+            if (hex != null) hex.CanShootFrom = !hex.isOutOfBounds && System.Math.Abs(hex.coordinates.x) >= 10 && System.Math.Abs(hex.coordinates.z) <= 7;
+        var spot = board.Hex(9 * side, 1);
+        board.Place(board.attacker, spot);
+        board.ball.PlaceAtCell(spot);
+        board.match.attackHasPossession = true;
+        board.attacker.shooting = 5; board.attacker.dribbling = 5; board.attacker.pace = 5;
+        board.defender.pace = 5; board.defender.tackling = 4;
+        board.Place(board.defender, board.Hex(8 * side, 6));
+        board.movement.isActivated = board.movement.isMovementPhaseAttack = true;
+        board.movement.isDribblerRunning = true;
+        board.movement.selectedToken = board.attacker;
+        var manager = new QuickManager(null, 1);
+        for (int pace = 5; pace > 0 && board.ball.GetCurrentHex().isInPenaltyBox == 0; pace--)
+        {
+            board.movement.remainingDribblerPace = pace;
+            var stop = Key("X", RoomActionType.Decline);
+            stop.step = RoomDecisionStep.InterruptionChoice;
+            stop.isForfeit = true;
+            var steps = board.ball.GetCurrentHex().GetNeighbors(board.grid).Where(hex => hex != null && !hex.isOutOfBounds && hex.GetOccupyingToken() == null)
+                .Select(hex => new RoomActionCandidate { manager = nameof(MovementPhaseManager), actionType = RoomActionType.StartMovement,
+                    step = RoomDecisionStep.ChooseTarget, actor = board.attacker, targetHex = hex, isExecutableNow = true });
+            var chosen = manager.Choose(board.match, board.attacker.isHomeTeam, steps.Append(stop).ToList(), pace);
+            Assert.That(chosen.isForfeit, Is.False, $"stopped with {pace} left");
+            board.Place(board.attacker, chosen.targetHex);
+            board.ball.PlaceAtCell(chosen.targetHex);
+        }
+        Assert.That(board.ball.GetCurrentHex().isInPenaltyBox, Is.Not.Zero);
+    }
+
     private static RoomActionCandidate Key(string key, RoomActionType type) => new()
     {
         manager = nameof(MatchManager), key = key, actionType = type, step = RoomDecisionStep.ChooseActionType, isExecutableNow = true

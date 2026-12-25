@@ -43,7 +43,9 @@ public enum Tactic
     /// <summary>How firmly players keep to their place in the team's formation, which moves with the ball.</summary>
     Shape,
     /// <summary>How much team-mates avoid standing next to each other.</summary>
-    Spacing
+    Spacing,
+    /// <summary>How much the team avoids leaving the ball where an opponent can run up and tackle.</summary>
+    BallSafety
 }
 
 /// <summary>One manager: a name and one number per tactic. This is what the league keeps, breeds and drops.</summary>
