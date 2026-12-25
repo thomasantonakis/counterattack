@@ -113,8 +113,8 @@ public sealed partial class GoalkeeperBoxEntryFixture
         Invoke(grid, "LoadPrecomputedShootingPaths");
         for (int i = 0; i < 9; i++)
         {
-            Token($"Home {i}", true, false, i + 2);
-            Token($"Away {i}", false, false, i + 2);
+            Token($"Home {i}", true, false, i + (i + 2 < attacker.jerseyNumber ? 2 : 3));
+            Token($"Away {i}", false, false, i + (i + 2 < defender.jerseyNumber ? 2 : 3));
         }
         List<HexCell> pitch = grid.cells.Cast<HexCell>().Where(hex => !hex.isOutOfBounds).ToList();
         foreach (PlayerToken token in match.playerTokenManager.allTokens)

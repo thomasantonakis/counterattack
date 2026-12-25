@@ -6756,6 +6756,10 @@ public static class RoomAIDecisionSnapshotBuilder
         return preview;
     }
 
+    // Feature lists are complete when they are built and live as long as their decision.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<HexCell>, Dictionary<UnityEngine.Vector3Int, int>>
+        pitchFeatureDistances = new();
+
     private static int CalculateMinimumDistanceToPitchFeature(
         HexCell origin,
         IReadOnlyList<HexCell> featureHexes)
@@ -6765,18 +6769,21 @@ public static class RoomAIDecisionSnapshotBuilder
             return -1;
         }
 
+        // Every candidate of a decision asks for the same few features, often from the same hexes.
+        var distances = pitchFeatureDistances.GetValue(featureHexes, _ => new Dictionary<UnityEngine.Vector3Int, int>());
+        if (distances.TryGetValue(origin.coordinates, out int known)) return known;
         int minimum = int.MaxValue;
         foreach (HexCell hex in featureHexes)
         {
-            if (hex == null)
+            if (hex is null)
             {
                 continue;
             }
 
-            minimum = System.Math.Min(minimum, HexGridUtils.GetHexStepDistance(origin, hex));
+            minimum = System.Math.Min(minimum, HexGridUtils.GetHexStepDistance(origin.coordinates, hex.coordinates));
         }
 
-        return minimum == int.MaxValue ? -1 : minimum;
+        return distances[origin.coordinates] = minimum == int.MaxValue ? -1 : minimum;
     }
 
     private static List<HexCell> CollectPitchFeatureHexes(
