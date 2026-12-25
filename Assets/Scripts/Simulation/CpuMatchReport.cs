@@ -31,6 +31,9 @@ public sealed class CpuMatchReport
     public string stopReason = string.Empty;
     public string homeTeam, awayTeam;
     public int homeGoals, awayGoals;
+    /// <summary>The side ("Home" or "Away") that had too few players left to go on.</summary>
+    public string abandonedBy;
+    public MatchManager.TeamStats homeStats, awayStats;
     public int seed, halfMinutes, halves;
     public float gameSecondsPerFrame;
     public double realSeconds, gameSeconds;
@@ -59,6 +62,7 @@ public sealed class CpuMatchReport
     [JsonIgnore] public string Summary => (finished ? "FINISHED" : "STOPPED") + $" {homeTeam} {homeGoals}-{awayGoals} {awayTeam}"
         + $" in {realSeconds / 60:0.0} real min; game time {gameSeconds / 60:0.0} min; decisions {homeDecisions}/{awayDecisions};"
         + $" clock: thinking {thinking.matchClock:0}s, movement {movement.matchClock:0}s, other {other.matchClock:0}s"
+        + (string.IsNullOrEmpty(abandonedBy) ? string.Empty : $"; {abandonedBy} had too few players left")
         + (finished ? string.Empty : $"; {stopReason}; waiting for {stuckTeam} in {stuckManager}: {stuckInstruction}");
 
     public void Write(string path)
