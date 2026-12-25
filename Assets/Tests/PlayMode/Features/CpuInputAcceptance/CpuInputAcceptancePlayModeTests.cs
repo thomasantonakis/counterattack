@@ -22,6 +22,10 @@ public sealed class CpuInputAcceptancePlayModeTests
     public IEnumerator KickoffTakerClickIsAccepted([Values(1, -1)] int side)
         => Call("RunKickoffTakerClickIsAccepted", side);
 
+    [UnityTest]
+    public IEnumerator DribbleEndsOnlyAfterItsStep([Values(1, -1)] int side)
+        => Call("RunDribbleEndsOnlyAfterItsStep", side);
+
     private IEnumerator Call(string method, params object[] arguments)
         => (IEnumerator)Bridge.GetMethod(method).Invoke(fixture, arguments);
 }
