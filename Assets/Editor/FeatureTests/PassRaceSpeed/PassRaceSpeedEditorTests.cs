@@ -84,6 +84,27 @@ public sealed class PassRaceSpeedEditorTests
         }
     }
 
+    [TestCase(11, 1)]
+    [TestCase(12, -1)]
+    public void DefendersNextToTheBallBlockTheSameAerialPasses(int seed, int side)
+    {
+        List<HexCell> pitch = board.FillWithRandomPlayers(new System.Random(seed), side);
+        int blocked = 0, open = 0;
+        foreach (HexCell origin in pitch.Where((_, i) => i % 40 == 0))
+        {
+            var blockers = new HashSet<HexCell>(origin.GetNeighbors(board.grid).Where(hex => hex != null && (hex.coordinates.x + hex.coordinates.z) % 2 == 0));
+            foreach (HexCell target in pitch.Where((_, i) => i % 7 == 0))
+            {
+                bool expected = GroundPassCommon.CalculateThickPath(board.grid, origin, target, board.ball.PhysicalRadius).Any(blockers.Contains);
+                bool actual = !GroundPassCommon.IsLegalTarget(origin, target, board.ball.PhysicalRadius, 0, blockers, ignoreMaxDistance: true);
+                Assert.That(actual, Is.EqualTo(expected), $"{origin.coordinates} to {target.coordinates}");
+                if (expected) blocked++; else open++;
+            }
+        }
+        Assert.That(blocked, Is.GreaterThan(100));
+        Assert.That(open, Is.GreaterThan(100));
+    }
+
     [Test]
     public void RememberedGroundPathsAreCorrectAndPrivate()
     {

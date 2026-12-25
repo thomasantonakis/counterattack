@@ -26,6 +26,11 @@ public sealed class CpuMatchOptions
     /// </summary>
     public float gameSecondsPerFrame = 1f / 60f;
     public bool hidePresentation = true;
+    /// <summary>
+    /// Keep the detailed event log. It costs a large part of the match. The same seed plays the same match,
+    /// so a match without it can be played again with it.
+    /// </summary>
+    public bool recordEvents = true;
     public CpuMatchWatchdog.Limits watchdog = new();
 }
 
@@ -143,6 +148,7 @@ public sealed class CpuMatchPlayer : MonoBehaviour
         Report.homeTeam = match.gameData.gameSettings.homeTeamName;
         Report.awayTeam = match.gameData.gameSettings.awayTeamName;
         StartFastTime();
+        if (!options.recordEvents) match.BeginGameplayEventLoggingSuppression();
         yield return PlayToTheEnd(match);
     }
 
@@ -260,6 +266,8 @@ public sealed class CpuMatchPlayer : MonoBehaviour
         // The match clock and movement advance together by this step, whatever the frame really
         // cost, so the clock charges normal movement durations.
         GameClock.StartStepping(options.gameSecondsPerFrame);
+        // Nothing in Room uses physics steps, and a long frame would run many of them.
+        Time.fixedDeltaTime = 1f;
         QualitySettings.vSyncCount = 0;
         Application.targetFrameRate = -1;
         Application.runInBackground = true;
@@ -276,6 +284,8 @@ public sealed class CpuMatchPlayer : MonoBehaviour
         Disable<RoomHexEligibilityOverlay>();
         Disable<MatchStatsUI>();
         Disable<HexCell>();
+        Disable<ScoreboardManager>();
+        Disable<MainRefereeToken>();
         // Cameras and panels stay active because gameplay waits on some of them; they stop drawing.
         foreach (var view in FindObjectsByType<Camera>(FindObjectsInactive.Include)) view.cullingMask = 0;
         foreach (var canvas in FindObjectsByType<Canvas>(FindObjectsInactive.Include)) if (canvas.isRootCanvas) canvas.enabled = false;
@@ -293,7 +303,7 @@ public sealed class CpuMatchPlayer : MonoBehaviour
 
     private void CaptureGlobals()
     {
-        float volume = AudioListener.volume;
+        float volume = AudioListener.volume, physicsStep = Time.fixedDeltaTime;
         int vSync = QualitySettings.vSyncCount, frameRate = Application.targetFrameRate;
         bool background = Application.runInBackground;
         var filter = Debug.unityLogger.filterLogType;
@@ -302,6 +312,7 @@ public sealed class CpuMatchPlayer : MonoBehaviour
         {
             GameClock.StopStepping();
             RoomAIDecisionTraceService.RecordsAutomatedDecisions = true;
+            Time.fixedDeltaTime = physicsStep;
             QualitySettings.vSyncCount = vSync;
             Application.targetFrameRate = frameRate;
             Application.runInBackground = background;
