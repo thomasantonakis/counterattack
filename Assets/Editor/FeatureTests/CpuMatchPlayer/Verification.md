@@ -10,6 +10,8 @@ thinking is charged as on a steady 60 fps machine. Quick managers answer at once
 match with `humanPace`, the match clock is also charged what a person takes per choice (`HumanPace`: 1 s for a roll or a
 confirmation, 2 s to pass, 4 s for a target, 5 s for a player, 6 s for an action). Nobody waits, and a clock that the rules stop stays
 stopped. A 2 x 45 match then has about 21 choices per minute on the clock. In the saved Hot Seat games on this Mac people made 21.6.
+The league uses 1.3 times those seconds: with 1.0 it had 3.6 goals per 90 minutes (13 matches), with 1.3 it has 2.8 (52 matches). About
+1,200 human matches had 2.54.
 Without it, a 15-minute match holds more football than a human 90 minutes.
 
 ## Limits
