@@ -55,7 +55,8 @@ public class RoomDecisionManager : MonoBehaviour
         lastAutomatedSelectedAction = FormatActionCandidate(chosen);
         string told = lastAutomatedSelectedAction;
         // A key without a label says nothing in a report: add what it does.
-        if (told.EndsWith("]")) told += " to " + System.Text.RegularExpressions.Regex.Replace(chosen.actionType.ToString(), "(?<!^)([A-Z])", " $1").ToLowerInvariant();
+        if (told.EndsWith("[D]") && chosen.manager == nameof(FinalThirdManager)) told += " to drop the ball";
+        else if (told.EndsWith("]")) told += " to " + System.Text.RegularExpressions.Regex.Replace(chosen.actionType.ToString(), "(?<!^)([A-Z])", " $1").ToLowerInvariant();
         if (manager.Reason != null) told += $" ({manager.Reason})";
         AutomatedDecisionExecuting?.Invoke(team, told, watch.Elapsed.TotalMilliseconds);
         ExecuteCandidate(chosen);

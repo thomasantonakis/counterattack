@@ -68,6 +68,7 @@ public sealed class CpuMatchPlayerEditorTests
     [Test]
     public void BothTeamsBelongToTheCpuWithoutTimeoutHelp()
     {
+        Assert.That(new CpuMatchOptions { halfMinutes = 10 }.halfMinutes, Is.EqualTo(15), "The game never plays a shorter half");
         var options = new CpuMatchOptions { halfMinutes = 45, halves = 2, seed = 7 };
         var match = CpuMatchPlayer.BuildMatch(File.ReadAllText(Roster), options);
         Assert.That(match.gameSettings.referee, Is.EqualTo("Read - 5"));

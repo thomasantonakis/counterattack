@@ -108,6 +108,7 @@ public sealed class CpuLeague
     {
         this.folder = Path.GetFullPath(folder);
         Rules = Read<Settings>(Path.Combine(this.folder, "league.json"));
+        Rules.halfMinutes = new CpuMatchOptions { halfMinutes = Rules.halfMinutes }.halfMinutes;
         if (Rules.managers < 4 || Rules.managers % 2 != 0) throw new InvalidDataException("A league needs an even number of at least 4 managers");
         if (Rules.promoted < 2 || Rules.promoted + Rules.newcomers > Rules.managers) throw new InvalidDataException("At least 2 managers must be promoted, and promoted plus newcomers must fit");
         if (!File.Exists(Rules.sourcePath)) throw new FileNotFoundException("The league's squads are missing", Rules.sourcePath);

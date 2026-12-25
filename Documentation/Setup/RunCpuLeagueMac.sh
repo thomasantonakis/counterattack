@@ -7,7 +7,7 @@
 #   bash Documentation/Setup/RunCpuLeagueMac.sh stop                   stop after the matches being played now
 #
 # Settings for a new league, as environment variables:
-#   LEAGUE=Large  MANAGERS=16  OPPONENTS=6  HALF_MINUTES=10  HALVES=1  REFEREE=5 (2 strict to 5 lenient)
+#   LEAGUE=Large  MANAGERS=16  OPPONENTS=6  HALF_MINUTES=15 (15 to 60)  HALVES=1  REFEREE=5 (2 strict to 5 lenient)
 # A league that exists keeps its own settings, in its league.json. Run the same command again to continue it.
 # "game" needs a build first: bash Documentation/Setup/BuildEOSStandaloneMac.sh game
 set -euo pipefail
@@ -27,7 +27,7 @@ prepare() {
         *) printf 'REFEREE is 2, 3, 4 or 5.\n' >&2; exit 1 ;;
     esac
     jq -n --arg squads "$repo_root/Assets/Tests/Fixtures/LegacyMatchRoster.json" --arg referee "$referee" --argjson managers "$managers" \
-        --argjson opponents "${OPPONENTS:-6}" --argjson minutes "${HALF_MINUTES:-10}" --argjson halves "${HALVES:-1}" \
+        --argjson opponents "${OPPONENTS:-6}" --argjson minutes "${HALF_MINUTES:-15}" --argjson halves "${HALVES:-1}" \
         '{seed: 1, managers: $managers, promoted: ([2, ($managers / 4 | floor)] | max), newcomers: ([1, ($managers / 8 | floor)] | max),
           opponents: $opponents, halfMinutes: $minutes, halves: $halves, referee: $referee,
           rankByPoints: ($minutes * $halves >= 60), benchmarkPairs: 4, sourcePath: $squads}' > "$league/league.json"
