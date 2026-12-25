@@ -77,6 +77,7 @@ public partial class HighPassManager : MonoBehaviour
                 probability += roll == 6 ? 1f / 12f : 1f / 6f;
         return Mathf.Min(1f, probability);
     }
+    // Spread over frames to keep a player's screen smooth. An unattended match calculates all targets at once.
     private const int TARGET_PRECOMPUTE_BATCH_SIZE = 16;
     private readonly List<HexCell> availableHighPassTargetHexes = new();
     private HexCell hoveredHighPassTargetHex;
@@ -623,6 +624,8 @@ public partial class HighPassManager : MonoBehaviour
         availableTargetPrecomputeRoutine = StartCoroutine(useSlowerTargetPrecompute
             ? PrecomputeAvailableHighPassTargets_slower_attempt(version)
             : PrecomputeAvailableHighPassTargets(version));
+        // An unattended match finishes before the routine is stored.
+        if (isAvailableTargetsReady) availableTargetPrecomputeRoutine = null;
     }
 
     public void ResetAvailableTargetPrecompute()
@@ -664,7 +667,7 @@ public partial class HighPassManager : MonoBehaviour
             }
 
             processed++;
-            if (processed % TARGET_PRECOMPUTE_BATCH_SIZE == 0)
+            if (processed % TARGET_PRECOMPUTE_BATCH_SIZE == 0 && !GameClock.IsStepped)
             {
                 yield return null;
             }
@@ -720,7 +723,7 @@ public partial class HighPassManager : MonoBehaviour
             }
 
             processed++;
-            if (processed % TARGET_PRECOMPUTE_BATCH_SIZE == 0)
+            if (processed % TARGET_PRECOMPUTE_BATCH_SIZE == 0 && !GameClock.IsStepped)
             {
                 yield return null;
             }
@@ -927,6 +930,8 @@ public partial class HighPassManager : MonoBehaviour
         {
             int version = ++availableTargetPrecomputeVersion;
             availableTargetPrecomputeRoutine = StartCoroutine(PrecomputeAvailableHighPassTargets(version));
+            // An unattended match finishes before the routine is stored.
+            if (isAvailableTargetsReady) availableTargetPrecomputeRoutine = null;
         }
 
         return false;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Linq;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -148,6 +149,36 @@ public sealed class CpuMatchPlayerFixture
         TestContext.WriteLine($"{hexes} hexes: {duration[0]:0.000} s in {frames[0]} frames, {duration[1]:0.000} s in {frames[1]} frames");
         Assert.That(duration[1], Is.EqualTo(duration[0]).Within(dribbles ? (hexes + .5f) / 60f : 1.5f / 60f));
         Assert.That(frames[1], Is.LessThanOrEqualTo(frames[0] / 5));
+    }
+
+    /// <summary>An unattended match gets the same aerial targets, without spreading the calculation over frames.</summary>
+    public IEnumerator RunAerialTargetsAreReadyAtOnce(int seed)
+    {
+        board = new GoalkeeperBoxEntryFixture();
+        board.FillWithRandomPlayers(new System.Random(seed), 1);
+        board.match.difficulty_level = 1;
+        var longTargets = typeof(LongBallManager).GetField("availableLongBallTargetHexes",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        var targets = new HexCell[2][];
+        for (int run = 0; run < 2; run++)
+        {
+            if (run == 1) GameClock.StartStepping(1f / 60f);
+            board.high.ResetAvailableTargetPrecompute();
+            board.longBall.ResetAvailableTargetPrecompute();
+            board.high.isAvailable = board.longBall.isAvailable = true;
+            int first = Time.frameCount;
+            board.high.BeginAvailableTargetPrecompute();
+            board.longBall.BeginAvailableTargetPrecompute();
+            while (board.high.IsWaitingForAvailableDecisionTargetOptions() || board.longBall.IsWaitingForAvailableDecisionTargetOptions())
+            {
+                Assert.That(run == 0 && Time.frameCount - first < 200, Is.True, "Targets are not ready");
+                yield return null;
+            }
+            targets[run] = board.high.GetEvaluatedDecisionTargets().Concat((System.Collections.Generic.IEnumerable<HexCell>)longTargets.GetValue(board.longBall)).ToArray();
+            if (run == 0) Assert.That(Time.frameCount, Is.GreaterThan(first), "The board must need several frames normally");
+        }
+        Assert.That(targets[0], Is.Not.Empty);
+        CollectionAssert.AreEqual(targets[0], targets[1]);
     }
 
     private static IEnumerator Observe(IEnumerator flow, Action done) { yield return flow; done(); }

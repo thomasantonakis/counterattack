@@ -34,6 +34,9 @@ public sealed class CpuMatchPlayerPlayModeTests
     public IEnumerator TokenMovementKeepsItsDuration([Values(1, 5)] int hexes, [Values(false, true)] bool dribbles)
         => Call("RunTokenMovementKeepsItsDuration", hexes, dribbles);
 
+    [UnityTest, Category("CpuMatchPlayer")]
+    public IEnumerator AerialTargetsAreReadyAtOnce([Values(1, 2)] int seed) => Call("RunAerialTargetsAreReadyAtOnce", seed);
+
     // Whole matches take minutes, so they run only when selected by name.
     [UnityTest, Explicit, Category("CpuMatch"), Timeout(6000000)]
     public IEnumerator ShortMatch([Values(1, 2, 3)] int seed) => Call("RunMatch", 15, 1, seed);
