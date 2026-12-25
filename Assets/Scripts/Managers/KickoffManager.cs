@@ -177,6 +177,8 @@ public partial class KickoffManager : MonoBehaviour
             return;
         }
 
+        GameInputManager.ConsumeCurrentClick(nameof(KickoffManager), "select_kickoff_taker", "selected",
+            consumedByHomeTeam: token.isHomeTeam);
         StartCoroutine(SelectKickoffTakerAndStartPass(token));
     }
 

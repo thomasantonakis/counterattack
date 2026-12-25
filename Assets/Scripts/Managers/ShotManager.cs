@@ -2371,6 +2371,7 @@ public partial class ShotManager : MonoBehaviour
         )
         {
             Debug.Log($"Valid selected Target Hex: {hex.name}");
+            GameInputManager.ConsumeCurrentClick(nameof(ShotManager), "select_shot_target", "target_selected");
             HandleTargetClick(hex);                    
         }
         else
@@ -4129,7 +4130,7 @@ public partial class ShotManager : MonoBehaviour
             movementPhaseManager.EndMovementPhaseForStopPlay(triggerF3: true);
         }
 
-        while (MatchManager.Instance != null && MatchManager.Instance.IsWaitingForExtraActionsRoll)
+        while (MatchManager.Instance != null && MatchManager.Instance.IsResolvingExtraActionsRoll)
         {
             yield return null;
         }
@@ -4374,6 +4375,12 @@ public partial class ShotManager : MonoBehaviour
             Debug.Log($"{gkToken.name} rolled {gkRoll} and holds the ball.");
             EndMovementPhaseForShotResolutionIfNeeded(clearStunnedTokens: false);
             bool waitingForExtraRoll = CompleteShotActionResolution(null);
+            // A snapshot also ends the Movement Phase it came from. In added time that has to count before
+            // the goalkeeper chooses, or the whistle interrupts the goalkeeper's choice.
+            if (MatchManager.Instance != null && MatchManager.Instance.extraActionsDetermined)
+            {
+                RecordSnapshotEndedMovementPhaseIfNeeded();
+            }
             if (!waitingForExtraRoll
                 && MatchManager.Instance != null
                 && MatchManager.Instance.TryEnterExtraActionsRollBeforeRestart(null))
@@ -4383,17 +4390,18 @@ public partial class ShotManager : MonoBehaviour
 
             if (waitingForExtraRoll)
             {
-                while (MatchManager.Instance != null && MatchManager.Instance.IsWaitingForExtraActionsRoll)
+                while (MatchManager.Instance != null && MatchManager.Instance.IsResolvingExtraActionsRoll)
                 {
                     yield return null;
                 }
+            }
 
-                if (MatchManager.Instance == null
-                    || MatchManager.Instance.currentState == MatchManager.GameState.HalfTime
-                    || MatchManager.Instance.currentState == MatchManager.GameState.MatchEnded)
-                {
-                    yield break;
-                }
+            if (MatchManager.Instance == null
+                || MatchManager.Instance.currentState == MatchManager.GameState.HalfTime
+                || MatchManager.Instance.currentState == MatchManager.GameState.MatchEnded)
+            {
+                ResetShotProcess();
+                yield break;
             }
 
             var match = MatchManager.Instance;
@@ -4873,6 +4881,9 @@ public partial class ShotManager : MonoBehaviour
                 "Press [K] to activate Final Thirds");
             return;
         }
+
+        // The free kick owns the input until its shot starts, as in OnKeyReceived.
+        if (!isActivated && MatchManager.Instance?.currentState == MatchManager.GameState.FreeKickExecution) return;
 
         bool snapshotSuppressed = IsSnapshotSuppressedByFinalExtraMovement();
         string pendingShotOfferLabel = GetPendingShotOfferLabel();

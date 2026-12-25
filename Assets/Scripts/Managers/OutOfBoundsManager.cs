@@ -472,7 +472,7 @@ public class OutOfBoundsManager : MonoBehaviour
         bool waitingForExtraRoll = shotManager.CompleteDeferredShotActionResolution(() => { });
         if (waitingForExtraRoll)
         {
-            yield return new WaitUntil(() => MatchManager.Instance == null || !MatchManager.Instance.IsWaitingForExtraActionsRoll);
+            yield return new WaitUntil(() => MatchManager.Instance == null || !MatchManager.Instance.IsResolvingExtraActionsRoll);
         }
     }
 

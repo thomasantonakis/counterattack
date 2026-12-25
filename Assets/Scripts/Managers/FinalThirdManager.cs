@@ -241,6 +241,14 @@ public partial class FinalThirdManager : MonoBehaviour
                 return;
             }
 
+            if (bothSides && IsSaveAndHoldKContext())
+            {
+                Debug.Log("Nobody can move on the goalkeeper's side. Moving to the opposite Final Third.");
+                thisIsTheSecond = true;
+                TriggerFinalThirdPhaseInternal();
+                return;
+            }
+
             isActivated = false;
             Debug.Log("No Tokens in the Final Third! Skipping!");
             return; // No Eligible Tokens
@@ -651,9 +659,9 @@ public partial class FinalThirdManager : MonoBehaviour
             forfeitedTokenKeys);
 
         forfeitWasPressed = false;
-        eligibleTokens.Clear();
-        currentMovableTokens.Clear();
-        movedTokens.Clear();
+        eligibleTokens?.Clear();
+        currentMovableTokens?.Clear();
+        movedTokens?.Clear();
         if (forfeitedTokens != null)
         {
             forfeitedTokens.Clear();

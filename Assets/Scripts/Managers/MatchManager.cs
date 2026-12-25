@@ -1314,6 +1314,10 @@ public partial class MatchManager : MonoBehaviour
     private bool isTieBreakerTossRunning;
     private Action pendingHalfGateContinuation;
     public bool IsWaitingForExtraActionsRoll => isWaitingForExtraActionsRoll;
+    // The rolled result stays on screen before the held action continues. Set to the presentation it belongs to.
+    private int? shownStoppageResult;
+    /// <summary>The added actions are being rolled, or their result still holds back the action that was ending.</summary>
+    public bool IsResolvingExtraActionsRoll => isWaitingForExtraActionsRoll || shownStoppageResult == stoppagePresentationVersion;
     public int CurrentHalf => currentHalf;
     public bool IsPauseMenuOpen => isPauseMenuOpen;
     public bool IsGameplayInputBlocked => CounterAttack.Online.OnlineRoomSession.IsGuest
@@ -4967,6 +4971,7 @@ public partial class MatchManager : MonoBehaviour
         // Only a visible stoppage result defers the existing restart callback.
         if (stoppageActionsPanel != null && stoppageActionsPanel.IsAwaitingRoll)
         {
+            shownStoppageResult = stoppagePresentationVersion;
             var presentation = stoppageActionsPanel.ShowResultAndWait(this, diceRoll, refereeLeniency, extraActionsTotal);
             StartCoroutine(ResumeAfterStoppagePresentation(presentation, stoppagePresentationVersion, continuation));
             return;
@@ -4977,7 +4982,9 @@ public partial class MatchManager : MonoBehaviour
     private IEnumerator ResumeAfterStoppagePresentation(IEnumerator presentation, int version, Action continuation)
     {
         yield return presentation;
-        if (version == stoppagePresentationVersion) CompleteExtraActionsRoll(continuation);
+        if (version != stoppagePresentationVersion) yield break;
+        shownStoppageResult = null;
+        CompleteExtraActionsRoll(continuation);
     }
 
     private void CompleteExtraActionsRoll(Action continuation)

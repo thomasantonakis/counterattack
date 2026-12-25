@@ -131,7 +131,7 @@ public sealed partial class GoalkeeperBoxEntryFixture : IDisposable
         var obj = Child(typeof(T).Name); var component = obj.AddComponent<T>();
         component.enabled = false; obj.SetActive(true); return component;
     }
-    private PlayerToken Token(string name, bool home, bool gk, int jersey)
+    internal PlayerToken Token(string name, bool home, bool gk, int jersey)
     {
         var token = Add<PlayerToken>(); token.name = name; token.playerName = name;
         token.isHomeTeam = home; token.isAttacker = home; token.jerseyNumber = jersey;
