@@ -7,9 +7,11 @@ using UnityEngine;
 /// </summary>
 public static class GameClock
 {
-    // Unity shortens frames above Time.maximumDeltaTime (a third of a second by default).
-    private const float LongestFrame = 0.3f;
-    private static float step, startTime;
+    // Unity shortens frames above Time.maximumDeltaTime, so stepping raises that limit.
+    private const float LongestFrame = 3f;
+    // Thinking is charged in shorter frames, as other waits may end meanwhile.
+    private const float LongestThinkingFrame = 0.3f;
+    private static float step, startTime, normalMaximumDeltaTime;
     private static double startScaledTime;
     private static int plannedFrame = -1;
     private static bool plannedByThinking;
@@ -25,7 +27,9 @@ public static class GameClock
         if (!(secondsPerFrame > 0f)) throw new System.ArgumentOutOfRangeException(nameof(secondsPerFrame));
         startTime = Now;
         startScaledTime = Time.timeAsDouble;
+        if (!IsStepped) normalMaximumDeltaTime = Time.maximumDeltaTime;
         step = secondsPerFrame;
+        Time.maximumDeltaTime = LongestFrame + step;
         plannedFrame = -1;
         NextFrameTakesOneStep();
     }
@@ -54,6 +58,17 @@ public static class GameClock
         Time.captureDeltaTime = planned ? Mathf.Min(Time.captureDeltaTime, next) : next;
         plannedFrame = Time.frameCount;
         plannedByThinking = false;
+    }
+
+    /// <summary>
+    /// How long a movement lasts at normal speed when every frame adds its share until <paramref name="seconds"/>
+    /// have passed, which includes the rounding up to whole frames.
+    /// </summary>
+    public static float SecondsInWholeFrames(float seconds)
+    {
+        int frames = 0;
+        for (float share = 0f; share < 1f; frames++) share += step / seconds;
+        return frames * step;
     }
 
     /// <summary>
@@ -92,9 +107,9 @@ public static class GameClock
             if (unfinished && now - frameStarted < normalMillisecondsPerFrame) continue;
             charged += Mathf.Max(step, (float)(now - frameStarted) / 1000f);
             frameStarted = now;
-            if (!unfinished || now >= longestMilliseconds || charged + step > LongestFrame) break;
+            if (!unfinished || now >= longestMilliseconds || charged + step > LongestThinkingFrame) break;
         }
-        Time.captureDeltaTime = Mathf.Min(charged, LongestFrame);
+        Time.captureDeltaTime = Mathf.Min(charged, LongestThinkingFrame);
         plannedFrame = Time.frameCount;
         plannedByThinking = true;
         return unfinished;
@@ -103,7 +118,11 @@ public static class GameClock
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
     public static void StopStepping()
     {
-        if (IsStepped) Time.captureDeltaTime = 0f;
+        if (IsStepped)
+        {
+            Time.captureDeltaTime = 0f;
+            Time.maximumDeltaTime = normalMaximumDeltaTime;
+        }
         step = 0f;
     }
 }

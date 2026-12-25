@@ -30,6 +30,10 @@ public sealed class CpuMatchPlayerPlayModeTests
     public IEnumerator SkippedFramesKeepTimesAndBoxEntry([Values(1, -1)] int side)
         => Call("RunMovementMatchesNormalSpeed", side);
 
+    [UnityTest, Category("CpuMatchPlayer")]
+    public IEnumerator TokenMovementKeepsItsDuration([Values(1, 5)] int hexes, [Values(false, true)] bool dribbles)
+        => Call("RunTokenMovementKeepsItsDuration", hexes, dribbles);
+
     // Whole matches take minutes, so they run only when selected by name.
     [UnityTest, Explicit, Category("CpuMatch"), Timeout(6000000)]
     public IEnumerator ShortMatch([Values(1, 2, 3)] int seed) => Call("RunMatch", 15, 1, seed);

@@ -2413,6 +2413,16 @@ public partial class MovementPhaseManager : MonoBehaviour
         {
             Debug.LogError("Previous hex is null. Token might not be assigned to a valid hex.");
         }
+        // Nothing can happen between the hexes of a run without the ball, so an unattended match waits once for all of them.
+        bool waitsOnce = GameClock.IsStepped && shouldCompressTokenStepMoves;
+        if (waitsOnce)
+        {
+            for (float left = path.Count * GameClock.SecondsInWholeFrames(0.3f); left > 0.001f; left -= Time.deltaTime)
+            {
+                GameClock.SkipAhead(left);
+                yield return null;
+            }
+        }
         // Loop through each hex in the path
         foreach (HexCell step in path)
         {
@@ -2421,6 +2431,11 @@ public partial class MovementPhaseManager : MonoBehaviour
             float t = 0;  // Timer for smooth transition
             float moveDuration = 0.3f;  // Duration of the movement between hexes
             // Smoothly move the token between hexes
+            if (waitsOnce)
+            {
+                t = 1f;
+                token.transform.position = targetPosition;
+            }
             while (t < 1f)
             {
                 t += Time.deltaTime / moveDuration;

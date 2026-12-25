@@ -280,6 +280,7 @@ public partial class GameDebugMonitor : MonoBehaviour
     {
         if (MatchManager.Instance?.IsGameplayInputBlocked == true)
         {
+            MatchManager.Instance.SettleForcedChanges();
             roomDecisionManager.SuspendThinking();
             return;
         }
