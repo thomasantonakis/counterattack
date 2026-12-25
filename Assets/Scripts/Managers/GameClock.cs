@@ -11,6 +11,8 @@ public static class GameClock
     private const float LongestFrame = 0.3f;
     private static float step, startTime;
     private static double startScaledTime;
+    private static int plannedFrame = -1;
+    private static bool plannedByThinking;
 
     public static bool IsStepped => step > 0f;
     public static float DeltaTime => IsStepped ? Time.deltaTime : Time.unscaledDeltaTime;
@@ -24,13 +26,51 @@ public static class GameClock
         startTime = Now;
         startScaledTime = Time.timeAsDouble;
         step = secondsPerFrame;
+        plannedFrame = -1;
         NextFrameTakesOneStep();
     }
 
     // captureDeltaTime sets the next frame's duration, for movement and WaitForSeconds too.
     public static void NextFrameTakesOneStep()
     {
-        if (IsStepped) Time.captureDeltaTime = step;
+        if (IsStepped && plannedFrame != Time.frameCount) Time.captureDeltaTime = step;
+    }
+
+    /// <summary>
+    /// Says that nothing will happen here for <paramref name="seconds"/>. The next frame of an
+    /// unattended match then covers that time at once, rounded up to whole steps, so it ends
+    /// exactly when it would have ended step by step. The shortest wait of a frame decides.
+    /// Does nothing in a normal game.
+    /// </summary>
+    public static void SkipAhead(float seconds)
+    {
+        if (!IsStepped) return;
+        bool planned = plannedFrame == Time.frameCount;
+        if (planned && plannedByThinking) return;
+        int longest = Mathf.Max(1, Mathf.FloorToInt(LongestFrame / step + 0.001f));
+        int steps = Mathf.Clamp(Mathf.CeilToInt(seconds / step - 0.001f), 1, longest);
+        // The extra 10 microseconds keep rounding from leaving a last sliver for another frame.
+        float next = steps == 1 ? step : steps * step + 0.00001f;
+        Time.captureDeltaTime = planned ? Mathf.Min(Time.captureDeltaTime, next) : next;
+        plannedFrame = Time.frameCount;
+        plannedByThinking = false;
+    }
+
+    /// <summary>
+    /// Seconds until something moving in a straight line arrives, or until <paramref name="changes"/>
+    /// is true for its position. Checked step by step, so a long frame cannot jump over the change.
+    /// </summary>
+    public static float SecondsUntil(Vector3 position, Vector3 target, float speed, System.Func<Vector3, bool> changes)
+    {
+        if (!IsStepped) return 0f;
+        float seconds = 0f;
+        do
+        {
+            position = Vector3.MoveTowards(position, target, speed * step);
+            seconds += step;
+        }
+        while (seconds + step <= LongestFrame && Vector3.Distance(position, target) >= 0.001f && !changes(position));
+        return seconds;
     }
 
     /// <summary>
@@ -55,6 +95,8 @@ public static class GameClock
             if (!unfinished || now >= longestMilliseconds || charged + step > LongestFrame) break;
         }
         Time.captureDeltaTime = Mathf.Min(charged, LongestFrame);
+        plannedFrame = Time.frameCount;
+        plannedByThinking = true;
         return unfinished;
     }
 

@@ -13,7 +13,7 @@ public sealed partial class GoalkeeperBoxEntryFixture
         var settings = match.gameData.gameSettings;
         settings.gameMode = ApplicationManager.SinglePlayerGameMode;
         settings.homeTeamControl = settings.awayTeamControl = "CPU";
-        settings.homeRoomPersona = settings.awayRoomPersona = "Codex Tactician Ultra Hard";
+        settings.homeRoomPersona = settings.awayRoomPersona = CpuMatchPlayer.CpuPersona;
         var decisions = Add<RoomDecisionManager>();
         decisions.decisionText = Child("Decision text").AddComponent<TextMeshProUGUI>();
         var turns = Add<GameDebugMonitor>();
@@ -35,11 +35,23 @@ public sealed partial class GoalkeeperBoxEntryFixture
         Assert.That(movement.IsResolvingReposition, Is.True);
         Assert.That(turns.GetCurrentInstructionSnapshotForLog().manager, Is.EqualTo(nameof(GoalKeeperManager)));
 
-        yield return Until(() =>
+        int answers = 0;
+        void Count(string team, string action, double milliseconds)
         {
-            if (!reposition.IsCompleted) Invoke(turns, "UpdateInstructionText");
-            return reposition.IsCompleted;
-        }, "the CPU answers and the reposition finishes");
+            Assert.That(team, Is.EqualTo("Away"));
+            answers++;
+        }
+        RoomDecisionManager.AutomatedDecisionExecuting += Count;
+        try
+        {
+            yield return Until(() =>
+            {
+                if (!reposition.IsCompleted) turns.AdvanceCpuTurn();
+                return reposition.IsCompleted;
+            }, "the CPU answers and the reposition finishes");
+        }
+        finally { RoomDecisionManager.AutomatedDecisionExecuting -= Count; }
+        Assert.That(answers, Is.EqualTo(1));
         Assert.That(keeper.isActivated, Is.False);
         Assert.That(attacker.currentHex, Is.SameAs(target));
         Assert.That(ball.GetCurrentHex(), Is.SameAs(target));

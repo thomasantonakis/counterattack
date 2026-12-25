@@ -45,8 +45,18 @@ public sealed class CpuMatchPlayerFixture
         yield return null;
         Assert.That(GameClock.DeltaTime, Is.EqualTo(0.05f).Within(0.0005f));
 
+        // A wait is covered in one frame, rounded up to whole steps; the shortest wait decides.
+        before = GameClock.Now;
+        GameClock.SkipAhead(0.22f);
+        GameClock.SkipAhead(0.12f);
+        GameClock.NextFrameTakesOneStep();
+        yield return null;
+        Assert.That(GameClock.Now - before, Is.EqualTo(0.15f).Within(0.0005f), "planned wait");
+
         GameClock.StopStepping();
         Assert.That(Time.captureDeltaTime, Is.Zero);
+        GameClock.SkipAhead(0.2f);
+        Assert.That(Time.captureDeltaTime, Is.Zero, "A normal game never skips");
         Assert.That(GameClock.Now, Is.EqualTo(Time.unscaledTime));
         Assert.That(GameClock.DeltaTime, Is.EqualTo(Time.unscaledDeltaTime));
     }
@@ -60,11 +70,53 @@ public sealed class CpuMatchPlayerFixture
         GameClock.StartStepping(new CpuMatchOptions().gameSecondsPerFrame);
         yield return null;
         float started = GameClock.Now, realStarted = Time.realtimeSinceStartup;
-        yield return board.ball.MoveToCell(target, allowGKBoxMove: false);
+        int frame = Time.frameCount;
+        bool done = false;
+        board.ground.StartCoroutine(Observe(board.ball.MoveToCell(target, allowGKBoxMove: false), () => done = true));
+        while (!done) { GameClock.NextFrameTakesOneStep(); yield return null; }
         Assert.That(board.ball.GetCurrentHex(), Is.SameAs(target));
-        Assert.That(GameClock.Now - started, Is.EqualTo(expected).Within(3 * GameClock.DeltaTime));
+        Assert.That(GameClock.Now - started, Is.EqualTo(expected).Within(3f / 60f));
+        Assert.That(Time.frameCount - frame, Is.LessThan(expected * 60f / 3f), "Long waits take few frames");
         TestContext.WriteLine($"Ball moved {distance} hexes: game {expected:0.00}s, real {Time.realtimeSinceStartup - realStarted:0.00}s");
     }
+
+    /// <summary>A dribble into the box: same duration and the same goalkeeper offer as at 60 fps.</summary>
+    public IEnumerator RunMovementMatchesNormalSpeed(int side)
+    {
+        float[] duration = new float[2], offeredAt = new float[2];
+        for (int run = 0; run < 2; run++)
+        {
+            board = new GoalkeeperBoxEntryFixture();
+            board.Board(side);
+            bool done = false;
+            // As in a match, every frame starts with one step planned.
+            // The first run has no step, so nothing is skipped and every frame lasts 1/60 s.
+            if (run == 1) GameClock.StartStepping(1f / 60f);
+            else Time.captureDeltaTime = 1f / 60f;
+            yield return null;
+            float started = Time.time;
+            // From two hexes outside the box, so the crossing happens during the flight.
+            board.ball.PlaceAtCell(board.Hex(8 * side));
+            board.ground.StartCoroutine(Observe(board.ball.MoveToCell(board.Hex(14 * side)), () => done = true));
+            while (!board.keeper.isActivated && !done) { GameClock.NextFrameTakesOneStep(); yield return null; }
+            Assert.That(done, Is.False, "The ball must stop for the goalkeeper at the box line");
+            offeredAt[run] = Time.time - started;
+            Invoke(board.keeper, "OnKeyReceived", new KeyPressData(KeyCode.X, false, false, false));
+            while (!done) { GameClock.NextFrameTakesOneStep(); yield return null; }
+            Assert.That(board.ball.GetCurrentHex(), Is.SameAs(board.Hex(14 * side)));
+            duration[run] = Time.time - started;
+            GameClock.StopStepping();
+            Time.captureDeltaTime = 0f;
+            yield return board.Cleanup();
+            board = null;
+        }
+        Assert.That(offeredAt[1], Is.EqualTo(offeredAt[0]).Within(1.5f / 60f), "box line");
+        Assert.That(duration[1], Is.EqualTo(duration[0]).Within(2.5f / 60f), "whole flight");
+    }
+
+    private static IEnumerator Observe(IEnumerator flow, Action done) { yield return flow; done(); }
+    private static void Invoke(object owner, string method, params object[] arguments)
+        => GoalkeeperBoxEntryFixture.Invoke(owner, method, arguments);
 
     public IEnumerator RunMatch(int halfMinutes, int halves, int seed)
     {

@@ -380,7 +380,7 @@ public sealed class HeaderChallengePanelController : MonoBehaviour
         if (owner == null || !(onlineAuthorityControlled ? owner.gameObject.activeInHierarchy : owner.isActiveAndEnabled))
         { CloseCore(); return; }
         if (!onlineAuthorityControlled && Input.GetKeyDown(KeyCode.Escape)) { escapeHeld = true; if (complete) { Close(); return; } }
-        if (complete) { UpdateFooter(); if (!onlineAuthorityHeld && !IsResultHeld && GameClock.Now >= closeAt) Close(); }
+        if (complete) { UpdateFooter(); if (!onlineAuthorityHeld && !IsResultHeld && GameClock.Now >= closeAt) Close(); else GameClock.SkipAhead(closeAt - GameClock.Now); }
         FitAndClamp();
     }
     private void UpdateFooter()

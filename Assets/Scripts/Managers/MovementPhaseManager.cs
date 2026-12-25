@@ -2433,6 +2433,7 @@ public partial class MovementPhaseManager : MonoBehaviour
                     Vector3 ballPosition = new Vector3(token.transform.position.x, ball.playerHeightOffset, token.transform.position.z);
                     ball.transform.position = ballPosition;  // Move the ball along with the token
                 }
+                GameClock.SkipAhead((1f - t) * moveDuration);
                 yield return null;  // Wait for the next frame
             }
             // Update the token's hex after reaching the next hex

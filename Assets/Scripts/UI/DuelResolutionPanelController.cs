@@ -1002,6 +1002,7 @@ public sealed class DuelResolutionPanelController : MonoBehaviour
         {
             UpdateFooter();
             if (!onlineAuthorityHeld && !IsResultHeld && GameClock.Now >= closeAt) Dismiss();
+            else if (IsHoldingContinuation) GameClock.SkipAhead(closeAt - GameClock.Now);
         }
     }
 

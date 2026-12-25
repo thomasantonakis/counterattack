@@ -381,6 +381,7 @@ public partial class KickoffManager : MonoBehaviour
             Vector3 flatPosition = Vector3.Lerp(startPosition, targetPosition, progress);
             flatPosition.y += jumpHeight * Mathf.Sin(Mathf.PI * progress);
             token.transform.position = flatPosition;
+            GameClock.SkipAhead(travelDuration - elapsedTime);
             yield return null;
         }
 

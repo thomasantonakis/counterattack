@@ -687,6 +687,7 @@ public class GoalFlowManager : MonoBehaviour
             position.y += arcHeight * Mathf.Sin(Mathf.PI * t);
             ball.transform.position = position;
             elapsed += Time.deltaTime;
+            GameClock.SkipAhead(duration - elapsed);
             yield return null;
         }
 
@@ -1036,6 +1037,7 @@ public class GoalFlowManager : MonoBehaviour
             token.transform.position = interpolated;
 
             elapsed += Time.deltaTime;
+            GameClock.SkipAhead(duration - elapsed);
             yield return null;
         }
 

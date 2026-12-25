@@ -530,6 +530,7 @@ public class GKPushManager : MonoBehaviour
             elapsedTime += Time.deltaTime;
             float progress = Mathf.Clamp01(elapsedTime / duration);
             token.transform.position = Vector3.Lerp(startPosition, targetPosition, progress);
+            GameClock.SkipAhead(duration - elapsedTime);
             yield return null;
         }
 
