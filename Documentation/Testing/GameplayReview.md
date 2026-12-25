@@ -462,3 +462,10 @@ A goalkeeper who holds the ball and presses [K] starts Final Third moves on both
 jumped for the last header or was stunned, the phase was dropped and the match froze. That side is now skipped and the other side
 moves next. If nobody there may move either, the goalkeeper goes straight to the choice of [Q], [K] or [D]. Who is excluded did not change.
 Tests: `RestartStalls`.
+
+## The whistle after a held shot (2026-12-25, to confirm)
+
+When the goalkeeper holds the last added action's shot or snapshot, the half ends at once. The goalkeeper no longer chooses between
+[Q] and [K] after the whistle. Tests: `RestartStalls`.
+Still open: when regulation time runs out during a Movement Phase that ends in a snapshot, that phase uses up one of the added
+actions rolled afterwards. Other actions that start in regulation do not. This was already so and was left as it is.
