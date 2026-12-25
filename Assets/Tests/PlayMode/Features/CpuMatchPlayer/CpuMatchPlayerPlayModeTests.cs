@@ -26,6 +26,10 @@ public sealed class CpuMatchPlayerPlayModeTests
     public IEnumerator BallMovementKeepsItsDuration([Values(3, -8)] int distance)
         => Call("RunBallMovementKeepsItsDuration", distance);
 
+    [UnityTest, Category("CpuMatchPlayer")]
+    public IEnumerator SkippedFramesKeepTimesAndBoxEntry([Values(1, -1)] int side)
+        => Call("RunMovementMatchesNormalSpeed", side);
+
     // Whole matches take minutes, so they run only when selected by name.
     [UnityTest, Explicit, Category("CpuMatch"), Timeout(6000000)]
     public IEnumerator ShortMatch([Values(1, 2, 3)] int seed) => Call("RunMatch", 15, 1, seed);

@@ -188,6 +188,7 @@ public sealed class StoppageActionsPanelController : MonoBehaviour
         if (stage != Stage.Complete) return;
         UpdateFooter();
         if (!IsResultHeld && GameClock.Now >= closeAt) Dismiss();
+        else GameClock.SkipAhead(closeAt - GameClock.Now);
     }
 
     public void ToggleResultHold()

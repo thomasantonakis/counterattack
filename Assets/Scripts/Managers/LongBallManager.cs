@@ -872,6 +872,7 @@ public partial class LongBallManager : MonoBehaviour
                 Vector3 flatPosition = Vector3.Lerp(startPosition, targetPosition, progress);
                 flatPosition.y += height * Mathf.Sin(Mathf.PI * progress);
                 ball.transform.position = flatPosition;
+                GameClock.SkipAhead(travelDuration - elapsedTime);
                 yield return null;
             }
         }

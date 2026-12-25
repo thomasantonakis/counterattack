@@ -210,6 +210,9 @@ public class Ball : MonoBehaviour
         MatchManager.Instance?.RecordBallMove(previousCell, currentCell, "place_at_cell");
     }
 
+    private void SkipToNextCheck(Vector3 target, float speed, int penaltyBox) => GameClock.SkipAhead(
+        GameClock.SecondsUntil(transform.position, target, speed, position => hexGrid.CheckPenaltyBox(position) != penaltyBox));
+
     public IEnumerator MoveToCell(HexCell newHex, int? roll = null, bool allowGKBoxMove = true, bool stopAfterGKBoxMove = false, System.Func<bool> continuationIsCurrent = null)
     {
         if (newHex == null)
@@ -294,6 +297,7 @@ public class Ball : MonoBehaviour
             {
                 isMoving = false;  // Stop the movement
             }
+            else if (GameClock.IsStepped) SkipToNextCheck(targetPosition, adjustedSpeed, currentPenaltyBoxStatus);
 
             yield return null;  // Wait for the next frame
         }

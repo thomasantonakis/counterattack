@@ -1829,6 +1829,7 @@ public partial class HighPassManager : MonoBehaviour
                     yield break;
                 }
                 ball.transform.position = flatPosition;
+                GameClock.SkipAhead(travelDuration - elapsedTime);
                 yield return null;
             }
         }
