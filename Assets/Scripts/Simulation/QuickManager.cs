@@ -29,6 +29,9 @@ public sealed class QuickManager
     /// <summary>The game may need a few frames to show the effect of an input.</summary>
     private const int LooksBeforeAnotherChoice = 4;
     private readonly HashSet<RoomActionCandidateKey> tried = new();
+    // Opening an action only shows its targets. One that led nowhere is not opened again until the board changes.
+    private readonly HashSet<RoomActionType> opened = new();
+    private long openedOnBoard;
 
     private readonly struct RoomActionCandidateKey : IEquatable<RoomActionCandidateKey>
     {
@@ -59,6 +62,8 @@ public sealed class QuickManager
     public RoomActionCandidate Choose(MatchManager match, bool home, IReadOnlyList<RoomActionCandidate> listed, long situation)
     {
         if (listed == null || listed.Count == 0) return null;
+        long boardNow = Board(match);
+        if (boardNow != openedOnBoard) { opened.Clear(); openedOnBoard = boardNow; }
         if (home != (match.teamInAttack == MatchManager.TeamInAttack.Home)) movesInARow = 0;
         if (situation != lastSituation) { tried.Clear(); lastSituation = situation; }
         else if (++looksSinceChoice < LooksBeforeAnotherChoice) return null;
@@ -74,10 +79,25 @@ public sealed class QuickManager
         }
         var chosen = open.Count == 1 ? open[0] : Rank(match, home, open);
         if (chosen.step == RoomDecisionStep.ChooseActionType)
+        {
+            opened.Add(chosen.actionType);
             movesInARow = chosen.actionType == RoomActionType.StartMovement ? movesInARow + 1 : 0;
+        }
         tried.Add(new RoomActionCandidateKey(chosen));
         looksSinceChoice = 0;
         return chosen;
+    }
+
+    private static long Board(MatchManager match)
+    {
+        unchecked
+        {
+            long hash = match.totalCompletedActions * 31L + (int)match.teamInAttack;
+            void Add(HexCell hex) => hash = hash * 1000003 + (hex == null ? -1 : hex.coordinates.x * 1000 + hex.coordinates.z);
+            Add(match.ball.GetCurrentHex());
+            foreach (var token in match.playerTokenManager.allTokens) Add(token == null ? null : token.GetCurrentHex());
+            return hash;
+        }
     }
 
     private RoomActionCandidate Rank(MatchManager match, bool home, List<RoomActionCandidate> open)
@@ -90,6 +110,7 @@ public sealed class QuickManager
             ?? HighPassMove(match, open, attacking)
             ?? ShotTarget(match, board, open)
             ?? PassTarget(match, board, open)
+            ?? (MovementIsOpen(open) ? TeamMove(match, board, open, attacking) : null)
             ?? Kind(match, board, open)
             ?? Taker(match, open)
             ?? KeeperMove(match, board, open, attacking)
@@ -97,6 +118,10 @@ public sealed class QuickManager
             ?? Leave(open)
             ?? open[random.Next(open.Count)];
     }
+
+    /// <summary>Movement was chosen and its players are listed, next to the actions it could still be changed for.</summary>
+    private bool MovementIsOpen(List<RoomActionCandidate> open)
+        => opened.Contains(RoomActionType.StartMovement) && Has(open, RoomActionType.StartMovement, RoomDecisionStep.ChooseActor);
 
     private static RoomActionCandidate Leave(List<RoomActionCandidate> open)
     {
@@ -249,11 +274,13 @@ public sealed class QuickManager
     private RoomActionCandidate Kind(MatchManager match, TacticalBoard board, List<RoomActionCandidate> open)
     {
         bool any = false;
-        foreach (var action in open) any |= action.step == RoomDecisionStep.ChooseActionType && !string.IsNullOrEmpty(action.key);
+        foreach (var action in open) any |= action.step == RoomDecisionStep.ChooseActionType && !string.IsNullOrEmpty(action.key)
+            && !opened.Contains(action.actionType);
         if (!any) return null;
         bool restart = match.currentState == MatchManager.GameState.FreeKickExecution;
         return Best(open, action =>
         {
+            if (action.step == RoomDecisionStep.ChooseActionType && opened.Contains(action.actionType)) return null;
             if (action.step != RoomDecisionStep.ChooseActionType && !(action.step == RoomDecisionStep.Confirm && !string.IsNullOrEmpty(action.key))) return null;
             switch (action.actionType)
             {

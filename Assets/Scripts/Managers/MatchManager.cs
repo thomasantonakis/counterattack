@@ -6703,6 +6703,12 @@ public partial class MatchManager : MonoBehaviour
         movementPhaseManager.RestoreAutomaticOpening(ResolveTokenReference(opening.previewToken));
     }
 
+    /// <summary>
+    /// Lists high-pass targets when the team chooses its action, and long-ball targets when a long ball is chosen,
+    /// instead of after every move. For managers who decide without watching the lists.
+    /// </summary>
+    public bool AerialTargetsOnDemand { get; set; }
+
     private void RefreshAerialTargetPrecomputations()
     {
         RefreshHighPassTargetPrecomputation();
@@ -6720,7 +6726,8 @@ public partial class MatchManager : MonoBehaviour
         {
             PlayerToken highPassKicker = ball?.GetCurrentHex()?.GetOccupyingToken() ?? LastTokenToTouchTheBallOnPurpose;
             highPassManager.SetHighPassKickerForTargetExclusion(highPassKicker);
-            highPassManager.BeginAvailableTargetPrecompute();
+            if (AerialTargetsOnDemand && !highPassManager.isActivated) highPassManager.ResetAvailableTargetPrecompute();
+            else highPassManager.BeginAvailableTargetPrecompute();
         }
         else
         {
@@ -6735,7 +6742,7 @@ public partial class MatchManager : MonoBehaviour
             return;
         }
 
-        if (longBallManager.isAvailable && difficulty_level == 1)
+        if (longBallManager.isAvailable && difficulty_level == 1 && (!AerialTargetsOnDemand || longBallManager.isActivated))
         {
             longBallManager.BeginAvailableTargetPrecompute();
         }
