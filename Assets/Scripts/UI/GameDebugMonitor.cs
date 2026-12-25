@@ -240,19 +240,9 @@ public partial class GameDebugMonitor : MonoBehaviour
             bool shouldRefreshDecision = !isHumanShadow
                 || decisionStageChanged
                 || Time.unscaledTime >= nextHumanShadowPollTime;
-            if (shouldRefreshDecision)
+            if (shouldRefreshDecision && !roomDecisionManager.IsStillThinkingAbout(snapshot))
             {
-                RoomDecisionContext decisionContext = BuildRoomDecisionContext(snapshot);
-                bool noDecisionNeeded = IsDecisionSuppressedByMovement(
-                    snapshot,
-                    decisionContext,
-                    out string noDecisionReason);
-                roomDecisionManager.UpdateDecision(
-                    snapshot,
-                    decisionContext,
-                    settings,
-                    noDecisionNeeded,
-                    noDecisionReason);
+                RefreshDecision(snapshot, settings);
                 lastHumanShadowPollFingerprint = pollFingerprint;
                 hasHumanShadowPollFingerprint = true;
                 nextHumanShadowPollTime = Time.unscaledTime + humanShadowPollIntervalSeconds;
@@ -265,6 +255,37 @@ public partial class GameDebugMonitor : MonoBehaviour
         }
 
         MatchManager.Instance?.RecordInstructionSnapshotIfChanged(snapshot);
+    }
+
+    private void RefreshDecision(GameplayInstructionSnapshot snapshot, MatchManager.GameSettings settings)
+    {
+        RoomDecisionContext decisionContext = BuildRoomDecisionContext(snapshot);
+        bool noDecisionNeeded = IsDecisionSuppressedByMovement(
+            snapshot,
+            decisionContext,
+            out string noDecisionReason);
+        roomDecisionManager.UpdateDecision(
+            snapshot,
+            decisionContext,
+            settings,
+            noDecisionNeeded,
+            noDecisionReason);
+    }
+
+    /// <summary>
+    /// Unattended matches disable this component, so it shows and logs nothing. The match player
+    /// calls this instead of Update to let the CPU answer the choice that is currently open.
+    /// </summary>
+    public void AdvanceCpuTurn()
+    {
+        if (MatchManager.Instance?.IsGameplayInputBlocked == true)
+        {
+            roomDecisionManager.SuspendThinking();
+            return;
+        }
+        GameplayInstructionSnapshot snapshot = BuildCurrentInstructionSnapshot(out _, out _);
+        if (!roomDecisionManager.IsStillThinkingAbout(snapshot))
+            RefreshDecision(snapshot, MatchManager.Instance.gameData.gameSettings);
     }
 
     private static int BuildHumanShadowPollFingerprint(GameplayInstructionSnapshot snapshot)

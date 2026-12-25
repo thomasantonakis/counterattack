@@ -40,6 +40,7 @@ public sealed class CpuMatchPlayer : MonoBehaviour
     private CpuMatchOptions options;
     private RoomDecisionManager decisions;
     private DecisionTimingService timing;
+    private GameDebugMonitor turns;
     private readonly Stopwatch real = new();
     private readonly Queue<string> recent = new();
     private double decisionMilliseconds;
@@ -129,6 +130,10 @@ public sealed class CpuMatchPlayer : MonoBehaviour
 
         var match = MatchManager.Instance;
         decisions = FindAnyObjectByType<RoomDecisionManager>();
+        // The monitor's debug text, instruction panel and instruction log are off during a match.
+        turns = GameDebugMonitor.Instance;
+        turns.enabled = false;
+        turns.debugText.gameObject.SetActive(false);
         timing = match.DecisionTiming;
         timing.Recorded += OnTiming;
         Report.homeTeam = match.gameData.gameSettings.homeTeamName;
@@ -143,7 +148,14 @@ public sealed class CpuMatchPlayer : MonoBehaviour
         return match != null && match.RoomInitializationFinished && !match.IsGameplayInputBlocked
             && !RoomLoadingScreen.IsVisible && match.playerTokenManager?.allTokens.Count == 22
             && match.ball != null && match.ball.GetCurrentHex() != null
-            && FindAnyObjectByType<RoomDecisionManager>() != null;
+            && GameDebugMonitor.Instance != null && FindAnyObjectByType<RoomDecisionManager>() != null;
+    }
+
+    private void Update()
+    {
+        if (IsDone || turns == null || MatchManager.Instance == null) return;
+        GameClock.NextFrameTakesOneStep();
+        turns.AdvanceCpuTurn();
     }
 
     private IEnumerator PlayToTheEnd(MatchManager match)
@@ -243,11 +255,24 @@ public sealed class CpuMatchPlayer : MonoBehaviour
         // Routine logs build stack traces thousands of times per match. Warnings and errors stay.
         Debug.unityLogger.filterLogType = LogType.Warning;
         AudioListener.volume = 0f;
+        RoomAIDecisionTraceService.RecordsAutomatedDecisions = false;
         if (!options.hidePresentation) return;
+        // These only poll the mouse and keyboard or refresh what a viewer sees.
+        Disable<GameInputManager>();
+        Disable<CameraController>();
+        Disable<RoomInspectionCard>();
+        Disable<RoomHexEligibilityOverlay>();
+        Disable<MatchStatsUI>();
+        Disable<HexCell>();
         // Cameras and panels stay active because gameplay waits on some of them; they stop drawing.
         foreach (var view in FindObjectsByType<Camera>(FindObjectsInactive.Include)) view.cullingMask = 0;
         foreach (var canvas in FindObjectsByType<Canvas>(FindObjectsInactive.Include)) if (canvas.isRootCanvas) canvas.enabled = false;
         foreach (var crowd in FindObjectsByType<StadiumCrowdController>(FindObjectsInactive.Include)) crowd.gameObject.SetActive(false);
+    }
+
+    private static void Disable<T>() where T : MonoBehaviour
+    {
+        foreach (var component in FindObjectsByType<T>(FindObjectsInactive.Include)) component.enabled = false;
     }
 
     private void CaptureGlobals()
@@ -259,6 +284,7 @@ public sealed class CpuMatchPlayer : MonoBehaviour
         restoreGlobals = () =>
         {
             GameClock.StopStepping();
+            RoomAIDecisionTraceService.RecordsAutomatedDecisions = true;
             QualitySettings.vSyncCount = vSync;
             Application.targetFrameRate = frameRate;
             Application.runInBackground = background;

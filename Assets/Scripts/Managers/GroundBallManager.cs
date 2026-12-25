@@ -1456,19 +1456,8 @@ public partial class GroundBallManager : MonoBehaviour
             return;
         }
 
-        foreach (HexCell hex in GetGroundPassDecisionCandidateHexes())
+        foreach (HexCell hex in GetLegalGroundPassTargetsForDecisionPreview())
         {
-            if (!IsPlausibleGroundPassDecisionTarget(hex))
-            {
-                continue;
-            }
-
-            GroundPassValidationResult validation = ValidateGroundPassPathForDecision(hex, imposedDistance);
-            if (!validation.IsValid)
-            {
-                continue;
-            }
-
             PlayerToken targetToken = hex.GetOccupyingToken();
             if (targetToken != null && targetToken.isAttacker)
             {

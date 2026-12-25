@@ -141,9 +141,12 @@ public static class RoomAIDecisionTraceService
         activeIndex = null;
     }
 
+    /// <summary>Off for unattended matches: every decision rewrites its whole trace file.</summary>
+    public static bool RecordsAutomatedDecisions { get; set; } = true;
+
     public static void Record(RoomAIProviderDecision decision, RoomAIDecisionSnapshot snapshot)
     {
-        if (decision?.selectedEvaluation == null
+        if (!RecordsAutomatedDecisions || decision?.selectedEvaluation == null
             || decision.rankedCandidates == null
             || decision.rankedCandidates.Count == 0
             || snapshot == null)

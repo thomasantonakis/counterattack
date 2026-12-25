@@ -14,6 +14,7 @@ public class RoomDecisionManager : MonoBehaviour
     [SerializeField] private float longestDecisionBatchMilliseconds;
     private Coroutine automatedAnalysis;
     private string automatedAnalysisStateKey;
+    private string automatedAnalysisStageKey;
     private GameplayInstructionSnapshot executionInstruction;
     public bool IsThinking => automatedAnalysis != null;
     /// <summary>Raised just before a CPU decision is submitted: team, action, analysis milliseconds.</summary>
@@ -232,11 +233,25 @@ public class RoomDecisionManager : MonoBehaviour
         InvalidateDecisionEvaluationCache();
     }
 
+    /// <summary>
+    /// True while the running CPU analysis still matches the match state. Listing every legal
+    /// action again cannot change that analysis, and it costs far more than the frame's share
+    /// of thinking. The full state is checked again before a decision is used.
+    /// </summary>
+    public bool IsStillThinkingAbout(GameplayInstructionSnapshot snapshot) =>
+        automatedAnalysis != null
+        && MatchManager.Instance?.IsGameplayInputBlocked != true
+        && !IsBoardMovementResolving(snapshot)
+        && string.Equals(automatedAnalysisStageKey, BuildDecisionStageKey(snapshot), System.StringComparison.Ordinal);
+
+    private string BuildDecisionStageKey(GameplayInstructionSnapshot snapshot) => BuildDecisionStateKeyCore(
+        snapshot, null, default, default, includePassSelection: true);
+
     private static bool IsBoardMovementResolving(GameplayInstructionSnapshot snapshot)
     {
         MatchManager match = MatchManager.Instance;
         return match?.freeKickManager?.IsResolvingSetup == true
-            || IsRepositionBlockingDecision(match)
+            || match?.movementPhaseManager?.IsResolvingReposition == true
             || IsMovementBlockingDecision(snapshot)
             || match?.movementPhaseManager?.goalKeeperManager?.IsResolvingMove == true
             || match?.shotManager?.IsMovingSnapshotBlocker == true;
@@ -980,6 +995,7 @@ public class RoomDecisionManager : MonoBehaviour
             if (automatedAnalysis == null)
             {
                 automatedAnalysisStateKey = evaluatingDecisionStateKey;
+                automatedAnalysisStageKey = BuildDecisionStageKey(snapshot);
                 automatedAnalysis = StartCoroutine(AnalyzeAutomatedDecision(snapshot, context, candidates,
                     difficulty, evaluatingDecisionStateKey, candidateTimer.Elapsed.TotalMilliseconds));
             }
@@ -1116,8 +1132,13 @@ public class RoomDecisionManager : MonoBehaviour
                     }
                     if (thinkingPanel != null) thinkingPanel.SetActive(true);
                     double start = watch.Elapsed.TotalMilliseconds;
-                    do { if (!work.MoveNext()) { done = true; break; } }
-                    while (watch.Elapsed.TotalMilliseconds - start < decisionFrameBudgetMilliseconds);
+                    if (GameClock.IsStepped)
+                        done = !GameClock.ThinkAhead(work.MoveNext, decisionFrameBudgetMilliseconds, 100f);
+                    else
+                    {
+                        do { if (!work.MoveNext()) { done = true; break; } }
+                        while (watch.Elapsed.TotalMilliseconds - start < decisionFrameBudgetMilliseconds);
+                    }
                     longestDecisionBatchMilliseconds = Mathf.Max(longestDecisionBatchMilliseconds,
                         (float)(watch.Elapsed.TotalMilliseconds - start));
                     longestBatch = Mathf.Max(longestBatch, (float)(watch.Elapsed.TotalMilliseconds - start));

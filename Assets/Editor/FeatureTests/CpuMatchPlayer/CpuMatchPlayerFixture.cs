@@ -33,6 +33,18 @@ public sealed class CpuMatchPlayerFixture
         Assert.That(GameClock.Now - panels, Is.EqualTo(2f).Within(0.02f), "result panels");
         Assert.That(clock, Is.EqualTo(2f).Within(0.02f), "match clock");
 
+        // Three normal frames of thinking are computed in one frame and still cost three frames.
+        int steps = 0;
+        float before = GameClock.Now;
+        bool unfinished = GameClock.ThinkAhead(() => { System.Threading.Thread.Sleep(2); return ++steps < 3; }, 1f, 100f);
+        yield return null;
+        Assert.That((unfinished, steps), Is.EqualTo((false, 3)));
+        Assert.That(GameClock.Now - before, Is.EqualTo(0.15f).Within(0.002f), "thinking charge");
+        Assert.That(GameClock.DeltaTime, Is.EqualTo(0.15f).Within(0.002f));
+        GameClock.NextFrameTakesOneStep();
+        yield return null;
+        Assert.That(GameClock.DeltaTime, Is.EqualTo(0.05f).Within(0.0005f));
+
         GameClock.StopStepping();
         Assert.That(Time.captureDeltaTime, Is.Zero);
         Assert.That(GameClock.Now, Is.EqualTo(Time.unscaledTime));
