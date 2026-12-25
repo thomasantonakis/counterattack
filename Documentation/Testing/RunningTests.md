@@ -1004,5 +1004,5 @@ regressions.
   `QuickFullMatch` about 7 minutes, `ShortMatch` and `FullMatch` use the normal planner and take longer.
 - `League(5|60|480)` continues the league in `TestResults/CpuMatches/League` for that many minutes.
 
-Checklists: `CpuMatchPlayer`, `QuickManager`, `CpuLeague`, `ThrowInZone`, `HighPassSwitch` and `UnreachedHighPass` in
+Checklists: `CpuMatchPlayer`, `QuickManager`, `CpuLeague`, `ThrowInZone`, `HighPassSwitch`, `UnreachedHighPass` and `CpuKeeperDive` in
 `Assets/Editor/FeatureTests/`.

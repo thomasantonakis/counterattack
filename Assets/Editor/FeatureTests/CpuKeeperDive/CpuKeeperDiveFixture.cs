@@ -12,7 +12,7 @@ public sealed partial class GoalkeeperBoxEntryFixture
         var settings = match.gameData.gameSettings;
         settings.gameMode = ApplicationManager.SinglePlayerGameMode;
         settings.homeTeamControl = settings.awayTeamControl = "CPU";
-        settings.homeRoomPersona = settings.awayRoomPersona = "Codex Tactician Ultra Hard";
+        settings.homeRoomPersona = settings.awayRoomPersona = CpuMatchPlayer.CpuPersona;
         var decisions = Add<RoomDecisionManager>();
         decisions.decisionText = Child("Decision text").AddComponent<TextMeshProUGUI>();
         var turns = Add<GameDebugMonitor>();
@@ -41,7 +41,7 @@ public sealed partial class GoalkeeperBoxEntryFixture
         yield return Until(() =>
         {
             bool answered = dives ? !movement.isWaitingForTackleRoll : !movement.isWaitingForGKWallDiveDecision;
-            if (!answered) Invoke(turns, "UpdateInstructionText");
+            if (!answered) turns.AdvanceCpuTurn();
             return answered;
         }, dives ? "both CPUs roll" : "the CPU goalkeeper answers");
         if (dives) yield break;
