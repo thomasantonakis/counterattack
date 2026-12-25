@@ -3662,7 +3662,7 @@ public static class RoomAIDecisionSnapshotBuilder
         int best = int.MaxValue;
         foreach (HexCell hex in grid.cells)
         {
-            if (hex != null && hex.isInGoal == ownGoalSide)
+            if (hex is not null && hex.isInGoal == ownGoalSide)
             {
                 best = System.Math.Min(best, HexGridUtils.GetHexStepDistance(origin, hex));
             }

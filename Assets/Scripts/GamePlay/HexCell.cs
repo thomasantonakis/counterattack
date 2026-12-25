@@ -683,24 +683,35 @@ public class HexCell : MonoBehaviour
         return (coordinates.x % 2 == 0) ? evenColumnDirections : oddColumnDirections;
     }
 
+    private HexCell[] neighborCache;
+
+    /// <summary>The playable neighbours in direction order. The array is shared: do not change it.</summary>
     public HexCell[] GetNeighbors(HexGrid grid)
     {
-        List<HexCell> validNeighbors = new List<HexCell>(6);
         if (grid?.cells == null) return System.Array.Empty<HexCell>();
+        HexCell[,] cells = grid.cells;
         Vector2Int[] directions = GetDirectionVectors();
-        int columns = grid.cells.GetLength(0);
-        int rows = grid.cells.GetLength(1);
+        int column = coordinates.x + grid.GridWidth / 2, row = coordinates.z + grid.GridHeight / 2;
+        int columns = cells.GetLength(0), rows = cells.GetLength(1);
+        HexCell[] cached = neighborCache;
+        int count = 0;
+        bool unchanged = cached != null;
         for (int i = 0; i < directions.Length; i++)
         {
-            int x = coordinates.x + directions[i].x + grid.GridWidth / 2;
-            int z = coordinates.z + directions[i].y + grid.GridHeight / 2;
+            int x = column + directions[i].x, z = row + directions[i].y;
             if (x < 0 || x >= columns || z < 0 || z >= rows) continue;
-            HexCell neighbor = grid.cells[x, z];
-            if (neighbor != null && (!neighbor.isOutOfBounds || neighbor.isInGoal != 0))
-                validNeighbors.Add(neighbor);
+            HexCell neighbor = cells[x, z];
+            if (neighbor is null || neighbor.isOutOfBounds && neighbor.isInGoal == 0) continue;
+            if (unchanged && (count >= cached.Length || !ReferenceEquals(cached[count], neighbor))) unchanged = false;
+            NeighborBuffer[count++] = neighbor;
         }
-        return validNeighbors.ToArray();
+        if (unchanged && count == cached.Length) return cached;
+        neighborCache = new HexCell[count];
+        System.Array.Copy(NeighborBuffer, neighborCache, count);
+        return neighborCache;
     }
+
+    private static readonly HexCell[] NeighborBuffer = new HexCell[6];
 
     public PlayerToken GetOccupyingToken()
     {

@@ -54,10 +54,20 @@ public static class RoomAIPassRace
         int defensesBeforeCollection = phases - 1;
         foreach (var opponent in opponents)
         {
-            var path = HexGridUtils.FindPath(opponent.GetCurrentHex(), landing, grid, vacated);
-            if (!alreadyOnLanding && opponent.GetCurrentHex() == landing || defensesBeforeCollection > 0
-                && path.Count > 0 && path.Count <= opponent.pace * defensesBeforeCollection)
+            if (!alreadyOnLanding && opponent.GetCurrentHex() == landing)
+            {
                 result.opponentCollectsFirst = true;
+                break;
+            }
+            // A route is never shorter than the straight distance, so most need no search.
+            int reach = opponent.pace * defensesBeforeCollection;
+            if (reach <= 0 || HexGridUtils.GetHexStepDistance(opponent.GetCurrentHex(), landing) > reach) continue;
+            int steps = HexGridUtils.FindPath(opponent.GetCurrentHex(), landing, grid, vacated).Count;
+            if (steps > 0 && steps <= reach)
+            {
+                result.opponentCollectsFirst = true;
+                break;
+            }
         }
         float RouteSurvival(IReadOnlyList<HexCell> path, out int zones)
         {

@@ -607,7 +607,7 @@ public class HexGrid : MonoBehaviour
         // Loop through all hex cells in the grid
         foreach (HexCell cell in cells)
         {
-            if (cell != null && cell.isDefenseOccupied)
+            if (cell is not null && cell.isDefenseOccupied)
             {
                 defenderHexes.Add(cell);
             }
@@ -653,7 +653,7 @@ public class HexGrid : MonoBehaviour
         // Loop through all hex cells in the grid
         foreach (HexCell cell in cells)
         {
-            if (cell != null && cell.isAttackOccupied)
+            if (cell is not null && cell.isAttackOccupied)
             {
                 attackerHexes.Add(cell);
             }
