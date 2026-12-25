@@ -757,6 +757,7 @@ public partial class GameDebugMonitor : MonoBehaviour
         bool hasReadyMovementInterruption = snapshot?.manager == nameof(MovementPhaseManager)
             && movementPhaseManager != null && !movementPhaseManager.IsResolvingReposition
             && (movementPhaseManager.isWaitingForReposition || movementPhaseManager.isWaitingForFoulDecision
+                || movementPhaseManager.WaitsForGoalkeeperDiveInput
                 || movementPhaseManager.isWaitingForYellowCardRoll || movementPhaseManager.isWaitingForInjuryRoll)
             && context?.actions.Exists(action => action != null && action.isExecutableNow) == true;
         hasReadyNonMovementInstruction |= hasReadyMovementInterruption;

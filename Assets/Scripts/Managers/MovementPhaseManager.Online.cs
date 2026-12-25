@@ -16,7 +16,7 @@ public partial class MovementPhaseManager
     public bool OnlineCanSelectMovementPlayer=>OnlineBasicMovementAvailable && isAwaitingTokenSelection && !isWaitingForNutmegDecisionWithoutMoving;
     public bool OnlineCanForfeitMovement=>OnlineBasicMovementAvailable && isAwaitingTokenSelection
         && !isWaitingForNutmegDecisionWithoutMoving
-        && (!isMovementPhaseDef || GetThrowInDefendersInsideProtectedZone().Count==0);
+        && (!isMovementPhaseDef || GetThrowInDefendersWhoMustLeave().Count==0);
 
     public bool TryExecuteOnlineMovement(OnlineMovementIntent intent,PlayerToken player=null,HexCell target=null)
     {

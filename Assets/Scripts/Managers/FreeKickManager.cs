@@ -1756,6 +1756,19 @@ public partial class FreeKickManager : MonoBehaviour
 
         if (isWaitingForExecution)
         {
+            MatchManager currentMatch = MatchManager.Instance ?? matchManager;
+            if (currentMatch?.shotManager?.isWaitingForShotCommitConfirmation == true)
+            {
+                // The first press only previewed the shot. This manager still owns the press that takes it.
+                context.AddKeyActionCandidate(
+                    nameof(FreeKickManager),
+                    RoomActionType.Shot,
+                    RoomDecisionStep.Confirm,
+                    "S",
+                    "Press [S] again to commit the Free Kick Shot");
+                return;
+            }
+
             // Once an execution manager has accepted P/C/L/S it owns the next
             // input sequence.  Keeping the FreeKick root keys alive here lets an
             // automated player press the same action key again while target maps

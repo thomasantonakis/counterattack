@@ -27,7 +27,7 @@ public class RoomDecisionManager : MonoBehaviour
     {
         var match = MatchManager.Instance;
         if (match == null || match.IsGameplayInputBlocked || CoinTossPanelController.IsRoomVisible || HeaderChallengePanelController.IsHoldingContinuation || DuelResolutionPanelController.IsHoldingContinuation || StoppageActionsPanelController.IsHoldingContinuation || match.freeKickManager?.IsResolvingSetup == true
-            || match.movementPhaseManager?.IsResolvingReposition == true
+            || IsRepositionBlockingDecision(match)
             || IsMovementBlockingDecision(executionInstruction) || match.movementPhaseManager?.goalKeeperManager?.IsResolvingMove == true
             || match.shotManager?.IsMovingSnapshotBlocker == true)
             return false;
@@ -35,8 +35,28 @@ public class RoomDecisionManager : MonoBehaviour
         if (live == null || !live.isAwaitingInput || executionInstruction == null
             || live.expectedTeam != executionInstruction.expectedTeam || live.manager != executionInstruction.manager) return false;
         if (!string.IsNullOrEmpty(activeKickoffAutomationTeam)) return candidate.manager == nameof(KickoffManager);
-        return live.manager?.Split(',').Select(name => name.Trim()).Contains(candidate.manager) == true
+        return IsAskedManager(live.manager, candidate.manager, match.freeKickManager?.isWaitingForExecution == true)
             && AIManager.ResolveRoomPersona(match.gameData?.gameSettings, live.expectedTeam) != AIManager.RoomPersona.AskHuman;
+    }
+
+    /// <summary>
+    /// A free kick keeps the instruction while the chosen pass takes the target clicks, so those passes may answer too.
+    /// </summary>
+    public static bool IsAskedManager(string askedManagers, string candidateManager, bool freeKickExecution)
+    {
+        if (string.IsNullOrEmpty(askedManagers) || string.IsNullOrEmpty(candidateManager)) return false;
+        var asked = askedManagers.Split(',').Select(name => name.Trim()).ToList();
+        return asked.Contains(candidateManager)
+            || freeKickExecution && asked.Contains(nameof(FreeKickManager))
+                && candidateManager is (nameof(GroundBallManager) or nameof(HighPassManager) or nameof(LongBallManager));
+    }
+
+    // A reposition into the box waits for the goalkeeper's free move, so it must not block that choice.
+    private static bool IsRepositionBlockingDecision(MatchManager match)
+    {
+        var movement = match?.movementPhaseManager;
+        return movement?.IsResolvingReposition == true
+            && !(movement.goalKeeperManager?.isActivated == true && !movement.goalKeeperManager.IsResolvingMove);
     }
 
     private static bool IsMovementBlockingDecision(GameplayInstructionSnapshot instruction)
@@ -55,7 +75,7 @@ public class RoomDecisionManager : MonoBehaviour
             && match.movementPhaseManager.goalKeeperManager?.isActivated == true
             && !match.movementPhaseManager.goalKeeperManager.IsResolvingMove) return false;
         if (instruction?.manager == nameof(MovementPhaseManager)
-            && (movement.isWaitingForReposition || movement.isWaitingForFoulDecision
+            && (movement.isWaitingForReposition || movement.isWaitingForFoulDecision || movement.WaitsForGoalkeeperDiveInput
                 || movement.isWaitingForYellowCardRoll || movement.isWaitingForInjuryRoll)) return false;
         return true;
     }
@@ -210,6 +230,16 @@ public class RoomDecisionManager : MonoBehaviour
         InvalidateDecisionEvaluationCache();
     }
 
+    private static bool IsBoardMovementResolving(GameplayInstructionSnapshot snapshot)
+    {
+        MatchManager match = MatchManager.Instance;
+        return match?.freeKickManager?.IsResolvingSetup == true
+            || IsRepositionBlockingDecision(match)
+            || IsMovementBlockingDecision(snapshot)
+            || match?.movementPhaseManager?.goalKeeperManager?.IsResolvingMove == true
+            || match?.shotManager?.IsMovingSnapshotBlocker == true;
+    }
+
     public void UpdateDecision(
         GameplayInstructionSnapshot snapshot,
         RoomDecisionContext context,
@@ -223,11 +253,7 @@ public class RoomDecisionManager : MonoBehaviour
             return;
         }
         executionInstruction = snapshot;
-        if (MatchManager.Instance?.freeKickManager?.IsResolvingSetup == true
-            || MatchManager.Instance?.movementPhaseManager?.IsResolvingReposition == true
-            || IsMovementBlockingDecision(snapshot)
-            || MatchManager.Instance?.movementPhaseManager?.goalKeeperManager?.IsResolvingMove == true
-            || MatchManager.Instance?.shotManager?.IsMovingSnapshotBlocker == true)
+        if (IsBoardMovementResolving(snapshot))
         {
             CancelAutomatedAnalysis();
             DisarmAutomatedExecution();

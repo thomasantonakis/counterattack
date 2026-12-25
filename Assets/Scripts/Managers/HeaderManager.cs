@@ -436,6 +436,7 @@ public partial class HeaderManager : MonoBehaviour
             }
 
             Debug.Log("No players eligible to head the ball. Ball drops to the ground.");
+            MatchManager.Instance.UpdatePossessionAfterPass(landingHex); // Nobody has it: a defender who arrives must not be offered a tackle.
             movementPhaseManager.ResetMovementPhase();
             CleanUpHeader();
             movementPhaseManager.ActivateMovementPhase();

@@ -1921,6 +1921,9 @@ public partial class HighPassManager : MonoBehaviour
     private IEnumerator PostBallMovementHandling()
     {
         int onlineVersion=onlineResolutionVersion;bool online=MatchManager.Instance?.IsOnlineAuthorityControlled==true;
+        // The added-time roll can come before the rest, and by then the clean-up below has cleared these fields.
+        HexCell aimedAt = currentTargetHex, landing = finalTargetHex;
+        int inaccuracyDirection = directionIndex;
         // Debug.Log("[PostBallMovementHandling] Entered coroutine");
         // After movement completes, check if the ball is out of bounds
         if (finalTargetHex.isOutOfBounds)
@@ -1929,7 +1932,7 @@ public partial class HighPassManager : MonoBehaviour
             Debug.Log($"Passing targetHex to HandleOutOfBounds: {currentTargetHex.coordinates}");
             MatchManager.Instance.ResolveActionBeforeFinalThird(
                 MatchManager.MatchActionKind.HighPass,
-                () => outOfBoundsManager.HandleOutOfBounds(currentTargetHex, directionIndex, "inaccuracy", MatchManager.Instance.LastTokenToTouchTheBallOnPurpose));
+                () => outOfBoundsManager.HandleOutOfBounds(aimedAt, inaccuracyDirection, "inaccuracy", MatchManager.Instance.LastTokenToTouchTheBallOnPurpose));
         }
         else
         {
@@ -1957,7 +1960,7 @@ public partial class HighPassManager : MonoBehaviour
                 () =>
                 {
                     finalThirdManager.TriggerFinalThirdPhase();
-                    StartCoroutine(headerManager.FindEligibleHeaderTokens(finalTargetHex));
+                    StartCoroutine(headerManager.FindEligibleHeaderTokens(landing));
                 });
         }
         CleanUpHighPass();

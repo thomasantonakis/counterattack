@@ -1,0 +1,128 @@
+using System.Collections;
+using NUnit.Framework;
+using UnityEngine;
+
+public sealed partial class GoalkeeperBoxEntryFixture
+{
+    /// <summary>A goalkeeper holds the ball and everybody on that side jumped for the last header, so nobody there may move.</summary>
+    public IEnumerator RunKeeperHoldsWhereNobodyMayMove(int side, bool othersCanMove)
+    {
+        Board(side);
+        match.ChangePossession();
+        Place(attacker, Hex(14 * side, -4));
+        Place(defender, othersCanMove ? Hex(-12 * side, 2) : Hex(0, 10));
+        Place(homeGK, othersCanMove ? Hex(-16 * side) : Hex(0, -10));
+        ball.PlaceAtCell(awayGK.currentHex);
+        match.SetLastToken(awayGK);
+        var finalThirds = match.finalThirdManager;
+        finalThirds.headerManager.attackerWillJump.Add(attacker);
+        finalThirds.headerManager.defenderWillJump.Add(awayGK);
+        Subscribe(finalThirds);
+
+        finalThirds.TriggerSaveAndHoldFinalThirds();
+        Assert.That(finalThirds.isActivated, Is.True, "the phase goes on");
+        if (othersCanMove)
+        {
+            Assert.That(finalThirds.isWaitingForWhatToDo, Is.False, "the other side moves first");
+            for (int team = 0; team < 2; team++)
+            {
+                yield return null;
+                Invoke(finalThirds, "OnKeyReceived", new KeyPressData(KeyCode.Return, false, false, false));
+            }
+        }
+        yield return Until(() => finalThirds.isWaitingForWhatToDo, "the goalkeeper chooses what to do with the ball");
+        Assert.That(finalThirds.isActivated, Is.True);
+    }
+
+    /// <summary>The goalkeeper holds the shot that was the last added action, so the whistle goes.</summary>
+    public IEnumerator RunKeeperHoldsTheLastShotOfTheHalf(int side, bool snapshot)
+    {
+        Board(side);
+        Place(attacker, Hex(12 * side));
+        Place(defender, Hex(-10 * side, 8));
+        Place(awayGK, Hex(16 * side));
+        attacker.shooting = 6; awayGK.saving = 10; awayGK.handling = 5;
+        ball.PlaceAtCell(attacker.currentHex);
+        match.SetLastToken(attacker);
+        Invoke(grid, "LoadPrecomputedShootingPaths");
+        AttachAuthoredPanels();
+        var shot = match.shotManager;
+        EnableForAuthoredPresentation(shot);
+        Subscribe(match.finalThirdManager);
+        match.gameData.gameSettings.numberOfHalfs = 1; // The test board has no live match object, so there is no half-time to walk through.
+        match.isHalfExpired = match.extraActionsDetermined = true;
+        match.isClockRunning = false;
+        match.extraActionsTotal = 3;
+        match.extraActionsRemaining = snapshot ? 2 : 1; // The snapshot also ends the Movement Phase that it came from.
+        if (snapshot)
+        {
+            movement.ActivateMovementPhase();
+            movement.CommitToAction();
+        }
+        shot.StartShotProcess(attacker, snapshot ? "snapshot" : "fullPower");
+        yield return Until(() => shot.isWaitingforBlockerSelection || shot.isWaitingForTargetSelection, "the shot starts");
+        if (shot.isWaitingforBlockerSelection)
+        {
+            input.TryExecuteSyntheticHexClick(defender.currentHex, "A blocker far from the ball", out _);
+            yield return Until(() => shot.isWaitingforBlockerMovement, "the blocker is chosen");
+            input.TryExecuteSyntheticHexClick(Hex(-9 * side, 8), "Move the blocker", out _);
+        }
+        yield return Until(() => shot.isWaitingForTargetSelection, "the shooter aims");
+        input.TryExecuteSyntheticHexClick(Hex(19 * side), "Aim", out _);
+        yield return Until(() => keeper.isActivated || shot.isWaitingForShotRoll, "the shot is on its way");
+        if (keeper.isActivated) LegacyKey("X");
+        yield return Until(() => shot.isWaitingForShotRoll, "the shot roll");
+        shot.StartCoroutine(shot.StartShotRoll(3));
+        yield return PastResults(() => shot.isWaitingForGKDiceRoll, "the save roll");
+        shot.StartCoroutine(InvokeLegacyShotRoll("ResolveGKSavingAttempt", 6, CurrentLegacyShotInteraction()));
+        yield return PastResults(() => shot.isWaitingforHandlingTest, "the handling roll");
+        UnityEngine.TestTools.LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("EndGamePanel")); // Not in this board.
+        shot.StartCoroutine(shot.ResolveHandlingTest(2));
+        yield return PastResults(() => shot.isWaitingForSaveandHoldScenario || match.currentState == MatchManager.GameState.MatchEnded, "the goalkeeper holds the ball");
+        Assert.That(shot.isWaitingForSaveandHoldScenario, Is.False, "nobody chooses anything after the whistle");
+        for (int frame = 0; frame < 5; frame++) yield return null;
+        Assert.That(match.currentState, Is.EqualTo(MatchManager.GameState.MatchEnded));
+        Assert.That(match.extraActionsRemaining, Is.Zero);
+        Assert.That(shot.isActivated || shot.isWaitingForSaveandHoldScenario || match.finalThirdManager.isActivated, Is.False, "nothing is left open");
+    }
+
+    /// <summary>Regulation time runs out during a high pass, so the added-time roll comes before what happens to the ball.</summary>
+    public IEnumerator RunHighPassAtTheEndOfRegulation(int side, bool out_)
+    {
+        Board(side);
+        var throwIn = CreateLegacyThrowInManager();
+        var header = match.shotManager.headerManager;
+        var oob = Add<OutOfBoundsManager>();
+        oob.hexGrid = grid; oob.ball = ball; oob.finalThirdManager = match.finalThirdManager;
+        oob.throwInManager = throwIn; oob.outOfBoundsPushManager = throwIn.outOfBoundsPushManager; oob.playerTokenManager = match.playerTokenManager;
+        high.outOfBoundsManager = oob;
+        Place(attacker, Hex(0, 8)); Place(defender, Hex(2 * side, 8));
+        if (!out_) Place(Token("Team-mate", true, false, 9), Hex(-4 * side, -7)); // The passer may not head the ball.
+        var aim = Hex(-4 * side, -8);
+        int direction = 0;
+        while (direction < 5 && oob.CalculateInaccurateTarget(aim, direction, 1).coordinates.z >= aim.coordinates.z) direction++;
+        var landing = out_ ? oob.CalculateInaccurateTarget(aim, direction, 6) : aim;
+        Assert.That(landing.isOutOfBounds, Is.EqualTo(out_));
+        ball.PlaceAtCell(landing);
+        match.isHalfExpired = true; match.isClockRunning = false;
+        match.extraActionsDetermined = false;
+        high.isActivated = true;
+        high.currentTargetHex = high.intendedTargetHex = aim;
+        high.finalTargetHex = landing;
+        high.directionIndex = direction;
+
+        high.StartCoroutine((IEnumerator)Invoke(high, "PostBallMovementHandling"));
+        yield return Until(() => match.IsWaitingForExtraActionsRoll, "the added time is rolled first");
+        Assert.That(high.isActivated, Is.False);
+        Invoke(match, "DetermineExtraActions", (RollInputOverride?)new RollInputOverride { hasOverride = true, roll = 4 });
+        yield return Until(() => out_ ? throwIn.isActivated : header.isActivated || movement.isActivated, "play goes on");
+        if (!out_) Assert.That(header.hasEligibleAttackers, Is.True, "the player under the ball may still head it");
+    }
+
+    private IEnumerator PastResults(System.Func<bool> condition, string state) => Until(() =>
+    {
+        if (duelPanel != null && duelPanel.IsComplete) LegacyKey("Escape");
+        if (keeper.isActivated) LegacyKey("X");
+        return condition();
+    }, state);
+}

@@ -995,3 +995,10 @@ box, pass wall pushes, failed rolls, the zone-of-influence fallback, and the
 outside-only shot decision. Run `OutsideBoxKeeperInterceptionPlayModeTests` for
 the FTP destination exception, ordinary interception, and Quick Throw
 regressions.
+
+## Matches that froze
+
+- PlayMode categories: `RestartStalls`, `StoppageFreeKick`, `CpuInputAcceptance`, `CpuKeeperReposition`, `CpuKeeperDive`, `PenaltyTakerOnSpot`.
+- EditMode: `ThrowInZoneTests`, `UnreachedHighPassTests`, category `CpuInputAcceptance`, category `MatchFreezeCompatibility`.
+
+The checklists are in the folders with the same names in `Assets/Editor/FeatureTests/`.

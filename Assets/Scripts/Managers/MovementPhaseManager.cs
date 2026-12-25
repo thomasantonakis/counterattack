@@ -81,6 +81,7 @@ public partial class MovementPhaseManager : MonoBehaviour
     public bool isBallPickable = false;
     public bool isDribblerRunning; // Flag to indicate ongoing dribbler movement
     public bool isPlayerMoving = false;  // Tracks if a player is currently moving
+    private bool stepWaitsForGoalkeeper;
     public bool tokenPickedUpBall = false; // Flag to check if waiting for Nutmeg decision
     public bool isWaitingForInterceptionDiceRoll = false;  // Whether we're waiting for a dice roll
     public bool isWaitingForTackleDecision = false;  // Whether we're waiting for a dice roll
@@ -142,6 +143,8 @@ public partial class MovementPhaseManager : MonoBehaviour
     private bool isGkWallDiveInProgress = false;
     private bool isGkWallDiveSequenceActive = false;
     private bool movementInterruptedByGKWallDive = false;
+    /// <summary>A dribbler stands still, although still marked as moving, until the goalkeeper's dive is answered.</summary>
+    public bool WaitsForGoalkeeperDiveInput => isGkWallDiveSequenceActive && (isWaitingForGKWallDiveDecision || isWaitingForTackleRoll);
     private GoalkeeperChallengeMode goalkeeperChallengeMode = GoalkeeperChallengeMode.None;
     private bool suppressNextDribblerZoiStealAfterBallPickup = false;
     private int gkWallDiveSavingPenalty = 0;
@@ -336,7 +339,11 @@ public partial class MovementPhaseManager : MonoBehaviour
             && HexGridUtils.GetHexStepDistance(destinationHex, throwInProtectedHex) <= throwInProtectedRadius;
     }
 
-    private List<PlayerToken> GetThrowInDefendersInsideProtectedZone()
+    /// <summary>
+    /// Defenders too close to the throw-in who can still move away. A stunned player, one who just jumped, or one
+    /// with nowhere to go cannot leave, and must not keep the phase from ending.
+    /// </summary>
+    private List<PlayerToken> GetThrowInDefendersWhoMustLeave()
     {
         if (throwInProtectedHex == null || hexGrid == null)
         {
@@ -349,10 +356,24 @@ public partial class MovementPhaseManager : MonoBehaviour
             {
                 HexCell tokenHex = token.GetCurrentHex();
                 return tokenHex != null
-                    && HexGridUtils.GetHexStepDistance(tokenHex, throwInProtectedHex) <= throwInProtectedRadius;
+                    && HexGridUtils.GetHexStepDistance(tokenHex, throwInProtectedHex) <= throwInProtectedRadius
+                    && CanLeaveThrowInZone(token);
             })
             .Distinct()
             .ToList();
+    }
+
+    private bool CanLeaveThrowInZone(PlayerToken token)
+    {
+        if (movedTokens.Contains(token) || stunnedTokens.Contains(token)
+            || headerManager != null && (headerManager.attackerWillJump.Contains(token) || headerManager.defenderWillJump.Contains(token)))
+        {
+            return false;
+        }
+
+        return GetReachableMovementData(token, token.pace).Item1.Any(hex => hex != null
+            && !hex.isAttackOccupied && !hex.isDefenseOccupied && hex.isInGoal == 0
+            && !IsThrowInProtectedDefenderDestination(token, hex));
     }
 
     private string FormatTokenNames(IEnumerable<PlayerToken> tokens)
@@ -1199,7 +1220,7 @@ public partial class MovementPhaseManager : MonoBehaviour
         }
         else if (isMovementPhaseDef)
         {
-            List<PlayerToken> defendersInsideThrowInZone = GetThrowInDefendersInsideProtectedZone();
+            List<PlayerToken> defendersInsideThrowInZone = GetThrowInDefendersWhoMustLeave();
             if (
                 token.isAttacker
                 || movedTokens.Contains(token)
@@ -2431,7 +2452,9 @@ public partial class MovementPhaseManager : MonoBehaviour
                 Debug.Log("⚽ Ball entered penalty box during dribble! Offering GK a free move.");
                 if (goalKeeperManager.ShouldGKMove(step))
                 {
+                    stepWaitsForGoalkeeper = true;
                     yield return StartCoroutine(goalKeeperManager.HandleGKFreeMove());
+                    stepWaitsForGoalkeeper = false;
                 }
             }
             if (shouldMoveBall && token.IsDribbler)
@@ -2482,7 +2505,8 @@ public partial class MovementPhaseManager : MonoBehaviour
         hexGrid.ClearHighlightedHexes();
         finalHex.ResetHighlight();
         if (!ball.IsCellMoveInProgress) ball.AdjustBallHeightBasedOnOccupancy();
-        isPlayerMoving = false;  // Player finished moving
+        // The goalkeeper's free move runs inside a dribble step, which is still moving.
+        isPlayerMoving = stepWaitsForGoalkeeper;
     }
 
     private void SetCurrentHexForMovementPath(PlayerToken token, HexCell hex, bool suppressStepMoveLog)
@@ -2684,7 +2708,7 @@ public partial class MovementPhaseManager : MonoBehaviour
         }
         if (isMovementPhaseDef)
         {
-            List<PlayerToken> defendersInsideThrowInZone = GetThrowInDefendersInsideProtectedZone();
+            List<PlayerToken> defendersInsideThrowInZone = GetThrowInDefendersWhoMustLeave();
             if (defendersInsideThrowInZone.Count > 0)
             {
                 Debug.LogWarning($"Cannot forfeit defensive movement. Throw-in requires these defenders to move away from the taker: {FormatTokenNames(defendersInsideThrowInZone)}.");
@@ -3686,7 +3710,7 @@ public partial class MovementPhaseManager : MonoBehaviour
         MatchManager.Instance?.PauseMatchClockForSetPiecePrep();
         EndMovementPhaseForStopPlay(triggerF3: true);
 
-        while (MatchManager.Instance != null && MatchManager.Instance.IsWaitingForExtraActionsRoll)
+        while (MatchManager.Instance != null && MatchManager.Instance.IsResolvingExtraActionsRoll)
         {
             yield return null;
         }
@@ -3732,7 +3756,7 @@ public partial class MovementPhaseManager : MonoBehaviour
 
         while (!penaltyPreparationStarted
             && MatchManager.Instance != null
-            && MatchManager.Instance.IsWaitingForExtraActionsRoll)
+            && MatchManager.Instance.IsResolvingExtraActionsRoll)
         {
             yield return null;
         }
@@ -4105,6 +4129,7 @@ public partial class MovementPhaseManager : MonoBehaviour
         isCommitted = false;
         automaticallyCommitted = false;
         isDribblerRunning = false;
+        stepWaitsForGoalkeeper = false;
         isPlayerMoving = false;
         tokenPickedUpBall = false;
         isActivated = false;
@@ -4875,7 +4900,7 @@ public partial class MovementPhaseManager : MonoBehaviour
             }
 
             if (throwInProtectedHex == null) return true;
-            List<PlayerToken> defendersInsideThrowInZone = GetThrowInDefendersInsideProtectedZone();
+            List<PlayerToken> defendersInsideThrowInZone = GetThrowInDefendersWhoMustLeave();
             return defendersInsideThrowInZone.Count == 0 || defendersInsideThrowInZone.Contains(token);
         }
 
