@@ -26,6 +26,63 @@ public class RoomDecisionManager : MonoBehaviour
         DisarmAutomatedExecution();
     }
 
+    /// <summary>
+    /// Unattended matches can give a team ("Home" or "Away") a manager that answers at once instead of searching.
+    /// Empty in normal play.
+    /// </summary>
+    public readonly Dictionary<string, QuickManager> quickManagers = new();
+
+    private void AnswerAtOnce(QuickManager manager, string team, GameplayInstructionSnapshot snapshot, RoomDecisionContext context)
+    {
+        MatchManager match = MatchManager.Instance;
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        List<RoomActionCandidate> listed;
+        if (!string.IsNullOrEmpty(activeKickoffAutomationTeam) && match.kickoffManager != null
+            && snapshot.manager == nameof(KickoffManager))
+            listed = match.kickoffManager.BuildAutomatedSetupCandidates(activeKickoffAutomationTeam, confirmOnly: true);
+        else
+        {
+            listed = BuildTacticalExecutableCandidatesCore(snapshot, context, preferCuratedCandidates: true);
+            AddTacticalCandidates(listed, BuildExecutableForfeitCandidates(context));
+            FilterKickoffCandidatesForAutomatedTeam(listed);
+            if (match.groundBallManager?.isActivated == true)
+                listed.RemoveAll(action => action.actionType == RoomActionType.GroundPass
+                    && action.step == RoomDecisionStep.ChooseActionType);
+        }
+
+        RoomActionCandidate chosen = manager.Choose(match, team == "Home", listed, DescribeSituation(match, snapshot, listed.Count));
+        if (chosen == null || !CanDispatchAutomatedCandidate(chosen)) return;
+        lastAutomatedSelectedAction = FormatActionCandidate(chosen);
+        AutomatedDecisionExecuting?.Invoke(team, lastAutomatedSelectedAction, watch.Elapsed.TotalMilliseconds);
+        ExecuteCandidate(chosen);
+    }
+
+    /// <summary>Changes with the stage, the listed actions and the board, but not with the input log.</summary>
+    private static long DescribeSituation(MatchManager match, GameplayInstructionSnapshot snapshot, int listed)
+    {
+        unchecked
+        {
+            long hash = 17;
+            void Add(long value) => hash = hash * 1000003 + value;
+            Add(System.StringComparer.Ordinal.GetHashCode(snapshot.manager ?? string.Empty));
+            Add(System.StringComparer.Ordinal.GetHashCode(snapshot.expectedTeam ?? string.Empty));
+            Add(System.StringComparer.Ordinal.GetHashCode(snapshot.expectedInput ?? string.Empty));
+            Add(System.StringComparer.Ordinal.GetHashCode(snapshot.actorTokenKey ?? string.Empty));
+            Add(snapshot.currentTargetHex == null ? -1 : snapshot.currentTargetHex.x * 1000 + snapshot.currentTargetHex.z);
+            Add(listed);
+            Add((int)match.currentState);
+            Add(match.totalCompletedActions);
+            Vector3Int ballAt = match.ball.GetCurrentHex() != null ? match.ball.GetCurrentHex().coordinates : default;
+            Add(ballAt.x * 1000 + ballAt.z);
+            foreach (PlayerToken token in match.playerTokenManager.allTokens)
+            {
+                HexCell hex = token != null ? token.GetCurrentHex() : null;
+                Add(hex == null ? -1 : hex.coordinates.x * 1000 + hex.coordinates.z);
+            }
+            return hash;
+        }
+    }
+
     private bool CanDispatchAutomatedCandidate(RoomActionCandidate candidate)
     {
         var match = MatchManager.Instance;
@@ -330,6 +387,11 @@ public class RoomDecisionManager : MonoBehaviour
             CancelAutomatedAnalysis();
             DisarmAutomatedExecution();
             if (decisionText != null) decisionText.text = "Your turn";
+            return;
+        }
+        if (quickManagers.TryGetValue(personaTeam ?? string.Empty, out QuickManager quickManager))
+        {
+            AnswerAtOnce(quickManager, personaTeam, snapshot, context);
             return;
         }
         AIManager.CodexTacticianDifficulty codexTacticianDifficulty =

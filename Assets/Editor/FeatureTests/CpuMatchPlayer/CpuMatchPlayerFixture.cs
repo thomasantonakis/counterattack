@@ -118,7 +118,12 @@ public sealed class CpuMatchPlayerFixture
     private static void Invoke(object owner, string method, params object[] arguments)
         => GoalkeeperBoxEntryFixture.Invoke(owner, method, arguments);
 
-    public IEnumerator RunMatch(int halfMinutes, int halves, int seed)
+    public IEnumerator RunQuickMatch(int halfMinutes, int halves, int seed)
+        => RunMatch(halfMinutes, halves, seed, new ManagerTactics { name = "Home" }, new ManagerTactics { name = "Away" });
+
+    public IEnumerator RunMatch(int halfMinutes, int halves, int seed) => RunMatch(halfMinutes, halves, seed, null, null);
+
+    private IEnumerator RunMatch(int halfMinutes, int halves, int seed, ManagerTactics home, ManagerTactics away)
     {
         // The report collects gameplay errors, so one error must not cut the match short.
         LogAssert.ignoreFailingMessages = true;
@@ -135,7 +140,7 @@ public sealed class CpuMatchPlayerFixture
             sourcePath = Path.GetFullPath("Assets/Tests/Fixtures/LegacyMatchRoster.json"),
             outputDirectory = Path.GetFullPath(Path.Combine("TestResults", "CpuMatches",
                 $"{DateTime.UtcNow:yyyyMMddTHHmmssZ}-{halves}x{halfMinutes}-seed{seed}")),
-            halfMinutes = halfMinutes, halves = halves, seed = seed
+            halfMinutes = halfMinutes, halves = halves, seed = seed, homeManager = home, awayManager = away
         });
         while (!player.IsDone) yield return null;
         TestContext.WriteLine(player.Report.Summary);

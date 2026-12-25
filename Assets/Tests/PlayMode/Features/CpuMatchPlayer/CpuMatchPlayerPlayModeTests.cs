@@ -37,6 +37,12 @@ public sealed class CpuMatchPlayerPlayModeTests
     [UnityTest, Explicit, Category("CpuMatch"), Timeout(6000000)]
     public IEnumerator FullMatch([Values(1)] int seed) => Call("RunMatch", 45, 2, seed);
 
+    [UnityTest, Explicit, Category("CpuMatch"), Timeout(6000000)]
+    public IEnumerator QuickShortMatch([Values(1, 2, 3)] int seed) => Call("RunQuickMatch", 15, 1, seed);
+
+    [UnityTest, Explicit, Category("CpuMatch"), Timeout(6000000)]
+    public IEnumerator QuickFullMatch([Values(1, 2, 3)] int seed) => Call("RunQuickMatch", 45, 2, seed);
+
     private IEnumerator Call(string method, params object[] arguments)
         => (IEnumerator)Bridge.GetMethod(method).Invoke(fixture, arguments);
 }
