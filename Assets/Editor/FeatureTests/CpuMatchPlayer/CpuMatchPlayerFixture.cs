@@ -114,6 +114,42 @@ public sealed class CpuMatchPlayerFixture
         Assert.That(duration[1], Is.EqualTo(duration[0]).Within(2.5f / 60f), "whole flight");
     }
 
+    /// <summary>A run and a dribble take the same time whether or not an unattended match skips frames.</summary>
+    public IEnumerator RunTokenMovementKeepsItsDuration(int hexes, bool dribbles)
+    {
+        float[] duration = new float[2];
+        int[] frames = new int[2];
+        for (int run = 0; run < 2; run++)
+        {
+            board = new GoalkeeperBoxEntryFixture();
+            board.Board(1);
+            if (dribbles) board.Place(board.attacker, board.Hex(-6));
+            else board.ball.PlaceAtCell(board.Hex(0, 6));
+            if (dribbles) board.ball.PlaceAtCell(board.Hex(-6));
+            var from = board.attacker.GetCurrentHex();
+            var target = board.Hex(from.coordinates.x - hexes);
+            bool done = false;
+            if (run == 1) GameClock.StartStepping(1f / 60f);
+            else Time.captureDeltaTime = 1f / 60f;
+            yield return null;
+            float started = Time.time;
+            int first = Time.frameCount;
+            board.movement.StartCoroutine(Observe(board.movement.MoveTokenToHex(target, board.attacker, false, false), () => done = true));
+            while (!done) { GameClock.NextFrameTakesOneStep(); yield return null; }
+            duration[run] = Time.time - started;
+            frames[run] = Time.frameCount - first;
+            Assert.That(board.attacker.GetCurrentHex(), Is.SameAs(target));
+            Assert.That(board.ball.GetCurrentHex() == target, Is.EqualTo(dribbles));
+            GameClock.StopStepping();
+            Time.captureDeltaTime = 0f;
+            yield return board.Cleanup();
+            board = null;
+        }
+        TestContext.WriteLine($"{hexes} hexes: {duration[0]:0.000} s in {frames[0]} frames, {duration[1]:0.000} s in {frames[1]} frames");
+        Assert.That(duration[1], Is.EqualTo(duration[0]).Within(dribbles ? (hexes + .5f) / 60f : 1.5f / 60f));
+        Assert.That(frames[1], Is.LessThanOrEqualTo(frames[0] / 5));
+    }
+
     private static IEnumerator Observe(IEnumerator flow, Action done) { yield return flow; done(); }
     private static void Invoke(object owner, string method, params object[] arguments)
         => GoalkeeperBoxEntryFixture.Invoke(owner, method, arguments);
