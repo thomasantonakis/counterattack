@@ -42,6 +42,18 @@ public class RoomDecisionManager : MonoBehaviour
             && AIManager.ResolveRoomPersona(match.gameData?.gameSettings, live.expectedTeam) != AIManager.RoomPersona.AskHuman;
     }
 
+    /// <summary>
+    /// A free kick keeps the instruction while the chosen pass takes the target clicks, so those passes may answer too.
+    /// </summary>
+    public static bool IsAskedManager(string askedManagers, string candidateManager, bool freeKickExecution)
+    {
+        if (string.IsNullOrEmpty(askedManagers) || string.IsNullOrEmpty(candidateManager)) return false;
+        var asked = askedManagers.Split(',').Select(name => name.Trim()).ToList();
+        return asked.Contains(candidateManager)
+            || freeKickExecution && asked.Contains(nameof(FreeKickManager))
+                && candidateManager is (nameof(GroundBallManager) or nameof(HighPassManager) or nameof(LongBallManager));
+    }
+
     // A reposition into the box waits for the goalkeeper's free move, so it must not block that choice.
     private static bool IsRepositionBlockingDecision(MatchManager match)
     {
