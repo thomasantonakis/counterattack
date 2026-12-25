@@ -65,6 +65,18 @@ public sealed class CpuMatchPlayerEditorTests
         Assert.That(watchdog.Observe(2, 2, false, 2, 100), Does.StartWith("Match exceeded"));
     }
 
+    /// <summary>Phases complete actions and players shuffle about, so only the ball shows that play goes on.</summary>
+    [Test]
+    public void StopsWhenManagersChooseAndTheBallNeverMoves()
+    {
+        var watchdog = new CpuMatchWatchdog(new CpuMatchWatchdog.Limits { choicesWithTheBallAtRest = 50 });
+        Assert.That(watchdog.ObserveChoices(1, 10), Is.Null);
+        Assert.That(watchdog.ObserveChoices(1, 59), Is.Null);
+        Assert.That(watchdog.ObserveChoices(2, 60), Is.Null, "The ball moved");
+        Assert.That(watchdog.ObserveChoices(2, 109), Is.Null);
+        Assert.That(watchdog.ObserveChoices(2, 110), Does.StartWith("Loop"));
+    }
+
     [Test]
     public void BothTeamsBelongToTheCpuWithoutTimeoutHelp()
     {

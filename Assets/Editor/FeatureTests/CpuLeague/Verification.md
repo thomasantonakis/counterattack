@@ -15,14 +15,19 @@ match and opens straight from disk. `matches.csv` holds the same list for a spre
 `CpuMatchReview` reads each recording and flags moments. The page lists them first, plays each from 9 seconds before, and
 keeps your answers ("Looks fine", "Problem", a note) in that browser. "My notes" gives them as text to paste.
 
-- Broken: froze, errors.
+- Broken: froze, errors, going in circles (400 choices while the ball stays where it is).
 - Looks odd: red card, a forward who did not tackle near the opposing box, a goalkeeper who stayed before a goal, the same
-  choice 4 times, nothing for 15 seconds, the ball at rest for 60 seconds, abandoned.
+  choice 4 times, nothing for 15 seconds, the ball at rest for 60 seconds (also when the half ends that way), abandoned.
 - Worth watching: penalty, a duel won high that led to a goal, a late goal that changes the result, a win by 5 or more.
 
 `season-NNN.json` holds the managers and fixtures, `season-NNN-table.json` the final table, `season-NNN-matches/` the results.
 
-- [x] EditMode `CpuLeagueTests`: 10 passed, with the report, the recording and the moments to check
+- [x] EditMode `CpuLeagueTests`: 15 passed, with the report, the recording and the moments to check. A child differs from its
+  parents in at least 4 tactics; one in 10,000 used to be an exact copy.
 - [x] League in the Editor, 25 December: 3 seasons, 76 matches of 15 minutes, no locks or errors after the last fix. The season 2
   champion won 2 and drew 2 of its 4 direct matches against `Baseline` (goals 9-4, expected goals 11.6-2.8). That is a small sample.
+- [x] Larger league (`Large`, 16 managers), 25 December: 150 matches of 15 minutes, no errors, about 40 s each. Nothing was
+  reported as frozen, but the recordings showed 5 matches in which the ball lay still for 3 to 14 minutes. Causes and
+  fixes: see `QuickManager/Verification.md`. The same 5 fixtures, and one with a long rest, were played again with the same
+  managers and seeds after the fix: all 6 played out in 38 to 44 s.
 - [ ] Built game with `-cpuLeague`, one copy and then two. Not run yet: the build is started by hand.

@@ -34,7 +34,7 @@ public static class CpuMatchReview
             clock = steps[step].c, level = level, kind = kind, text = text });
 
         var x = Enumerable.Repeat(CpuMatchRecording.Off, match.players.Count).ToArray();
-        int ballX = 0, ballStep = 0, home = 0, away = 0, same = 0, sameStart = 0;
+        int ballX = 0, ballStep = 0, home = 0, away = 0, same = 0, sameStart = 0, idle = 0;
         string lastChoice = null;
         // The last tackle or steal, and the last time a goalkeeper stayed on the line: they matter if a goal follows.
         (int step, bool home, string name, bool high) won = (-1, false, null, false);
@@ -56,13 +56,15 @@ public static class CpuMatchReview
             if (i > 0 && step.h == steps[i - 1].h && step.t - steps[i - 1].t > LongPause)
                 Add(i - 1, Odd, "pause", $"Nothing happened for {step.t - steps[i - 1].t:0} seconds");
             for (int k = 0; step.m != null && k + 2 < step.m.Count; k += 3) x[step.m[k]] = step.m[k + 1];
-            if (step.b != null)
+            bool halfEnds = i == steps.Count - 1 || steps[i + 1].h != step.h;
+            if (step.b != null || halfEnds)
             {
                 if (step.h == steps[ballStep].h && step.c - steps[ballStep].c > BallAtRest)
                     Add(ballStep, Odd, "ball at rest", $"The ball did not move for {step.c - steps[ballStep].c:0} seconds");
                 ballStep = i;
-                if (step.b[0] != CpuMatchRecording.Off) ballX = step.b[0];
+                idle = 0;
             }
+            if (step.b != null && step.b[0] != CpuMatchRecording.Off) ballX = step.b[0];
             if (step.m != null || step.b != null) { same = 0; lastChoice = null; }
             foreach (string note in step.e ?? new List<string>())
             {
@@ -71,6 +73,7 @@ public static class CpuMatchReview
                 bool isHome = kind == 'H';
                 if (kind == 'H' || kind == 'A')
                 {
+                    if (++idle == CpuMatchWatchdog.LongestRest) Add(ballStep, Broken, "circles", "The managers go on choosing, but the ball never moves again");
                     if (note != lastChoice) { lastChoice = note; same = 1; sameStart = i; }
                     else if (++same == SameChoice) Add(sameStart, Odd, "repeats", $"{Manager(match, isHome)} makes the same choice again and again: {Plain(text)}");
                     int forward = HomeDirection() * (isHome ? 1 : -1);

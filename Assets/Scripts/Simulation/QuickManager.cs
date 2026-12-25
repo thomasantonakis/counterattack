@@ -446,23 +446,24 @@ public sealed class QuickManager
     private float PassValue(TacticalBoard board, HexCell target, PlayerToken receiver)
     {
         float through = board.PassChance(target);
-        if (through <= 0f) return -1f;
+        if (through <= 0f) return -2f;
         float worth;
         if (receiver != null) worth = board.Worth(receiver, target) * board.RoomAround(target);
         else
         {
             // A pass into space needs a team-mate who gets there first.
             TacticalBoard.Piece runner = null;
-            int run = int.MaxValue, chase = int.MaxValue;
+            int run = int.MaxValue, chase = int.MaxValue, nearest = 50;
             foreach (var piece in board.attackers)
             {
                 if (piece.keeper || piece == board.holder || piece.offside) continue;
                 int distance = TacticalBoard.Distance(piece.hex, target);
+                nearest = Mathf.Min(nearest, distance);
                 if (distance <= piece.token.pace && distance < run) { run = distance; runner = piece; }
             }
-            if (runner == null) return -1f;
             foreach (var piece in board.defenders) chase = Mathf.Min(chase, TacticalBoard.Distance(piece.hex, target));
-            if (chase <= 1) return -1f;
+            // If the ball must be played and nobody gets there, it goes towards a team-mate.
+            if (runner == null || chase <= 1) return -1f - .01f * nearest;
             worth = board.Worth(runner.token, target) * board.RoomAround(target) * .85f;
         }
         return through * worth - (1f - through) * tactics[Tactic.LossFear] * LossPrice(board, target);
@@ -792,14 +793,19 @@ public sealed class QuickManager
                 }
                 if (piece == board.holder && Enclosed(board))
                 {
-                    if (best.gain < .02f && player.pace >= 2 && !movement.isMovementPhase2f2
-                        && movement.GetNutmeggableDefenders(player, match.hexGrid).Count > 0) best = new Move(player, null, .02f);
+                    // Nobody can kick the ball through defenders on every side. The team gets one phase to help.
+                    // After that the nutmeg comes first, because four other movers would use up the phase again.
+                    float nutmeg = movesInARow > 1 ? 1f : .02f;
+                    if (best.gain < nutmeg && player.pace >= 2 && !movement.isMovementPhase2f2
+                        && movement.GetNutmeggableDefenders(player, match.hexGrid).Count > 0) best = new Move(player, null, nutmeg);
                     continue;
                 }
             }
+            // The taker of a set piece may not touch the ball next. Somebody else has to fetch it.
+            bool collects = match.CanTokenCollectHangingPass(player);
             foreach (var hex in Reach(board, player, range))
             {
-                if (hex == piece.hex || hex.isInGoal != 0) continue;
+                if (hex == piece.hex || hex.isInGoal != 0 || hex == board.ballHex && !collects) continue;
                 float gain = Gain(board, piece, hex, current);
                 if (gain > best.gain) best = new Move(player, hex, gain);
             }
@@ -810,6 +816,16 @@ public sealed class QuickManager
     private static List<HexCell> Reach(TacticalBoard board, PlayerToken player, int range)
         => HexGridUtils.GetReachableHexes(MatchManager.Instance.hexGrid, player.GetCurrentHex(), range).reachableHexes;
 
+    /// <summary>How far from a loose ball the closest player of one team is who may collect it.</summary>
+    private static int Nearest(TacticalBoard board, bool attack)
+    {
+        int nearest = int.MaxValue;
+        foreach (var piece in attack ? board.attackers : board.defenders)
+            if (!piece.keeper && MatchManager.Instance.CanTokenCollectHangingPass(piece.token))
+                nearest = Mathf.Min(nearest, TacticalBoard.Distance(piece.hex, board.ballHex));
+        return nearest;
+    }
+
     /// <summary>What a move does for the mover's own team.</summary>
     private float Gain(TacticalBoard board, TacticalBoard.Piece piece, HexCell to, float current)
     {
@@ -819,6 +835,10 @@ public sealed class QuickManager
         {
             // Whoever gets to a loose ball decides what happens next.
             if (to == board.ballHex) return gain + .5f * tactics[Tactic.LooseBall] + .01f * piece.token.dribbling;
+            // Out of everyone's reach it would lie there forever if each player only weighed the own position.
+            // So each phase somebody has to come closer than the whole team was.
+            if (!piece.keeper && MatchManager.Instance.CanTokenCollectHangingPass(piece.token)
+                && TacticalBoard.Distance(to, board.ballHex) < Nearest(board, piece.attacks)) gain += .2f + .1f * tactics[Tactic.LooseBall];
             return gain - .002f * tactics[Tactic.LooseBall] * TacticalBoard.Distance(to, board.ballHex);
         }
         if (piece == board.holder)

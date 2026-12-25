@@ -439,6 +439,13 @@ move, so they stay. No defender may move to a hex within two hexes of the taker.
   it was offered a tackle on nobody and the match froze. It is now a loose ball. Confirmed by the owner: the team that played
   the pass must then play a Movement Phase and is offered nothing else. Tests: `UnreachedHighPassTests`.
 
+## A walled-in player on the ball (2026-12-25, to confirm)
+
+A surrounded player is not eligible to move. The player on the ball is the exception the game already made for people: they can
+be selected, without a free hex, to nutmeg an adjacent defender. A CPU was not offered that and stood at the touchline until the
+half ended, because adjacent defenders block every kick. It is now offered the same choice, when the pace is at least 2 and a
+defender can be nutmegged. Test: `QuickManagerTests.APlayerWalledInAtTheTouchlineDoesNotWaitForever`.
+
 ## Online saves from older rules (2026-12-25, confirmed)
 
 Only the latest rules are played. An online save made under older rules is refused. The file is kept, not changed or deleted.

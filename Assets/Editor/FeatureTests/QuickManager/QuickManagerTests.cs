@@ -342,6 +342,50 @@ public sealed class QuickManagerTests
             new List<RoomActionCandidate> { yes, no }, 2), Is.SameAs(yes));
     }
 
+    /// <summary>
+    /// Walled in at the touchline no kick is possible. Team-mates always find a slightly better place, and once four of
+    /// them have moved the player on the ball cannot, so that player goes first when the first phase did not help.
+    /// </summary>
+    [Test]
+    public void APlayerWalledInAtTheTouchlineDoesNotWaitForever([Values(12, -12)] int z)
+    {
+        board.Board(1);
+        var ball = board.Hex(0, z);
+        board.Place(board.attacker, ball);
+        board.ball.PlaceAtCell(ball);
+        board.attacker.pace = 5;
+        board.match.attackHasPossession = true;
+        int number = 30;
+        foreach (var hex in ball.GetNeighbors(board.match.hexGrid).Where(hex => hex != null && !hex.isOutOfBounds))
+        {
+            var defender = number == 30 ? board.defender : board.Token($"Wall {number}", !board.attacker.isHomeTeam, false, number);
+            number++;
+            defender.isAttacker = false;
+            board.Place(defender, hex);
+        }
+        for (int i = 0; i < 6; i++) board.Place(board.Token($"Mate {i}", board.attacker.isHomeTeam, false, 12 + i), board.Hex(-14, i - 3));
+        bool home = board.attacker.isHomeTeam;
+        var tactics = new ManagerTactics(); // Everyone wants to be somewhere else, as in the matches where this happened.
+        tactics[Tactic.Support] = tactics[Tactic.Openness] = tactics[Tactic.ShotThreat] = tactics[Tactic.Progress] = ManagerTactics.Highest;
+        var manager = new QuickManager(tactics, 1);
+        board.movement.isMovementPhaseAttack = true;
+        var selectable = board.movement.GetSelectableMovementTokensForDecisionPreview();
+        Assert.That(selectable, Does.Contain(board.attacker), "The nutmeg is something to do without a free hex");
+        var actors = selectable.Where(token => !token.IsGoalKeeper).Select(token => new RoomActionCandidate { manager = nameof(MovementPhaseManager),
+            actionType = RoomActionType.StartMovement, step = RoomDecisionStep.ChooseActor, actor = token, targetToken = token, isExecutableNow = true }).ToList();
+        var first = new List<PlayerToken>();
+        for (int phase = 0; phase < 2; phase++)
+        {
+            board.movement.isActivated = false;
+            board.match.totalCompletedActions++;
+            Assert.That(manager.Choose(board.match, home, new List<RoomActionCandidate> { Key("M", RoomActionType.StartMovement) }, phase * 2 + 1).key, Is.EqualTo("M"));
+            board.movement.isActivated = true;
+            first.Add(manager.Choose(board.match, home, actors, phase * 2 + 2).actor);
+        }
+        Assert.That(first[0], Is.Not.SameAs(board.attacker), "Team-mates come to help first");
+        Assert.That(first[1], Is.SameAs(board.attacker));
+    }
+
     [Test]
     public void TheBallIsPlayedAfterManyMovementPhasesInARow()
     {
@@ -384,6 +428,105 @@ public sealed class QuickManagerTests
             for (int z = -10; z <= 10; z += 5)
                 board.Place(board.Token($"Mate {x} {z}", home, false, 20 + x * 10 + z), board.Hex(x * side, z));
         Assert.That(new QuickManager(eager, 1).Choose(board.match, home, listed, 1).key, Is.EqualTo("M"));
+    }
+
+    /// <summary>The taker of a throw-in may not touch the ball next, so somebody else has to fetch it.</summary>
+    /// <summary>However happy a manager is with the positions, a ball nobody has is worth a run.</summary>
+    [Test]
+    public void SomebodyRunsToALooseBallHoweverFarAway([Values(1, -1)] int side, [Values(true, false)] bool attacking, [Values(true, false)] bool eager)
+    {
+        var mate = LooseBall(side, attacking);
+        var tactics = new ManagerTactics();
+        for (int i = 0; i < ManagerTactics.Count; i++) tactics[(Tactic)i] = ManagerTactics.Highest;
+        tactics[Tactic.LooseBall] = eager ? ManagerTactics.Highest : ManagerTactics.Lowest;
+        int before = TacticalBoard.Distance(mate.GetCurrentHex(), board.ball.GetCurrentHex());
+        MovementPhase(new QuickManager(tactics, 1), mate);
+        Assert.That(TacticalBoard.Distance(mate.GetCurrentHex(), board.ball.GetCurrentHex()), Is.LessThan(before));
+    }
+
+    [TestCase(1)]
+    [TestCase(-1)]
+    public void ATeamMateFetchesTheBallThatTheThrowInTakerMayNotTouch(int side)
+    {
+        var mate = LooseBall(side, true);
+        int before = TacticalBoard.Distance(mate.GetCurrentHex(), board.ball.GetCurrentHex());
+        board.match.MarkSetPieceTakerForNextTouchExclusion(board.attacker);
+        MovementPhase(new QuickManager(null, 1), board.attacker, mate);
+        Assert.That(TacticalBoard.Distance(mate.GetCurrentHex(), board.ball.GetCurrentHex()), Is.LessThan(before));
+    }
+
+    /// <summary>A ball in the corner that the attack started from, and one more player further away.</summary>
+    private PlayerToken LooseBall(int side, bool attacking)
+    {
+        board.Board(side);
+        board.ball.PlaceAtCell(board.Hex(-16 * side, 8));
+        board.Place(board.attacker, board.Hex(-13 * side, 10));
+        board.attacker.pace = 5;
+        var mate = board.Token("Mate", board.attacker.isHomeTeam == attacking, false, 6);
+        mate.pace = 5;
+        board.Place(mate, board.Hex(-4 * side, 2));
+        board.Place(board.defender, board.Hex(12 * side));
+        board.movement.isActivated = true;
+        board.movement.isMovementPhaseAttack = attacking;
+        board.movement.isMovementPhaseDef = !attacking;
+        return mate;
+    }
+
+    /// <summary>One team's part of a movement phase, as the game offers it: a hex with the ball only for who may touch it.</summary>
+    private void MovementPhase(QuickManager manager, params PlayerToken[] players)
+    {
+        var waiting = players.ToList();
+        var ball = board.ball.GetCurrentHex();
+        bool home = players[0].isHomeTeam;
+        int situation = 0;
+        RoomActionCandidate Offer(PlayerToken player, HexCell hex) => new() { manager = nameof(MovementPhaseManager), targetHex = hex,
+            actionType = RoomActionType.StartMovement, step = hex == null ? RoomDecisionStep.ChooseActor : RoomDecisionStep.ChooseTarget,
+            actor = player, targetToken = hex == null ? player : null, isExecutableNow = true };
+        RoomActionCandidate End()
+        {
+            var end = Key("X", RoomActionType.Decline);
+            end.step = RoomDecisionStep.InterruptionChoice;
+            end.isForfeit = true;
+            return end;
+        }
+        while (waiting.Count > 0)
+        {
+            var chosen = manager.Choose(board.match, home, waiting.Select(p => Offer(p, null)).Append(End()).ToList(), ++situation);
+            if (chosen.isForfeit) break;
+            var player = chosen.actor;
+            board.movement.selectedToken = player;
+            var hexes = HexGridUtils.GetReachableHexes(board.match.hexGrid, player.GetCurrentHex(), player.pace).reachableHexes
+                .Where(hex => hex != ball || board.match.CanTokenCollectHangingPass(player));
+            chosen = manager.Choose(board.match, home, hexes.Select(hex => Offer(player, hex)).Append(End()).ToList(), ++situation);
+            if (chosen.isForfeit) break;
+            board.Place(player, chosen.targetHex);
+            waiting.Remove(player);
+        }
+    }
+
+    [TestCase(1)]
+    [TestCase(-1)]
+    public void ABallThatNobodyReachesIsPlayedTowardsATeamMate(int side)
+    {
+        board.Board(side);
+        var thrower = board.Hex(-13 * side, 10);
+        board.Place(board.attacker, thrower);
+        board.ball.PlaceAtCell(thrower);
+        board.match.attackHasPossession = true;
+        board.match.MarkSetPieceTakerForNextTouchExclusion(board.attacker);
+        var mate = board.Token("Mate", board.attacker.isHomeTeam, false, 6);
+        mate.pace = 3;
+        board.Place(mate, board.Hex(2 * side, 2));
+        board.Place(board.defender, board.Hex(12 * side));
+        var hexes = HexGridUtils.GetReachableHexes(board.match.hexGrid, thrower, 5).reachableHexes.Where(hex => hex != thrower)
+            .OrderBy(hex => hex.coordinates.x * side).ToList(); // The first ones are next to the own goal line.
+        int Away(HexCell hex) => TacticalBoard.Distance(hex, mate.GetCurrentHex());
+        Assert.That(hexes.Min(Away), Is.GreaterThan(mate.pace));
+        var chosen = new QuickManager(null, 1).Choose(board.match, board.attacker.isHomeTeam, hexes.Select(hex => new RoomActionCandidate
+        {
+            manager = nameof(GroundBallManager), actionType = RoomActionType.GroundPass, step = RoomDecisionStep.ChooseTarget, targetHex = hex, isExecutableNow = true
+        }).ToList(), 1);
+        Assert.That(Away(chosen.targetHex), Is.EqualTo(hexes.Min(Away)));
     }
 
     private static RoomActionCandidate Key(string key, RoomActionType type) => new()

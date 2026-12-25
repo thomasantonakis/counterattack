@@ -4868,7 +4868,10 @@ public partial class MovementPhaseManager : MonoBehaviour
 
         if (!isMovementPhaseDef)
         {
-            return false;
+            // Walled in on every side, the player on the ball can still nutmeg somebody.
+            return token.IsDribbler
+                && (isMovementPhase2f2 ? movementRange2f2 : token.pace) >= 2
+                && GetNutmeggableDefenders(token, hexGrid).Count > 0;
         }
 
         PlayerToken ballHolder = ball?.GetCurrentHex()?.GetOccupyingToken();

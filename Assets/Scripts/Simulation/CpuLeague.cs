@@ -304,17 +304,27 @@ public sealed class CpuLeague
 
     // ---- New managers ----
 
+    public const int FewestChanges = 4;
+
     /// <summary>Takes each tactic from one parent or in between, and changes some of them a little.</summary>
     public static ManagerTactics Child(string name, ManagerTactics one, ManagerTactics other, Random random)
     {
         var child = new ManagerTactics { name = name };
+        var same = Enumerable.Range(0, ManagerTactics.Count).Select(i => (Tactic)i).ToList();
         for (int i = 0; i < ManagerTactics.Count; i++)
         {
             var tactic = (Tactic)i;
             double part = random.Next(3) * .5;
             double value = Math.Log(one[tactic]) * part + Math.Log(other[tactic]) * (1 - part);
-            if (random.NextDouble() < .35) value += .35 * Normal(random);
+            if (random.NextDouble() < .35) { value += .35 * Normal(random); same.Remove(tactic); }
             child[tactic] = (float)Math.Exp(value);
+        }
+        // A copy of its parent would take a place in the league and teach nothing.
+        while (same.Count > ManagerTactics.Count - FewestChanges)
+        {
+            var tactic = same[random.Next(same.Count)];
+            same.Remove(tactic);
+            child[tactic] *= (float)Math.Exp(.35 * Normal(random));
         }
         return child;
     }

@@ -7,7 +7,7 @@ the game itself lists as legal. Used only when a team is given a `ManagerTactics
 - `TacticalBoard`: one number for how promising the position is for the team in attack.
 - `QuickManager`: picks the action, and moves the player who changes that number most, one move after another.
 
-- [x] EditMode category `QuickManager`: 72 passed, with the goalkeeper's dive and free move, and who tackles whom
+- [x] EditMode category `QuickManager`: 86 passed, with the goalkeeper's dive and free move, who tackles whom, and the two stalls below
 - [x] PlayMode, by name: `QuickShortMatch(1..3)`, `QuickFullMatch(1)`
 
 Red cards, 25 December: with the strictest referee (Webster, leniency 2) two full matches had 13 reds. All were second yellows, none
@@ -24,6 +24,16 @@ The board is valued after each outcome (won, lost, loose ball, foul), with the f
 - Everyone else weighs the odds.
 - Cards hardly matter, except for a player who is much better than the rest of the team, and less towards the end.
 - The reason ("wins 20%, worth +0.05 against standing off") is kept in the replay.
+
+## Two ways to stand still, found in recordings
+
+- A loose ball nobody wanted. The taker of a throw-in may not touch the ball next, but the manager kept choosing that player to
+  fetch it. And when no player was in reach, each found the own position worth more than the run. Now each phase somebody
+  has to come closer to a loose ball than the whole team was. A throw that nobody reaches goes towards a team-mate;
+  before, it went to the first hex in the list, next to the own goal line.
+- A player walled in at the touchline. Defenders on the three hexes inside the pitch block every kick, so only a nutmeg helps.
+  The game did not offer that player to a CPU, because there was no free hex, although a person can choose the player. Now it
+  does. The team gets one phase to help, then the nutmeg comes first.
 
 Known weaknesses: there are far more goals than real football. Moves are chosen one by one, so
 combinations of two moves are not seen.

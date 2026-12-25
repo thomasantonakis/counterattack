@@ -104,6 +104,20 @@ public sealed class CpuLeagueTests
     }
 
     [Test]
+    public void NoChildIsACopyOfItsParent()
+    {
+        // With one parent used twice, anything that differs was changed for the child.
+        var parent = new ManagerTactics { name = "Parent" };
+        var random = new System.Random(1);
+        for (int child = 0; child < 5000; child++)
+        {
+            var tactics = CpuLeague.Child("Child", parent, parent, random);
+            int changed = Enumerable.Range(0, ManagerTactics.Count).Count(i => System.Math.Abs(tactics[(Tactic)i] / parent[(Tactic)i] - 1) > 1e-5f);
+            Assert.That(changed, Is.GreaterThanOrEqualTo(CpuLeague.FewestChanges), $"child {child}");
+        }
+    }
+
+    [Test]
     public void TwoCopiesShareASeasonWithoutPlayingAMatchTwice()
     {
         var one = Open(Rules(r => r.managers = 4));
@@ -250,6 +264,22 @@ public sealed class CpuLeagueTests
         Assert.That(flags[^1].step, Is.EqualTo(match.steps.Count - 1));
         Assert.That(flags[^1].text, Does.Contain("Home: Press [T]"));
         Assert.That(CpuMatchReview.Find(new CpuMatchRecording()), Is.Empty);
+    }
+
+    /// <summary>Both managers go on choosing, phases come and go, players shuffle about, and the ball lies still until the end.</summary>
+    [TestCase(300, false)]
+    [TestCase(500, true)]
+    public void TheReviewFindsAMatchThatGoesInCircles(int choices, bool circles)
+    {
+        var match = new CpuMatchRecording { homeTeam = "One", awayTeam = "Two", halves = 1, halfMinutes = 15, finished = true };
+        match.players.Add(new CpuMatchRecording.Player { name = "Keeper", home = true, keeper = true });
+        match.steps.Add(new CpuMatchRecording.Step { h = 1, m = new List<int> { 0, -16, 0 }, b = new[] { 0, 0 } });
+        for (int i = 1; i <= choices; i++)
+            match.steps.Add(new CpuMatchRecording.Step { t = i * .3, c = i * .3, h = 1, m = i % 9 == 0 ? new List<int> { 0, -16, i % 2 } : null, e = new List<string> { i % 2 == 0 ? "HSelect One" : "APress [X] to end" } });
+        var flags = CpuMatchReview.Find(match);
+        CollectionAssert.AreEqual(circles ? new[] { "circles", "ball at rest" } : new[] { "ball at rest" }, flags.Select(f => f.kind));
+        Assert.That(flags.All(f => f.step == 0), Is.True);
+        Assert.That(flags[0].level == CpuMatchReview.Broken, Is.EqualTo(circles));
     }
 
     [Test]

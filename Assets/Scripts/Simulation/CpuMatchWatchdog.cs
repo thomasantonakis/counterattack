@@ -13,18 +13,35 @@ public sealed class CpuMatchWatchdog
         public double stalledGameSeconds = 60;
         /// <summary>Game seconds of activity that never changes the board, score or phase.</summary>
         public double loopingGameSeconds = 300;
+        /// <summary>
+        /// Choices in a row while the ball stays on its hex. Movement phases complete actions and players shuffle
+        /// about, so all of that passes for progress above. In 150 matches healthy play stayed below 170.
+        /// </summary>
+        public int choicesWithTheBallAtRest = LongestRest;
         /// <summary>Real seconds for one uninterrupted CPU analysis.</summary>
         public double thinkingRealSeconds = 120;
         /// <summary>Real seconds for the whole match.</summary>
         public double matchRealSeconds = 5400;
     }
 
+    public const int LongestRest = 400;
+
     private readonly Limits limits;
     private bool started;
-    private long lastActivity, lastBoard;
+    private long lastActivity, lastBoard, lastBall;
+    private int choicesAtBall;
     private double activityGameSeconds, boardGameSeconds, thinkingSince = -1;
 
     public CpuMatchWatchdog(Limits limits) => this.limits = limits ?? new Limits();
+
+    /// <param name="ball">Changes only when the ball is on another hex, or with a goal or a new half.</param>
+    /// <param name="choices">All choices made in the match.</param>
+    public string ObserveChoices(long ball, int choices)
+    {
+        if (ball != lastBall) (lastBall, choicesAtBall) = (ball, choices);
+        return choices - choicesAtBall < limits.choicesWithTheBallAtRest ? null
+            : $"Loop: {limits.choicesWithTheBallAtRest} choices in a row and the ball did not move";
+    }
 
     /// <param name="activity">Changes with every event, decision or board change.</param>
     /// <param name="board">Changes only with positions, score, phase or completed actions.</param>
