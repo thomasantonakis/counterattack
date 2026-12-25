@@ -2555,9 +2555,10 @@ public partial class HighPassManager : MonoBehaviour
 
         if (isWaitingForConfirmation)
         {
+            // An unattended match has the list as soon as it asks for it.
+            if (IsWaitingForDecisionTargetOptions()) BeginAvailableTargetPrecompute();
             if (IsWaitingForDecisionTargetOptions())
             {
-                BeginAvailableTargetPrecompute();
                 context.AddAction(new RoomActionCandidate
                 {
                     manager = nameof(HighPassManager),

@@ -386,7 +386,7 @@ public partial class MovementPhaseManager : MonoBehaviour
         return names.Count > 0 ? string.Join(", ", names) : "none";
     }
 
-    private bool IsThrowInTackleWithoutMovingBlocked(PlayerToken defender)
+    internal bool IsThrowInTackleWithoutMovingBlocked(PlayerToken defender)
     {
         if (!throwInBlocksTackleWithoutMoving
             || defender == null

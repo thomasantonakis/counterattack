@@ -191,6 +191,11 @@ public sealed class CpuMatchPlayerFixture
         CollectionAssert.AreEqual(targets[0].Take(board.high.GetEvaluatedDecisionTargets().Count), board.high.GetEvaluatedDecisionTargets());
         Assert.That(board.longBall.IsWaitingForAvailableDecisionTargetOptions(), Is.False);
         Assert.That(board.longBall.isAvailableTargetsReady, Is.False);
+        var choice = new RoomDecisionContext();
+        board.longBall.isAvailable = false;
+        board.longBall.isActivated = board.longBall.isAwaitingTargetSelection = true;
+        board.longBall.PopulateRoomDecisionContext(choice);
+        Assert.That(choice.actions.Count(a => a.isExecutableNow && a.step == RoomDecisionStep.ChooseTarget), Is.GreaterThan(0), "The first look at an open long ball lists its targets");
     }
 
     /// <summary>Dialogs block input whether they came with the scene or were added later.</summary>
@@ -263,6 +268,29 @@ public sealed class CpuMatchPlayerFixture
         Assert.That(player.Report.awayDecisions, Is.GreaterThan(0));
         Assert.That(player.Report.automaticFallbacks, Is.Zero, "The game made a choice for a CPU");
         Assert.That(player.Report.errorCount, Is.Zero, string.Join("\n", player.Report.firstErrors));
+    }
+
+    /// <summary>
+    /// Continues the league in TestResults/CpuMatches/League until its last season, or until the given number of
+    /// minutes has passed. A file named "stop" in that folder ends it after the current match.
+    /// </summary>
+    public IEnumerator RunLeague(double minutes)
+    {
+        LogAssert.ignoreFailingMessages = true;
+        random = UnityEngine.Random.state;
+        createdApp = ApplicationManager.Instance == null;
+        ApplicationManager.EnsureInstanceExists();
+        app = ApplicationManager.Instance;
+        previousSave = app.LastSavedFileName;
+        previousMode = app.SelectedRoomGameMode;
+        previousExplicit = app.HasExplicitSaveContext;
+        var league = CpuLeagueRunner.Launch(Path.GetFullPath("TestResults/CpuMatches/League"), DateTime.UtcNow.AddMinutes(minutes));
+        while (!league.IsDone) yield return null;
+        TestContext.WriteLine($"{league.Played} matches, {league.Unfinished} unfinished");
+        int played = league.Played, unfinished = league.Unfinished;
+        Object.Destroy(league.gameObject);
+        Assert.That(played, Is.GreaterThan(0));
+        Assert.That(unfinished, Is.Zero);
     }
 
     public IEnumerator Cleanup()

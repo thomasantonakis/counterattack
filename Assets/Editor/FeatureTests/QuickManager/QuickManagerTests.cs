@@ -147,14 +147,84 @@ public sealed class QuickManagerTests
     }
 
     [Test]
-    public void TheBallIsKickedAfterManyMovementPhasesInARow()
+    public void AnEnclosedPlayerIsTackledByADefenderAlreadyThereAndTriesANutmeg([Values(true, false)] bool attacking)
+    {
+        board.Board(1);
+        board.Place(board.attacker, board.Hex(0));
+        board.ball.PlaceAtCell(board.Hex(0));
+        board.match.attackHasPossession = true;
+        board.match.refereeLeniency = 7;
+        board.attacker.pace = 5;
+        int number = 30;
+        var ring = board.Hex(0).GetNeighbors(board.match.hexGrid).Where(hex => hex != null).ToList();
+        foreach (var hex in ring)
+        {
+            var defender = hex == ring[0] ? board.defender : board.Token($"Ring {number}", !board.attacker.isHomeTeam, false, number++);
+            defender.isAttacker = false;
+            board.Place(defender, hex);
+        }
+        board.movement.isActivated = true;
+        board.movement.isMovementPhaseAttack = attacking;
+        board.movement.isMovementPhaseDef = !attacking;
+        var stop = Key("X", RoomActionType.Decline);
+        stop.isForfeit = true;
+        stop.step = RoomDecisionStep.InterruptionChoice;
+        var listed = board.match.playerTokenManager.allTokens.Where(token => token.isAttacker == attacking && !token.IsGoalKeeper)
+            .Select(token => new RoomActionCandidate { manager = nameof(MovementPhaseManager), actionType = RoomActionType.StartMovement,
+                step = RoomDecisionStep.ChooseActor, actor = token, targetToken = token, isExecutableNow = true }).Append(stop).ToList();
+        var chosen = new QuickManager(null, 1).Choose(board.match, board.attacker.isHomeTeam == attacking, listed, 1);
+        if (attacking) Assert.That(chosen.actor, Is.SameAs(board.attacker));
+        else Assert.That(ring.Any(hex => hex.GetOccupyingToken() == chosen.actor), Is.True);
+
+        var yes = attacking ? Key("N", RoomActionType.Nutmeg) : Key("T", RoomActionType.Tackle);
+        var no = attacking ? stop : Key("N", RoomActionType.Decline);
+        board.movement.selectedToken = chosen.actor;
+        Assert.That(new QuickManager(null, 1).Choose(board.match, board.attacker.isHomeTeam == attacking,
+            new List<RoomActionCandidate> { yes, no }, 2), Is.SameAs(yes));
+    }
+
+    [Test]
+    public void TheBallIsPlayedAfterManyMovementPhasesInARow()
     {
         board.Board(1);
         var manager = new QuickManager(null, 1);
+        var listed = new List<RoomActionCandidate> { Key("M", RoomActionType.StartMovement), Key("P", RoomActionType.GroundPass) };
+        var chosen = "";
+        for (int turn = 1; turn <= 40; turn++)
+        {
+            board.Place(board.defender, board.Hex(-10, turn % 2)); // Another board every time, so nothing counts as opened.
+            chosen += manager.Choose(board.match, true, listed, turn).key;
+        }
+        Assert.That(chosen, Does.StartWith("M"));
+        // Opening the pass did not play it, so the team keeps trying instead of starting to count again.
+        Assert.That(chosen, Does.EndWith("PPPPPPPPPP"), chosen);
+    }
+
+    [TestCase(1)]
+    [TestCase(-1)]
+    public void ALongBallIsOnlyOpenedWhenThereIsSomewhereToPlayIt(int side)
+    {
+        board.Board(side);
+        board.Place(board.attacker, board.Hex(0));
+        board.ball.PlaceAtCell(board.Hex(0));
+        board.match.attackHasPossession = true;
         var listed = new List<RoomActionCandidate> { Key("M", RoomActionType.StartMovement), Key("L", RoomActionType.LongBall) };
-        var chosen = new List<string>();
-        for (int turn = 1; turn <= 40; turn++) chosen.Add(manager.Choose(board.match, true, listed, turn).key);
-        CollectionAssert.Contains(chosen, "L");
+        var eager = new ManagerTactics();
+        eager[Tactic.MoveUrge] = ManagerTactics.Lowest;
+        eager[Tactic.LongBallUrge] = ManagerTactics.Highest;
+        eager[Tactic.LossFear] = ManagerTactics.Lowest;
+        eager[Tactic.Progress] = ManagerTactics.Highest;
+        var runner = board.Token("Runner", board.attacker.isHomeTeam, false, 7);
+        runner.pace = 9;
+        board.Place(runner, board.Hex(-side, 3));
+        board.Place(board.defender, board.Hex(-10 * side));
+        bool home = board.attacker.isHomeTeam;
+        Assert.That(new QuickManager(eager, 1).Choose(board.match, home, listed, 1).key, Is.EqualTo("L"));
+        // Team-mates all over the attacking half leave no hex six away from everyone.
+        for (int x = 1; x <= 16; x += 5)
+            for (int z = -10; z <= 10; z += 5)
+                board.Place(board.Token($"Mate {x} {z}", home, false, 20 + x * 10 + z), board.Hex(x * side, z));
+        Assert.That(new QuickManager(eager, 1).Choose(board.match, home, listed, 1).key, Is.EqualTo("M"));
     }
 
     private static RoomActionCandidate Key(string key, RoomActionType type) => new()
