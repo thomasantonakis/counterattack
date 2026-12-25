@@ -436,3 +436,8 @@ Tests: `ThrowInZoneTests`.
   already required for First-Time Passes. After the target is confirmed it stays closed. Tests: `HighPassSwitchTests`.
 - An inaccurate high pass that landed where nobody could jump still counted as the attack's ball. A defender arriving beside
   it was offered a tackle on nobody and the match froze. It is now a loose ball. Tests: `UnreachedHighPassTests`.
+
+## CPU goalkeeper and a dribbler in reach (2026-12-25)
+
+A dribbler who runs into the goalkeeper's reach waits for the goalkeeper to choose a dive. The CPU did not answer, or roll,
+because the dribbler was still marked as moving, so a match against the CPU stopped there. Tests: `CpuKeeperDive`.
