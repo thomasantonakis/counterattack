@@ -21,9 +21,139 @@ public sealed class RoomAIPassRacePreview
     public RoomHexCoordinates bestContinuationHex;
 }
 
+/// <summary>
+/// What the opponents and teammates of one collector can do on an unchanged board. Computed once
+/// and reused for every landing hex. A bit in a mask is a player's position in the list.
+/// </summary>
+internal sealed class RoomAIPassRaceBoard
+{
+    private readonly HexGrid grid;
+    private readonly PlayerToken collector;
+    private readonly PlayerToken[] teammates;
+    private readonly UnityEngine.Vector3Int[] teammateHexes;
+    private readonly int[] nextTo, canTackle;
+    private readonly float[] continuation, tackleLoss;
+    private readonly Dictionary<int, float> recoveries = new();
+    private readonly Dictionary<int, float> shots = new();
+    public readonly PlayerToken[] opponents;
+
+    public RoomAIPassRaceBoard(HexGrid grid, PlayerToken collector, List<PlayerToken> allTokens,
+        ISet<HexCell> vacated, int defensivePhases)
+    {
+        this.grid = grid;
+        this.collector = collector;
+        opponents = allTokens.Where(t => t != null && t.isPlaying
+            && t.isHomeTeam != collector.isHomeTeam && t.GetCurrentHex() != null).ToArray();
+        teammates = allTokens.Where(t => t != null && t != collector && t.isPlaying
+            && t.isHomeTeam == collector.isHomeTeam && t.GetCurrentHex() != null).ToArray();
+        if (opponents.Length > 31 || teammates.Length > 31) throw new InvalidOperationException("Too many players for a mask");
+        teammateHexes = teammates.Select(t => t.GetCurrentHex().coordinates).ToArray();
+        nextTo = new int[grid.cells.Length];
+        canTackle = new int[grid.cells.Length];
+        continuation = new float[opponents.Length];
+        tackleLoss = new float[opponents.Length];
+        for (int i = 0; i < opponents.Length; i++)
+        {
+            PlayerToken opponent = opponents[i];
+            HexCell hex = opponent.GetCurrentHex();
+            continuation[i] = ExpectedStatsCalculator.CalculateMovementInterceptionExpectation(opponent).continuationProbability;
+            tackleLoss[i] = ExpectedStatsCalculator.CalculateGroundDuelExpectationWithDefenderSkill(
+                collector, opponent, opponent.tackling).xTackles;
+            foreach (var direction in hex.GetDirectionVectors())
+            {
+                int index = Index(hex.coordinates.x + direction.x, hex.coordinates.z + direction.y);
+                if (index >= 0) nextTo[index] |= 1 << i;
+            }
+            foreach (HexCell reached in HexGridUtils.GetReachableHexes(grid, hex, opponent.pace * defensivePhases, vacated).reachableHexes)
+                if (!reached.isOutOfBounds)
+                    foreach (HexCell neighbor in reached.GetNeighbors(grid)) canTackle[Index(neighbor)] |= 1 << i;
+        }
+    }
+
+    public int Index(HexCell hex) => Index(hex.coordinates.x, hex.coordinates.z);
+
+    private int Index(int x, int z)
+    {
+        x += grid.GridWidth / 2;
+        z += grid.GridHeight / 2;
+        int rows = grid.cells.GetLength(1);
+        return x < 0 || z < 0 || z >= rows || x >= grid.cells.GetLength(0) ? -1 : x * rows + z;
+    }
+
+    /// <summary>Opponents next to this hex.</summary>
+    public int NextTo(HexCell hex) => nextTo[Index(hex)];
+
+    public float RouteSurvival(int opponentsPassed, out int zones)
+    {
+        zones = 0;
+        float survival = 1f;
+        for (int i = 0; opponentsPassed != 0; i++, opponentsPassed >>= 1)
+        {
+            if ((opponentsPassed & 1) == 0) continue;
+            zones++;
+            survival *= continuation[i];
+        }
+        return survival;
+    }
+
+    /// <summary>The strongest tackle an opponent can make after moving next to this hex.</summary>
+    public bool CanBeTackled(HexCell hex, out float strongestLoss)
+    {
+        strongestLoss = 0f;
+        int tacklers = canTackle[Index(hex)];
+        for (int i = 0, left = tacklers; left != 0; i++, left >>= 1)
+            if ((left & 1) != 0) strongestLoss = Math.Max(strongestLoss, tackleLoss[i]);
+        return tacklers != 0;
+    }
+
+    /// <summary>The chance that a teammate within two hexes recovers a lost ball.</summary>
+    public float Recovery(HexCell hex)
+    {
+        int near = 0;
+        for (int i = 0; i < teammateHexes.Length; i++)
+            if (HexGridUtils.GetHexStepDistance(teammateHexes[i], hex.coordinates) <= 2) near |= 1 << i;
+        if (near == 0) return 0f;
+        if (!recoveries.TryGetValue(near, out float recovery))
+        {
+            recovery = ExpectedStatsCalculator.CalculateAtLeastOneRecoveryProbability(
+                teammates.Where((_, i) => (near & 1 << i) != 0).ToArray());
+            recoveries[near] = recovery;
+        }
+        return recovery;
+    }
+
+    /// <summary>Expected goals of a snapshot from this hex at the given goal, or -1 without a shot.</summary>
+    public float Shot(RoomAIDecisionSnapshot snapshot, ShotManager shotManager, HexCell hex, int goalSide)
+    {
+        if (!hex.CanShootFrom || hex.ShootingPaths == null || shotManager == null) return -1f;
+        int index = Index(hex);
+        if (shots.TryGetValue(index, out float expectedGoals)) return expectedGoals;
+        expectedGoals = -1f;
+        if (hex.ShootingPaths.Keys.Any(goal => goal != null && goal.isInGoal == goalSide))
+        {
+            string shotKey = $"pass-race|{collector.GetEntityId()}|{hex.GetEntityId()}";
+            if (!snapshot.expectedGoalsCache.TryGetValue(shotKey, out var shot))
+            {
+                shot = new RoomAIExpectedGoalsPreview();
+                shot.calculated = shotManager.TryCalculateBestExpectedGoalsPreview(collector, hex, "snapshot",
+                    out shot.expectedGoals, out shot.shootingPenalty, out shot.blockerCount, out shot.goalkeeperPenalty);
+                snapshot.expectedGoalsCache[shotKey] = shot;
+            }
+            if (shot.calculated) expectedGoals = shot.expectedGoals;
+        }
+        shots[index] = expectedGoals;
+        return expectedGoals;
+    }
+}
+
 /// <summary>Collection cost, route interactions and defender reach share one phase horizon.</summary>
 public static class RoomAIPassRace
 {
+    // Routes of the current evaluation, in breadth-first order.
+    private static HexCell[] routeEnds = Array.Empty<HexCell>();
+    private static int[] routeLengths = Array.Empty<int>(), routeOpponents = Array.Empty<int>(), visited = Array.Empty<int>();
+    private static int evaluation;
+
     public static bool IsWithinDefenderReach(RoomAITokenSnapshot defender, RoomHexCoordinates hex, int phases)
     {
         return defender?.currentHex != null && RoomAITacticalSafety.Distance(defender.currentHex, hex)
@@ -38,10 +168,12 @@ public static class RoomAIPassRace
         HexCell start = collector.GetCurrentHex();
         if (start == null) return null;
         var vacated = new HashSet<HexCell> { start };
-        List<HexCell> pickupPath = alreadyOnLanding || start == landing ? new List<HexCell>()
-            : HexGridUtils.FindPath(start, landing, grid, vacated);
-        if (!alreadyOnLanding && start != landing && pickupPath.Count == 0) return null;
-        int cost = pickupPath.Count;
+        int cost = 0;
+        if (!alreadyOnLanding && start != landing)
+        {
+            cost = HexGridUtils.FindPath(start, landing, grid, vacated).Count;
+            if (cost == 0) return null;
+        }
         int pace = Math.Max(1, collector.pace);
         int phases = Math.Max(1, (cost + pace - 1) / pace);
         var result = new RoomAIPassRacePreview
@@ -49,10 +181,16 @@ public static class RoomAIPassRace
             collectorTokenKey = (collector.isHomeTeam ? "Home:" : "Away:") + collector.jerseyNumber,
             pickupCost = cost, collectionPhases = phases, remainingPace = phases * pace - cost
         };
-        var opponents = match.playerTokenManager.allTokens.Where(t => t != null && t.isPlaying
-            && t.isHomeTeam != collector.isHomeTeam && t.GetCurrentHex() != null).ToList();
+        // If pickup used two attacking phases, opponents had one movement
+        // before it and get another before the following attacking action.
+        string boardKey = $"{start.GetEntityId()}|{phases}|{collector.isHomeTeam}";
+        if (!snapshot.passRaceBoards.TryGetValue(boardKey, out var board))
+        {
+            board = new RoomAIPassRaceBoard(grid, collector, match.playerTokenManager.allTokens, vacated, phases);
+            snapshot.passRaceBoards[boardKey] = board;
+        }
         int defensesBeforeCollection = phases - 1;
-        foreach (var opponent in opponents)
+        foreach (var opponent in board.opponents)
         {
             if (!alreadyOnLanding && opponent.GetCurrentHex() == landing)
             {
@@ -69,65 +207,24 @@ public static class RoomAIPassRace
                 break;
             }
         }
-        float RouteSurvival(IReadOnlyList<HexCell> path, out int zones)
-        {
-            zones = 0; float survival = 1f;
-            foreach (var opponent in opponents)
-            {
-                if (!path.Any(hex => HexGridUtils.GetHexStepDistance(opponent.GetCurrentHex(), hex) == 1)) continue;
-                zones++;
-                survival *= ExpectedStatsCalculator.CalculateMovementInterceptionExpectation(opponent).continuationProbability;
-            }
-            return survival;
-        }
         // Before pickup this is an off-ball runner, not a dribbler. Crossing a
         // ZOI cannot trigger movement interceptions until the runner has the ball.
         result.pickupSurvival = result.opponentCollectsFirst ? 0f : 1f;
         int bestZones = 0;
         float bestValue = float.NegativeInfinity;
-        int defensivePhases = Math.Max(1, phases);
-        string reachKey = $"{start.GetEntityId()}|{defensivePhases}|{collector.isHomeTeam}";
-        if (!snapshot.passRaceDefensiveReachCache.TryGetValue(reachKey, out var defensiveReach))
+        int goalSide = (collector.isHomeTeam ? match.homeTeamDirection : match.awayTeamDirection)
+            == MatchManager.TeamAttackingDirection.LeftToRight ? 1 : -1;
+        int routes = FindContinuationRoutes(grid, board, landing, result.remainingPace, start);
+        for (int route = 0; route < routes; route++)
         {
-            defensiveReach = opponents.ToDictionary(token => token,
-                token => HexGridUtils.GetReachableHexes(grid, token.GetCurrentHex(), token.pace * defensivePhases, vacated)
-                    .reachableHexes.ToHashSet());
-            snapshot.passRaceDefensiveReachCache[reachKey] = defensiveReach;
-        }
-        var routes = BuildContinuationRoutes(grid, landing, result.remainingPace, vacated);
-        foreach (var entry in routes)
-        {
-            HexCell endpoint = entry.Key;
-            if (endpoint == null || endpoint.isOutOfBounds && endpoint.isInGoal == 0) continue;
-            List<HexCell> route = entry.Value;
+            HexCell endpoint = routeEnds[route];
+            if (endpoint.isOutOfBounds && endpoint.isInGoal == 0) continue;
             result.continuationHexes++;
-            float survival = RouteSurvival(route, out int zones);
-            float strongestLoss = 0f;
-            // If pickup used two attacking phases, opponents had one movement
-            // before it and get another before the following attacking action.
-            bool safe = zones == 0;
-            foreach (PlayerToken opponent in opponents)
-            {
-                if (HexGridUtils.GetHexStepDistance(opponent.GetCurrentHex(), endpoint) > opponent.pace * defensivePhases + 1) continue;
-                bool canTackle = endpoint.GetNeighbors(grid).Any(hex =>
-                {
-                    if (hex == null || hex.isOutOfBounds) return false;
-                    return hex == opponent.GetCurrentHex() || defensiveReach[opponent].Contains(hex);
-                });
-                if (!canTackle) continue;
-                safe = false;
-                strongestLoss = Math.Max(strongestLoss,
-                    ExpectedStatsCalculator.CalculateGroundDuelExpectationWithDefenderSkill(collector, opponent, opponent.tackling).xTackles);
-            }
+            float survival = board.RouteSurvival(routeOpponents[route], out int zones);
+            bool safe = !board.CanBeTackled(endpoint, out float strongestLoss) && zones == 0;
             if (safe && !result.opponentCollectsFirst) result.safeContinuationHexes++;
-            var support = match.playerTokenManager.allTokens.Where(t => t != null && t != collector && t.isPlaying
-                && t.isHomeTeam == collector.isHomeTeam && t.GetCurrentHex() != null
-                && HexGridUtils.GetHexStepDistance(t.GetCurrentHex(), endpoint) <= 2).ToArray();
-            float recovery = support.Length == 0 ? 0f : ExpectedStatsCalculator.CalculateAtLeastOneRecoveryProbability(support);
+            float recovery = board.Recovery(endpoint);
             float effectiveSurvival = survival * (1f - strongestLoss * (1f - recovery));
-            float xg = -1f;
-            int goalSide = (collector.isHomeTeam ? match.homeTeamDirection : match.awayTeamDirection)
-                == MatchManager.TeamAttackingDirection.LeftToRight ? 1 : -1;
             // A first-phase run into the box may Snapshot before DefMP. Do not
             // let a defender spend a future full Pace to erase that opportunity.
             // Current route interceptions still apply through `survival`.
@@ -136,19 +233,7 @@ public static class RoomAIPassRace
                 strongestLoss = 0f;
                 effectiveSurvival = survival;
             }
-            if (match.shotManager != null && endpoint.CanShootFrom && endpoint.ShootingPaths != null
-                && endpoint.ShootingPaths.Keys.Any(goal => goal != null && goal.isInGoal == goalSide))
-            {
-                string shotKey = $"pass-race|{collector.GetEntityId()}|{endpoint.GetEntityId()}";
-                if (!snapshot.expectedGoalsCache.TryGetValue(shotKey, out var shot))
-                {
-                    shot = new RoomAIExpectedGoalsPreview();
-                    shot.calculated = match.shotManager.TryCalculateBestExpectedGoalsPreview(collector, endpoint, "snapshot",
-                        out shot.expectedGoals, out shot.shootingPenalty, out shot.blockerCount, out shot.goalkeeperPenalty);
-                    snapshot.expectedGoalsCache[shotKey] = shot;
-                }
-                if (shot.calculated) xg = shot.expectedGoals;
-            }
+            float xg = board.Shot(snapshot, match.shotManager, endpoint, goalSide);
             // Recovery is possession value, not permission for the original
             // collector to take the advertised shot after losing the ball.
             float routeXg = xg < 0f ? -1f : result.pickupSurvival * survival * (1f - strongestLoss) * xg;
@@ -167,23 +252,40 @@ public static class RoomAIPassRace
         return result;
     }
 
-    private static Dictionary<HexCell, List<HexCell>> BuildContinuationRoutes(HexGrid grid, HexCell start, int budget,
-        ISet<HexCell> vacated)
+    private static int FindContinuationRoutes(HexGrid grid, RoomAIPassRaceBoard board, HexCell start, int budget,
+        HexCell vacated)
     {
-        var paths = new Dictionary<HexCell, List<HexCell>> { [start] = new List<HexCell>() };
-        var frontier = new Queue<HexCell>(); frontier.Enqueue(start);
-        while (frontier.Count > 0)
+        int size = grid.cells.Length;
+        if (visited.Length < size)
         {
-            HexCell current = frontier.Dequeue();
-            if (paths[current].Count >= budget || current.isInGoal != 0) continue;
+            routeEnds = new HexCell[size];
+            routeLengths = new int[size];
+            routeOpponents = new int[size];
+            visited = new int[size];
+            evaluation = 0;
+        }
+        evaluation++;
+        int count = 0;
+        routeEnds[count] = start;
+        routeLengths[count] = routeOpponents[count] = 0;
+        count++;
+        visited[board.Index(start)] = evaluation;
+        for (int route = 0; route < count; route++)
+        {
+            HexCell current = routeEnds[route];
+            if (routeLengths[route] >= budget || current.isInGoal != 0) continue;
             foreach (HexCell neighbor in current.GetNeighbors(grid))
             {
-                if (neighbor == null || paths.ContainsKey(neighbor) || neighbor.isOutOfBounds && neighbor.isInGoal == 0
-                    || (neighbor.isAttackOccupied || neighbor.isDefenseOccupied) && !vacated.Contains(neighbor)) continue;
-                paths[neighbor] = new List<HexCell>(paths[current]) { neighbor };
-                frontier.Enqueue(neighbor);
+                int index = board.Index(neighbor);
+                if (visited[index] == evaluation
+                    || (neighbor.isAttackOccupied || neighbor.isDefenseOccupied) && !ReferenceEquals(neighbor, vacated)) continue;
+                visited[index] = evaluation;
+                routeEnds[count] = neighbor;
+                routeLengths[count] = routeLengths[route] + 1;
+                routeOpponents[count] = routeOpponents[route] | board.NextTo(neighbor);
+                count++;
             }
         }
-        return paths;
+        return count;
     }
 }

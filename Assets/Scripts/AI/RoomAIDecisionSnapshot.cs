@@ -47,7 +47,9 @@ public sealed class RoomAIDecisionSnapshot
     internal readonly Dictionary<string, RoomAIDefensiveResponsePreview> defensiveResponseCache = new();
     internal readonly Dictionary<string, RoomAIActionSequencePreview> aerialLandingCache = new();
     internal readonly Dictionary<string, Dictionary<HexCell, List<HexCell>>> defensiveResponsePrimaryReach = new();
-    internal Dictionary<string, Dictionary<PlayerToken, HashSet<HexCell>>> passRaceDefensiveReachCache = new();
+    internal Dictionary<string, RoomAIPassRaceBoard> passRaceBoards = new();
+    internal readonly Dictionary<(int fromX, int fromZ, int toX, int toZ, bool home, bool quickThrow),
+        (bool blocked, int interceptors, float turnover)> groundLanes = new();
     internal readonly Dictionary<string, RoomAIFirstTimePassSetupFacts> firstTimePassSetupCache = new();
     internal readonly Dictionary<string, (float laneValue, float counterExposure)> supportingPassLaneBaselines = new();
     internal readonly Dictionary<string, bool> existingGroundOutletUsability = new();
@@ -3185,35 +3187,17 @@ public static class RoomAIDecisionSnapshotBuilder
             return false;
         }
 
-        List<HexCell> path = GroundPassCommon.CalculateThickPath(
-            hexGrid,
-            ballHex,
-            target,
-            matchManager.groundBallManager.ball.PhysicalRadius);
-        IEnumerable<PlayerToken> allTokens = matchManager.playerTokenManager != null
-            ? matchManager.playerTokenManager.allTokens
-            : UnityEngine.Object.FindObjectsByType<PlayerToken>();
-        if (allTokens.Any(token => token != null
-            && token.isPlaying
-            && token.isHomeTeam != passer.isHomeTeam
-            && token.GetCurrentHex() != null
-            && (isQuickThrow ? token.GetCurrentHex() == target : path.Contains(token.GetCurrentHex()))))
+        // Every runner who could collect here shares this lane.
+        var laneKey = (ballHex.coordinates.x, ballHex.coordinates.z, target.coordinates.x, target.coordinates.z,
+            passer.isHomeTeam, isQuickThrow);
+        if (!snapshot.groundLanes.TryGetValue(laneKey, out var lane))
         {
-            return false;
+            lane = EvaluateGroundLane(matchManager, passer, ballHex, target, isQuickThrow);
+            snapshot.groundLanes[laneKey] = lane;
         }
-
-        List<GroundInterceptionCandidate> interceptors = GroundPassCommon.BuildOrderedInterceptionCandidates(
-            hexGrid,
-            matchManager.groundBallManager.ball,
-            target,
-            isQuickThrow: isQuickThrow);
-        interceptionCandidateCount = interceptors.Count;
-        float turnoverProbability = ExpectedStatsCalculator.CalculateAtLeastOneRecoveryProbability(
-            interceptors
-                .Where(candidate => candidate?.DefenderToken != null)
-                .Select(candidate => candidate.DefenderToken)
-                .Distinct()
-                .ToArray());
+        if (lane.blocked) return false;
+        interceptionCandidateCount = lane.interceptors;
+        float turnoverProbability = lane.turnover;
         retentionProbability = System.Math.Max(0f, System.Math.Min(1f, 1f - turnoverProbability));
         int collectionPaceBudget = pickupDistance > receiver.pace
             ? receiver.pace * 2
@@ -3301,6 +3285,39 @@ public static class RoomAIDecisionSnapshotBuilder
             && minimumShotDistance != int.MaxValue
             && minimumShotDistance <= remainingPace + receiver.pace;
         return true;
+    }
+
+    private static (bool blocked, int interceptors, float turnover) EvaluateGroundLane(MatchManager matchManager,
+        PlayerToken passer, HexCell ballHex, HexCell target, bool isQuickThrow)
+    {
+        List<HexCell> path = GroundPassCommon.CalculateThickPath(
+            matchManager.hexGrid,
+            ballHex,
+            target,
+            matchManager.groundBallManager.ball.PhysicalRadius);
+        IEnumerable<PlayerToken> allTokens = matchManager.playerTokenManager != null
+            ? matchManager.playerTokenManager.allTokens
+            : UnityEngine.Object.FindObjectsByType<PlayerToken>();
+        if (allTokens.Any(token => token != null
+            && token.isPlaying
+            && token.isHomeTeam != passer.isHomeTeam
+            && token.GetCurrentHex() != null
+            && (isQuickThrow ? token.GetCurrentHex() == target : path.Contains(token.GetCurrentHex()))))
+        {
+            return (true, 0, 0f);
+        }
+
+        List<GroundInterceptionCandidate> interceptors = GroundPassCommon.BuildOrderedInterceptionCandidates(
+            matchManager.hexGrid,
+            matchManager.groundBallManager.ball,
+            target,
+            isQuickThrow: isQuickThrow);
+        return (false, interceptors.Count, ExpectedStatsCalculator.CalculateAtLeastOneRecoveryProbability(
+            interceptors
+                .Where(candidate => candidate?.DefenderToken != null)
+                .Select(candidate => candidate.DefenderToken)
+                .Distinct()
+                .ToArray()));
     }
 
     public static RoomAIPassRacePreview GetPassRace(RoomAIDecisionSnapshot snapshot, PlayerToken collector,

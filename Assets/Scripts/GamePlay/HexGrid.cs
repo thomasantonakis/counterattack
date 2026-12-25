@@ -22,6 +22,9 @@ public class HexGrid : MonoBehaviour
     public Vector3 gridCenter = new Vector3(0, 0, 0);  // Center of your grid
     float hexRadius = 0.5f;
     [SerializeField] private HexCell hexCellPrefab; // Reference to the hex cell prefab
+    // Straight ground paths depend only on the fixed hex positions. Previews ask for the same ones thousands of times.
+    internal readonly Dictionary<(HexCell[,] cells, int from, int to, float radius), HexCell[]> groundPaths = new();
+    internal const int GroundPathLimit = 50000;
     [System.NonSerialized] public HexCell[,] cells;  // 2D array to hold the cells
     [Header("Pitch Palette")]
     [SerializeField] private Color clearLightColor = new Color(0.2f, 0.8f, 0.2f);
