@@ -32,6 +32,8 @@ public sealed class QuickManager
     // Opening an action only shows its targets. One that led nowhere is not opened again until the board changes.
     private readonly HashSet<RoomActionType> opened = new();
     private long openedOnBoard;
+    // Who already got a new place in this set piece. The next moves go to others, so that the opponents have to answer each.
+    private readonly HashSet<PlayerToken> placed = new();
 
     private readonly struct RoomActionCandidateKey : IEquatable<RoomActionCandidateKey>
     {
@@ -63,6 +65,7 @@ public sealed class QuickManager
     {
         Reason = null;
         if (listed == null || listed.Count == 0) return null;
+        if (!SettingUp(match)) placed.Clear();
         long boardNow = Board(match);
         if (boardNow != openedOnBoard) { opened.Clear(); openedOnBoard = boardNow; }
         if (home != (match.teamInAttack == MatchManager.TeamInAttack.Home)) movesInARow = 0;
@@ -206,7 +209,7 @@ public sealed class QuickManager
         {
             var shoot = Key(open, "S");
             if (shoot == null) return carryOn;
-            return ShotChance(match, board, "snapshot") * tactics[Tactic.SnapshotWill] >= .14f ? shoot : carryOn;
+            return WantsSnapshot(match, board) ? shoot : carryOn;
         }
         if (Key(open, "V") is { } collect) return collect;
 
@@ -224,6 +227,49 @@ public sealed class QuickManager
                 : a.actor != null && !Has(open, RoomActionType.Block, RoomDecisionStep.ChooseTarget) ? -AwayFromShot(board, a.actor.GetCurrentHex()) : null);
         return null;
     }
+
+    /// <summary>
+    /// A snapshot costs one point of shooting. Carrying on can lead to a better place or to a full shot, but the ball can
+    /// be lost first: to a defender next to the path, or to a tackle before the team may shoot.
+    /// </summary>
+    private bool WantsSnapshot(MatchManager match, TacticalBoard board)
+    {
+        const float worthTrying = .07f, spaceClosed = .8f;
+        float now = ShotChance(match, board, "snapshot") * tactics[Tactic.SnapshotWill];
+        if (now < worthTrying || board.holder == null) return false;
+        var player = board.holder.token;
+        float later = (1f - board.TackleRisk(player, board.ballHex)) * spaceClosed * ShotChance(match, board, "fullPower");
+        var movement = match.movementPhaseManager;
+        if (movement.isDribblerRunning && movement.remainingDribblerPace > 0)
+            foreach (var hex in board.ballHex.GetNeighbors(match.hexGrid))
+            {
+                if (hex == null || hex.isOutOfBounds || hex.isInPenaltyBox == 0 || hex.isInGoal != 0 || hex.GetOccupyingToken() != null) continue;
+                if (match.shotManager.TryCalculateBestExpectedGoalsPreview(player, hex, "snapshot", out float there, out _, out _, out _))
+                    later = Mathf.Max(later, there * (1f - board.DribbleDanger(hex)));
+            }
+        Reason = $"scores {now / tactics[Tactic.SnapshotWill] * 100f:0}% now, {later * 100f:0}% by carrying on";
+        return now >= later;
+    }
+
+    /// <summary>What the best snapshot is worth that the player on the ball can still dribble to over this hex.</summary>
+    private float SnapshotAhead(MatchManager match, TacticalBoard board, HexCell over, int paceLeft)
+    {
+        float best = 0f;
+        var player = board.holder.token;
+        int side = board.direction;
+        if ((over.coordinates.x * side) + paceLeft < 12) return 0f; // The box starts at 12 or further.
+        foreach (var hex in HexGridUtils.GetReachableHexes(match.hexGrid, over, paceLeft).reachableHexes)
+        {
+            float chance = board.Snapshot(player, hex);
+            if (chance <= best) continue;
+            best = Mathf.Max(best, chance * (1f - board.DribbleDanger(hex)));
+        }
+        return Mathf.Max(best, board.Snapshot(player, over)) * (1f - board.DribbleDanger(over)) * tactics[Tactic.SnapshotWill];
+    }
+
+    /// <summary>What having the ball here loses to the tackles that may follow before the team acts again.</summary>
+    private float RiskOf(TacticalBoard board, PlayerToken player, HexCell hex)
+        => tactics[Tactic.BallSafety] * board.TackleRisk(player, hex) * (board.Worth(player, hex) + tactics[Tactic.LossFear] * LossPrice(board, hex));
 
     private bool WantsTackle(MatchManager match, TacticalBoard board, PlayerToken tackler)
     {
@@ -431,16 +477,19 @@ public sealed class QuickManager
         var player = board.holder.token;
         float stay = board.Worth(player, board.ballHex) * board.RoomAround(board.ballHex);
         if (player.IsGoalKeeper) return stay;
+        stay -= RiskOf(board, player, board.ballHex);
         float best = stay;
         foreach (var hex in Reach(board, player, player.pace))
         {
             int steps = TacticalBoard.Distance(board.ballHex, hex);
             if (steps == 0) continue;
             // Defenders answer afterwards, and every step near one can lose the ball.
-            float value = board.Worth(player, hex) * board.RoomAround(hex) * (1f - .5f * board.DribbleDanger(hex)) * tactics[Tactic.DribbleUrge];
+            float value = board.Worth(player, hex) * board.RoomAround(hex) * (1f - .5f * board.DribbleDanger(hex)) * tactics[Tactic.DribbleUrge]
+                - RiskOf(board, player, hex);
             if (value > best) best = value;
         }
-        return .5f * (stay + best) + .01f;
+        // A dribble into the box can end with a snapshot before anybody tackles.
+        return Mathf.Max(.5f * (stay + best) + .01f, .7f * SnapshotAhead(MatchManager.Instance, board, board.ballHex, player.pace));
     }
 
     private float PassValue(TacticalBoard board, HexCell target, PlayerToken receiver)
@@ -448,6 +497,7 @@ public sealed class QuickManager
         float through = board.PassChance(target);
         if (through <= 0f) return -2f;
         float worth;
+        PlayerToken gets = receiver;
         if (receiver != null) worth = board.Worth(receiver, target) * board.RoomAround(target);
         else
         {
@@ -465,7 +515,12 @@ public sealed class QuickManager
             // If the ball must be played and nobody gets there, it goes towards a team-mate.
             if (runner == null || chase <= 1) return -1f - .01f * nearest;
             worth = board.Worth(runner.token, target) * board.RoomAround(target) * .85f;
+            gets = runner.token;
         }
+        // Who can shoot at once does not wait for the tackle. Everybody else has to get through a Movement Phase first.
+        // After a kick-off nothing is won yet, so the ball goes to somebody out of reach and the team builds up from there.
+        if (board.OpenShot(gets, target) < .1f)
+            worth -= RiskOf(board, gets, target) * (MatchManager.Instance.groundBallManager?.isKickoffPass == true ? 3f : 1f);
         return through * worth - (1f - through) * tactics[Tactic.LossFear] * LossPrice(board, target);
     }
 
@@ -743,13 +798,16 @@ public sealed class QuickManager
                 if (action.targetHex != null && planned.token == mover.token && action.targetHex == planned.target)
                 {
                     planned = default;
+                    placed.Add(mover.token);
                     return action;
                 }
             float current = mover.attacks ? now : -now;
             var best = Best(open, a => a.targetHex == null ? null : Gain(board, mover, a.targetHex, current));
             if (best == null) return null;
             float gain = Gain(board, mover, best.targetHex, current);
-            return Leave(open) != null && gain <= Price(match) ? Leave(open) : best;
+            if (Leave(open) != null && gain <= Price(match)) return Leave(open);
+            placed.Add(mover.token);
+            return best;
         }
 
         var move = BestMove(match, board, open, now);
@@ -765,6 +823,8 @@ public sealed class QuickManager
     {
         var movement = match.movementPhaseManager;
         bool phase = movement.isActivated && !match.finalThirdManager.isActivated;
+        bool settingUp = SettingUp(match), fresh = false;
+        if (settingUp) foreach (var action in open) fresh |= Player(action) is { IsGoalKeeper: false } other && !placed.Contains(other);
         Move best = new(null, null, float.MinValue);
         foreach (var action in open)
         {
@@ -780,6 +840,13 @@ public sealed class QuickManager
                 if (board.possession || TacticalBoard.Distance(piece.hex, board.ballHex) > range) continue;
             }
             float current = piece.attacks ? now : -now;
+            if (settingUp && !piece.keeper)
+            {
+                if (fresh && placed.Contains(player)) continue;
+                var place = SetUpPlace(match, board, piece, current);
+                if (place.gain > best.gain) best = place;
+                continue;
+            }
             if (phase && board.possession && !board.holder.keeper)
             {
                 // A defender next to the ball is asked for a tackle when selected, and an enclosed player for a nutmeg.
@@ -810,6 +877,40 @@ public sealed class QuickManager
                 if (gain > best.gain) best = new Move(player, hex, gain);
             }
         }
+        return best;
+    }
+
+    /// <summary>The teams take turns to place players before a free kick or a corner.</summary>
+    private static bool SettingUp(MatchManager match)
+        => match.freeKickManager != null && match.freeKickManager.isActivated && match.currentState is MatchManager.GameState.FreeKickAtt1
+            or MatchManager.GameState.FreeKickAtt2 or MatchManager.GameState.FreeKickAtt3 or MatchManager.GameState.FreeKickDef1
+            or MatchManager.GameState.FreeKickDef2 or MatchManager.GameState.FreeKickDef3 or MatchManager.GameState.FreeKickAttGK
+            or MatchManager.GameState.FreeKickDefGK1 or MatchManager.GameState.FreeKickDefGK2
+            or MatchManager.GameState.FreeKickAttMovement3 or MatchManager.GameState.FreeKickDefMovement3;
+
+    /// <summary>
+    /// The best new place for one player. During the set-up a player may go anywhere, so first every fourth hex near the
+    /// ball is judged and then the hexes around the best one. The last move of a free kick is a normal run of three hexes.
+    /// </summary>
+    private Move SetUpPlace(MatchManager match, TacticalBoard board, TacticalBoard.Piece piece, float current)
+    {
+        Move best = new(null, null, float.MinValue);
+        void Judge(HexCell hex)
+        {
+            if (hex == null || hex == piece.hex || hex.isOutOfBounds || hex.isInGoal != 0 || hex.isAttackOccupied || hex.isDefenseOccupied) return;
+            int distance = TacticalBoard.Distance(hex, board.ballHex);
+            if (distance > TacticalBoard.HighRange || !piece.attacks && distance <= 2) return;
+            float gain = Gain(board, piece, hex, current);
+            if (gain > best.gain) best = new Move(piece.token, hex, gain);
+        }
+        if (match.currentState is MatchManager.GameState.FreeKickAttMovement3 or MatchManager.GameState.FreeKickDefMovement3)
+        {
+            foreach (var hex in Reach(board, piece.token, 3)) Judge(hex);
+            return best;
+        }
+        foreach (var hex in match.hexGrid.cells)
+            if (hex != null && (hex.coordinates.x & 1) == 0 && (hex.coordinates.z & 1) == 0) Judge(hex);
+        if (best.target != null) foreach (var hex in best.target.GetNeighbors(match.hexGrid)) Judge(hex);
         return best;
     }
 
@@ -845,7 +946,13 @@ public sealed class QuickManager
         {
             // The step itself can lose the ball, and it only helps when it leads somewhere better.
             float danger = board.DribbleDanger(to);
-            return gain * tactics[Tactic.DribbleUrge] - danger * tactics[Tactic.LossFear] * (LossPrice(board, to) + board.holder.worth * .5f);
+            gain = gain * tactics[Tactic.DribbleUrge] - danger * tactics[Tactic.LossFear] * (LossPrice(board, to) + board.holder.worth * .5f)
+                + RiskOf(board, piece.token, piece.hex) - RiskOf(board, piece.token, to);
+            var movement = MatchManager.Instance.movementPhaseManager;
+            if (!movement.isMovementPhaseAttack && !movement.isMovementPhase2f2) return gain;
+            int pace = movement.isDribblerRunning ? movement.remainingDribblerPace : movement.isMovementPhase2f2 ? 2 : piece.token.pace;
+            float ahead = SnapshotAhead(MatchManager.Instance, board, to, Mathf.Max(0, pace - 1));
+            return ahead > 0f ? gain + .5f * (ahead - board.Snapshot(piece.token, piece.hex) * tactics[Tactic.SnapshotWill]) : gain;
         }
         if (!piece.attacks && !piece.keeper && TacticalBoard.Distance(to, board.ballHex) == 1 && !board.holder.keeper
             && TacticalBoard.Distance(piece.hex, board.ballHex) > 1)

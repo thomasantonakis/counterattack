@@ -164,10 +164,10 @@ public sealed class TacticalBoard
     }
 
     /// <summary>Scoring chance against the goalkeeper alone. Defenders in the way are counted where it matters.</summary>
-    public float OpenShot(PlayerToken shooter, HexCell hex)
+    public float OpenShot(PlayerToken shooter, HexCell hex, int handicap = 0)
     {
         if (!hex.CanShootFrom || hex.coordinates.x * direction <= 0 || shooter.IsGoalKeeper) return 0f;
-        int penalty = Mathf.Min(2, (hex.isInPenaltyBox == 0 ? 1 : 0) + (hex.isDifficultShotPosition ? 1 : 0));
+        int penalty = Mathf.Min(3, handicap + (hex.isInPenaltyBox == 0 ? 1 : 0) + (hex.isDifficultShotPosition ? 1 : 0));
         int saving = defendingKeeper?.token.saving ?? 0;
         int key = Mathf.Clamp(shooter.shooting, 0, 15) * 100 + Mathf.Clamp(saving, 0, 15) * 4 + penalty;
         if (Shots.TryGetValue(key, out float chance)) return chance;
@@ -394,6 +394,37 @@ public sealed class TacticalBoard
             if (Distance(defender.hex, to) == 1) safe *= 1f - defender.steal - .05f;
         return 1f - safe;
     }
+
+    /// <summary>
+    /// Chance that a player who has the ball on this hex loses it before the own team acts again: the two best tacklers
+    /// who can run up to it each get their duel.
+    /// </summary>
+    public float TackleRisk(PlayerToken player, HexCell hex)
+    {
+        float first = 0f, second = 0f;
+        foreach (var defender in defenders)
+        {
+            if (defender.beaten || defender.keeper || Distance(defender.hex, hex) - 1 > defender.token.pace) continue;
+            float wins = DuelLost(player, defender.token);
+            if (wins > first) { second = first; first = wins; }
+            else if (wins > second) second = wins;
+        }
+        return 1f - (1f - first) * (1f - second);
+    }
+
+    private static float DuelLost(PlayerToken player, PlayerToken tackler)
+    {
+        int key = player.dribbling * 100 + tackler.tackling;
+        if (Duels.TryGetValue(key, out float lost)) return lost;
+        var duel = ExpectedStatsCalculator.CalculateGroundDuelExpectationWithDefenderSkill(player, tackler, tackler.tackling);
+        return Duels[key] = duel.defenderWinProbability + .5f * duel.tieProbability;
+    }
+
+    private static readonly Dictionary<int, float> Duels = new();
+
+    /// <summary>Scoring chance of a snapshot from this hex, which costs one point of shooting and is only offered in the box.</summary>
+    public float Snapshot(PlayerToken shooter, HexCell hex)
+        => hex.isInPenaltyBox == 0 ? 0f : OpenShot(shooter, hex, 1) * ShotLane(hex);
 
     public Piece Find(PlayerToken token)
     {

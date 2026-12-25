@@ -47,5 +47,16 @@ The player on the ball and the goalkeeper are not affected.
   The game did not offer that player to a CPU, because there was no free hex, although a person can choose the player. Now it
   does. The team gets one phase to help, then the nutmeg comes first.
 
+## Set pieces, snapshots and the kick-off, 26 December
+
+From the owner's remarks on the recordings:
+
+- Half of all set-piece moves went to a player who had already moved. Each move now brings another player, who may go anywhere
+  the rules allow. Before, only places within six hexes were considered.
+- A snapshot is compared with what follows without it: a better place in the same run, or a full shot if no tackle comes first
+  (`WantsSnapshot`). A dribbler also runs towards a snapshot that is within the pace left (`SnapshotAhead`).
+- Having the ball where an opponent can run up and tackle has a price (`RiskOf`, bred as `Tactic.BallSafety`). It counts for
+  passes and dribbles, and three times after a kick-off, so the ball goes back to somebody out of reach.
+
 Known weaknesses: moves are chosen one by one, so
 combinations of two moves are not seen.
