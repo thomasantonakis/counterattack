@@ -11,5 +11,6 @@ files in one folder, so several copies of the game can play in the same league.
 `season-NNN.json` holds the managers and fixtures, `season-NNN-table.json` the final table, `season-NNN-matches/` the results.
 
 - [x] EditMode `CpuLeagueTests`: 7 passed
-- [ ] League in the Editor over several seasons
+- [x] League in the Editor, 25 December: 3 seasons, 76 matches of 10 minutes, no locks or errors after the last fix. The season 2
+  champion won 2 and drew 2 of its 4 direct matches against `Baseline` (goals 9-4, expected goals 11.6-2.8). That is a small sample.
 - [ ] Built game with `-cpuLeague`, one copy and then two. Not run yet: the build is started by hand.
