@@ -23,6 +23,11 @@ public sealed class UnreachedHighPassTests
         var header = board.match.shotManager.headerManager.FindEligibleHeaderTokens(landing);
         while (header.MoveNext()) { }
         Assert.That(board.movement.isActivated, Is.True, "play goes on with a Movement Phase");
+        Assert.That(board.movement.isMovementPhaseAttack, Is.True, "the team that played the high pass moves first");
+        Assert.That(board.match.teamInAttack, Is.EqualTo(MatchManager.TeamInAttack.Home));
+        Assert.That(board.movement.isCommitted, Is.True, "it cannot be changed for another action");
+        Assert.That(board.ground.isAvailable || board.ftp.isAvailable || board.high.isAvailable || board.longBall.isAvailable
+            || board.match.shotManager.isAvailable, Is.False, "nothing else is offered");
         Assert.That(board.match.attackHasPossession, Is.False);
 
         board.movement.isMovementPhaseAttack = false;

@@ -18,6 +18,8 @@ public sealed class CpuMatchOptions
     public int halfMinutes = 15;
     public int halves = 1;
     public string tiebreaker = "None";
+    /// <summary>One of the game's referees. The number is the leniency: a foul brings a card on that roll or higher.</summary>
+    public string referee = "Read - 5";
     /// <summary>A manager who answers at once. Without one the team uses the normal CPU search.</summary>
     public ManagerTactics homeManager, awayManager;
     /// <summary>
@@ -31,6 +33,8 @@ public sealed class CpuMatchOptions
     /// so a match without it can be played again with it.
     /// </summary>
     public bool recordEvents = true;
+    /// <summary>Where to keep the replay. Without it: replay.js and a page to watch it, in the output directory.</summary>
+    public string recordingPath;
     public CpuMatchWatchdog.Limits watchdog = new();
 }
 
@@ -54,6 +58,7 @@ public sealed class CpuMatchPlayer : MonoBehaviour
     private readonly Queue<string> recent = new();
     private double decisionMilliseconds;
     private Action restoreGlobals;
+    private CpuMatchRecording recording;
 
     public CpuMatchReport Report { get; private set; }
     public bool IsDone { get; private set; }
@@ -84,6 +89,7 @@ public sealed class CpuMatchPlayer : MonoBehaviour
         settings.halfDuration = options.halfMinutes;
         settings.numberOfHalfs = options.halves;
         settings.tiebreaker = options.tiebreaker;
+        if (!string.IsNullOrEmpty(options.referee)) settings.referee = options.referee;
         // Experienced assistance plays a move when a decision times out, which would hide a
         // CPU that cannot answer. Novice has no such fallback.
         settings.playerAssistance = 1;
@@ -150,6 +156,14 @@ public sealed class CpuMatchPlayer : MonoBehaviour
         timing.Recorded += OnTiming;
         Report.homeTeam = match.gameData.gameSettings.homeTeamName;
         Report.awayTeam = match.gameData.gameSettings.awayTeamName;
+        recording = new CpuMatchRecording
+        {
+            homeTeam = Report.homeTeam, awayTeam = Report.awayTeam, homeManager = options.homeManager?.name, awayManager = options.awayManager?.name,
+            gameVersion = Application.version, seed = options.seed, halfMinutes = options.halfMinutes, halves = options.halves
+        };
+        MatchEventAnnouncements.Published += OnAnnouncement;
+        GameplayAudioEvents.GoalConfirmed += OnGoal;
+        MatchManager.DiceRolled += OnDice;
         StartFastTime();
         if (!options.recordEvents) match.BeginGameplayEventLoggingSuppression();
         yield return PlayToTheEnd(match);
@@ -208,6 +222,7 @@ public sealed class CpuMatchPlayer : MonoBehaviour
             if (charged > 0) Report.slowFrameSecondsNotCharged += Math.Max(0, frameReal - frameGame);
             Report.gameSeconds += frameGame;
             Report.realSeconds = now;
+            recording.Look(match, Report.gameSeconds);
 
             if (match.OnlineMatchComplete)
             {
@@ -349,7 +364,19 @@ public sealed class CpuMatchPlayer : MonoBehaviour
         Report.longestDecisionRealMilliseconds = Math.Max(Report.longestDecisionRealMilliseconds, milliseconds);
         recent.Enqueue($"{Report.gameSeconds:0.0}s {team}: {action}");
         if (recent.Count > RecentDecisionLimit) recent.Dequeue();
+        recording?.Note(team == "Away" ? 'A' : 'H', action);
     }
+
+    private void OnAnnouncement(MatchBannerEvent kind, string detail)
+        => recording.Note('E', MatchEventAnnouncements.Caption(kind) + (string.IsNullOrEmpty(detail) ? string.Empty : ": " + detail));
+
+    private void OnGoal(GameplayAudioEvents.GoalCue goal) => recording.Note('G', goal.HomeScored ? Report.homeTeam : Report.awayTeam);
+
+    private void OnDice(GameplayDiceRollResult dice, PlayerToken roller, IReadOnlyDictionary<string, string> details)
+        => recording.Note('D', $"{dice.context.Replace('_', ' ')}: {(dice.isJackpot ? "star" : dice.roll.ToString())}"
+            // Only a steal from a running dribbler can be a foul.
+            + (details != null && details.TryGetValue("isDribblerRunning", out string running) && running == "True" ? " while dribbling" : string.Empty)
+            + (roller != null ? $" ({roller.playerName})" : string.Empty));
 
     private void OnTiming(string eventName, string owner, string id)
     {
@@ -399,13 +426,31 @@ public sealed class CpuMatchPlayer : MonoBehaviour
         Report.averageDecisionRealMilliseconds = total == 0 ? 0 : decisionMilliseconds / total;
         Report.recentDecisions = new List<string>(recent);
         Release();
+        SaveRecording(match);
         Report.Write(ReportPath);
         IsDone = true;
         Debug.Log("[CPU match] " + Report.Summary + "\n" + ReportPath);
     }
 
+    private void SaveRecording(MatchManager match)
+    {
+        if (recording == null) return;
+        if (match != null) recording.Look(match, Report.gameSeconds);
+        recording.finished = Report.finished;
+        recording.stopReason = Report.stopReason;
+        recording.waitingFor = Report.WaitingFor;
+        recording.abandonedBy = Report.abandonedBy;
+        recording.flags = Report.flags = CpuMatchReview.Find(recording, Report.errorCount);
+        recording.Write(string.IsNullOrEmpty(options.recordingPath) ? Path.Combine(options.outputDirectory, "replay.js") : options.recordingPath);
+        if (string.IsNullOrEmpty(options.recordingPath)) CpuLeagueReport.WriteViewer(options.outputDirectory);
+        recording = null;
+    }
+
     private void Release()
     {
+        MatchEventAnnouncements.Published -= OnAnnouncement;
+        GameplayAudioEvents.GoalConfirmed -= OnGoal;
+        MatchManager.DiceRolled -= OnDice;
         Application.logMessageReceived -= OnLog;
         RoomDecisionManager.AutomatedDecisionExecuting -= OnDecision;
         if (timing != null) timing.Recorded -= OnTiming;

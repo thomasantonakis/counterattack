@@ -18,6 +18,8 @@ public sealed class CpuLeague
         /// <summary>Opponents each manager meets in a season, twice each with the squads swapped. 15 is everyone.</summary>
         public int opponents = 15;
         public int halfMinutes = 45, halves = 2;
+        /// <summary>The most lenient of the game's referees, so that few matches are decided by red cards.</summary>
+        public string referee = "Read - 5";
         /// <summary>
         /// Rank by points, or by the average of goal difference and expected-goal difference. A short match has
         /// few goals, so its points are mostly luck.
@@ -63,6 +65,27 @@ public sealed class CpuLeague
         public int homeGoals, awayGoals, errors, actions;
         public float homeExpectedGoals, awayExpectedGoals;
         public double realSeconds;
+        /// <summary>For a match that stopped early: who had to do what.</summary>
+        public string waitingFor;
+        public string playedUtc, gameVersion;
+        public Side homeStats, awayStats;
+        /// <summary>Moments a person should look at.</summary>
+        public List<CpuMatchReview.Flag> flags;
+    }
+
+    /// <summary>One team's numbers from a match.</summary>
+    [Serializable]
+    public sealed class Side
+    {
+        public int shots, shotsOnTarget, passes, passesCompleted, duels, tacklesWon, yellowCards, redCards, injuries;
+
+        public static Side From(MatchManager.TeamStats stats) => stats == null ? null : new Side
+        {
+            shots = stats.totalShots, shotsOnTarget = stats.totalShotsOnTarget,
+            passes = stats.totalPassesAttempted + stats.totalAerialPassesAttempted,
+            passesCompleted = stats.totalPassesCompleted + stats.totalAerialPassesCompleted, duels = stats.totalGroundDuelsInvolved,
+            tacklesWon = stats.totalTacklesMade, yellowCards = stats.totalYellowCards, redCards = stats.totalRedCards, injuries = stats.totalInjuries
+        };
     }
 
     [Serializable]
@@ -79,6 +102,7 @@ public sealed class CpuLeague
     private const string StartingManager = "Baseline";
     private readonly string folder;
     public Settings Rules { get; }
+    public string Folder => folder;
 
     public CpuLeague(string folder)
     {
@@ -148,6 +172,23 @@ public sealed class CpuLeague
     }
 
     public string MatchOutput(Season season, Fixture fixture) => Path.Combine(MatchFolder(season.number), $"{fixture.number:000}");
+    public string ReplayFile(int season, int match) => Path.Combine(MatchFolder(season), $"{match:000}.replay.js");
+    public bool HasSeason(int number) => File.Exists(SeasonFile(number));
+    public Season ReadSeason(int number) => Read<Season>(SeasonFile(number));
+
+    public Result ReadResult(int season, int match)
+    {
+        string file = ResultFile(season, match);
+        return File.Exists(file) ? Read<Result>(file) : null;
+    }
+
+    /// <summary>When a copy of the game started this match, or null when nobody did.</summary>
+    public DateTime? StartedUtc(int season, int match)
+    {
+        string claim = ResultFile(season, match) + ".claim";
+        return File.Exists(claim) ? File.GetLastWriteTimeUtc(claim) : null;
+    }
+
     private string MatchFolder(int season) => Path.Combine(folder, $"season-{season:000}-matches");
     private string ResultFile(int season, int match) => Path.Combine(MatchFolder(season), $"{match:000}.json");
     private string SeasonFile(int season) => Path.Combine(folder, $"season-{season:000}.json");

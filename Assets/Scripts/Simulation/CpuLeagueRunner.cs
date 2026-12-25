@@ -13,6 +13,7 @@ public sealed class CpuLeagueRunner : MonoBehaviour
     private const string Argument = "-cpuLeague";
 
     private CpuLeague league;
+    private CpuLeagueReport page;
     private DateTime stopAt;
     public bool IsDone { get; private set; }
     public int Played { get; private set; }
@@ -36,6 +37,7 @@ public sealed class CpuLeagueRunner : MonoBehaviour
         var runner = new GameObject("CPU League").AddComponent<CpuLeagueRunner>();
         DontDestroyOnLoad(runner.gameObject);
         runner.league = league;
+        runner.page = new CpuLeagueReport(league);
         runner.stopAt = stopAt;
         runner.StartCoroutine(runner.Run());
         return runner;
@@ -60,12 +62,14 @@ public sealed class CpuLeagueRunner : MonoBehaviour
 
     private IEnumerator Play(CpuLeague.Season season, CpuLeague.Fixture fixture)
     {
+        page.Write(); // Shows the match that starts now.
         string output = league.MatchOutput(season, fixture);
         var player = CpuMatchPlayer.Launch(new CpuMatchOptions
         {
             sourcePath = league.Rules.sourcePath, outputDirectory = output, seed = fixture.seed,
-            halfMinutes = league.Rules.halfMinutes, halves = league.Rules.halves,
-            homeManager = season.Find(fixture.home), awayManager = season.Find(fixture.away), recordEvents = false
+            halfMinutes = league.Rules.halfMinutes, halves = league.Rules.halves, referee = league.Rules.referee,
+            homeManager = season.Find(fixture.home), awayManager = season.Find(fixture.away), recordEvents = false,
+            recordingPath = league.ReplayFile(season.number, fixture.number)
         });
         while (!player.IsDone) yield return null;
         var report = player.Report;
@@ -76,8 +80,12 @@ public sealed class CpuLeagueRunner : MonoBehaviour
         {
             fixture = fixture, finished = report.finished, stopReason = report.stopReason,
             homeGoals = report.homeGoals, awayGoals = report.awayGoals, errors = report.errorCount, actions = report.completedActions,
-            homeExpectedGoals = report.homeStats?.totalXGoals ?? 0f, awayExpectedGoals = report.awayStats?.totalXGoals ?? 0f, abandonedBy = report.abandonedBy, realSeconds = report.realSeconds
+            homeExpectedGoals = report.homeStats?.totalXGoals ?? 0f, awayExpectedGoals = report.awayStats?.totalXGoals ?? 0f, abandonedBy = report.abandonedBy, realSeconds = report.realSeconds,
+            waitingFor = report.WaitingFor, playedUtc = DateTime.UtcNow.ToString("s") + "Z", gameVersion = Application.version,
+            homeStats = CpuLeague.Side.From(report.homeStats), awayStats = CpuLeague.Side.From(report.awayStats),
+            flags = report.flags
         });
+        page.Write();
         Played++;
         if (!report.finished) Unfinished++;
         // Only matches that went wrong are worth keeping; the others can be played again from their seed.

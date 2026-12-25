@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CPU league</title>
+<style>
+:root{color-scheme:light dark;--page:#f3f4ef;--card:#fff;--ink:#1a201c;--soft:#59635b;--line:#d8dcd3;--accent:#1b6a42;--on:#fff;
+--broken:#b3261e;--odd:#8a5a00;--watch:#24598f;--home:#1f5fbf;--away:#c9481a;--grass:#4d8f5b;--grass2:#458453;--net:#8b958d}
+@media (prefers-color-scheme:dark){:root{--page:#121613;--card:#1b211d;--ink:#e8ece6;--soft:#9ca79e;--line:#323a34;--accent:#6fc795;--on:#10231a;
+--broken:#ff8a80;--odd:#f0bd5a;--watch:#8bbcf0;--home:#4f8df0;--away:#f07f4a;--grass:#2f5f3b;--grass2:#295534;--net:#75807a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+.soft{color:var(--soft)}
+header{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--card)}
+h1{font-size:18px;margin:0}h2{font-size:15px;margin:0}
+nav{display:flex;gap:4px}
+button,select,input[type=search],input[type=text]{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:7px;padding:6px 11px;min-width:0}
+button{cursor:pointer}button:hover{border-color:var(--accent)}
+button[aria-pressed=true],button.main{background:var(--accent);border-color:var(--accent);color:var(--on)}
+nav button{border-color:transparent;background:none}nav button[aria-pressed=true]{background:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+main{padding:14px 20px 40px}
+.desk{display:grid;grid-template-columns:320px minmax(0,1fr) 300px;gap:16px;align-items:start}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.panel>.top{padding:11px 13px;border-bottom:1px solid var(--line);display:grid;gap:9px}
+.row{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.scroll{overflow:auto}
+#queue{max-height:calc(100vh - 235px);min-height:260px;margin:0;padding:0;list-style:none}
+#feed{height:calc(100vh - 190px);min-height:300px;margin:0;padding:0;list-style:none}
+#queue li.sort{padding:9px 13px 5px;font-weight:650;font-size:13px}
+#queue button{display:grid;grid-template-columns:10px 1fr auto;gap:2px 9px;width:100%;text-align:left;border:0;border-radius:0;border-bottom:1px solid var(--line);padding:8px 13px;background:none}
+#queue button:hover,#queue button[aria-current=true]{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+#queue i{width:10px;height:10px;border-radius:50%;margin-top:6px;background:var(--c)}
+#queue b{font-weight:600}#queue small{grid-column:2/4;color:var(--soft);font-size:13px}
+#queue .seen b,#queue .seen small{opacity:.6}
+.l3{--c:var(--broken)}.l2{--c:var(--odd)}.l1{--c:var(--watch)}
+.chip{padding:3px 9px;font-size:13px}
+.board{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;padding:10px 14px}
+.board b{font-weight:650}.board>div:last-child{text-align:right}
+#score{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px}
+canvas{width:100%;display:block}
+#caption{min-height:46px;padding:9px 14px;border-top:1px solid var(--line);font-weight:600}
+#caption small{font-weight:400;color:var(--soft);display:block}
+#flagbox{padding:10px 14px;border-left:5px solid var(--c);background:color-mix(in srgb,var(--c) 11%,transparent);display:grid;gap:8px}
+#flagbox input{flex:1 1 180px}
+.time{padding:4px 14px 0}
+#marks{position:relative;height:16px;margin:0 8px}
+#marks button{position:absolute;bottom:0;width:8px;height:14px;padding:0;margin-left:-4px;border:0;border-radius:2px;background:var(--c)}
+#marks .goal{--c:var(--ink);height:16px}
+#at{width:100%;margin:0;accent-color:var(--accent)}
+.controls{padding:6px 14px 13px}
+#play{min-width:78px}
+#feed li{padding:4px 11px;cursor:pointer;border-left:3px solid transparent;font-size:14px}
+#feed li.on{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+#feed .H{border-left-color:var(--home)}#feed .A{border-left-color:var(--away)}#feed .G{font-weight:700}
+time{color:var(--soft);margin-right:7px;font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:7px 11px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{position:sticky;top:0;background:var(--card);color:var(--soft);font-weight:600}
+.n{text-align:right}.why{white-space:normal;min-width:220px}
+tr.open{cursor:pointer}tr.open:hover,tr.now{background:color-mix(in srgb,var(--accent) 13%,transparent)}
+.empty{padding:26px 16px;color:var(--soft)}
+kbd{font:12px ui-monospace,monospace;border:1px solid var(--line);border-radius:4px;padding:0 5px}
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);width:min(680px,92vw)}
+dialog textarea{width:100%;height:300px;font:13px ui-monospace,monospace;background:var(--page);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:9px}
+[hidden]{display:none!important}
+@media (max-width:1180px){.desk{grid-template-columns:290px minmax(0,1fr)}#right{grid-column:1/3}#feed{height:300px}}
+@media (max-width:760px){main{padding:10px}.desk{grid-template-columns:minmax(0,1fr)}#stage{order:-1}#right{grid-column:auto}#queue{max-height:380px}.board{font-size:14px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>CPU league</h1>
+  <nav id="tabs"><button data-tab="watch" aria-pressed="true">Watch</button><button data-tab="matches" aria-pressed="false">All matches</button><button data-tab="table" aria-pressed="false">Table</button></nav>
+  <span class="soft" id="summary"></span>
+</header>
+<main>
+<div class="desk" id="watch">
+  <div class="panel" id="left">
+    <div class="top">
+      <div class="row" style="justify-content:space-between"><h2>Needs your attention</h2><span class="soft" id="progress"></span></div>
+      <div class="row"><button class="main" id="nextflag">Next moment <kbd>N</kbd></button><button id="sample">Random match</button></div>
+      <div class="row"><select id="kind" aria-label="Kind of moment"></select><label><input type="checkbox" id="unseen" checked> Hide checked</label></div>
+    </div>
+    <ul id="queue" class="scroll"></ul>
+    <div class="top" style="border:0;border-top:1px solid var(--line)"><button id="notes">My notes, ready to copy</button></div>
+  </div>
+
+  <div class="panel" id="stage">
+    <div class="empty" id="blank">Choose a moment on the left, or start with a random match.</div>
+    <div id="replay" hidden>
+      <div class="board"><div id="home"></div><div id="score"></div><div id="away"></div></div>
+      <div id="flagbox" hidden>
+        <div id="flagtext"></div>
+        <div class="row"><button id="fine">Looks fine <kbd>F</kbd></button><button id="problem">Problem <kbd>P</kbd></button><input type="text" id="note" placeholder="What is wrong? (optional)" aria-label="Note"><button id="again">Play again <kbd>R</kbd></button></div>
+      </div>
+      <canvas id="pitch" width="1500" height="1130" aria-label="Replay of the match"></canvas>
+      <div id="caption" aria-live="off"></div>
+      <div class="time"><div id="marks"></div><input type="range" id="at" min="0" max="1000" value="0" aria-label="Moment of the match"></div>
+      <div class="controls row">
+        <button class="main" id="play">Play</button><button id="back" aria-label="Previous event">◀</button><button id="next" aria-label="Next event">▶</button>
+        <label>Speed <select id="speed"><option>1</option><option selected>2</option><option>4</option><option>8</option><option>16</option></select></label>
+        <button id="reel" aria-pressed="false">Highlights only</button>
+        <button id="report">Flag this moment</button>
+        <span class="soft" id="clock"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" id="right">
+    <div class="top"><div class="row"><h2 style="flex:1">Events</h2><button class="chip" id="key" aria-pressed="true">Main</button><button class="chip" id="all" aria-pressed="false">Everything</button></div></div>
+    <ul id="feed" class="scroll"></ul>
+  </div>
+</div>
+
+<div class="panel" id="matches" hidden>
+  <div class="top"><div class="row" id="filters"></div>
+  <div class="row"><select id="season" aria-label="Season"></select><input type="search" id="who" placeholder="Manager" aria-label="Manager"><span class="soft" id="count"></span></div></div>
+  <div class="scroll"><table><thead id="heads"></thead><tbody id="rows"></tbody></table></div>
+</div>
+<div class="panel" id="table" hidden>
+  <div class="top"><div class="row"><select id="season2" aria-label="Season"></select><span id="tablename"></span></div></div>
+  <div class="scroll"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+  <p class="soft" id="leader" style="padding:0 13px"></p>
+</div>
+</main>
+<dialog id="copybox"><h2>My notes</h2><p class="soft">Paste this to Claude. Each line has the match and the time.</p><textarea id="copytext" readonly></textarea>
+  <div class="row"><button class="main" id="copy">Copy</button><button id="shut">Close</button></div></dialog>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const make = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const cap = t => t ? t[0].toUpperCase() + t.slice(1) : t;
+const levels = { 3: 'Broken', 2: 'Looks odd', 1: 'Worth watching' };
+let league = null, all = [], filter = 'all', current = null, moment = null, marked = {}, store = 'cpu-league';
+
+// ---- What the person marked. Kept by the browser. ----
+const id = f => `s${f.season}m${f.number}@${f.step}:${f.kind}`;
+const save = () => { try { localStorage.setItem(store, JSON.stringify(marked)); } catch { } };
+const recall = () => { try { marked = JSON.parse(localStorage.getItem(store)) || {}; } catch { marked = {}; } };
+
+// ---- The league ----
+function showLeague(data) {
+  league = data; store = 'cpu-league:' + data.folder; recall();
+  all = data.seasons.flatMap(s => s.matches);
+  const done = all.filter(m => m.state !== 'running').length, froze = all.filter(m => m.state === 'froze').length;
+  $('summary').textContent = `${done} matches played, ${froze || 'none'} froze. Season ${data.seasons.length}, ${data.rules.halves} × ${data.rules.halfMinutes} minutes. Updated ${when(data.writtenUtc)}, reload for newer results.`;
+  [['all', 'All', m => true], ['flagged', 'With moments to check', m => m.flags && m.flags.some(f => f.level > 1)], ['froze', 'Froze', m => m.state === 'froze'],
+    ['running', 'Started, no result', m => m.state === 'running'], ['abandoned', 'Abandoned', m => m.state === 'abandoned'], ['errors', 'With errors', m => m.errors > 0],
+    ['benchmark', 'Champion against Baseline', m => m.benchmark]].forEach(([key, text, test]) => {
+    const b = make('button', `${text} (${all.filter(test).length})`, 'chip'); b.setAttribute('aria-pressed', key === filter); b.id = 'f-' + key; b.test = test;
+    b.onclick = () => { filter = key; [...$('filters').children].forEach(c => c.setAttribute('aria-pressed', c === b)); list(); }; $('filters').append(b);
+  });
+  $('season').append(new Option('All seasons', ''));
+  data.seasons.forEach(s => { $('season').append(new Option('Season ' + s.number, s.number)); $('season2').append(new Option('Season ' + s.number, s.number)); });
+  $('season2').value = data.seasons.length;
+  $('season').onchange = $('who').oninput = list; $('season2').onchange = table;
+  kinds(); queue(); list(); table();
+  const link = /^#s(\d+)m(\d+)(?:@(\d+))?$/.exec(location.hash), m = link && all.find(m => m.season == link[1] && m.number == link[2]);
+  if (m) open(m, link[3] ? moments().find(f => f.season === m.season && f.number === m.number && f.step == link[3]) || null : null);
+}
+const when = utc => utc ? new Date(utc).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '';
+const moments = () => all.filter(m => m.replay || !league).flatMap(m => (m.flags || []).map(f => ({ ...f, season: m.season, number: m.number, match: m })))
+  .concat(Object.values(marked).filter(v => v.own).map(v => ({ ...v.own, match: all.find(m => m.season === v.own.season && m.number === v.own.number) })).filter(f => f.match))
+  .sort((a, b) => b.level - a.level || a.kind.localeCompare(b.kind) || a.season - b.season || a.number - b.number || a.step - b.step);
+function kinds() {
+  const count = {}; moments().forEach(f => count[f.kind] = (count[f.kind] || 0) + 1);
+  const was = $('kind').value; $('kind').replaceChildren(new Option('Every kind', ''), ...Object.keys(count).sort().map(k => new Option(`${cap(k)} (${count[k]})`, k))); $('kind').value = count[was] ? was : '';
+}
+const waiting = () => moments().filter(f => (!$('kind').value || f.kind === $('kind').value) && !(marked[id(f)] && marked[id(f)].verdict));
+function queue() {
+  const every = moments(), kind = $('kind').value, checked = every.filter(f => marked[id(f)] && marked[id(f)].verdict).length;
+  $('progress').textContent = every.length ? `${checked} of ${every.length} checked` : '';
+  const shown = every.filter(f => (!kind || f.kind === kind) && (!$('unseen').checked || !(marked[id(f)] && marked[id(f)].verdict) || moment && id(f) === id(moment)));
+  const body = document.createDocumentFragment(); let level = 0;
+  shown.slice(0, 600).forEach(f => {
+    if (f.level !== level) { level = f.level; body.append(make('li', `${levels[level]} (${shown.filter(x => x.level === level).length})`, 'sort')); }
+    const mark = marked[id(f)] && marked[id(f)].verdict, li = make('li', null, 'l' + f.level), b = make('button', null, mark ? 'seen' : '');
+    b.append(make('i'), make('b', cap(f.kind) + (mark ? mark === 'fine' ? ' ✓' : ' ✗' : '')), make('span', mmss(f.clock) + (f.match.halves > 1 || f.half > 1 ? ` H${f.half}` : ''), 'soft'),
+      make('small', quiet(f.text)), make('small', league ? `Season ${f.season}, match ${f.number}: ${f.match.home} ${f.match.homeGoals}–${f.match.awayGoals} ${f.match.away}` : ''));
+    b.setAttribute('aria-current', !!moment && id(f) === id(moment)); b.onclick = () => open(f.match, f); li.append(b); body.append(li);
+  });
+  if (!shown.length) body.append(make('li', every.length ? 'Nothing left to check here.' : 'No moments were flagged yet.', 'empty'));
+  $('queue').replaceChildren(body);
+  const on = $('queue').querySelector('[aria-current=true]'); if (on) on.scrollIntoView({ block: 'nearest' });
+}
+function head(target, names) { const tr = make('tr'); names.forEach(([n, c]) => tr.append(make('th', n, c))); target.replaceChildren(tr); }
+function list() {
+  const season = $('season').value, who = $('who').value.trim().toLowerCase(), test = $('f-' + filter).test;
+  const rows = all.filter(m => test(m) && (!season || m.season == season) && (!who || (m.home + ' ' + m.away).toLowerCase().includes(who)));
+  $('count').textContent = `${rows.length} shown. Select a match to watch it.`;
+  head($('heads'), [['Season', 'n'], ['Match', 'n'], ['Home manager'], ['Score'], ['Away manager'], ['Chances'], ['Cards'], ['Result'], ['To check', 'n'], ['Played'], ['Replay']]);
+  $('rows').replaceChildren(...rows.slice(0, 2000).map(m => {
+    const tr = make('tr'), over = m.state !== 'running', cards = s => s ? `${s.yellowCards}Y ${s.redCards}R` : '?';
+    const why = m.state === 'froze' ? `Froze: ${m.stopReason}. Waiting for ${m.waitingFor || 'unknown'}` : m.state === 'abandoned' ? `${m.abandonedBy} had fewer than 7 players`
+      : over ? 'Finished' + (m.errors ? `, ${m.errors} errors` : '') : 'Started, no result';
+    [[m.season, 'n'], [m.number, 'n'], [m.home], [over ? `${m.homeGoals}–${m.awayGoals}` : ''], [m.away], [over ? `${m.homeChances.toFixed(1)}–${m.awayChances.toFixed(1)}` : ''],
+      [m.homeStats ? cards(m.homeStats) + ' – ' + cards(m.awayStats) : ''], [why, 'why'], [(m.flags || []).filter(f => f.level > 1).length || '', 'n'], [when(m.playedUtc)], [m.replay ? 'Watch' : 'Not recorded', m.replay ? '' : 'soft']]
+      .forEach(([t, c]) => tr.append(make('td', t, c)));
+    if (m.state === 'froze') tr.children[7].style.color = 'var(--broken)';
+    if (m.replay) { tr.className = 'open' + (m === current ? ' now' : ''); tr.tabIndex = 0; tr.onclick = () => open(m, null); tr.onkeydown = e => { if (e.key === 'Enter') tr.onclick(); }; }
+    return tr;
+  }));
+}
+function table() {
+  const page = league.seasons.find(s => s.number == $('season2').value); if (!page) return;
+  $('tablename').textContent = `${page.matches.filter(m => m.state !== 'running').length} of ${page.planned} matches played`;
+  head($('thead'), [['', 'n'], ['Manager'], ['Played', 'n'], ['Won', 'n'], ['Drawn', 'n'], ['Lost', 'n'], ['Goals', 'n'], ['Chances', 'n'], ['Points', 'n'], ['Superiority', 'n']]);
+  $('tbody').replaceChildren(...page.table.map((r, i) => {
+    const tr = make('tr'); [[i + 1, 'n'], [r.manager], [r.played, 'n'], [r.won, 'n'], [r.drawn, 'n'], [r.lost, 'n'], [`${r.goalsFor}:${r.goalsAgainst}`, 'n'],
+      [`${r.expectedFor.toFixed(1)}:${r.expectedAgainst.toFixed(1)}`, 'n'], [r.points, 'n'], [r.Superiority.toFixed(2), 'n']].forEach(([t, c]) => tr.append(make('td', t, c))); return tr;
+  }));
+  const v = page.leader && Object.entries(page.leader.values || {}).sort((a, b) => Math.abs(Math.log(b[1])) - Math.abs(Math.log(a[1]))).slice(0, 8);
+  $('leader').textContent = v && v.length ? `What sets ${page.leader.name} apart (1 is the starting manager): ` + v.map(([k, x]) => `${k} ${x.toFixed(2)}`).join(', ') : '';
+}
+function tab(name) { ['watch', 'matches', 'table'].forEach(t => $(t).hidden = t !== name); [...$('tabs').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === name)); if (name === 'watch') draw(); }
+[...$('tabs').children].forEach(b => b.onclick = () => tab(b.dataset.tab));
+
+// ---- The replay ----
+const OFF = -99, gap = 1.2;
+let game = null, tracks, ballTrack, scoreAt, real, marks, now = 0, stopAt = Infinity, playing = false, last = 0, mode = 'key', items = [], windows = [], booked;
+function open(m, f) {
+  tab('watch'); moment = f;
+  if (m === current && game) { start(); return; }
+  if (!m.replay) { start(); return; }
+  current = m; const s = document.createElement('script');
+  s.src = m.replay; s.onerror = () => { $('blank').hidden = false; $('replay').hidden = true; $('blank').textContent = 'This replay file is missing: ' + m.replay; }; s.onload = () => s.remove();
+  document.head.append(s);
+}
+const px = (x, z) => [x * .8660254, -(z + (x & 1) * .5)];
+function showMatch(data) {
+  game = data; const n = data.players.length; tracks = data.players.map(() => []); ballTrack = []; scoreAt = []; marks = []; real = []; let t = 0;
+  data.steps.forEach((s, i) => {
+    t += i ? Math.min(gap, Math.max(0, s.t - data.steps[i - 1].t)) : 0; real.push(t); // Long waits are shortened.
+    for (let k = 0; s.m && k < s.m.length; k += 3) tracks[s.m[k]].push([i, s.m[k + 1], s.m[k + 2]]);
+    if (s.b) ballTrack.push([i, s.b[0], s.b[1]]);
+    if (s.s) scoreAt.push([i, s.s]);
+    (s.e || []).forEach(e => marks.push({ i, kind: e[0], text: e.slice(1) }));
+  });
+  if (!league) { // A folder with one match.
+    current = { season: 1, number: 1, home: data.homeManager || 'Home', away: data.awayManager || 'Away', homeGoals: 0, awayGoals: 0, halves: data.halves, flags: data.flags };
+    if (scoreAt.length) [current.homeGoals, current.awayGoals] = scoreAt[scoreAt.length - 1][1];
+    all = [current]; store = 'cpu-match:' + location.pathname; recall(); kinds(); $('tabs').hidden = true; $('sample').hidden = true;
+  }
+  booked = marks.filter(m => m.kind === 'E' && m.text.startsWith('YELLOW CARD: ')).map(m => [m.i, m.text.slice(13)]);
+  $('blank').hidden = true; $('replay').hidden = false;
+  const side = (target, c, manager, team) => target.replaceChildren(dot(c), make('b', manager), make('div', team, 'soft'));
+  side($('home'), '--home', data.homeManager || 'Home', data.homeTeam); side($('away'), '--away', data.awayManager || 'Away', data.awayTeam);
+  windows = [];
+  const flags = (data.flags || []).map(f => f.step);
+  [...marks.filter(m => m.kind === 'G' || m.kind === 'E' && /RED|PENALTY/.test(m.text) || m.kind === 'D' && /^shot roll|header at goal/.test(m.text)).map(m => m.i), ...flags].sort((a, b) => a - b).forEach(i => {
+    const a = Math.max(0, real[i] - 7), b = real[i] + 2, w = windows[windows.length - 1]; if (w && a <= w[1]) w[1] = Math.max(w[1], b); else windows.push([a, b]); });
+  const strip = document.createDocumentFragment(), put = (i, cls, title, go) => { const b = make('button', null, cls); b.style.left = 100 * real[i] / total() + '%'; b.title = title; b.tabIndex = -1; b.onclick = go; strip.append(b); };
+  marks.filter(m => m.kind === 'G').forEach(m => put(m.i, 'goal', `Goal: ${m.text}, ${mmss(data.steps[m.i].c)}`, () => { moment = null; seek(real[m.i] - 7, true); }));
+  (data.flags || []).forEach(f => put(f.step, 'l' + f.level, `${cap(f.kind)}: ${f.text}`, () => { moment = moments().find(x => x.season === current.season && x.number === current.number && x.step === f.step && x.kind === f.kind); start(); }));
+  $('marks').replaceChildren(strip); feed(); start();
+}
+function start() {
+  if (!game) { queue(); return; }
+  if (league) { try { history.replaceState(null, '', `#s${current.season}m${current.number}${moment ? '@' + moment.step : ''}`); } catch { } list(); }
+  if (moment) { reel(false); stopAt = Math.min(total(), real[moment.step] + 2.5); now = Math.max(0, real[moment.step] - 9); }
+  else { stopAt = Infinity; now = 0; }
+  flagbox(); queue(); go(true);
+}
+function flagbox() {
+  $('flagbox').hidden = !moment; if (!moment) return;
+  const mark = marked[id(moment)] || {}; $('flagbox').className = 'l' + moment.level;
+  $('flagtext').textContent = `${cap(moment.kind)}, ${mmss(moment.clock)}: ${quiet(moment.text)}`; $('note').value = mark.note || '';
+  $('fine').setAttribute('aria-pressed', mark.verdict === 'fine'); $('problem').setAttribute('aria-pressed', mark.verdict === 'problem');
+}
+function verdict(v) {
+  if (!moment) return; const done = moment; marked[id(done)] = { ...marked[id(done)], verdict: v, note: $('note').value.trim(), about: `${cap(done.kind)}: ${quiet(done.text)}`, season: done.season, number: done.number, half: done.half, clock: done.clock };
+  save(); flagbox(); if (v === 'problem' && !$('note').value) { queue(); $('note').focus(); } else nextMoment();
+}
+function nextMoment() {
+  const left = waiting(); if (!left.length) { moment = null; flagbox(); queue(); return; }
+  const every = moments().map(id), from = moment ? every.indexOf(id(moment)) : -1, f = left.find(f => every.indexOf(id(f)) > from) || left[0]; open(f.match, f);
+}
+const dot = c => { const d = make('span', null, 'dot'); d.style.background = `var(${c})`; return d; };
+const total = () => real && real.length ? real[real.length - 1] || 1 : 1;
+function stepAt(t) { let a = 0, b = real.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (real[m] <= t) a = m; else b = m - 1; } return a; }
+function find(track, i) { let a = 0, b = track.length; while (a < b) { const m = (a + b) >> 1; if (track[m][0] <= i) a = m + 1; else b = m; } return a - 1; }
+function place(track, i, t, pace) {
+  // A step is recorded on arrival, so the run towards the next one is drawn before it.
+  const k = find(track, i), from = track[k], to = track[k + 1]; if (!from || from[1] === OFF) return null;
+  const a = px(from[1], from[2]); if (!to || to[1] === OFF) return a;
+  const b = px(to[1], to[2]), far = Math.hypot(b[0] - a[0], b[1] - a[1]), begin = Math.max(real[from[0]], real[to[0]] - far * pace), part = real[to[0]] > begin ? (t - begin) / (real[to[0]] - begin) : 0;
+  return part <= 0 ? a : [a[0] + (b[0] - a[0]) * Math.min(1, part), a[1] + (b[1] - a[1]) * Math.min(1, part)];
+}
+const pitch = document.createElement('canvas'); let theme = '';
+function drawPitch(c, u) {
+  pitch.width = c.width; pitch.height = c.height; const g = pitch.getContext('2d'); g.translate(c.width / 2, c.height / 2);
+  const hex = (x, z, fill, line) => { const [cx, cy] = px(x, z); g.beginPath(); for (let k = 0; k < 6; k++) g.lineTo((cx + .57735 * Math.cos(k * Math.PI / 3)) * u, (cy + .57735 * Math.sin(k * Math.PI / 3)) * u); g.closePath(); g.fillStyle = fill; g.fill(); g.strokeStyle = line; g.stroke(); };
+  for (let x = -18; x <= 18; x++) for (let z = -13; z <= 12; z++) {
+    const odd = x & 1; if (!odd && z < -12) continue; const box = Math.abs(x) >= 12 && z >= (odd ? -8 : -7) && z <= 7;
+    hex(x, z, x === 0 && z === 0 ? '#ffffff55' : box ? css('--grass2') : css('--grass'), '#ffffff2e'); if (box) { g.fillStyle = '#ffffff2b'; g.fill(); }
+  }
+  for (const x of [-19, 19]) for (let z = -4; z <= 3; z++) hex(x, z, css('--net'), '#ffffff99');
+  g.strokeStyle = '#ffffff70'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -12.6 * u); g.lineTo(0, 12.6 * u); g.stroke();
+}
+function draw() {
+  if (!game || !game.steps.length || $('watch').hidden) return;
+  const c = $('pitch'), u = c.width / 34.6, look = css('--grass'); if (theme !== look) { theme = look; drawPitch(c, u); }
+  const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.drawImage(pitch, 0, 0); g.translate(c.width / 2, c.height / 2);
+  const i = stepAt(now), step = game.steps[i], cards = new Set(booked.filter(b => b[0] <= i).map(b => b[1]));
+  let said = null; for (let k = marks.length - 1; k >= 0; k--) if (marks[k].i <= i) { said = marks[k]; break; }
+  for (let k = marks.length - 1; k >= 0; k--) if (marks[k].i <= i && real[i] - real[marks[k].i] < 2.5 && (main(marks[k]) || marks[k].kind === 'D')) { said = marks[k]; break; } else if (marks[k].i <= i && real[i] - real[marks[k].i] >= 2.5) break;
+  const names = said ? said.text : '';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  const k0 = find(ballTrack, i), before = ballTrack[k0 - 1], here = ballTrack[k0];
+  if (before && here && before[1] !== OFF && here[1] !== OFF && real[i] - real[here[0]] < 3) { const a = px(before[1], before[2]), b = px(here[1], here[2]); g.strokeStyle = '#ffffffb0'; g.lineWidth = 4; g.setLineDash([10, 9]); g.beginPath(); g.moveTo(a[0] * u, a[1] * u); g.lineTo(b[0] * u, b[1] * u); g.stroke(); g.setLineDash([]); }
+  game.players.forEach((p, k) => {
+    const at = place(tracks[k], i, now, .3); if (!at) return; const x = at[0] * u, y = at[1] * u;
+    if (names.includes(p.name)) { g.beginPath(); g.arc(x, y, .72 * u, 0, 7); g.fillStyle = '#ffffff66'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#fff'; g.stroke(); }
+    g.beginPath(); g.arc(x, y, .45 * u, 0, 7); g.fillStyle = css(p.home ? '--home' : '--away'); g.fill(); g.lineWidth = p.keeper ? 5 : 2; g.strokeStyle = p.keeper ? '#ffe36e' : '#ffffffcc'; g.stroke();
+    g.fillStyle = '#fff'; g.font = `700 ${.48 * u}px system-ui`; g.fillText(p.number, x, y + 1);
+    g.font = `600 ${.36 * u}px system-ui`; g.lineWidth = 4; g.strokeStyle = '#0008'; g.strokeText(p.name, x, y + .74 * u); g.fillText(p.name, x, y + .74 * u);
+    if (cards.has(p.name)) { g.fillStyle = '#ffd400'; g.fillRect(x + .27 * u, y - .58 * u, .22 * u, .32 * u); }
+  });
+  const b = place(ballTrack, i, now, .12);
+  if (b) { g.beginPath(); g.arc((b[0] + .25) * u, (b[1] + .25) * u, .22 * u, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#111'; g.stroke(); }
+  const right = game.players.some((p, k) => { const t = tracks[k][find(tracks[k], i)]; return p.keeper && t && t[1] !== OFF && Math.abs(t[1]) > 5 && p.home === t[1] < 0; });
+  $('home').lastChild.textContent = `${game.homeTeam}, attacks ${right ? 'right →' : 'left ←'}`; $('away').lastChild.textContent = `${game.awayTeam}, attacks ${right ? 'left ←' : 'right →'}`;
+  const s = scoreAt[find(scoreAt, i)]; $('score').textContent = s ? `${s[1][0]} – ${s[1][1]}` : '0 – 0';
+  if (said) { const [text, why] = split(said), who = said.kind === 'H' ? game.homeManager || 'Home' : said.kind === 'A' ? game.awayManager || 'Away' : ''; $('caption').replaceChildren(who ? `${who}: ${text}` : text, make('small', why)); } else $('caption').textContent = '';
+  $('clock').textContent = `Half ${step.h}, ${mmss(step.c)}`; $('at').value = 1000 * now / total(); $('play').textContent = playing ? 'Pause' : 'Play';
+  let k = -1; for (let a = 0, z = items.length - 1; a <= z;) { const m = (a + z) >> 1; if (items[m].mark.i <= i) { k = m; a = m + 1; } else z = m - 1; }
+  if (items.on !== k) { if (items.on >= 0) items[items.on].li.classList.remove('on'); items.on = k; if (k >= 0) { const li = items[k].li; li.classList.add('on'); $('feed').scrollTop = li.offsetTop - $('feed').offsetTop - $('feed').clientHeight / 2; } }
+}
+// 'Press [T] to tackle (reason)' is an instruction. The replay says what the manager did, and why.
+function split(mark) {
+  let text = mark.text, why = '';
+  if (/^[HA]$/.test(mark.kind)) { const w = /^(.*?) \((.* standing off)\)$/.exec(text); if (w) [, text, why] = w; const m = /^Press \[[^\]]+\] ?(?:again )?(?:to )?(.*)$/.exec(text); if (m && m[1]) text = m[1]; }
+  if (mark.kind === 'D') { const d = /^(?:movement )?(.*?): (\w+)( while dribbling)?(?: \((.*)\))?$/.exec(text); if (d) text = `${d[4] || 'Roll'}${d[4] ? ' rolls' : ''} ${d[2]}: ${d[1].replace('tackle defender', 'tackle').replace('tackle attacker', 'keeps the ball').replace('foul card leniency', 'booking').replace('gk save', 'save')}${d[3] || ''}`; }
+  if (mark.kind === 'E') text = quiet(text);
+  return [mark.kind === 'G' ? 'GOAL: ' + text : cap(text), cap(why)];
+}
+// 'SECOND YELLOW · RED CARD: Abraham' reads as 'Second yellow, red card: Abraham'.
+const quiet = t => t.replace(/^[A-Z][A-Z ·-]+(?=:|$)/, c => cap(c.toLowerCase().replace(' · ', ', ')));
+const main = m => m.kind === 'G' || m.kind === 'E' || m.kind === 'D' && /shot|save|header at goal|tackle/.test(m.text) || /^[HA]$/.test(m.kind) && /\[(S|D|P|C|L|F|T|N)\]/.test(m.text);
+function feed() {
+  items = marks.filter(m => mode === 'all' || main(m)).map(mark => {
+    const li = make('li', null, mark.kind), s = game.steps[mark.i], [text, why] = split(mark); li.tabIndex = 0; if (why) li.title = why;
+    li.append(make('time', mmss(s.c)), text); li.onclick = () => seek(real[mark.i], false); li.onkeydown = e => { if (e.key === 'Enter') li.onclick(); }; return { mark, li };
+  });
+  items.on = -1; $('feed').replaceChildren(...items.map(f => f.li));
+}
+function seek(t, run) { now = Math.max(0, Math.min(total(), t)); stopAt = Infinity; if (!run) playing = false; flagbox(); draw(); if (run) go(true); }
+function go(on) { if (!game) return; const was = playing; playing = on; if (on) { if (now >= Math.min(stopAt, total())) { if (now >= total()) now = 0; stopAt = Infinity; } last = performance.now(); if (!was) requestAnimationFrame(tick); } draw(); }
+function tick(time) {
+  if (!playing) return;
+  now += Math.min(.1, Math.max(0, time - last) / 1000) * $('speed').value; last = time;
+  if (reelOn) { const w = windows.find(w => now < w[1]); if (!w) now = total(); else if (now < w[0]) now = w[0]; }
+  const end = Math.min(stopAt, total()); if (now >= end) { now = end; playing = false; }
+  draw(); requestAnimationFrame(tick);
+}
+let reelOn = false; const reel = on => { reelOn = on; $('reel').setAttribute('aria-pressed', on); };
+const jump = way => { if (!game) return; const i = stepAt(now), l = items.filter(f => way > 0 ? f.mark.i > i : f.mark.i < i), f = way > 0 ? l[0] : l[l.length - 1]; if (f) seek(real[f.mark.i], false); };
+$('play').onclick = () => go(!playing); $('at').oninput = e => seek(total() * e.target.value / 1000, false);
+$('next').onclick = () => jump(1); $('back').onclick = () => jump(-1);
+$('reel').onclick = () => { reel(!reelOn); if (reelOn) { stopAt = Infinity; go(true); } };
+$('key').onclick = $('all').onclick = e => { mode = e.target.id; $('key').setAttribute('aria-pressed', mode === 'key'); $('all').setAttribute('aria-pressed', mode === 'all'); if (game) { feed(); draw(); } };
+$('nextflag').onclick = nextMoment; $('fine').onclick = () => verdict('fine'); $('problem').onclick = () => verdict('problem'); $('again').onclick = start;
+$('note').onchange = () => { if (moment) { const k = id(moment); if (marked[k]) { marked[k].note = $('note').value.trim(); save(); } } };
+$('note').onkeydown = e => { if (e.key === 'Enter') verdict('problem'); };
+$('kind').onchange = $('unseen').onchange = queue;
+$('sample').onclick = () => { const l = all.filter(m => m.replay && m !== current); if (l.length) { reel(true); open(l[Math.floor(Math.random() * l.length)], null); } };
+$('report').onclick = () => {
+  if (!game) return; playing = false; const i = stepAt(now), s = game.steps[i], own = { step: i, half: s.h, clock: s.c, level: 2, kind: 'my flag', text: 'You flagged this moment', season: current.season, number: current.number };
+  moment = { ...own, match: current }; marked[id(own)] = { own }; save(); kinds(); flagbox(); queue(); draw(); $('note').focus();
+};
+$('notes').onclick = () => {
+  const l = Object.values(marked).filter(v => v.verdict === 'problem' || v.verdict && v.note), fine = Object.values(marked).filter(v => v.verdict === 'fine').length;
+  $('copytext').value = `CPU league notes. League: ${league ? league.folder : location.pathname}\n${l.map(v => `- ${v.verdict === 'problem' ? 'PROBLEM' : 'fine'}, season ${v.season}, match ${v.number}, half ${v.half}, ${mmss(v.clock)}. ${v.about}.${v.note ? ' Note: ' + v.note : ''}`).join('\n') || '- No problems marked yet.'}\nLooks fine: ${fine}`;
+  $('copybox').showModal();
+};
+$('copy').onclick = () => { $('copytext').select(); try { navigator.clipboard.writeText($('copytext').value).catch(() => document.execCommand('copy')); } catch { document.execCommand('copy'); } $('copy').textContent = 'Copied'; setTimeout(() => $('copy').textContent = 'Copy', 1500); };
+$('shut').onclick = () => $('copybox').close();
+addEventListener('keydown', e => {
+  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox' || e.metaKey || e.ctrlKey || e.altKey || $('copybox').open || $('watch').hidden) return;
+  const act = { ' ': () => go(!playing), ArrowRight: () => jump(1), ArrowLeft: () => jump(-1), n: nextMoment, f: () => verdict('fine'), p: () => verdict('problem'), r: () => moment && start() }[e.key.length > 1 ? e.key : e.key.toLowerCase()];
+  if (act && !(e.key === ' ' && e.target.tagName === 'BUTTON')) { e.preventDefault(); act(); }
+});
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change', draw);
+
+// A league folder has matches.js. The folder of a single match has replay.js.
+const load = (src, failed) => { const s = document.createElement('script'); s.src = src; s.onerror = failed; document.head.append(s); };
+load('matches.js', () => load('replay.js', () => { $('blank').textContent = 'No matches have been played here yet.'; queue(); }));
+</script>
+</body>
+</html>

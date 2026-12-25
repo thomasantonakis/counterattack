@@ -137,6 +137,113 @@ public sealed class CpuLeagueTests
     }
 
     [Test]
+    public void TheReportListsEveryMatchAndSaysWhyOneFroze()
+    {
+        var league = Open(Rules(r => r.managers = 4));
+        var season = league.Current();
+        var report = new CpuLeagueReport(league);
+        report.Write();
+        Assert.That(report.Read().Single().matches, Is.Empty);
+        var won = Score(league.Claim(season), 2, 1);
+        won.homeStats = new CpuLeague.Side { yellowCards = 3 };
+        league.Record(season, won);
+        File.WriteAllText(league.ReplayFile(1, won.fixture.number), "showMatch({})");
+        var frozen = Score(league.Claim(season), 0, 0);
+        frozen.finished = false;
+        frozen.stopReason = "Soft lock: nothing changed for 60 game seconds";
+        frozen.waitingFor = "Home in MovementPhaseManager: Press [T] to tackle, or \"wait\"";
+        league.Record(season, frozen);
+        var left = Score(league.Claim(season), 1, 0);
+        left.abandonedBy = "Away";
+        league.Record(season, left);
+        var running = league.Claim(season);
+
+        report.Write();
+        var page = report.Read().Single();
+        CollectionAssert.AreEqual(new[] { "played", "froze", "abandoned", "running" }, page.matches.Select(m => m.state));
+        CollectionAssert.AreEqual(new[] { won, frozen, left }.Select(r => r.fixture.number).Append(running.number), page.matches.Select(m => m.number));
+        Assert.That(page.matches[0].replay, Is.EqualTo($"season-001-matches/{won.fixture.number:000}.replay.js"));
+        Assert.That(page.matches[1].replay, Is.Null);
+        Assert.That(page.matches[1].waitingFor, Is.EqualTo(frozen.waitingFor));
+        Assert.That(page.planned, Is.EqualTo(season.fixtures.Count));
+
+        var lines = File.ReadAllLines(Path.Combine(folder, "matches.csv"));
+        Assert.That(lines.Length, Is.EqualTo(5));
+        Assert.That(lines[2], Does.Contain("froze").And.Contain("\"Home in MovementPhaseManager: Press [T] to tackle, or \"\"wait\"\"\""));
+        string list = File.ReadAllText(Path.Combine(folder, "matches.js"));
+        Assert.That(list, Does.StartWith("showLeague({").And.EndsWith("})"));
+        Assert.That(File.ReadAllText(Path.Combine(folder, "index.html")), Does.Contain("showLeague").And.Contain("showMatch"));
+        Assert.That(new CpuLeagueReport(new CpuLeague(folder)).Read().Single().matches.Count, Is.EqualTo(4), "another copy sees the same");
+        Assert.That(league.Current().number, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void ARecordingKeepsOnlyWhatChanged()
+    {
+        using var board = new GoalkeeperBoxEntryFixture();
+        board.Board(1);
+        var recording = new CpuMatchRecording { homeTeam = "One" };
+        recording.Look(board.match, 1);
+        recording.Look(board.match, 2);
+        Assert.That(recording.players.Count, Is.EqualTo(4));
+        Assert.That(recording.steps.Count, Is.EqualTo(1), "nothing changed on the second look");
+        Assert.That(recording.steps[0].m.Count, Is.EqualTo(12));
+        var there = board.Hex(12, 3);
+        board.Place(board.attacker, there);
+        board.ball.PlaceAtCell(there);
+        board.match.gameData.stats.homeTeamStats.totalGoals = 1;
+        recording.Note('H', "Move");
+        recording.Look(board.match, 3.456);
+        var step = recording.steps[1];
+        CollectionAssert.AreEqual(new[] { recording.players.FindIndex(p => p.name == board.attacker.playerName), 12, 3 }, step.m);
+        CollectionAssert.AreEqual(new[] { 12, 3 }, step.b);
+        CollectionAssert.AreEqual(new[] { 1, 0 }, step.s);
+        CollectionAssert.AreEqual(new[] { "HMove" }, step.e);
+        Assert.That(step.t, Is.EqualTo(3.46).Within(.001));
+
+        string path = Path.Combine(folder, "replay.js");
+        recording.Write(path);
+        string text = File.ReadAllText(path);
+        Assert.That(text, Does.StartWith("showMatch({").And.EndsWith("})"));
+        var read = JsonConvert.DeserializeObject<CpuMatchRecording>(text.Substring(10, text.Length - 11));
+        Assert.That((read.steps.Count, read.players.Count, read.homeTeam), Is.EqualTo((2, 4, "One")));
+    }
+
+    [Test]
+    public void TheReviewFlagsWhatAPersonShouldSee()
+    {
+        var match = new CpuMatchRecording { homeTeam = "One", awayTeam = "Two", homeManager = "Ann", awayManager = "Bob", halves = 1, halfMinutes = 10, finished = true };
+        match.players.Add(new CpuMatchRecording.Player { name = "Keeper", home = true, keeper = true });
+        match.players.Add(new CpuMatchRecording.Player { name = "Forward", number = 9, home = true });
+        void Step(double clock, int[] ball, params string[] notes) => match.steps.Add(new CpuMatchRecording.Step { t = clock, c = clock, h = 1,
+            m = match.steps.Count == 0 ? new List<int> { 0, -16, 0, 1, 11, 0 } : null, b = ball, e = notes.ToList() });
+        Step(0, new[] { 0, 0 });
+        Step(8, new[] { 12, 0 }, "GTwo");                                       // Nothing odd: a normal pause and an ordinary goal.
+        Step(10, null, "HPress [N] to stand there without tackling (Forward on Back, wins 20%)"); // The home team attacks to the right.
+        Step(11, null, "HPress [N] to stand there without tackling (Keeper on Back, wins 20%)");  // Only forwards must tackle there.
+        Step(12, null, "APress [N] to stand there without tackling");            // In front of the own goal it may be wise.
+        Step(20, null, "Dmovement tackle defender: 5 (Forward)");
+        Step(30, new[] { 17, 0 }, "GOne");
+        Step(50, new[] { 0, 0 });
+        Step(60, null, "APress [X] to wait"); Step(61, null, "APress [X] to wait"); Step(62, null, "APress [X] to wait"); Step(63, null, "APress [X] to wait");
+        Step(75, null, "ESECOND YELLOW · RED CARD: Forward");
+        Step(88, null); Step(100, null); Step(112, new[] { 1, 0 });
+        var flags = CpuMatchReview.Find(match);
+        CollectionAssert.AreEqual(new[] { "stood off", "won high", "pause", "repeats", "red card", "ball at rest" }, flags.Select(f => f.kind));
+        CollectionAssert.AreEqual(new[] { 2, 5, 6, 8, 12, 7 }, flags.Select(f => f.step));
+        Assert.That(flags.All(f => f.level < CpuMatchReview.Broken), Is.True);
+
+        match.finished = false;
+        match.stopReason = "Soft lock";
+        match.waitingFor = "Home: Press [T]";
+        flags = CpuMatchReview.Find(match, 2);
+        CollectionAssert.AreEqual(new[] { "errors", "froze" }, flags.Where(f => f.level == CpuMatchReview.Broken).Select(f => f.kind));
+        Assert.That(flags[^1].step, Is.EqualTo(match.steps.Count - 1));
+        Assert.That(flags[^1].text, Does.Contain("Home: Press [T]"));
+        Assert.That(CpuMatchReview.Find(new CpuMatchRecording()), Is.Empty);
+    }
+
+    [Test]
     public void AMatchLeftByAClosedCopyIsPlayedAfterAll()
     {
         var league = Open(Rules(r => { r.managers = 4; r.abandonedAfterMinutes = 30; }));

@@ -1002,7 +1002,8 @@ regressions.
 - `QuickManager`, `HighPassSwitch`, `ThrowInZone`, `UnreachedHighPass` (EditMode categories) and fixture `CpuLeagueTests`.
 - Whole matches run only when selected by name in `CpuMatchPlayerPlayModeTests`: `QuickShortMatch` takes about 90 seconds,
   `QuickFullMatch` about 7 minutes, `ShortMatch` and `FullMatch` use the normal planner and take longer.
-- `League(5|60|480)` continues the league in `TestResults/CpuMatches/League` for that many minutes.
+- `League(5|60|480)` plays a league for that many minutes. `bash Documentation/Setup/RunCpuLeagueMac.sh` starts it, with the
+  open Editor or the built game, and opens the report: the table, every match, what froze and replays.
 
 Checklists: `CpuMatchPlayer`, `QuickManager`, `CpuLeague`, `ThrowInZone`, `HighPassSwitch`, `UnreachedHighPass` and `CpuKeeperDive` in
 `Assets/Editor/FeatureTests/`.

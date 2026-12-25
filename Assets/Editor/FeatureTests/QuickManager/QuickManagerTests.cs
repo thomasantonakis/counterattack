@@ -128,22 +128,181 @@ public sealed class QuickManagerTests
         Assert.That(manager.Choose(board.match, true, listed, 2), Is.SameAs(roll));
     }
 
-    [Test]
-    public void ABookedPlayerAvoidsATackleThatAnotherPlayerMakes([Values(1, -1)] int side, [Values(true, false)] bool booked)
+    /// <summary>A defending player beside the player on the ball, both on the line through the middle.</summary>
+    private void Beside(int side, int x, int tackling, int dribbling)
     {
         board.Board(side);
-        board.Place(board.attacker, board.Hex(-2 * side));
-        board.ball.PlaceAtCell(board.Hex(-2 * side));
-        board.match.attackHasPossession = true;
-        board.match.refereeLeniency = 3;
-        board.Place(board.defender, board.Hex(-2 * side + side)); // In front of the player on the ball.
+        board.match.refereeLeniency = 5;
+        foreach (var hex in board.grid.cells) // The test board does not work out where a shot is possible.
+            if (hex != null) hex.CanShootFrom = !hex.isOutOfBounds && System.Math.Abs(hex.coordinates.x) >= 10 && System.Math.Abs(hex.coordinates.z) <= 7;
+        var ball = board.Hex(x * side);
+        board.Place(board.attacker, ball);
+        board.ball.PlaceAtCell(ball);
+        board.attacker.dribbling = dribbling;
+        board.attacker.shooting = 5;
+        board.Place(board.defender, board.Hex((x + 1) * side));
+        board.defender.tackling = tackling;
+        board.defender.shooting = 5;
         board.movement.selectedDefender = board.defender;
-        if (booked) board.defender.ReceiveYellowCard();
+    }
+
+    private bool Tackles(ManagerTactics tactics = null)
+    {
         var tackle = Key("T", RoomActionType.Tackle);
         var stay = Key("N", RoomActionType.Tackle);
         stay.isForfeit = true;
-        var chosen = new QuickManager(null, 1).Choose(board.match, false, new List<RoomActionCandidate> { tackle, stay }, 1);
-        Assert.That(chosen, Is.SameAs(booked ? stay : tackle));
+        return new QuickManager(tactics, 1).Choose(board.match, false, new List<RoomActionCandidate> { tackle, stay }, 1) == tackle;
+    }
+
+    /// <summary>Winning the ball there is a chance to score, whoever tackles and whatever the referee did before.</summary>
+    [Test]
+    public void AForwardAlwaysTacklesADefenderWhoBuildsUp([Values(1, -1)] int side, [Values(1, 3, 6)] int tackling,
+        [Values(2, 6)] int dribbling, [Values(true, false)] bool booked)
+    {
+        Beside(side, -13, tackling, dribbling);
+        board.defender.jerseyNumber = 9;
+        if (booked) board.defender.ReceiveYellowCard();
+        Assert.That(Tackles(), Is.True);
+    }
+
+    /// <summary>The same weak tackler against the same good dribbler, near the box where the attack begins.</summary>
+    [Test]
+    public void OnlyForwardsTackleThereAgainstTheOdds([Values(1, -1)] int side, [Values(2, 5, 8, 7, 9, 10, 11)] int number)
+    {
+        Beside(side, -13, 1, 6);
+        board.defender.jerseyNumber = number;
+        Assert.That(Tackles(), Is.EqualTo(number is 7 or 9 or 10 or 11));
+    }
+
+    [TestCase(1)]
+    [TestCase(-1)]
+    public void AForwardRunsToADefenderWhoBuildsUpAndTackles(int side)
+    {
+        Beside(side, -13, 3, 4);
+        board.defender.jerseyNumber = 11;
+        board.Place(board.defender, board.Hex(-9 * side));
+        board.movement.isActivated = true;
+        board.movement.isMovementPhaseDef = true;
+        var manager = new QuickManager(null, 1);
+        RoomActionCandidate Offer(RoomDecisionStep step, HexCell hex) => new() { manager = nameof(MovementPhaseManager), targetHex = hex,
+            actionType = RoomActionType.StartMovement, step = step, actor = board.defender, targetToken = hex == null ? board.defender : null, isExecutableNow = true };
+        var chosen = manager.Choose(board.match, false, new List<RoomActionCandidate> { Offer(RoomDecisionStep.ChooseActor, null),
+            Offer(RoomDecisionStep.ChooseActor, null) }, 1);
+        Assert.That(chosen.actor, Is.SameAs(board.defender));
+        board.movement.selectedToken = board.defender;
+        var hexes = HexGridUtils.GetReachableHexes(board.match.hexGrid, board.defender.GetCurrentHex(), board.defender.pace).reachableHexes;
+        chosen = manager.Choose(board.match, false, hexes.Select(hex => Offer(RoomDecisionStep.ChooseTarget, hex)).ToList(), 2);
+        Assert.That(TacticalBoard.Distance(chosen.targetHex, board.Hex(-13 * side)), Is.EqualTo(1));
+        board.Place(board.defender, chosen.targetHex);
+        Assert.That(Tackles(), Is.True);
+    }
+
+    [TestCase(1)]
+    [TestCase(-1)]
+    public void ALikelyLoserOfTheDuelStandsInTheWayInFrontOfTheOwnGoal(int side)
+    {
+        Beside(side, 13, 1, 6);
+        Assert.That(Tackles(), Is.False, "weak against strong");
+        (board.defender.tackling, board.attacker.dribbling) = (6, 1);
+        Assert.That(Tackles(), Is.True, "strong against weak");
+    }
+
+    [Test]
+    public void OnlyAnImportantBookedPlayerAvoidsTackles([Values(1, -1)] int side, [Values(true, false)] bool important, [Values(true, false)] bool late)
+    {
+        Beside(side, 0, 4, 4);
+        board.match.gameData.gameSettings.halfDuration = 45;
+        board.match.gameData.gameSettings.numberOfHalfs = 1;
+        GoalkeeperBoxEntryFixture.Set(board.match, "currentHalfRegulationSeconds", late ? 44f * 60f : 0f);
+        for (int i = 0; i < 6; i++)
+        {
+            var mate = board.Token($"Mate {i}", false, false, 30 + i);
+            (mate.pace, mate.dribbling, mate.shooting, mate.heading, mate.highPass) = (4, 3 + i % 2, 3, 3, 3);
+            board.Place(mate, board.Hex((10 + i) * side, 8));
+        }
+        if (important) (board.defender.pace, board.defender.dribbling, board.defender.heading, board.defender.highPass) = (6, 6, 6, 6);
+        Assert.That(Tackles(), Is.True, "without a booking");
+        board.defender.ReceiveYellowCard();
+        Assert.That(Tackles(), Is.EqualTo(!important || late), "with a booking");
+    }
+
+    [TestCase(1)]
+    [TestCase(-1)]
+    public void TheBetterTacklerIsSent(int side)
+    {
+        Beside(side, 0, 2, 3);
+        var other = board.Token("Other", false, false, 30);
+        other.tackling = 6;
+        other.isAttacker = false;
+        board.Place(other, board.Hex(side, -1).GetNeighbors(board.match.hexGrid).Append(board.Hex(side, -1))
+            .First(hex => hex != null && hex.GetOccupyingToken() == null && TacticalBoard.Distance(hex, board.Hex(0)) == 1));
+        board.movement.isActivated = true;
+        board.movement.isMovementPhaseDef = true;
+        var listed = new[] { board.defender, other }.Select(token => new RoomActionCandidate { manager = nameof(MovementPhaseManager),
+            actionType = RoomActionType.StartMovement, step = RoomDecisionStep.ChooseActor, actor = token, targetToken = token, isExecutableNow = true }).ToList();
+        Assert.That(new QuickManager(null, 1).Choose(board.match, false, listed, 1).actor, Is.SameAs(other));
+    }
+
+    [TestCase(1, true)]
+    [TestCase(-1, true)]
+    [TestCase(1, false)]
+    [TestCase(-1, false)]
+    public void TheGoalkeeperDivesOnlyWhenItIsWorthAPossiblePenalty(int side, bool danger)
+    {
+        board.Board(side);
+        board.Place(board.awayGK, board.Hex(16 * side));
+        var there = board.Hex(16 * side, -2);
+        there.CanShootFrom = danger; // The test board does not work out where a shot is possible.
+        board.Place(board.attacker, there);
+        board.ball.PlaceAtCell(there);
+        board.match.refereeLeniency = 4;
+        (board.attacker.shooting, board.attacker.dribbling, board.awayGK.saving) = danger ? (6, 2, 5) : (1, 6, 1);
+        var dive = Key("D", RoomActionType.GoalkeeperSave);
+        dive.executionCommand = "goalkeeper_wall_dive";
+        var hold = Key("N", RoomActionType.Decline);
+        var chosen = new QuickManager(null, 1).Choose(board.match, false, new List<RoomActionCandidate> { dive, hold }, 1);
+        Assert.That(chosen, Is.SameAs(danger ? dive : hold));
+        var brave = new ManagerTactics();
+        brave[Tactic.DiveWill] = ManagerTactics.Highest;
+        brave[Tactic.CardFear] = ManagerTactics.Lowest;
+        var timid = new ManagerTactics();
+        timid[Tactic.DiveWill] = ManagerTactics.Lowest;
+        Assert.That(new QuickManager(timid, 1).Choose(board.match, false, new List<RoomActionCandidate> { dive, hold }, 1), Is.SameAs(hold));
+        if (danger) Assert.That(new QuickManager(brave, 1).Choose(board.match, false, new List<RoomActionCandidate> { dive, hold }, 1), Is.SameAs(dive));
+    }
+
+    [TestCase(1)]
+    [TestCase(-1)]
+    public void TheGoalkeeperUsesTheFreeMoveOnlyWhenItImprovesThePosition(int side)
+    {
+        board.Board(side);
+        var ball = board.Hex(13 * side, 6);
+        board.Place(board.attacker, ball);
+        board.ball.PlaceAtCell(ball);
+        List<RoomActionCandidate> Offer(HexCell from)
+        {
+            board.Place(board.awayGK, from);
+            var listed = from.GetNeighbors(board.match.hexGrid).Where(hex => hex != null && !hex.isOutOfBounds)
+                .Select(hex => new RoomActionCandidate { manager = nameof(GoalKeeperManager), actionType = RoomActionType.GoalkeeperSave,
+                    step = RoomDecisionStep.ChooseTarget, actor = board.awayGK, targetHex = hex, isExecutableNow = true }).ToList();
+            var stay = Key("X", RoomActionType.Decline);
+            stay.manager = nameof(GoalKeeperManager);
+            stay.actor = board.awayGK;
+            stay.isForfeit = true;
+            stay.step = RoomDecisionStep.InterruptionChoice;
+            listed.Add(stay);
+            return listed;
+        }
+        var place = board.Hex(17 * side, -5); // Far from the line between the ball and the goal.
+        for (int moves = 0; ; moves++)
+        {
+            Assert.That(moves, Is.LessThan(12), "The goalkeeper never settles");
+            var chosen = new QuickManager(null, 1).Choose(board.match, false, Offer(place), moves + 1);
+            if (chosen.key == "X") { Assert.That(moves, Is.GreaterThan(1)); break; }
+            Assert.That(TacticalBoard.Distance(chosen.targetHex, ball), Is.LessThanOrEqualTo(TacticalBoard.Distance(place, ball)));
+            place = chosen.targetHex;
+        }
+        Assert.That(place.coordinates.z, Is.InRange(-1, 3), "between the ball and the goal");
     }
 
     [Test]

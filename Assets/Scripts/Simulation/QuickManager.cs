@@ -61,6 +61,7 @@ public sealed class QuickManager
     /// <param name="situation">Changes whenever the board, the stage or the listed actions change.</param>
     public RoomActionCandidate Choose(MatchManager match, bool home, IReadOnlyList<RoomActionCandidate> listed, long situation)
     {
+        Reason = null;
         if (listed == null || listed.Count == 0) return null;
         long boardNow = Board(match);
         if (boardNow != openedOnBoard) { opened.Clear(); openedOnBoard = boardNow; }
@@ -177,7 +178,10 @@ public sealed class QuickManager
         }
         var dive = Key(open, "D");
         if (dive?.actionType == RoomActionType.GoalkeeperSave)
-            return dive.executionCommand == "outside_box_goalkeeper_shot_hands" ? Key(open, "B") ?? dive : dive;
+        {
+            if (dive.executionCommand == "outside_box_goalkeeper_shot_hands") return Key(open, "B") ?? dive;
+            return Key(open, "N") is { } hold && !WantsDive(match, board) ? hold : dive;
+        }
 
         var foul = Key(open, "F");
         if (foul?.actionType == RoomActionType.Foul)
@@ -223,9 +227,27 @@ public sealed class QuickManager
 
     private bool WantsTackle(MatchManager match, TacticalBoard board, PlayerToken tackler)
     {
-        var (win, price) = Tackle(match, board, tackler, tackler.GetCurrentHex());
-        float danger = board.Worth(board.holder.token, board.ballHex) + .1f;
-        return win * danger * tactics[Tactic.TackleWill] >= price;
+        float gain = TackleGain(match, board, tackler, tackler.GetCurrentHex(), out float wins);
+        Reason = $"{tackler.playerName} on {board.holder.token.playerName}, wins {wins * 100f:0}%, worth {gain:+0.00;-0.00} against standing off";
+        return gain >= 0f;
+    }
+
+    /// <summary>Why the last choice was made, for the replay. Null when there is nothing to explain.</summary>
+    public string Reason { get; private set; }
+
+    /// <summary>A dive can hold the ball, but a foul there is a penalty. If the keeper waits, the next step asks again.</summary>
+    private bool WantsDive(MatchManager match, TacticalBoard board)
+    {
+        if (board.holder == null || board.defendingKeeper == null) return true;
+        const float penaltyGoal = .75f, laterChance = .05f;
+        var keeper = board.defendingKeeper.token;
+        int reach = match.movementPhaseManager?.goalKeeperManager != null ? match.movementPhaseManager.goalKeeperManager.CalculateGoalkeeperWallPenalty(keeper, board.ballHex) : 0;
+        var duel = ExpectedStatsCalculator.CalculateGroundDuelExpectationWithDefenderSkill(board.holder.token, keeper, keeper.saving, reach);
+        float chance = board.OpenShot(board.holder.token, board.ballHex) + laterChance;
+        float strict = Mathf.Clamp01((7 - match.refereeLeniency) / 6f);
+        float cards = CardPrice(match, board, board.defendingKeeper, keeper.isBooked ? strict : 0f, keeper.isBooked ? 0f : strict);
+        return (duel.defenderWinProbability + .5f * duel.tieProbability) * chance * tactics[Tactic.DiveWill]
+            >= duel.defenderFoulProbability * (Mathf.Max(0f, penaltyGoal - chance) + cards);
     }
 
     /// <summary>The player on the ball has no free hex to step to. Only a nutmeg or a pass gets the ball out.</summary>
@@ -237,19 +259,88 @@ public sealed class QuickManager
         return true;
     }
 
-    /// <summary>The chance that a tackle from this hex wins the ball, and what its possible foul would cost.</summary>
-    private (float win, float price) Tackle(MatchManager match, TacticalBoard board, PlayerToken tackler, HexCell from)
+    /// <summary>
+    /// What a tackle from this hex is worth to the defending team, compared with only standing there.
+    /// Standing there blocks passes and crowds the player on the ball, and may steal the ball if that player runs on.
+    /// Winning the ball starts an attack from that place. Losing the duel lets the player past a stunned tackler.
+    /// </summary>
+    private float TackleGain(MatchManager match, TacticalBoard board, PlayerToken tackler, HexCell from)
+        => TackleGain(match, board, tackler, from, out _);
+
+    private float TackleGain(MatchManager match, TacticalBoard board, PlayerToken tackler, HexCell from, out float wins)
     {
+        wins = 0f;
+        var piece = board.Find(tackler);
+        if (piece == null || board.holder == null) return 0f;
         var holder = board.holder.token;
         bool fromBehind = board.ballHex.IsDangerousTacklingPosition(
             holder.isHomeTeam ? match.homeTeamDirection : match.awayTeamDirection, from);
-        var duel = ExpectedStatsCalculator.CalculateGroundDuelExpectationWithDefenderSkill(holder, tackler, tackler.tackling, 0, fromBehind ? 2 : 1);
+        var duel = ExpectedStatsCalculator.CalculateGroundDuelExpectationWithDefenderSkill(holder, tackler,
+            tackler.IsGoalKeeper ? tackler.saving : tackler.tackling, 0, fromBehind ? 2 : 1);
+
+        wins = duel.defenderWinProbability;
+
+        const float runsOn = .3f, penaltyGoal = .75f;
+        float now = board.Value(piece, from);
+        float won = board.AfterTackle(piece, from, true).ValueAfterFreeStep(board.ballHex, match.hexGrid);
+        float lost = -board.AfterTackle(piece, from, false).ValueAfterFreeStep(from, match.hexGrid);
+        float stay = -now + runsOn * piece.steal * (won + now);
+
         float strict = Mathf.Clamp01((7 - match.refereeLeniency) / 6f);
         float sentOff = tackler.isBooked ? (fromBehind ? 1f : strict) : fromBehind ? strict : 0f;
         float booked = tackler.isBooked ? 0f : fromBehind ? 1f - strict : strict;
-        float cards = tactics[Tactic.CardFear] * MatchLeft(match) * (.8f * sentOff + .06f * booked);
         bool penalty = board.ballHex.isInPenaltyBox != 0 && board.ballHex.coordinates.x * board.direction > 0;
-        return (duel.xTackles, duel.defenderFoulProbability * (.02f + (penalty ? .4f : 0f) + cards));
+        float foul = -Mathf.Max(now + .04f, penalty ? penaltyGoal : 0f) - CardPrice(match, board, piece, sentOff, booked);
+
+        float gain = tactics[Tactic.TackleWill] * duel.defenderWinProbability * (won - stay)
+            + duel.attackerWinProbability * (lost - stay)
+            + duel.tieProbability * (.5f * (won + lost) - stay)
+            + duel.defenderFoulProbability * (foul - stay);
+        // The owner's rule: whoever builds up near their own penalty box is always tackled by a forward in reach, even with
+        // the odds against it. The prize is the ball next to the opposing goal. Everyone else weighs the odds.
+        const int finalThird = 8;
+        bool buildsUp = board.ballHex.coordinates.x * board.direction <= -finalThird;
+        return buildsUp && IsForward(board, piece) ? Mathf.Max(gain, .1f * Mathf.Max(0f, won - stay)) : gain;
+    }
+
+    /// <summary>7, 9, 10 and 11. A substitute has another number, and counts while among the four furthest forward.</summary>
+    private static bool IsForward(TacticalBoard board, TacticalBoard.Piece piece)
+    {
+        int number = piece.token.jerseyNumber;
+        if (number <= 11) return IsForwardNumber(number);
+        if (piece.keeper) return false;
+        float Forward(TacticalBoard.Piece other) => -board.direction * other.token.GetCurrentHex().coordinates.x;
+        int ahead = 0;
+        foreach (var other in piece.attacks ? board.attackers : board.defenders)
+            if (!other.keeper && other != piece && Forward(other) > Forward(piece)) ahead++;
+        return ahead < 4;
+    }
+
+    public static bool IsForwardNumber(int number) => number is 7 or 9 or 10 or 11;
+
+    /// <summary>
+    /// What the cards of a foul cost, in goals. Cards hardly matter for an ordinary player. They do for a player who is
+    /// much better than the rest of the team, and less and less towards the end of the match.
+    /// </summary>
+    private float CardPrice(MatchManager match, TacticalBoard board, TacticalBoard.Piece player, float sentOff, float booked)
+        => tactics[Tactic.CardFear] * MatchLeft(match) * (.05f + 2f * Importance(board, player)) * (sentOff + .15f * booked);
+
+    /// <summary>0 for a player no better than the team's average, 1 for one who stands out. A goalkeeper always counts.</summary>
+    private static float Importance(TacticalBoard board, TacticalBoard.Piece player)
+    {
+        if (player.keeper) return 1f;
+        float Skill(PlayerToken token) => token.pace + token.dribbling + token.tackling + token.shooting + token.heading + token.highPass;
+        float sum = 0f, squares = 0f;
+        int count = 0;
+        foreach (var piece in player.attacks ? board.attackers : board.defenders)
+        {
+            if (piece.keeper) continue;
+            float skill = Skill(piece.token);
+            sum += skill; squares += skill * skill; count++;
+        }
+        float average = sum / count, spread = Mathf.Sqrt(Mathf.Max(0f, squares / count - average * average));
+        // Half a spread above the average is still ordinary.
+        return spread < .5f ? 0f : Mathf.Clamp01((Skill(player.token) - average) / spread - .5f);
     }
 
     /// <summary>The part of the match still to play. A player sent off early is missed for longer.</summary>
@@ -695,9 +786,8 @@ public sealed class QuickManager
                     && !movement.IsThrowInTackleWithoutMovingBlocked(player);
                 if (nextToBall)
                 {
-                    var (win, price) = Tackle(match, board, player, piece.hex);
-                    float tackle = tactics[Tactic.Press] * (win * (board.holder.worth + .1f) - price);
-                    if (tackle > best.gain && WantsTackle(match, board, player)) best = new Move(player, null, tackle);
+                    float tackle = TackleGain(match, board, player, piece.hex);
+                    if (tackle >= 0f && tactics[Tactic.Press] * tackle > best.gain) best = new Move(player, null, tactics[Tactic.Press] * tackle);
                     continue;
                 }
                 if (piece == board.holder && Enclosed(board))
@@ -741,8 +831,7 @@ public sealed class QuickManager
             && TacticalBoard.Distance(piece.hex, board.ballHex) > 1)
         {
             // A tackle that is not worth its risk can still be declined after the run.
-            var (win, price) = Tackle(MatchManager.Instance, board, piece.token, to);
-            gain += tactics[Tactic.Press] * Mathf.Max(0f, win * (board.holder.worth + .05f) - price);
+            gain += tactics[Tactic.Press] * Mathf.Max(0f, TackleGain(MatchManager.Instance, board, piece.token, to));
         }
         return gain;
     }

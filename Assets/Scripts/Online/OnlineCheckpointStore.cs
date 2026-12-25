@@ -215,20 +215,8 @@ namespace CounterAttack.Online
                 || checkpoint.hostAccount == checkpoint.guestAccount)
                 throw new InvalidDataException("This online save has invalid checkpoint metadata.");
 
-            bool priorStableCheckpoint = compatibility.Rules == "frontend-rules-v11"
-                && checkpoint.rules is "frontend-rules-v9" or "frontend-rules-v10"
-                || compatibility.Rules == "frontend-rules-v19" && checkpoint.rules == "frontend-rules-v18"
-                || compatibility.Rules == "frontend-rules-v20" && checkpoint.rules is "frontend-rules-v18" or "frontend-rules-v19"
-                || compatibility.Rules == "frontend-rules-v21" && checkpoint.rules is "frontend-rules-v18" or "frontend-rules-v19" or "frontend-rules-v20"
-                || compatibility.Rules == "frontend-rules-v22" && checkpoint.rules is "frontend-rules-v18" or "frontend-rules-v19" or "frontend-rules-v20" or "frontend-rules-v21"
-                || compatibility.Rules == "frontend-rules-v23" && checkpoint.rules is "frontend-rules-v18" or "frontend-rules-v19" or "frontend-rules-v20" or "frontend-rules-v21" or "frontend-rules-v22"
-                || compatibility.Rules == "frontend-rules-v24" && checkpoint.rules is "frontend-rules-v18" or "frontend-rules-v19" or "frontend-rules-v20" or "frontend-rules-v21" or "frontend-rules-v22" or "frontend-rules-v23"
-                || compatibility.Rules == "frontend-rules-v27" && checkpoint.rules == "frontend-rules-v26"
-                || compatibility.Rules == "frontend-rules-v28" && checkpoint.rules is "frontend-rules-v26" or "frontend-rules-v27"
-                || compatibility.Rules == "frontend-rules-v29" && checkpoint.rules is "frontend-rules-v26" or "frontend-rules-v27" or "frontend-rules-v28"
-                || compatibility.Rules == "frontend-rules-v30" && checkpoint.rules is "frontend-rules-v26" or "frontend-rules-v27" or "frontend-rules-v28" or "frontend-rules-v29"
-                || compatibility.Rules == "frontend-rules-v25" && checkpoint.rules is "frontend-rules-v18" or "frontend-rules-v19" or "frontend-rules-v20" or "frontend-rules-v21" or "frontend-rules-v22" or "frontend-rules-v23" or "frontend-rules-v24";
-            if (!OnlineProtocolIds.IsValid(checkpoint.protocol) || checkpoint.rules != compatibility.Rules && !priorStableCheckpoint
+            // Only the current rules continue a match. An older save stays on disk and is counted as unreadable.
+            if (!OnlineProtocolIds.IsValid(checkpoint.protocol) || checkpoint.rules != compatibility.Rules
                 || checkpoint.catalog != compatibility.Catalog)
                 throw new InvalidDataException("This online save requires a different game version or player catalog.");
 

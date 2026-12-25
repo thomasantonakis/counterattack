@@ -1,25 +1,76 @@
 #!/usr/bin/env bash
-# Plays the CPU league with several copies of the built game, one match per copy.
-# Usage: bash Documentation/Setup/RunCpuLeagueMac.sh [copies, default 2] [league folder]
-# Build first: bash Documentation/Setup/BuildEOSStandaloneMac.sh game
-# Stop after the current matches: create an empty file named "stop" in the league folder.
+# Plays a CPU league and opens its report: the table, the list of matches, what froze, and replays.
+#
+#   bash Documentation/Setup/RunCpuLeagueMac.sh game [copies]          the built game, one match per copy (default 2)
+#   bash Documentation/Setup/RunCpuLeagueMac.sh editor [minutes]       the open Unity Editor: 5, 60 (default) or 480 minutes
+#   bash Documentation/Setup/RunCpuLeagueMac.sh report                 only open the report
+#   bash Documentation/Setup/RunCpuLeagueMac.sh stop                   stop after the matches being played now
+#
+# Settings for a new league, as environment variables:
+#   LEAGUE=Large  MANAGERS=16  OPPONENTS=6  HALF_MINUTES=10  HALVES=1  REFEREE=5 (2 strict to 5 lenient)
+# A league that exists keeps its own settings, in its league.json. Run the same command again to continue it.
+# "game" needs a build first: bash Documentation/Setup/BuildEOSStandaloneMac.sh game
 set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-copies="${1:-2}"
-league="${2:-$repo_root/TestResults/CpuMatches/League}"
-game="$(find "$repo_root/Build/OnlineGame/Mac/Counterattack.app/Contents/MacOS" -type f -perm +111 | head -1)"
-[ -n "$game" ] || { printf 'Build the game first.\n' >&2; exit 1; }
-mkdir -p "$league"
-league="$(cd "$league" && pwd)"
-if [ -e "$league/stop" ]; then printf 'Remove %s/stop to continue this league.\n' "$league" >&2; exit 1; fi
-if [ ! -f "$league/league.json" ]; then
-    jq -n --arg squads "$repo_root/Assets/Tests/Fixtures/LegacyMatchRoster.json" \
-        '{seed: 1, managers: 16, promoted: 4, newcomers: 2, opponents: 15, halfMinutes: 45, halves: 2, sourcePath: $squads}' > "$league/league.json"
-fi
-for ((i = 1; i <= copies; i++)); do
-    "$game" -batchmode -nographics -cpuLeague "$league" -logFile "$league/copy-$i.log" &
-    printf 'Copy %d started (process %d)\n' "$i" "$!"
-    sleep 5
-done
-printf 'League folder: %s\n' "$league"
-wait
+mode="${1:-}"
+name="${LEAGUE:-Large}"
+case "$name" in *[!A-Za-z0-9_-]*) printf 'Use only letters, digits, - and _ in LEAGUE.\n' >&2; exit 1 ;; esac
+league="$repo_root/TestResults/CpuMatches/$name"
+
+prepare() {
+    mkdir -p "$league"
+    rm -f "$league/stop"
+    [ -f "$league/league.json" ] && return
+    managers="${MANAGERS:-16}"
+    case "${REFEREE:-5}" in
+        2) referee="Webster - 2" ;; 3) referee="Castolo - 3" ;; 4) referee="Bakker - 4" ;; 5) referee="Read - 5" ;;
+        *) printf 'REFEREE is 2, 3, 4 or 5.\n' >&2; exit 1 ;;
+    esac
+    jq -n --arg squads "$repo_root/Assets/Tests/Fixtures/LegacyMatchRoster.json" --arg referee "$referee" --argjson managers "$managers" \
+        --argjson opponents "${OPPONENTS:-6}" --argjson minutes "${HALF_MINUTES:-10}" --argjson halves "${HALVES:-1}" \
+        '{seed: 1, managers: $managers, promoted: ([2, ($managers / 4 | floor)] | max), newcomers: ([1, ($managers / 8 | floor)] | max),
+          opponents: $opponents, halfMinutes: $minutes, halves: $halves, referee: $referee,
+          rankByPoints: ($minutes * $halves >= 60), benchmarkPairs: 4, sourcePath: $squads}' > "$league/league.json"
+}
+
+show() {
+    printf 'Report: %s/index.html\n' "$league"
+    if [ -f "$league/index.html" ]; then open "$league/index.html"; fi
+}
+
+case "$mode" in
+    game)
+        copies="${2:-2}"
+        game="$(find "$repo_root/Build/OnlineGame/Mac/Counterattack.app/Contents/MacOS" -type f -perm +111 2>/dev/null | head -1 || true)"
+        [ -n "$game" ] || { printf 'Build the game first: bash Documentation/Setup/BuildEOSStandaloneMac.sh game\n' >&2; exit 1; }
+        prepare
+        for ((i = 1; i <= copies; i++)); do
+            "$game" -batchmode -nographics -cpuLeague "$league" -logFile "$league/copy-$i.log" &
+            printf 'Copy %d started (process %d)\n' "$i" "$!"
+            sleep 5
+        done
+        show
+        wait
+        ;;
+    editor)
+        minutes="${2:-60}"
+        case "$minutes" in 5|60|480) ;; *) printf 'Choose 5, 60 or 480 minutes.\n' >&2; exit 1 ;; esac
+        prepare
+        choice="$repo_root/TestResults/CpuMatches/editor-league.txt"
+        printf '%s\n' "$league" > "$choice"
+        unity command editor save_all --project-path "$repo_root" --caller script --skill unity-cli >/dev/null
+        unity command editor set_auto_tick --enabled true --interval-ms 0 --project-path "$repo_root" --caller script --skill unity-cli >/dev/null
+        unity command test run --mode PlayMode --filter "CpuMatchPlayerPlayModeTests.League($minutes)" --filter-type TestName \
+            --include-explicit true --async-tests true --timeout $((minutes * 60 + 1200)) \
+            --project-path "$repo_root" --caller script --skill unity-cli
+        printf 'The open Editor plays for %s minutes. Do not edit scripts meanwhile.\n' "$minutes"
+        show
+        ;;
+    report) show ;;
+    stop)
+        [ -d "$league" ] || { printf 'No league at %s\n' "$league" >&2; exit 1; }
+        touch "$league/stop"
+        printf 'It stops after the matches being played now.\n'
+        ;;
+    *) sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac

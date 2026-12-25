@@ -25,6 +25,8 @@ public sealed class TacticalBoard
         public float steal;
         public float worth;
         public bool offside;
+        /// <summary>Lost a duel and is stunned: still in the way of a pass, but no threat to anyone.</summary>
+        public bool beaten;
     }
 
     public readonly List<Piece> attackers = new(), defenders = new();
@@ -40,25 +42,23 @@ public sealed class TacticalBoard
     private int behindBall, goalSide;
 
     public TacticalBoard(MatchManager match, ManagerTactics tactics)
+        : this(tactics, Direction(match), match.ball.GetCurrentHex(), Read(match), match.attackHasPossession) { }
+
+    private TacticalBoard(ManagerTactics tactics, int direction, HexCell ballHex, List<Piece> pieces, bool attackHasPossession)
     {
         this.tactics = tactics;
-        bool homeAttacks = match.teamInAttack == MatchManager.TeamInAttack.Home;
-        direction = (homeAttacks ? match.homeTeamDirection : match.awayTeamDirection)
-            == MatchManager.TeamAttackingDirection.LeftToRight ? 1 : -1;
-        ballHex = match.ball.GetCurrentHex();
+        this.direction = direction;
+        this.ballHex = ballHex;
         (ballX, ballZ) = Plane(ballHex);
-        foreach (var token in match.playerTokenManager.allTokens)
+        foreach (var piece in pieces)
         {
-            if (token == null || !token.isPlaying || token.isSentOff || token.GetCurrentHex() == null) continue;
-            var piece = new Piece { token = token, attacks = token.isHomeTeam == homeAttacks, keeper = token.IsGoalKeeper,
-                steal = ExpectedStatsCalculator.CalculateRecoveryProbability(token.IsGoalKeeper ? token.saving : token.tackling) };
-            Put(piece, token.GetCurrentHex());
+            Put(piece, piece.hex);
             (piece.attacks ? attackers : defenders).Add(piece);
             if (piece.keeper && piece.attacks) attackingKeeper = piece;
             if (piece.keeper && !piece.attacks) defendingKeeper = piece;
             if (piece.attacks && piece.hex == ballHex) holder = piece;
         }
-        possession = holder != null && match.attackHasPossession;
+        possession = holder != null && attackHasPossession;
 
         float last = float.MinValue, secondLast = float.MinValue;
         foreach (var defender in defenders)
@@ -78,11 +78,61 @@ public sealed class TacticalBoard
             for (int d = 0; d < defenders.Count; d++)
             {
                 laneLeft[d, a] = Lane(defenders[d], defenders[d].px, defenders[d].pz, attackers[a].px, attackers[a].pz);
-                roomLeft[d, a] = Room(defenders[d].hex, attackers[a].hex);
+                roomLeft[d, a] = Room(defenders[d], attackers[a].hex);
             }
         }
         foreach (var piece in attackers) if (!piece.keeper && piece.px * direction < ballX * direction) behindBall++;
         foreach (var piece in defenders) if (!piece.keeper && piece.px * direction > ballX * direction) goalSide++;
+    }
+
+    private static int Direction(MatchManager match)
+        => (match.teamInAttack == MatchManager.TeamInAttack.Home ? match.homeTeamDirection : match.awayTeamDirection)
+            == MatchManager.TeamAttackingDirection.LeftToRight ? 1 : -1;
+
+    private static List<Piece> Read(MatchManager match)
+    {
+        bool homeAttacks = match.teamInAttack == MatchManager.TeamInAttack.Home;
+        var pieces = new List<Piece>();
+        foreach (var token in match.playerTokenManager.allTokens)
+        {
+            if (token == null || !token.isPlaying || token.isSentOff || token.GetCurrentHex() == null) continue;
+            pieces.Add(new Piece { token = token, hex = token.GetCurrentHex(), attacks = token.isHomeTeam == homeAttacks, keeper = token.IsGoalKeeper,
+                steal = ExpectedStatsCalculator.CalculateRecoveryProbability(token.IsGoalKeeper ? token.saving : token.tackling) });
+        }
+        return pieces;
+    }
+
+    /// <summary>
+    /// The board after a tackle from this hex. If it is won, the tackler has the ball and the other team attacks.
+    /// If it is lost, the tackler is stunned and the attack goes on.
+    /// </summary>
+    public TacticalBoard AfterTackle(Piece tackler, HexCell from, bool won)
+    {
+        var pieces = new List<Piece>(attackers.Count + defenders.Count);
+        void Copy(Piece piece)
+        {
+            bool tackles = piece == tackler;
+            pieces.Add(new Piece { token = piece.token, hex = tackles ? from : piece.hex, attacks = piece.attacks != won, keeper = piece.keeper,
+                beaten = tackles && !won, steal = tackles && !won ? 0f : piece.steal });
+        }
+        foreach (var piece in attackers) Copy(piece);
+        foreach (var piece in defenders) Copy(piece);
+        return new TacticalBoard(tactics, won ? -direction : direction, won ? from : ballHex, pieces, true);
+    }
+
+    /// <summary>The value of this position once the winner of a duel has taken the free step around the loser.</summary>
+    public float ValueAfterFreeStep(HexCell loser, HexGrid grid)
+    {
+        float best = Value(null, null);
+        foreach (var hex in loser.GetNeighbors(grid))
+        {
+            if (hex == null || hex.isOutOfBounds || hex.isInGoal != 0) continue;
+            bool taken = false;
+            foreach (var piece in attackers) taken |= piece.hex == hex;
+            foreach (var piece in defenders) taken |= piece.hex == hex;
+            if (!taken) best = Mathf.Max(best, Value(holder, hex));
+        }
+        return best;
     }
 
     /// <summary>Hex centres on a plane where neighbours are one apart.</summary>
@@ -141,6 +191,8 @@ public sealed class TacticalBoard
         float away = awayX * awayX + awayZ * awayZ;
         return away <= BlockedWidth * BlockedWidth ? 0f : away <= StealWidth * StealWidth ? 1f - steal : 1f;
     }
+
+    private float Room(Piece defender, HexCell attacker) => defender.beaten ? 1f : Room(defender.hex, attacker);
 
     private float Room(HexCell defender, HexCell attacker)
     {
@@ -219,7 +271,7 @@ public sealed class TacticalBoard
                 else if (a == movedAttacker)
                 {
                     if (!isHolder) lane *= Lane(defenders[d], defenders[d].px, defenders[d].pz, ax, az);
-                    room *= Room(defenders[d].hex, hex);
+                    room *= Room(defenders[d], hex);
                 }
                 else
                 {

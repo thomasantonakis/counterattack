@@ -53,7 +53,11 @@ public class RoomDecisionManager : MonoBehaviour
         RoomActionCandidate chosen = manager.Choose(match, team == "Home", listed, DescribeSituation(match, snapshot, listed.Count));
         if (chosen == null || !CanDispatchAutomatedCandidate(chosen)) return;
         lastAutomatedSelectedAction = FormatActionCandidate(chosen);
-        AutomatedDecisionExecuting?.Invoke(team, lastAutomatedSelectedAction, watch.Elapsed.TotalMilliseconds);
+        string told = lastAutomatedSelectedAction;
+        // A key without a label says nothing in a report: add what it does.
+        if (told.EndsWith("]")) told += " to " + System.Text.RegularExpressions.Regex.Replace(chosen.actionType.ToString(), "(?<!^)([A-Z])", " $1").ToLowerInvariant();
+        if (manager.Reason != null) told += $" ({manager.Reason})";
+        AutomatedDecisionExecuting?.Invoke(team, told, watch.Elapsed.TotalMilliseconds);
         ExecuteCandidate(chosen);
     }
 

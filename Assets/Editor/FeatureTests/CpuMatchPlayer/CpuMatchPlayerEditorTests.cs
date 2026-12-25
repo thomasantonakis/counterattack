@@ -70,6 +70,7 @@ public sealed class CpuMatchPlayerEditorTests
     {
         var options = new CpuMatchOptions { halfMinutes = 45, halves = 2, seed = 7 };
         var match = CpuMatchPlayer.BuildMatch(File.ReadAllText(Roster), options);
+        Assert.That(match.gameSettings.referee, Is.EqualTo("Read - 5"));
         var settings = match.gameSettings;
         Assert.That(AIManager.ResolveRoomPersona(settings, "Home"), Is.EqualTo(AIManager.RoomPersona.CodexTactician));
         Assert.That(AIManager.ResolveRoomPersona(settings, "Away"), Is.EqualTo(AIManager.RoomPersona.CodexTactician));

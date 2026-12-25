@@ -284,7 +284,10 @@ public sealed class CpuMatchPlayerFixture
         previousSave = app.LastSavedFileName;
         previousMode = app.SelectedRoomGameMode;
         previousExplicit = app.HasExplicitSaveContext;
-        var league = CpuLeagueRunner.Launch(Path.GetFullPath("TestResults/CpuMatches/League"), DateTime.UtcNow.AddMinutes(minutes));
+        // RunCpuLeagueMac.sh names another folder in this file.
+        const string choice = "TestResults/CpuMatches/editor-league.txt";
+        string folder = File.Exists(choice) ? File.ReadAllText(choice).Trim() : "TestResults/CpuMatches/League";
+        var league = CpuLeagueRunner.Launch(Path.GetFullPath(folder), DateTime.UtcNow.AddMinutes(minutes));
         while (!league.IsDone) yield return null;
         TestContext.WriteLine($"{league.Played} matches, {league.Unfinished} unfinished");
         int played = league.Played, unfinished = league.Unfinished;

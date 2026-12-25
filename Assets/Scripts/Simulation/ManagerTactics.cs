@@ -37,7 +37,9 @@ public enum Tactic
     NutmegWill,
     SnapshotWill,
     /// <summary>How far the goalkeeper stands off the goal line.</summary>
-    KeeperDepth
+    KeeperDepth,
+    /// <summary>How readily the goalkeeper dives at the feet of a dribbler in reach.</summary>
+    DiveWill
 }
 
 /// <summary>One manager: a name and one number per tactic. This is what the league keeps, breeds and drops.</summary>
