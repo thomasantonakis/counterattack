@@ -996,9 +996,13 @@ outside-only shot decision. Run `OutsideBoxKeeperInterceptionPlayModeTests` for
 the FTP destination exception, ordinary interception, and Quick Throw
 regressions.
 
-## Matches that froze
+## Unattended CPU matches
 
-- PlayMode categories: `RestartStalls`, `StoppageFreeKick`, `CpuInputAcceptance`, `CpuKeeperReposition`, `CpuKeeperDive`, `PenaltyTakerOnSpot`.
-- EditMode: `ThrowInZoneTests`, `UnreachedHighPassTests`, category `CpuInputAcceptance`, category `MatchFreezeCompatibility`.
+- `CpuMatchPlayer` (PlayMode category): clock and timing of the match player, seconds.
+- `QuickManager`, `HighPassSwitch`, `ThrowInZone`, `UnreachedHighPass` (EditMode categories) and fixture `CpuLeagueTests`.
+- Whole matches run only when selected by name in `CpuMatchPlayerPlayModeTests`: `QuickShortMatch` takes about 90 seconds,
+  `QuickFullMatch` about 7 minutes, `ShortMatch` and `FullMatch` use the normal planner and take longer.
+- `League(5|60|480)` continues the league in `TestResults/CpuMatches/League` for that many minutes.
 
-The checklists are in the folders with the same names in `Assets/Editor/FeatureTests/`.
+Checklists: `CpuMatchPlayer`, `QuickManager`, `CpuLeague`, `ThrowInZone`, `HighPassSwitch` and `UnreachedHighPass` in
+`Assets/Editor/FeatureTests/`.
