@@ -168,6 +168,9 @@ public sealed class CpuMatchPlayer : MonoBehaviour
         real.Restart();
         double lastReal = 0, clock = match.OnlineRegulationSeconds;
         int half = match.CurrentHalf;
+        // A frame's time belongs to what was going on when it started.
+        bool thinking = false, moving = false;
+        string state = string.Empty;
         while (true)
         {
             yield return null;
@@ -183,12 +186,16 @@ public sealed class CpuMatchPlayer : MonoBehaviour
             clock = newClock;
             half = match.CurrentHalf;
 
-            bool thinking = decisions != null && decisions.IsThinking;
-            var split = thinking ? Report.thinking : IsMoving(match) ? Report.movement : Report.other;
-            split.matchClock += charged;
-            split.game += frameGame;
-            split.real += frameReal;
-            split.frames++;
+            (thinking ? Report.thinking : moving ? Report.movement : Report.other).Add(charged, frameGame, frameReal);
+            if (!thinking && !moving)
+            {
+                if (!Report.otherByState.TryGetValue(state, out var part)) Report.otherByState[state] = part = new();
+                part.Add(charged, frameGame, frameReal);
+            }
+            thinking = decisions != null && decisions.IsThinking;
+            moving = IsMoving(match);
+            state = DuelResolutionPanelController.IsVisible ? "duel panel" : HeaderChallengePanelController.IsVisible ? "header panel"
+                : StoppageActionsPanelController.IsVisible ? "stoppage panel" : match.currentState.ToString();
             if (charged > 0) Report.slowFrameSecondsNotCharged += Math.Max(0, frameReal - frameGame);
             Report.gameSeconds += frameGame;
             Report.realSeconds = now;
