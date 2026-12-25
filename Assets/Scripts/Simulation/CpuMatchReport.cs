@@ -17,6 +17,14 @@ public sealed class CpuMatchReport
         /// <summary>Real seconds this machine needed.</summary>
         public double real;
         public int frames;
+
+        public void Add(double charged, double gameSeconds, double realSeconds)
+        {
+            matchClock += charged;
+            game += gameSeconds;
+            real += realSeconds;
+            frames++;
+        }
     }
 
     public bool finished;
@@ -28,6 +36,8 @@ public sealed class CpuMatchReport
     public double realSeconds, gameSeconds;
     public int completedActions;
     public TimeSplit thinking = new(), movement = new(), other = new();
+    /// <summary>What "other" consists of, by the panel or match state it was spent in.</summary>
+    public SortedDictionary<string, TimeSplit> otherByState = new();
     /// <summary>
     /// Real time that slow frames took beyond their game time. A normally paced match would have
     /// charged this to the clock too, so it shows how far the two clocks can differ.
