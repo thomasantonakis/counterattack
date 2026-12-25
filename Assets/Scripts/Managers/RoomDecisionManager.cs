@@ -2327,6 +2327,13 @@ public class RoomDecisionManager : MonoBehaviour
             ClearExecutionLock();
             return interruption;
         }
+        var snapshotChoices = BuildRunningSnapshotCandidates(context);
+        if (snapshotChoices.Count > 0)
+        {
+            ClearCommittedBranch();
+            ClearExecutionLock();
+            return snapshotChoices;
+        }
         List<RoomActionCandidate> committedBranchCandidates = BuildCommittedBranchCandidates(context);
         if (committedBranchCandidates.Count > 0)
         {
@@ -2749,6 +2756,13 @@ public class RoomDecisionManager : MonoBehaviour
             ClearCommittedBranch();
             ClearExecutionLock();
             return interruption;
+        }
+        var snapshotChoices = BuildRunningSnapshotCandidates(context);
+        if (snapshotChoices.Count > 0)
+        {
+            ClearCommittedBranch();
+            ClearExecutionLock();
+            return snapshotChoices;
         }
         List<RoomActionCandidate> committedBranchCandidates = BuildCommittedBranchCandidates(context);
         if (committedBranchCandidates.Count > 0)
@@ -3196,6 +3210,21 @@ public class RoomDecisionManager : MonoBehaviour
         return context?.actions.Where(action => action != null && action.isExecutableNow
             && action.manager == nameof(MovementPhaseManager) && action.key == "V"
             && action.actionType == RoomActionType.StartMovement).ToList() ?? moves;
+    }
+
+    /// <summary>
+    /// A snapshot during a run is a new choice, not a part of the run that was chosen before. Shooting, ending the run and
+    /// the next steps are all open, as they are for a person.
+    /// </summary>
+    private static List<RoomActionCandidate> BuildRunningSnapshotCandidates(RoomDecisionContext context)
+    {
+        var choices = context?.actions.Where(action => action != null && action.isExecutableNow
+            && action.manager == nameof(MovementPhaseManager)
+            && ((action.step == RoomDecisionStep.InterruptionChoice
+                    && action.actionType is RoomActionType.Shot or RoomActionType.ContinueWithoutShot)
+                || (action.actionType == RoomActionType.StartMovement && action.step == RoomDecisionStep.ChooseTarget
+                    && action.targetHex != null))).ToList() ?? new List<RoomActionCandidate>();
+        return choices.Exists(action => action.actionType == RoomActionType.Shot) ? choices : new List<RoomActionCandidate>();
     }
 
     private static List<RoomActionCandidate> BuildMovementPhaseExecutableCandidates(RoomDecisionContext context)

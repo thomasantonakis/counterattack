@@ -730,10 +730,50 @@ public sealed class QuickManagerTests
         Assert.That(chosen, Is.SameAs(defendersClose ? shoot : carryOn));
     }
 
+    /// <summary>[X] ends the run, so a dribbler who does not shoot yet takes another step when that leads to a better place.</summary>
+    [Test]
+    public void ADribblerWhoDoesNotShootYetGoesOn([Values(1, -1)] int side, [Values(true, false)] bool inTheMiddle)
+    {
+        board.Board(side);
+        GoalkeeperBoxEntryFixture.Invoke(board.grid, "LoadPrecomputedShootingPaths");
+        var spot = board.Hex(13 * side);
+        if (!inTheMiddle)
+        {
+            // From this place the angle costs a point, and one step further it does not.
+            spot = board.Hex(16 * side, 6);
+            foreach (var hex in board.grid.cells) if (hex != null) hex.isDifficultShotPosition = hex == spot;
+        }
+        board.Place(board.attacker, spot);
+        board.ball.PlaceAtCell(spot);
+        board.match.attackHasPossession = true;
+        board.match.SetLastToken(board.attacker);
+        board.attacker.shooting = 5; board.attacker.dribbling = 5; board.attacker.pace = 5;
+        board.defender.pace = 5; board.defender.tackling = 6;
+        board.Place(board.defender, inTheMiddle ? board.Hex(11 * side, 4) : board.Hex(-12 * side, 5));
+        if (!inTheMiddle) board.attacker.shooting = 2;
+        board.awayGK.saving = 3;
+        board.Place(board.awayGK, board.Hex(18 * side, 2));
+        board.movement.isActivated = board.movement.isMovementPhaseAttack = true;
+        board.movement.isDribblerRunning = board.movement.isWaitingForSnapshotDecision = true;
+        board.movement.selectedToken = board.attacker;
+        board.movement.remainingDribblerPace = 4;
+        var shoot = Key("S", RoomActionType.Shot);
+        var end = Key("X", RoomActionType.ContinueWithoutShot);
+        shoot.step = end.step = RoomDecisionStep.InterruptionChoice;
+        end.isForfeit = true;
+        var listed = spot.GetNeighbors(board.grid).Where(hex => hex != null && !hex.isOutOfBounds && hex.GetOccupyingToken() == null)
+            .Select(hex => new RoomActionCandidate { manager = nameof(MovementPhaseManager), actionType = RoomActionType.StartMovement,
+                step = RoomDecisionStep.ChooseTarget, actor = board.attacker, targetHex = hex, isExecutableNow = true })
+            .Append(shoot).Append(end).ToList();
+        var manager = new QuickManager(null, 1);
+        var chosen = manager.Choose(board.match, board.attacker.isHomeTeam, listed, 1);
+        if (inTheMiddle) Assert.That(chosen, Is.SameAs(shoot));
+        else Assert.That(chosen.targetHex, Is.Not.Null, $"[{chosen.key}] {manager.Reason}");
+    }
+
     /// <summary>A dribbler who can get into the box in this run goes there, for the snapshot.</summary>
-    [TestCase(1)]
-    [TestCase(-1)]
-    public void ADribblerRunsIntoTheBoxForTheSnapshot(int side)
+    [Test]
+    public void ADribblerRunsIntoTheBoxForTheSnapshot([Values(1, -1)] int side, [Values(4, 9)] int tackling)
     {
         board.Board(side);
         foreach (var hex in board.grid.cells)
@@ -743,8 +783,9 @@ public sealed class QuickManagerTests
         board.ball.PlaceAtCell(spot);
         board.match.attackHasPossession = true;
         board.attacker.shooting = 5; board.attacker.dribbling = 5; board.attacker.pace = 5;
-        board.defender.pace = 5; board.defender.tackling = 4;
-        board.Place(board.defender, board.Hex(8 * side, 6));
+        board.defender.pace = 5; board.defender.tackling = tackling;
+        // The strong tackler waits in the box, so every place in it can be tackled in the next phase.
+        board.Place(board.defender, tackling > 5 ? board.Hex(15 * side, 4) : board.Hex(8 * side, 6));
         board.movement.isActivated = board.movement.isMovementPhaseAttack = true;
         board.movement.isDribblerRunning = true;
         board.movement.selectedToken = board.attacker;

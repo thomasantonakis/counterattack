@@ -208,8 +208,9 @@ public sealed class QuickManager
         if (carryOn?.actionType == RoomActionType.ContinueWithoutShot)
         {
             var shoot = Key(open, "S");
-            if (shoot == null) return carryOn;
-            return WantsSnapshot(match, board) ? shoot : carryOn;
+            if (shoot != null && WantsSnapshot(match, board)) return shoot;
+            // [X] ends the run. While there is pace left, another step may lead to a better place.
+            return Has(open, RoomActionType.StartMovement, RoomDecisionStep.ChooseTarget) ? TeamMove(match, board, open, attacking) ?? carryOn : carryOn;
         }
         if (Key(open, "V") is { } collect) return collect;
 
@@ -236,6 +237,7 @@ public sealed class QuickManager
     {
         const float worthTrying = .07f, spaceClosed = .8f;
         float now = ShotChance(match, board, "snapshot") * tactics[Tactic.SnapshotWill];
+        Reason = $"scores {now / tactics[Tactic.SnapshotWill] * 100f:0}% now";
         if (now < worthTrying || board.holder == null) return false;
         var player = board.holder.token;
         float later = (1f - board.TackleRisk(player, board.ballHex)) * spaceClosed * ShotChance(match, board, "fullPower");
@@ -267,9 +269,13 @@ public sealed class QuickManager
         return Mathf.Max(best, board.Snapshot(player, over)) * (1f - board.DribbleDanger(over)) * tactics[Tactic.SnapshotWill];
     }
 
-    /// <summary>What having the ball here loses to the tackles that may follow before the team acts again.</summary>
+    /// <summary>
+    /// What having the ball here loses to the tackles that may follow before the team acts again. Who has a good snapshot
+    /// from here does not have to wait for them.
+    /// </summary>
     private float RiskOf(TacticalBoard board, PlayerToken player, HexCell hex)
-        => tactics[Tactic.BallSafety] * board.TackleRisk(player, hex) * (board.Worth(player, hex) + tactics[Tactic.LossFear] * LossPrice(board, hex));
+        => .5f * tactics[Tactic.BallSafety] * (1f - Mathf.Clamp01(board.Snapshot(player, hex) * tactics[Tactic.SnapshotWill] / .15f))
+            * board.TackleRisk(player, hex) * (board.Worth(player, hex) + tactics[Tactic.LossFear] * LossPrice(board, hex));
 
     private bool WantsTackle(MatchManager match, TacticalBoard board, PlayerToken tackler)
     {
@@ -520,7 +526,7 @@ public sealed class QuickManager
         // Who can shoot at once does not wait for the tackle. Everybody else has to get through a Movement Phase first.
         // After a kick-off nothing is won yet, so the ball goes to somebody out of reach and the team builds up from there.
         if (board.OpenShot(gets, target) < .1f)
-            worth -= RiskOf(board, gets, target) * (MatchManager.Instance.groundBallManager?.isKickoffPass == true ? 3f : 1f);
+            worth -= RiskOf(board, gets, target) * (MatchManager.Instance.groundBallManager?.isKickoffPass == true ? 6f : 1f);
         return through * worth - (1f - through) * tactics[Tactic.LossFear] * LossPrice(board, target);
     }
 
@@ -952,7 +958,7 @@ public sealed class QuickManager
             if (!movement.isMovementPhaseAttack && !movement.isMovementPhase2f2) return gain;
             int pace = movement.isDribblerRunning ? movement.remainingDribblerPace : movement.isMovementPhase2f2 ? 2 : piece.token.pace;
             float ahead = SnapshotAhead(MatchManager.Instance, board, to, Mathf.Max(0, pace - 1));
-            return ahead > 0f ? gain + .5f * (ahead - board.Snapshot(piece.token, piece.hex) * tactics[Tactic.SnapshotWill]) : gain;
+            return ahead > 0f ? gain + .8f * (ahead - board.Snapshot(piece.token, piece.hex) * tactics[Tactic.SnapshotWill]) : gain;
         }
         if (!piece.attacks && !piece.keeper && TacticalBoard.Distance(to, board.ballHex) == 1 && !board.holder.keeper
             && TacticalBoard.Distance(piece.hex, board.ballHex) > 1)
