@@ -56,7 +56,10 @@ From the owner's remarks on the recordings:
 - A snapshot is compared with what follows without it: a better place in the same run, or a full shot if no tackle comes first
   (`WantsSnapshot`). A dribbler also runs towards a snapshot that is within the pace left (`SnapshotAhead`).
 - Having the ball where an opponent can run up and tackle has a price (`RiskOf`, bred as `Tactic.BallSafety`). It counts for
-  passes and dribbles, and three times after a kick-off, so the ball goes back to somebody out of reach.
+  passes and dribbles, and much more after a kick-off, so the ball goes back to somebody out of reach. It does not count for a
+  player who has a good snapshot at once. At full strength it halved the duels and kept players out of the box.
+- Declining a snapshot no longer ends the run: with pace left the dribbler takes another step if that leads to a better place.
+- Most declined snapshots were not a choice at all: see `CpuInputAcceptance/Verification.md`.
 
 Known weaknesses: moves are chosen one by one, so
 combinations of two moves are not seen.
