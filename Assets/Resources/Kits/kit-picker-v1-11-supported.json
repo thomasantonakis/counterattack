@@ -8,7 +8,10 @@
       "accentColor": "#004389",
       "ringColor": "#E6E6E6",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#004389",
+      "socksColor": "#004389"
     }
   },
   "Chelsea": {
@@ -20,7 +23,10 @@
       "accentColor": "#0d04ba",
       "ringColor": "#E6E6E6",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#0d04ba",
+      "shortsStripeColor": "#E6E6E6",
+      "socksColor": "#0d04ba"
     }
   },
   "BlackYellow": {
@@ -32,7 +38,10 @@
       "accentColor": "#1A1A18",
       "ringColor": "#D6C414",
       "numberColor": "#D6C414",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#1A1A18",
+      "shortsStripeColor": "#D6C414",
+      "socksColor": "#1A1A18"
     }
   },
   "BlackWhite": {
@@ -44,7 +53,10 @@
       "accentColor": "#1A1A18",
       "ringColor": "#E6E6E6",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#1A1A18",
+      "socksColor": "#1A1A18"
     }
   },
   "Palmeiras": {
@@ -56,7 +68,10 @@
       "accentColor": "#1A7D3E",
       "ringColor": "#E6E6E6",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#1A7D3E",
+      "shortsStripeColor": "#E6E6E6",
+      "socksColor": "#1A7D3E"
     }
   },
   "Rangers": {
@@ -68,7 +83,10 @@
       "accentColor": "#306F9C",
       "ringColor": "#9C2727",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#306F9C",
+      "socksColor": "#9C2727"
     }
   },
   "Fiorentina": {
@@ -80,7 +98,10 @@
       "accentColor": "#502854",
       "ringColor": "#E6E6E6",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#502854",
+      "shortsStripeColor": "#E6E6E6",
+      "socksColor": "#502854"
     }
   },
   "Napoli": {
@@ -92,7 +113,10 @@
       "accentColor": "#6099CE",
       "ringColor": "#E6E6E6",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#6099CE",
+      "socksColor": "#6099CE"
     }
   },
   "Squid": {
@@ -105,7 +129,10 @@
       "accentColor": "#90bfad",
       "ringColor": "#ad902c",
       "numberColor": "#ad902c",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#ad902c",
+      "shortsStripeColor": "#90bfad",
+      "socksColor": "#90bfad"
     }
   },
   "ManU": {
@@ -117,7 +144,10 @@
       "accentColor": "#AA141F",
       "ringColor": "#1A1A18",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#AA141F",
+      "socksColor": "#1A1A18"
     }
   },
   "Liverpool": {
@@ -129,7 +159,10 @@
       "accentColor": "#AA141F",
       "ringColor": "#E6E6E6",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#AA141F",
+      "shortsStripeColor": "#AA141F",
+      "socksColor": "#AA141F"
     }
   },
   "Osasuna": {
@@ -139,9 +172,12 @@
     "config": {
       "bodyColor": "#B51E24",
       "accentColor": "#223A7A",
-      "ringColor": "#B51E24",
+      "ringColor": "#E6E6E6",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#223A7A",
+      "shortsStripeColor": "#223A7A",
+      "socksColor": "#B51E24"
     }
   },
   "Palermo": {
@@ -153,7 +189,10 @@
       "accentColor": "#1A1A18",
       "ringColor": "#1A1A18",
       "numberColor": "#C77896",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#1A1A18",
+      "shortsStripeColor": "#C77896",
+      "socksColor": "#1A1A18"
     }
   },
   "Norwich": {
@@ -165,7 +204,10 @@
       "accentColor": "#D6C414",
       "ringColor": "#0F8A43",
       "numberColor": "#0F8A43",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#0F8A43",
+      "shortsStripeColor": "#D6C414",
+      "socksColor": "#D6C414"
     }
   },
   "Brondby": {
@@ -177,7 +219,10 @@
       "accentColor": "#D6C414",
       "ringColor": "#355EAF",
       "numberColor": "#355EAF",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#355EAF",
+      "shortsStripeColor": "#D6C414",
+      "socksColor": "#D6C414"
     }
   },
   "Athinaikos": {
@@ -189,7 +234,10 @@
       "accentColor": "#C61F2A",
       "ringColor": "#C61F2A",
       "numberColor": "#D6C414",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#C61F2A",
+      "shortsStripeColor": "#D6C414",
+      "socksColor": "#C61F2A"
     }
   },
   "Villarreal": {
@@ -201,7 +249,10 @@
       "accentColor": "#D8CE43",
       "ringColor": "#354A7A",
       "numberColor": "#354A7A",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#D8CE43",
+      "shortsStripeColor": "#D8CE43",
+      "socksColor": "#D8CE43"
     }
   },
   "Inter Miami": {
@@ -213,7 +264,10 @@
       "accentColor": "#E39BC5",
       "ringColor": "#1A1A18",
       "numberColor": "#1A1A18",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#1A1A18",
+      "shortsStripeColor": "#E39BC5",
+      "socksColor": "#E39BC5"
     }
   },
   "Wolves": {
@@ -225,7 +279,10 @@
       "accentColor": "#E6610D",
       "ringColor": "#2B2718",
       "numberColor": "#2B2718",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#2B2718",
+      "shortsStripeColor": "#E6610D",
+      "socksColor": "#E6610D"
     }
   },
   "Valencia": {
@@ -237,7 +294,10 @@
       "accentColor": "#1A1A18",
       "ringColor": "#fa6101",
       "numberColor": "#fa6101",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#1A1A18",
+      "shortsStripeColor": "#fa6101",
+      "socksColor": "#fa6101"
     }
   },
   "Real": {
@@ -249,7 +309,10 @@
       "accentColor": "#E6E6E6",
       "ringColor": "#1D285F",
       "numberColor": "#1D285F",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#1D285F",
+      "socksColor": "#E6E6E6"
     }
   },
   "Torino": {
@@ -259,9 +322,12 @@
     "config": {
       "bodyColor": "#E6E6E6",
       "accentColor": "#73201F",
-      "ringColor": "#E6E6E6",
+      "ringColor": "#73201F",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#73201F",
+      "shortsStripeColor": "#73201F",
+      "socksColor": "#73201F"
     }
   },
   "Leipzig": {
@@ -273,7 +339,10 @@
       "accentColor": "#E6E6E6",
       "ringColor": "#AA141F",
       "numberColor": "#AA141F",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#AA141F",
+      "shortsStripeColor": "#E6E6E6",
+      "socksColor": "#AA141F"
     }
   },
   "Sevilla": {
@@ -285,7 +354,10 @@
       "accentColor": "#E6E6E6",
       "ringColor": "#D92A3A",
       "numberColor": "#1A1A18",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#D92A3A",
+      "socksColor": "#D92A3A"
     }
   },
   "Boca": {
@@ -293,12 +365,15 @@
     "examples": "Boca",
     "pattern": "singleStriped",
     "config": {
-      "bodyColor": "#0F2C81",
-      "stripeColor": "#F0CE5C",
+      "bodyColor": "#0000AA",
+      "stripeColor": "#FCDD00",
       "numberColor": "#E6E6E6",
       "stripeWidth": 0.5,
       "stripeRotation": 0,
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#0000AA",
+      "shortsStripeColor": "#FCDD00",
+      "socksColor": "#0000AA"
     }
   },
   "RiverAway": {
@@ -311,7 +386,10 @@
       "numberColor": "#E6E6E6",
       "stripeWidth": 0.2,
       "stripeRotation": 135,
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#1A1A18",
+      "shortsStripeColor": "#BB2A22",
+      "socksColor": "#1A1A18"
     }
   },
   "PSG": {
@@ -324,7 +402,10 @@
       "numberColor": "#E6E6E6",
       "stripeWidth": 0.3,
       "stripeRotation": 90,
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#1D285F",
+      "shortsStripeColor": "#AA141F",
+      "socksColor": "#1D285F"
     }
   },
   "Atletico away": {
@@ -337,7 +418,10 @@
       "numberColor": "#1D285F",
       "stripeWidth": 0.7,
       "stripeRotation": 90,
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#1D285F",
+      "shortsStripeColor": "#F0CE5C",
+      "socksColor": "#1D285F"
     }
   },
   "NEC": {
@@ -350,7 +434,10 @@
       "numberColor": "#1A1A18",
       "stripeWidth": 0.5,
       "stripeRotation": 0,
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#AA141F",
+      "shortsStripeColor": "#13884A",
+      "socksColor": "#1A1A18"
     }
   },
   "Boca Away": {
@@ -358,12 +445,15 @@
     "examples": "Boca Away",
     "pattern": "singleStriped",
     "config": {
-      "bodyColor": "#E6E6E6",
-      "stripeColor": "#0F2C81",
+      "bodyColor": "#E7C675",
+      "stripeColor": "#363951",
       "numberColor": "#F0CE5C",
       "stripeWidth": 0.5,
       "stripeRotation": 0,
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#363951",
+      "shortsStripeColor": "#363951",
+      "socksColor": "#363951"
     }
   },
   "Stuttgart": {
@@ -376,7 +466,10 @@
       "numberColor": "#1A1A18",
       "stripeWidth": 0.5,
       "stripeRotation": 0,
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#AA141F",
+      "socksColor": "#AA141F"
     }
   },
   "Ajax": {
@@ -389,7 +482,10 @@
       "numberColor": "#E6E6E6",
       "stripeWidth": 0.7,
       "stripeRotation": 90,
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#AD1527",
+      "socksColor": "#E6E6E6"
     }
   },
   "River": {
@@ -402,7 +498,10 @@
       "numberColor": "#1A1A18",
       "stripeWidth": 0.2,
       "stripeRotation": 135,
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#1A1A18",
+      "shortsStripeColor": "#BB2A22",
+      "socksColor": "#E6E6E6"
     }
   },
   "Boca 3rd": {
@@ -410,12 +509,15 @@
     "examples": "Boca Away 2",
     "pattern": "singleStriped",
     "config": {
-      "bodyColor": "#E6E6E6",
-      "stripeColor": "#F0CE5C",
-      "numberColor": "#0F2C81",
+      "bodyColor": "#FFEE00",
+      "stripeColor": "#0F2C81",
+      "numberColor": "#E6E6E6",
       "stripeWidth": 0.5,
       "stripeRotation": 0,
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#FFEE00",
+      "shortsStripeColor": "#FFEE00",
+      "socksColor": "#FFEE00"
     }
   },
   "Dortmund": {
@@ -426,7 +528,10 @@
       "bodyColor": "#CAB800",
       "sleeveColor": "#1A1A18",
       "numberColor": "#1A1A18",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#1A1A18",
+      "shortsStripeColor": "#CAB800",
+      "socksColor": "#CAB800"
     }
   },
   "Arsenal": {
@@ -434,10 +539,13 @@
     "examples": "Arsenal",
     "pattern": "Sleeved",
     "config": {
-      "bodyColor": "#D03C39",
+      "bodyColor": "#EF0000",
       "sleeveColor": "#E6E6E6",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#EF0000",
+      "socksColor": "#EF0000"
     }
   },
   "Lille": {
@@ -448,7 +556,10 @@
       "bodyColor": "#E6E6E6",
       "sleeveColor": "#1E4A67",
       "numberColor": "#D03C39",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#1E4A67",
+      "shortsStripeColor": "#E6E6E6",
+      "socksColor": "#E6E6E6"
     }
   },
   "Werder": {
@@ -465,7 +576,10 @@
       "rightStripeColor": "#118244",
       "centerStripeMode": "Solid",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#118244",
+      "shortsStripeColor": "#27cd72",
+      "socksColor": "#118244"
     }
   },
   "Haag": {
@@ -482,7 +596,10 @@
       "rightStripeColor": "#13884A",
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#13884A",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#13884A",
+      "shortsStripeColor": "#E3CB16",
+      "socksColor": "#13884A"
     }
   },
   "Betis": {
@@ -499,7 +616,10 @@
       "rightStripeColor": "#E6E6E6",
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#13884A",
+      "shortsStripeColor": "#E6E6E6",
+      "socksColor": "#E6E6E6"
     }
   },
   "Barcelona": {
@@ -507,16 +627,19 @@
     "examples": "Blaugrana",
     "pattern": "VerticalStripes",
     "config": {
-      "bodyColor": "#193055",
-      "ringColor": "#193055",
-      "leftStripeColor": "#991631",
-      "leftMidStripeColor": "#193055",
-      "centerStripeColor": "#991631",
-      "rightMidStripeColor": "#193055",
-      "rightStripeColor": "#991631",
+      "bodyColor": "#00009F",
+      "ringColor": "#00009F",
+      "leftStripeColor": "#BF0030",
+      "leftMidStripeColor": "#00009F",
+      "centerStripeColor": "#BF0030",
+      "rightMidStripeColor": "#00009F",
+      "rightStripeColor": "#BF0030",
       "centerStripeMode": "Solid",
       "numberColor": "#fdb306",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#010038",
+      "shortsStripeColor": "#010038",
+      "socksColor": "#010038"
     }
   },
   "Sassuolo": {
@@ -533,7 +656,10 @@
       "rightStripeColor": "#159947",
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#159947",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#1A1A18",
+      "shortsStripeColor": "#159947",
+      "socksColor": "#1A1A18"
     }
   },
   "Inter": {
@@ -541,16 +667,19 @@
     "examples": "Inter",
     "pattern": "VerticalStripes",
     "config": {
-      "bodyColor": "#1A1A18",
-      "ringColor": "#1A1A18",
-      "leftStripeColor": "#325997",
-      "leftMidStripeColor": "#1A1A18",
-      "centerStripeColor": "#325997",
-      "rightMidStripeColor": "#1A1A18",
-      "rightStripeColor": "#325997",
+      "bodyColor": "#000000",
+      "ringColor": "#000000",
+      "leftStripeColor": "#0033FF",
+      "leftMidStripeColor": "#000000",
+      "centerStripeColor": "#0033FF",
+      "rightMidStripeColor": "#000000",
+      "rightStripeColor": "#0033FF",
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#000000",
+      "shortsStripeColor": "#0033FF",
+      "socksColor": "#000000"
     }
   },
   "Gremio": {
@@ -567,7 +696,10 @@
       "rightStripeColor": "#38A8FF",
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#1A1A18",
+      "shortsStripeColor": "#38A8FF",
+      "socksColor": "#1A1A18"
     }
   },
   "Milan": {
@@ -584,7 +716,10 @@
       "rightStripeColor": "#AD1619",
       "centerStripeMode": "Solid",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#1A1A18",
+      "socksColor": "#1A1A18"
     }
   },
   "Bilbao": {
@@ -601,7 +736,10 @@
       "rightStripeColor": "#B0201E",
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#1A1A18",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#1A1A18",
+      "shortsStripeColor": "#B0201E",
+      "socksColor": "#1A1A18"
     }
   },
   "Leverkusen": {
@@ -618,7 +756,10 @@
       "rightStripeColor": "#1A1A18",
       "centerStripeMode": "None",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#1A1A18",
+      "shortsStripeColor": "#C61F2A",
+      "socksColor": "#1A1A18"
     }
   },
   "Eintracht": {
@@ -635,7 +776,10 @@
       "rightStripeColor": "#E6E6E6",
       "centerStripeMode": "Solid",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#1A1A18",
+      "shortsStripeColor": "#E6E6E6",
+      "socksColor": "#1A1A18"
     }
   },
   "Juventus": {
@@ -652,7 +796,10 @@
       "rightStripeColor": "#1A1A18",
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#1A1A18",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#1A1A18",
+      "shortsStripeColor": "#E6E6E6",
+      "socksColor": "#1A1A18"
     }
   },
   "Atleti": {
@@ -669,7 +816,10 @@
       "rightStripeColor": "#E6E6E6",
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#1E4A67",
+      "shortsStripeColor": "#E6E6E6",
+      "socksColor": "#1E4A67"
     }
   },
   "Porto": {
@@ -686,7 +836,10 @@
       "rightStripeColor": "#306F9C",
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#1A1A18",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#306F9C",
+      "shortsStripeColor": "#E6E6E6",
+      "socksColor": "#306F9C"
     }
   },
   "Blaugrana": {
@@ -703,7 +856,10 @@
       "rightStripeColor": "#193055",
       "centerStripeMode": "Solid",
       "numberColor": "#e6e6e6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#991631",
+      "shortsStripeColor": "#193055",
+      "socksColor": "#991631"
     }
   },
   "Partick": {
@@ -720,7 +876,10 @@
       "rightStripeColor": "#E3CB16",
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#1A1A18",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#A71924",
+      "shortsStripeColor": "#E3CB16",
+      "socksColor": "#A71924"
     }
   },
   "Olympiacos": {
@@ -737,7 +896,10 @@
       "rightStripeColor": "#E6E6E6",
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#B0201E",
+      "shortsStripeColor": "#E6E6E6",
+      "socksColor": "#B0201E"
     }
   },
   "Feyenoord": {
@@ -754,7 +916,10 @@
       "rightStripeColor": "#E6E6E6",
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#1A1A18",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#C61F2A",
+      "shortsStripeColor": "#1A1A18",
+      "socksColor": "#C61F2A"
     }
   },
   "Hull": {
@@ -771,7 +936,10 @@
       "rightStripeColor": "#1A1A18",
       "centerStripeMode": "Solid",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#1A1A18",
+      "shortsStripeColor": "#d37904",
+      "socksColor": "#d37904"
     }
   },
   "Vitesse": {
@@ -788,7 +956,10 @@
       "rightStripeColor": "#1A1A18",
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#1A1A18",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#D6C414",
+      "shortsStripeColor": "#1A1A18",
+      "socksColor": "#D6C414"
     }
   },
   "Lecce": {
@@ -805,7 +976,10 @@
       "rightStripeColor": "#C61F2A",
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#1A1A18",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#D6C414",
+      "shortsStripeColor": "#C61F2A",
+      "socksColor": "#D6C414"
     }
   },
   "Groningen": {
@@ -822,7 +996,10 @@
       "rightStripeColor": "#E6E6E6",
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#13884A",
+      "socksColor": "#E6E6E6"
     }
   },
   "Juventus inv": {
@@ -839,7 +1016,10 @@
       "rightStripeColor": "#1A1A18",
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#1A1A18",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#1A1A18",
+      "socksColor": "#E6E6E6"
     }
   },
   "Inter Inv": {
@@ -856,7 +1036,10 @@
       "rightStripeColor": "#325997",
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#325997",
+      "socksColor": "#E6E6E6"
     }
   },
   "Valladolid": {
@@ -873,7 +1056,10 @@
       "rightStripeColor": "#5A4397",
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#5A4397",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#5A4397",
+      "socksColor": "#E6E6E6"
     }
   },
   "Milan Inv": {
@@ -890,7 +1076,10 @@
       "rightStripeColor": "#AD1619",
       "centerStripeMode": "Solid",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#AD1619",
+      "socksColor": "#E6E6E6"
     }
   },
   "Olympiacos Inv": {
@@ -907,7 +1096,10 @@
       "rightStripeColor": "#B0201E",
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#B0201E",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#B0201E",
+      "socksColor": "#E6E6E6"
     }
   },
   "Valencia Away": {
@@ -924,7 +1116,10 @@
       "rightStripeColor": "#fa6101",
       "centerStripeMode": "Solid",
       "numberColor": "#1A1A18",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#fa6101",
+      "shortsStripeColor": "#E6E6E6",
+      "socksColor": "#fa6101"
     }
   },
   "Groningen H": {
@@ -941,7 +1136,10 @@
       "bottomStripeColor": "#00863A",
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#00863A",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#00863A",
+      "socksColor": "#00863A"
     }
   },
   "Zwolle": {
@@ -958,7 +1156,10 @@
       "bottomStripeColor": "#E6E6E6",
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#0F5F92",
+      "socksColor": "#0F5F92"
     }
   },
   "Sporting": {
@@ -975,7 +1176,10 @@
       "bottomStripeColor": "#3A8443",
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#1A1A18",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#1A1A18",
+      "shortsStripeColor": "#3A8443",
+      "socksColor": "#3A8443"
     }
   },
   "Celtic": {
@@ -992,7 +1196,10 @@
       "bottomStripeColor": "#00863A",
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#1A1A18",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#00863A",
+      "socksColor": "#E6E6E6"
     }
   },
   "Roma away": {
@@ -1004,7 +1211,10 @@
       "topStripeColor": "#C79E40",
       "bottomStripeColor": "#C79E40",
       "numberColor": "#C79E40",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#62141B",
+      "shortsStripeColor": "#C79E40",
+      "socksColor": "#62141B"
     }
   },
   "Lyon Home": {
@@ -1016,7 +1226,10 @@
       "topStripeColor": "#060d8e",
       "bottomStripeColor": "#9F2D33",
       "numberColor": "#060d8e",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#060d8e",
+      "socksColor": "#E6E6E6"
     }
   },
   "Roma": {
@@ -1028,7 +1241,10 @@
       "topStripeColor": "#62141B",
       "bottomStripeColor": "#C79E40",
       "numberColor": "#62141B",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#62141B",
+      "socksColor": "#E6E6E6"
     }
   },
   "arg": {
@@ -1037,15 +1253,18 @@
     "pattern": "VerticalStripes",
     "config": {
       "bodyColor": "#E6E6E6",
-      "ringColor": "#1A1A18",
-      "leftStripeColor": "#4e87e3",
+      "ringColor": "#111737",
+      "leftStripeColor": "#80BFFF",
       "leftMidStripeColor": "#E6E6E6",
-      "centerStripeColor": "#4e87e3",
+      "centerStripeColor": "#80BFFF",
       "rightMidStripeColor": "#E6E6E6",
-      "rightStripeColor": "#4e87e3",
+      "rightStripeColor": "#80BFFF",
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#1A1A18",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#111737",
+      "shortsStripeColor": "#E6E6E6",
+      "socksColor": "#111737"
     }
   },
   "args": {
@@ -1056,7 +1275,10 @@
       "bodyColor": "#2a35d8",
       "sleeveColor": "#1A1A18",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#1A1A18",
+      "shortsStripeColor": "#2a35d8",
+      "socksColor": "#2a35d8"
     }
   },
   "bel": {
@@ -1068,7 +1290,10 @@
       "accentColor": "#9F2D33",
       "ringColor": "#F4BD47",
       "numberColor": "#F4BD47",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#1A1A18",
+      "shortsStripeColor": "#F4BD47",
+      "socksColor": "#1A1A18"
     }
   },
   "belaway": {
@@ -1077,10 +1302,13 @@
     "pattern": "Roma",
     "config": {
       "bodyColor": "#1A1A18",
-      "topStripeColor": "#F4BD47",
-      "bottomStripeColor": "#9F2D33",
-      "numberColor": "#F4BD47",
-      "font": "Default"
+      "topStripeColor": "#ECEC00",
+      "bottomStripeColor": "#CC0000",
+      "numberColor": "#ECEC00",
+      "font": "Default",
+      "shortsColor": "#1A1A18",
+      "shortsStripeColor": "#1A1A18",
+      "socksColor": "#1A1A18"
     }
   },
   "bra": {
@@ -1092,7 +1320,10 @@
       "accentColor": "#DFBE3F",
       "ringColor": "#1C3F82",
       "numberColor": "#74A13E",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#1C3F82",
+      "shortsStripeColor": "#E6E6E6",
+      "socksColor": "#E6E6E6"
     }
   },
   "braw": {
@@ -1104,7 +1335,10 @@
       "accentColor": "#1C3F82",
       "ringColor": "#DFBE3F",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#DFBE3F",
+      "socksColor": "#1C3F82"
     }
   },
   "eng": {
@@ -1116,7 +1350,10 @@
       "accentColor": "#E6E6E6",
       "ringColor": "#AB2727",
       "numberColor": "#17182F",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#AB2727",
+      "socksColor": "#E6E6E6"
     }
   },
   "engaway": {
@@ -1128,7 +1365,10 @@
       "accentColor": "#AA2922",
       "ringColor": "#17182F",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#17182F",
+      "shortsStripeColor": "#AA2922",
+      "socksColor": "#AA2922"
     }
   },
   "fra": {
@@ -1137,10 +1377,13 @@
     "pattern": "Roma",
     "config": {
       "bodyColor": "#060d8e",
-      "topStripeColor": "#E6E6E6",
-      "bottomStripeColor": "#c51d17",
+      "topStripeColor": "#c51d17",
+      "bottomStripeColor": "#E6E6E6",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#060d8e",
+      "shortsStripeColor": "#E6E6E6",
+      "socksColor": "#060d8e"
     }
   },
   "fraaway": {
@@ -1152,7 +1395,10 @@
       "topStripeColor": "#060d8e",
       "bottomStripeColor": "#c51d17",
       "numberColor": "#060d8e",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#060d8e",
+      "socksColor": "#E6E6E6"
     }
   },
   "ger": {
@@ -1164,7 +1410,10 @@
       "topStripeColor": "#e02108",
       "bottomStripeColor": "#F6C64D",
       "numberColor": "#1A1A18",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#1A1A18",
+      "shortsStripeColor": "#E6E6E6",
+      "socksColor": "#E6E6E6"
     }
   },
   "geraway": {
@@ -1176,33 +1425,40 @@
       "accentColor": "#4CA76F",
       "ringColor": "#1A1A18",
       "numberColor": "#E6E6E6",
-      "font": "Getafe"
+      "font": "Getafe",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#4CA76F",
+      "socksColor": "#E6E6E6"
     }
   },
   "gre": {
     "entitlement_id": "international_teams",
     "examples": "Greece",
-    "pattern": "singleStriped",
+    "pattern": "Plain",
     "config": {
-      "bodyColor": "#E6E6E6",
-      "stripeColor": "#0003ab",
-      "numberColor": "#E6E6E6",
-      "stripeWidth": 0.7,
-      "stripeRotation": 90,
-      "font": "Default"
+      "bodyColor": "#FFFFFF",
+      "accentColor": "#FFFFFF",
+      "ringColor": "#2A4FA0",
+      "numberColor": "#2A4FA0",
+      "font": "Getafe",
+      "shortsColor": "#FFFFFF",
+      "shortsStripeColor": "#2A4FA0",
+      "socksColor": "#FFFFFF"
     }
   },
   "grea": {
     "entitlement_id": "international_teams",
     "examples": "Greece Away",
-    "pattern": "singleStriped",
+    "pattern": "Plain",
     "config": {
-      "bodyColor": "#0003ab",
-      "stripeColor": "#E6E6E6",
-      "numberColor": "#0003ab",
-      "stripeWidth": 0.7,
-      "stripeRotation": 90,
-      "font": "Default"
+      "bodyColor": "#2A4FA0",
+      "accentColor": "#2A4FA0",
+      "ringColor": "#FFFFFF",
+      "numberColor": "#FFFFFF",
+      "font": "Getafe",
+      "shortsColor": "#2A4FA0",
+      "shortsStripeColor": "#FFFFFF",
+      "socksColor": "#2A4FA0"
     }
   },
   "ireland": {
@@ -1214,7 +1470,10 @@
       "accentColor": "#1F4D2B",
       "ringColor": "#EF8537",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#1F4D2B",
+      "socksColor": "#1F4D2B"
     }
   },
   "irelandaway": {
@@ -1226,7 +1485,10 @@
       "accentColor": "#E6E6E6",
       "ringColor": "#EF8537",
       "numberColor": "#1F4D2B",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#1F4D2B",
+      "shortsStripeColor": "#EF8537",
+      "socksColor": "#1F4D2B"
     }
   },
   "ita": {
@@ -1236,9 +1498,12 @@
     "config": {
       "bodyColor": "#0088ff",
       "accentColor": "#0088ff",
-      "ringColor": "#E6E6E6",
+      "ringColor": "#ffaa00",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#ffaa00",
+      "socksColor": "#0088ff"
     }
   },
   "itaa": {
@@ -1250,7 +1515,10 @@
       "accentColor": "#E6E6E6",
       "ringColor": "#0a7031",
       "numberColor": "#b92823",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#0088ff",
+      "shortsStripeColor": "#E6E6E6",
+      "socksColor": "#E6E6E6"
     }
   },
   "civ": {
@@ -1262,7 +1530,10 @@
       "accentColor": "#EF843D",
       "ringColor": "#326740",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#EF843D",
+      "shortsStripeColor": "#326740",
+      "socksColor": "#326740"
     }
   },
   "civa": {
@@ -1274,7 +1545,10 @@
       "accentColor": "#326740",
       "ringColor": "#EF843D",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#326740",
+      "shortsStripeColor": "#EF843D",
+      "socksColor": "#EF843D"
     }
   },
   "japan": {
@@ -1286,7 +1560,10 @@
       "accentColor": "#101F6A",
       "ringColor": "#E6E6E6",
       "numberColor": "#DCC451",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#E6E6E6",
+      "socksColor": "#101F6A"
     }
   },
   "japana": {
@@ -1296,9 +1573,12 @@
     "config": {
       "bodyColor": "#E6E6E6",
       "accentColor": "#BC2F31",
-      "ringColor": "#E6E6E6",
+      "ringColor": "#2B2718",
       "numberColor": "#2B2718",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#2B2718",
+      "shortsStripeColor": "#E6E6E6",
+      "socksColor": "#E6E6E6"
     }
   },
   "mex": {
@@ -1310,7 +1590,10 @@
       "topStripeColor": "#E6E6E6",
       "bottomStripeColor": "#b92823",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#256214",
+      "socksColor": "#b92823"
     }
   },
   "Mexaway": {
@@ -1318,11 +1601,14 @@
     "examples": "Mexico Away",
     "pattern": "Roma",
     "config": {
-      "bodyColor": "#E6E6E6",
-      "topStripeColor": "#256214",
-      "bottomStripeColor": "#b92823",
-      "numberColor": "#256214",
-      "font": "Default"
+      "bodyColor": "#FFFFFF",
+      "topStripeColor": "#205A48",
+      "bottomStripeColor": "#A70101",
+      "numberColor": "#205A48",
+      "font": "Default",
+      "shortsColor": "#A70101",
+      "shortsStripeColor": "#A70101",
+      "socksColor": "#E6E6E6"
     }
   },
   "ned": {
@@ -1330,11 +1616,14 @@
     "examples": "Netherlands",
     "pattern": "Plain",
     "config": {
-      "bodyColor": "#ef782e",
-      "accentColor": "#ef782e",
-      "ringColor": "#2B2718",
-      "numberColor": "#2B2718",
-      "font": "Default"
+      "bodyColor": "#FF5533",
+      "accentColor": "#FF5533",
+      "ringColor": "#000000",
+      "numberColor": "#000000",
+      "font": "Default",
+      "shortsColor": "#000000",
+      "shortsStripeColor": "#FF5533",
+      "socksColor": "#FF5533"
     }
   },
   "nedaway2": {
@@ -1343,10 +1632,13 @@
     "pattern": "Roma",
     "config": {
       "bodyColor": "#E6E6E6",
-      "topStripeColor": "#ef782e",
-      "bottomStripeColor": "#ef782e",
-      "numberColor": "#ef782e",
-      "font": "Default"
+      "topStripeColor": "#FF5430",
+      "bottomStripeColor": "#FF5430",
+      "numberColor": "#FF5430",
+      "font": "Default",
+      "shortsColor": "#FF5430",
+      "shortsStripeColor": "#FF5430",
+      "socksColor": "#E6E6E6"
     }
   },
   "nigeria": {
@@ -1359,7 +1651,10 @@
       "numberColor": "#1A1A18",
       "stripeWidth": 0.3,
       "stripeRotation": 90,
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#3E8165",
+      "shortsStripeColor": "#E6E6E6",
+      "socksColor": "#3E8165"
     }
   },
   "nigeriaaway": {
@@ -1370,7 +1665,10 @@
       "bodyColor": "#E6E6E6",
       "sleeveColor": "#3E8165",
       "numberColor": "#1A1A18",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#3E8165",
+      "shortsStripeColor": "#E6E6E6",
+      "socksColor": "#E6E6E6"
     }
   },
   "por": {
@@ -1382,7 +1680,10 @@
       "accentColor": "#C23934",
       "ringColor": "#2D5737",
       "numberColor": "#D9C27C",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#2D5737",
+      "shortsStripeColor": "#C23934",
+      "socksColor": "#C23934"
     }
   },
   "poraway": {
@@ -1394,7 +1695,10 @@
       "accentColor": "#E6E6E6",
       "ringColor": "#C23934",
       "numberColor": "#2D5737",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#2D5737",
+      "shortsStripeColor": "#2D5737",
+      "socksColor": "#2D5737"
     }
   },
   "sco": {
@@ -1402,11 +1706,14 @@
     "examples": "Scotland",
     "pattern": "Plain",
     "config": {
-      "bodyColor": "#131D30",
-      "accentColor": "#131D30",
+      "bodyColor": "#000036",
+      "accentColor": "#000036",
       "ringColor": "#EFE54D",
       "numberColor": "#E5E4E4",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#000036",
+      "shortsStripeColor": "#EFE54D",
+      "socksColor": "#000036"
     }
   },
   "scoa": {
@@ -1414,11 +1721,14 @@
     "examples": "Scotland Away",
     "pattern": "Plain",
     "config": {
-      "bodyColor": "#E6E6E6",
-      "accentColor": "#131D30",
-      "ringColor": "#EFE54D",
+      "bodyColor": "#FA4D4F",
+      "accentColor": "#FA4D4F",
+      "ringColor": "#4C2882",
       "numberColor": "#E5E4E4",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#4C2882",
+      "shortsStripeColor": "#E6E6E6",
+      "socksColor": "#FA4D4F"
     }
   },
   "esp": {
@@ -1426,11 +1736,14 @@
     "examples": "Spain",
     "pattern": "Plain",
     "config": {
-      "bodyColor": "#A52D1E",
-      "accentColor": "#A52D1E",
-      "ringColor": "#304896",
-      "numberColor": "#F8DA65",
-      "font": "Default"
+      "bodyColor": "#E80301",
+      "accentColor": "#E80301",
+      "ringColor": "#000066",
+      "numberColor": "#FFEE00",
+      "font": "Default",
+      "shortsColor": "#000066",
+      "shortsStripeColor": "#E80301",
+      "socksColor": "#000066"
     }
   },
   "espa": {
@@ -1438,11 +1751,14 @@
     "examples": "Spain Away",
     "pattern": "Plain",
     "config": {
-      "bodyColor": "#E6E6E6",
-      "accentColor": "#E6E6E6",
-      "ringColor": "#F8DA65",
-      "numberColor": "#A52D1E",
-      "font": "Default"
+      "bodyColor": "#F4F4E8",
+      "accentColor": "#F4F4E8",
+      "ringColor": "#74041C",
+      "numberColor": "#74041C",
+      "font": "Default",
+      "shortsColor": "#74041C",
+      "shortsStripeColor": "#F4F4E8",
+      "socksColor": "#74041C"
     }
   },
   "usa": {
@@ -1459,7 +1775,10 @@
       "bottomStripeColor": "#BD2827",
       "centerStripeMode": "BreakUnderNumber",
       "numberColor": "#060D36",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#BD2827",
+      "shortsStripeColor": "#E6E6E6",
+      "socksColor": "#1D48A9"
     }
   },
   "usaa": {
@@ -1472,11 +1791,14 @@
       "topStripeColor": "#BD2827",
       "topMidStripeColor": "#BD2827",
       "centerStripeColor": "#E6E6E6",
-      "bottomMidStripeColor": "##1D48A9",
-      "bottomStripeColor": "##1D48A9",
+      "bottomMidStripeColor": "#1D48A9",
+      "bottomStripeColor": "#1D48A9",
       "centerStripeMode": "Solid",
       "numberColor": "#1A1A18",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#1D48A9",
+      "shortsStripeColor": "#BD2827",
+      "socksColor": "#BD2827"
     }
   },
   "gk1": {
@@ -1488,7 +1810,10 @@
       "accentColor": "#1A1A18",
       "ringColor": "#1A1A18",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#1A1A18",
+      "socksColor": "#1A1A18"
     }
   },
   "gk2": {
@@ -1500,7 +1825,10 @@
       "accentColor": "#66DD88",
       "ringColor": "#1A1A18",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#1A1A18",
+      "shortsStripeColor": "#66DD88",
+      "socksColor": "#66DD88"
     }
   },
   "gk4": {
@@ -1512,7 +1840,10 @@
       "accentColor": "#9ACBF0",
       "ringColor": "#E6E6E6",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#9ACBF0",
+      "socksColor": "#9ACBF0"
     }
   },
   "gk5": {
@@ -1524,7 +1855,10 @@
       "accentColor": "#E759E5",
       "ringColor": "#2B2718",
       "numberColor": "#1A1A18",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#2B2718",
+      "shortsStripeColor": "#E759E5",
+      "socksColor": "#E759E5"
     }
   },
   "gk3": {
@@ -1536,7 +1870,10 @@
       "accentColor": "#E96F46",
       "ringColor": "#E6E6E6",
       "numberColor": "#E6E6E6",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#E6E6E6",
+      "shortsStripeColor": "#E96F46",
+      "socksColor": "#E96F46"
     }
   },
   "gk6": {
@@ -1548,7 +1885,10 @@
       "accentColor": "#EBFE53",
       "ringColor": "#2B2718",
       "numberColor": "#1A1A18",
-      "font": "Default"
+      "font": "Default",
+      "shortsColor": "#2B2718",
+      "shortsStripeColor": "#EBFE53",
+      "socksColor": "#EBFE53"
     }
   }
 }

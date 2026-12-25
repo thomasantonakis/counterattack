@@ -1197,8 +1197,8 @@
       "topStripeColor": "#BD2827",
       "topMidStripeColor": "#BD2827",
       "centerStripeColor": "#E6E6E6",
-      "bottomMidStripeColor": "##1D48A9",
-      "bottomStripeColor": "##1D48A9",
+      "bottomMidStripeColor": "#1D48A9",
+      "bottomStripeColor": "#1D48A9",
       "centerStripeMode": "Solid",
       "numberColor": "#1A1A18",
       "font": "Default"

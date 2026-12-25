@@ -4,6 +4,9 @@ using UnityEngine;
 
 public class Player
 {
+    [Newtonsoft.Json.JsonIgnore]
+    public PlayerAppearance Appearance => PlayerAppearance.Find(Name, false);
+
     public string Name { get; set; }
     public string Country { get; set; }
     public int Pace { get; set; }

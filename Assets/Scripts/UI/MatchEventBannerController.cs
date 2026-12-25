@@ -11,6 +11,7 @@ public partial class MatchEventBannerController : MonoBehaviour
     {
         public MatchBannerEvent occasion;
         public Sprite sprite;
+        public Texture2D illustrationOverride;
     }
 
     [Header("Scene-authored presentation")]
@@ -33,7 +34,7 @@ public partial class MatchEventBannerController : MonoBehaviour
     [Range(3f, 5f)] public float displaySeconds = 4f;
     [Header("Edit Mode artwork preview")]
     public MatchBannerEvent previewEvent;
-    private readonly Queue<(MatchBannerEvent kind, string detail)> pending = new();
+    private readonly Queue<(MatchBannerEvent kind, string detail, string kit)> pending = new();
     private bool showing;
     private float elapsed;
     private Vector3 restingScale = Vector3.one;
@@ -52,6 +53,7 @@ public partial class MatchEventBannerController : MonoBehaviour
     {
         MatchEventAnnouncements.Published -= Enqueue;
         Clear();
+        ReleaseIllustrations();
     }
 
     private void Update() => Advance(Time.unscaledDeltaTime);
@@ -151,7 +153,13 @@ public partial class MatchEventBannerController : MonoBehaviour
         if (visibility == null || caption == null || icon == null) return;
         if (OnlineRoomSession.Current?.HasInitialData == true && !OnlineRoomSession.IsGuest)
             RetainOnlineEvent(kind, description);
-        pending.Enqueue((kind, description));
+        QueueLocal(kind, description);
+    }
+
+    private void QueueLocal(MatchBannerEvent kind, string description)
+    {
+        if (visibility == null || caption == null || icon == null) return;
+        pending.Enqueue((kind, description, illustration ? ResolveKit(kind, description) : null));
         if (!OnlineRoomSession.IsGuest) SetTimingStatus(lastTiming);
         if (!showing) ShowNext();
     }
@@ -163,11 +171,13 @@ public partial class MatchEventBannerController : MonoBehaviour
         caption.text = MatchEventAnnouncements.Caption(next.kind);
         if (detail != null) detail.text = next.detail;
         icon.sprite = null;
+        Texture2D replacement = null;
         foreach (var entry in artwork)
         {
-            if (entry != null && entry.occasion == next.kind) { icon.sprite = entry.sprite; break; }
+            if (entry != null && entry.occasion == next.kind) { icon.sprite = entry.sprite; replacement = entry.illustrationOverride; break; }
         }
         icon.enabled = icon.sprite != null;
+        BeginIllustration(next.kit, replacement);
         elapsed = 0f;
         showing = true;
         visibility.alpha = 0f;
@@ -180,6 +190,7 @@ public partial class MatchEventBannerController : MonoBehaviour
     {
         if (!showing) return;
         elapsed += Mathf.Max(0f, seconds);
+        AnimateIllustration(elapsed);
         float duration = Mathf.Clamp(displaySeconds, 3f, 5f);
         float entrance = Mathf.Clamp01(elapsed / 0.18f);
         visibility.alpha = Mathf.Min(entrance, Mathf.Clamp01((duration - elapsed) / 0.25f));
@@ -201,6 +212,7 @@ public partial class MatchEventBannerController : MonoBehaviour
         lastTiming = null;
         if (timingVisibility != null) timingVisibility.alpha = 0;
         pending.Clear();
+        HideIllustration();
         showing = false;
         elapsed = 0f;
         if (visibility != null)
@@ -213,18 +225,17 @@ public partial class MatchEventBannerController : MonoBehaviour
     }
 
     [ContextMenu("Preview selected event in Edit Mode")]
-    private void PreviewSelectedEvent()
+    public void PreviewSelectedEvent()
     {
-        if (Application.isPlaying) return;
-        Clear();
-        Enqueue(previewEvent, "Player / team");
-        Advance(0.2f);
+        if (!Application.isPlaying) Clear();
+        QueueLocal(previewEvent, "Player / team");
+        if (!Application.isPlaying) Advance(.5f);
     }
 
     [ContextMenu("Preview queued match events (Play Mode)")]
-    private void PreviewEvents()
+    public void PreviewEvents()
     {
         if (!Application.isPlaying) return;
-        foreach (MatchBannerEvent kind in Enum.GetValues(typeof(MatchBannerEvent))) Enqueue(kind, "Preview");
+        foreach (MatchBannerEvent kind in Enum.GetValues(typeof(MatchBannerEvent))) QueueLocal(kind, "Preview");
     }
 }

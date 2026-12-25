@@ -160,11 +160,30 @@ public static class ContentEntitlementCatalog
         }
     }
 
+    // Cosmetic changes must not invalidate either live sessions or saved checkpoints.
+    internal static string WithoutAppearance(string resource, string text)
+    {
+        string normalized = text.Replace("\r\n", "\n").TrimStart('\uFEFF');
+        if (resource != "outfield_players" && resource != "goalkeepers") return normalized;
+        var lines = normalized.Split('\n');
+        var headers = lines[0].Split(',');
+        var keep = Enumerable.Range(0, headers.Length)
+            .Where(i => !PlayerAppearance.Fields.Contains(headers[i].Trim(), StringComparer.OrdinalIgnoreCase)).ToArray();
+        if (keep.Length == headers.Length) return normalized;
+        for (int i = 0; i < lines.Length; i++)
+        {
+            var cells = lines[i].Split(',');
+            if (cells.Length == headers.Length)
+                lines[i] = string.Join(",", keep.Select(index => cells[index]));
+        }
+        return string.Join("\n", lines);
+    }
+
     // Preserve the pre-DLC compatibility hash. The bundled CSV column is appended
     // and kit selection metadata is written on its own lines before the kit fields.
     internal static string WithoutMetadata(string resource, string text)
     {
-        string normalized = text.Replace("\r\n", "\n").TrimStart('\uFEFF');
+        string normalized = WithoutAppearance(resource, text);
         if (resource.StartsWith("Kits/", StringComparison.Ordinal))
         {
             normalized = Regex.Replace(normalized, "^[ \t]*\"cpu_only\"[ \t]*:[ \t]*(?:true|false)[ \t]*,[ \t]*\n",

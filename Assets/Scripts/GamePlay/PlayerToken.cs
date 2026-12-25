@@ -5,6 +5,9 @@ using System;
 
 public class PlayerToken : MonoBehaviour
 {
+    [Newtonsoft.Json.JsonIgnore]
+    public PlayerAppearance Appearance => PlayerAppearance.Find(playerName, isGk);
+
     public bool isAttacker;   // Flag to identify if this is an attacker
     public bool isHomeTeam;  // Whether the token belongs to the home team
     public HexCell currentHex { get; private set; }   // Reference to the current hex this token occupies

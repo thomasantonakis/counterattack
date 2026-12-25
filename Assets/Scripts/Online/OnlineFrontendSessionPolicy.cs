@@ -80,7 +80,7 @@ namespace CounterAttack.Online
                 var asset = Resources.Load<TextAsset>(resource);
                 if (asset == null) throw new InvalidOperationException("Required online catalog asset is missing: " + resource);
                 string contents = includeEntitlements
-                    ? asset.text.Replace("\r\n", "\n").TrimStart('\uFEFF')
+                    ? ContentEntitlementCatalog.WithoutAppearance(resource, asset.text)
                     : ContentEntitlementCatalog.WithoutMetadata(resource, asset.text);
                 text.Append(resource).Append('\n').Append(contents).Append('\n');
             }

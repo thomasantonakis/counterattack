@@ -4,6 +4,9 @@ using UnityEngine;
 
 public class Goalkeeper
 {
+    [Newtonsoft.Json.JsonIgnore]
+    public PlayerAppearance Appearance => PlayerAppearance.Find(Name, true);
+
     public string Name { get; set; }
     public string Country { get; set; }
     public int Aerial { get; set; }
