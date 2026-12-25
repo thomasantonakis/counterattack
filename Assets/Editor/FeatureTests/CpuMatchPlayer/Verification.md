@@ -21,7 +21,8 @@ The event log, the decision trace, GameDebugMonitor and other displays are off i
 - [x] EditMode `ForcedChangesTests`: 6 passed (before the latest manager changes)
 - [x] `QuickShortMatch(1..3)`: finished without errors, 62 to 90 s each
 - [x] `QuickFullMatch(1)`: 2 x 45 minutes in 7 min 8 s, no errors, no lock
-- [ ] `QuickFullMatch(2)` and `(3)`
+- [x] `QuickFullMatch(2)` and `(3)`: no errors, no lock. Both ended early because one team fell below 7 players (red cards and
+  injuries): seed 2 after 167 s, seed 3 after 294 s. Only seed 1 has been played for the whole 90 minutes.
 - [ ] `ShortMatch(1)` and `FullMatch(1)` with the normal planner, after the latest changes
 
 Each match writes `report.json` and its save to `TestResults/CpuMatches/<time>-<length>-seed<seed>/`.
