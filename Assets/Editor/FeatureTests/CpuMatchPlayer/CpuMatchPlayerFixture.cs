@@ -181,6 +181,39 @@ public sealed class CpuMatchPlayerFixture
         CollectionAssert.AreEqual(targets[0], targets[1]);
     }
 
+    /// <summary>Dialogs block input whether they came with the scene or were added later.</summary>
+    public IEnumerator RunOpenDialogsBlockInput(bool withScene)
+    {
+        Scene before = SceneManager.GetActiveScene(), scene = SceneManager.CreateScene("Dialogs");
+        try
+        {
+            if (withScene) MakeDialog(scene);
+            SceneManager.SetActiveScene(scene);
+            Assert.That(GameInputManager.IsPresentationModalActive, Is.False, "closed");
+            var dialog = withScene ? scene.GetRootGameObjects()[0] : MakeDialog(scene);
+            for (int i = 0; i < 2; i++)
+            {
+                dialog.SetActive(true);
+                Assert.That(GameInputManager.IsPresentationModalActive, Is.True, "open");
+                dialog.SetActive(false);
+                Assert.That(GameInputManager.IsPresentationModalActive, Is.False, "closed again");
+            }
+            dialog.SetActive(true);
+            Object.DestroyImmediate(dialog);
+            Assert.That(GameInputManager.IsPresentationModalActive, Is.False, "removed");
+        }
+        finally { SceneManager.SetActiveScene(before); }
+        yield return SceneManager.UnloadSceneAsync(scene);
+    }
+
+    private static GameObject MakeDialog(Scene scene)
+    {
+        var dialog = new GameObject("PausePanel", typeof(RectTransform));
+        dialog.SetActive(false);
+        SceneManager.MoveGameObjectToScene(dialog, scene);
+        return dialog;
+    }
+
     private static IEnumerator Observe(IEnumerator flow, Action done) { yield return flow; done(); }
     private static void Invoke(object owner, string method, params object[] arguments)
         => GoalkeeperBoxEntryFixture.Invoke(owner, method, arguments);

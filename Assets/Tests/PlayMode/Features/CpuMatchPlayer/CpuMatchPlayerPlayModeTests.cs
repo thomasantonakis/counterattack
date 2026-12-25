@@ -37,6 +37,9 @@ public sealed class CpuMatchPlayerPlayModeTests
     [UnityTest, Category("CpuMatchPlayer")]
     public IEnumerator AerialTargetsAreReadyAtOnce([Values(1, 2)] int seed) => Call("RunAerialTargetsAreReadyAtOnce", seed);
 
+    [UnityTest, Category("CpuMatchPlayer")]
+    public IEnumerator OpenDialogsBlockInput([Values(true, false)] bool withScene) => Call("RunOpenDialogsBlockInput", withScene);
+
     // Whole matches take minutes, so they run only when selected by name.
     [UnityTest, Explicit, Category("CpuMatch"), Timeout(6000000)]
     public IEnumerator ShortMatch([Values(1, 2, 3)] int seed) => Call("RunMatch", 15, 1, seed);
