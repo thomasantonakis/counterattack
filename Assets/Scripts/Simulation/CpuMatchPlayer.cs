@@ -18,6 +18,8 @@ public sealed class CpuMatchOptions
     public int halfMinutes = 15;
     public int halves = 1;
     public string tiebreaker = "None";
+    /// <summary>A manager who answers at once. Without one the team uses the normal CPU search.</summary>
+    public ManagerTactics homeManager, awayManager;
     /// <summary>
     /// Game time each frame advances. Frames run as fast as the machine allows, so movement,
     /// result panels and the match clock keep their normal durations without the waiting.
@@ -134,6 +136,8 @@ public sealed class CpuMatchPlayer : MonoBehaviour
         turns = GameDebugMonitor.Instance;
         turns.enabled = false;
         turns.debugText.gameObject.SetActive(false);
+        if (options.homeManager != null) decisions.quickManagers["Home"] = new QuickManager(options.homeManager, options.seed * 2);
+        if (options.awayManager != null) decisions.quickManagers["Away"] = new QuickManager(options.awayManager, options.seed * 2 + 1);
         timing = match.DecisionTiming;
         timing.Recorded += OnTiming;
         Report.homeTeam = match.gameData.gameSettings.homeTeamName;
@@ -254,6 +258,7 @@ public sealed class CpuMatchPlayer : MonoBehaviour
         Application.runInBackground = true;
         // Routine logs build stack traces thousands of times per match. Warnings and errors stay.
         Debug.unityLogger.filterLogType = LogType.Warning;
+        Application.SetStackTraceLogType(LogType.Warning, StackTraceLogType.None);
         AudioListener.volume = 0f;
         RoomAIDecisionTraceService.RecordsAutomatedDecisions = false;
         if (!options.hidePresentation) return;
@@ -285,6 +290,7 @@ public sealed class CpuMatchPlayer : MonoBehaviour
         int vSync = QualitySettings.vSyncCount, frameRate = Application.targetFrameRate;
         bool background = Application.runInBackground;
         var filter = Debug.unityLogger.filterLogType;
+        var warningTrace = Application.GetStackTraceLogType(LogType.Warning);
         restoreGlobals = () =>
         {
             GameClock.StopStepping();
@@ -293,6 +299,7 @@ public sealed class CpuMatchPlayer : MonoBehaviour
             Application.targetFrameRate = frameRate;
             Application.runInBackground = background;
             Debug.unityLogger.filterLogType = filter;
+            Application.SetStackTraceLogType(LogType.Warning, warningTrace);
             AudioListener.volume = volume;
         };
     }

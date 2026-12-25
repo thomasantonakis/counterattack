@@ -1,0 +1,76 @@
+using System;
+using System.Collections.Generic;
+
+/// <summary>What a manager can vary. Every value is a multiplier around 1, so breeding can treat them alike.</summary>
+public enum Tactic
+{
+    /// <summary>Worth of being closer to the opposing goal.</summary>
+    Progress,
+    /// <summary>Worth of standing where a shot is possible.</summary>
+    ShotThreat,
+    /// <summary>How far opponents near a receiver lower that receiver's worth.</summary>
+    Openness,
+    /// <summary>Worth of a second and third passing option.</summary>
+    Support,
+    /// <summary>Price of losing the ball.</summary>
+    LossFear,
+    ShotUrge,
+    PassUrge,
+    FirstTimeUrge,
+    HighPassUrge,
+    LongBallUrge,
+    MoveUrge,
+    DribbleUrge,
+    /// <summary>Players kept behind the ball while attacking.</summary>
+    RestDefence,
+    /// <summary>Players kept between the ball and the own goal while defending.</summary>
+    GoalSide,
+    /// <summary>Worth of reaching the player on the ball to tackle.</summary>
+    Press,
+    /// <summary>Worth of reaching a loose ball.</summary>
+    LooseBall,
+    /// <summary>Gain a player needs before it is worth moving that player.</summary>
+    Patience,
+    TackleWill,
+    NutmegWill,
+    SnapshotWill,
+    /// <summary>How far the goalkeeper stands off the goal line.</summary>
+    KeeperDepth
+}
+
+/// <summary>One manager: a name and one number per tactic. This is what the league keeps, breeds and drops.</summary>
+[Serializable]
+public sealed class ManagerTactics
+{
+    public const float Lowest = .05f, Highest = 6f;
+    public static readonly int Count = Enum.GetValues(typeof(Tactic)).Length;
+
+    public string name = "Baseline";
+    /// <summary>By name, so that a saved manager still loads after tactics are added or removed.</summary>
+    public Dictionary<string, float> values = new();
+
+    [NonSerialized] private float[] fast;
+
+    public float this[Tactic tactic]
+    {
+        get
+        {
+            if (fast == null) Prepare();
+            return fast[(int)tactic];
+        }
+        set
+        {
+            if (fast == null) Prepare();
+            values[tactic.ToString()] = fast[(int)tactic] = Math.Max(Lowest, Math.Min(Highest, value));
+        }
+    }
+
+    private void Prepare()
+    {
+        var read = new float[Count];
+        for (int i = 0; i < Count; i++)
+            read[i] = values.TryGetValue(((Tactic)i).ToString(), out float value)
+                ? Math.Max(Lowest, Math.Min(Highest, value)) : 1f;
+        fast = read;
+    }
+}

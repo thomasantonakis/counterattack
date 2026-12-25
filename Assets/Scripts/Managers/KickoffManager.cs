@@ -783,7 +783,7 @@ public partial class KickoffManager : MonoBehaviour
         return isActivated && (isMovingSetupToken || isMovingKickoffTaker);
     }
 
-    public List<RoomActionCandidate> BuildAutomatedSetupCandidates(string team)
+    public List<RoomActionCandidate> BuildAutomatedSetupCandidates(string team, bool confirmOnly = false)
     {
         List<RoomActionCandidate> candidates = new();
         team = NormalizeTeam(team);
@@ -797,7 +797,7 @@ public partial class KickoffManager : MonoBehaviour
         bool home = team == "Home";
         bool postGoal = flowPhase == KickoffFlowPhase.PostGoalSetup;
         bool budgetReached = GetAutomatedMoveCount(team) >= AutomatedSetupMoveBudget;
-        if (!isMovingSetupToken && !budgetReached && playerTokenManager?.allTokens != null)
+        if (!confirmOnly && !isMovingSetupToken && !budgetReached && playerTokenManager?.allTokens != null)
         {
             foreach (PlayerToken actor in playerTokenManager.allTokens)
             {

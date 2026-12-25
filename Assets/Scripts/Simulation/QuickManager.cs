@@ -1,0 +1,647 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// A CPU manager that answers from numbers instead of a search. It ranks the actions the game itself lists as
+/// legal, so it cannot break a rule, and it plans a Movement Phase as one team: each move is the one that helps
+/// the whole position most, given the moves already made.
+/// </summary>
+public sealed class QuickManager
+{
+    private readonly struct Move
+    {
+        public readonly PlayerToken token;
+        public readonly HexCell target;
+        public readonly float gain;
+        public Move(PlayerToken token, HexCell target, float gain) { this.token = token; this.target = target; this.gain = gain; }
+    }
+
+    public readonly ManagerTactics tactics;
+    private readonly System.Random random;
+    private Move planned;
+    // Movement Phases in a row that this team started without another action between them.
+    private int movesInARow;
+    private const float Tiring = .82f;
+    // A choice that changed nothing must not be repeated for ever.
+    private long lastSituation;
+    private int looksSinceChoice;
+    /// <summary>The game may need a few frames to show the effect of an input.</summary>
+    private const int LooksBeforeAnotherChoice = 4;
+    private readonly HashSet<RoomActionCandidateKey> tried = new();
+
+    private readonly struct RoomActionCandidateKey : IEquatable<RoomActionCandidateKey>
+    {
+        private readonly RoomActionType type;
+        private readonly RoomDecisionStep step;
+        private readonly string key;
+        private readonly PlayerToken token;
+        private readonly HexCell hex;
+        public RoomActionCandidateKey(RoomActionCandidate action)
+        {
+            type = action.actionType; step = action.step; key = action.key;
+            token = action.targetToken != null ? action.targetToken : action.actor; hex = action.targetHex;
+        }
+        public bool Equals(RoomActionCandidateKey other) => type == other.type && step == other.step && key == other.key
+            && ReferenceEquals(token, other.token) && ReferenceEquals(hex, other.hex);
+        public override bool Equals(object other) => other is RoomActionCandidateKey key && Equals(key);
+        public override int GetHashCode() => ((int)type * 397 ^ (int)step) * 397 ^ (key?.GetHashCode() ?? 0)
+            ^ (token is null ? 0 : token.GetHashCode()) ^ (hex is null ? 0 : hex.GetHashCode() * 31);
+    }
+
+    public QuickManager(ManagerTactics tactics, int seed)
+    {
+        this.tactics = tactics ?? new ManagerTactics();
+        random = new System.Random(seed);
+    }
+
+    /// <param name="situation">Changes whenever the board, the stage or the listed actions change.</param>
+    public RoomActionCandidate Choose(MatchManager match, bool home, IReadOnlyList<RoomActionCandidate> listed, long situation)
+    {
+        if (listed == null || listed.Count == 0) return null;
+        if (home != (match.teamInAttack == MatchManager.TeamInAttack.Home)) movesInARow = 0;
+        if (situation != lastSituation) { tried.Clear(); lastSituation = situation; }
+        else if (++looksSinceChoice < LooksBeforeAnotherChoice) return null;
+        var open = new List<RoomActionCandidate>(listed.Count);
+        foreach (var action in listed)
+            if (action != null && action.isExecutableNow && !tried.Contains(new RoomActionCandidateKey(action))) open.Add(action);
+        if (open.Count == 0)
+        {
+            // Every option was tried without effect. Start again rather than stop playing.
+            tried.Clear();
+            foreach (var action in listed) if (action != null && action.isExecutableNow) open.Add(action);
+            if (open.Count == 0) return null;
+        }
+        var chosen = open.Count == 1 ? open[0] : Rank(match, home, open);
+        if (chosen.step == RoomDecisionStep.ChooseActionType)
+            movesInARow = chosen.actionType == RoomActionType.StartMovement ? movesInARow + 1 : 0;
+        tried.Add(new RoomActionCandidateKey(chosen));
+        looksSinceChoice = 0;
+        return chosen;
+    }
+
+    private RoomActionCandidate Rank(MatchManager match, bool home, List<RoomActionCandidate> open)
+    {
+        foreach (var action in open) if (action.actionType == RoomActionType.Roll) return action;
+        var board = new TacticalBoard(match, tactics);
+        bool attacking = home == (match.teamInAttack == MatchManager.TeamInAttack.Home);
+        return Interruption(match, board, open, attacking)
+            ?? Header(match, board, open, attacking)
+            ?? HighPassMove(match, open, attacking)
+            ?? ShotTarget(match, board, open)
+            ?? PassTarget(match, board, open)
+            ?? Kind(match, board, open)
+            ?? Taker(match, open)
+            ?? KeeperMove(match, board, open, attacking)
+            ?? TeamMove(match, board, open, attacking)
+            ?? Leave(open)
+            ?? open[random.Next(open.Count)];
+    }
+
+    private static RoomActionCandidate Leave(List<RoomActionCandidate> open)
+    {
+        foreach (var action in open) if (action.isForfeit) return action;
+        return null;
+    }
+
+    private static RoomActionCandidate Key(List<RoomActionCandidate> open, string key)
+    {
+        foreach (var action in open) if (action.key == key) return action;
+        return null;
+    }
+
+    private static bool Has(List<RoomActionCandidate> open, RoomActionType type, RoomDecisionStep step)
+    {
+        foreach (var action in open) if (action.actionType == type && action.step == step) return true;
+        return false;
+    }
+
+    private static HexCell Target(RoomActionCandidate action)
+        => action.targetHex != null ? action.targetHex : action.targetToken != null ? action.targetToken.GetCurrentHex() : null;
+
+    private static PlayerToken Player(RoomActionCandidate action) => action.targetToken != null ? action.targetToken : action.actor;
+
+    private static RoomActionCandidate Best(List<RoomActionCandidate> open, Func<RoomActionCandidate, float?> score)
+    {
+        RoomActionCandidate best = null;
+        float highest = float.MinValue;
+        foreach (var action in open)
+        {
+            float? value = score(action);
+            if (value == null || value <= highest) continue;
+            highest = value.Value;
+            best = action;
+        }
+        return best;
+    }
+
+    // ---- Yes or no questions during play ----
+
+    private RoomActionCandidate Interruption(MatchManager match, TacticalBoard board, List<RoomActionCandidate> open, bool attacking)
+    {
+        var movement = match.movementPhaseManager;
+        var tackle = Key(open, "T");
+        if (tackle?.actionType == RoomActionType.Tackle)
+        {
+            var tackler = movement.selectedDefender != null ? movement.selectedDefender : movement.selectedToken;
+            var stay = Key(open, "N");
+            if (stay == null || tackler == null || board.holder == null) return tackle;
+            var duel = ExpectedStatsCalculator.CalculateGroundDuelExpectation(board.holder.token, tackler);
+            float danger = board.Worth(board.holder.token, board.ballHex) + .05f;
+            float gain = (duel.xTackles) * (danger + .05f) * tactics[Tactic.TackleWill];
+            float price = duel.defenderFoulProbability * (.04f + (board.ballHex.isInPenaltyBox != 0 ? .5f : 0f) + (tackler.isBooked ? .05f : 0f));
+            return gain >= price ? tackle : stay;
+        }
+        var dive = Key(open, "D");
+        if (dive?.actionType == RoomActionType.GoalkeeperSave)
+            return dive.executionCommand == "outside_box_goalkeeper_shot_hands" ? Key(open, "B") ?? dive : dive;
+
+        var foul = Key(open, "F");
+        if (foul?.actionType == RoomActionType.Foul)
+        {
+            var advantage = Key(open, "A");
+            bool close = board.holder != null && board.OpenShot(board.holder.token, board.ballHex) > .3f;
+            return advantage != null && close ? advantage : foul;
+        }
+
+        var nutmeg = Key(open, "N");
+        if (nutmeg?.actionType == RoomActionType.Nutmeg)
+        {
+            var leave = Key(open, "X");
+            int skill = board.holder?.token.dribbling ?? 0;
+            return leave == null || skill * tactics[Tactic.NutmegWill] >= 5f ? nutmeg : leave;
+        }
+        if (Has(open, RoomActionType.Nutmeg, RoomDecisionStep.ChooseTarget))
+            return Best(open, a => a.actionType == RoomActionType.Nutmeg ? -a.targetToken?.tackling : null);
+
+        var carryOn = Key(open, "X");
+        if (carryOn?.actionType == RoomActionType.ContinueWithoutShot)
+        {
+            var shoot = Key(open, "S");
+            if (shoot == null) return carryOn;
+            return ShotChance(match, board, "snapshot") * tactics[Tactic.SnapshotWill] >= .14f ? shoot : carryOn;
+        }
+        if (Key(open, "V") is { } collect) return collect;
+
+        // A duel winner may step to a neighbouring hex.
+        if (movement != null && movement.isWaitingForReposition)
+        {
+            var piece = PieceOf(board, open);
+            if (piece == null) return null;
+            float now = piece.attacks ? board.Value(null, null) : -board.Value(null, null);
+            var best = Best(open, a => a.targetHex == null ? null : Gain(board, piece, a.targetHex, now));
+            return best != null && (Leave(open) == null || Gain(board, piece, best.targetHex, now) > 0f) ? best : Leave(open);
+        }
+        if (Has(open, RoomActionType.Block, RoomDecisionStep.ChooseTarget) || Has(open, RoomActionType.Block, RoomDecisionStep.ChooseActor))
+            return Best(open, a => a.targetHex != null ? 10f - AwayFromShot(board, a.targetHex)
+                : a.actor != null && !Has(open, RoomActionType.Block, RoomDecisionStep.ChooseTarget) ? -AwayFromShot(board, a.actor.GetCurrentHex()) : null);
+        return null;
+    }
+
+    private static TacticalBoard.Piece PieceOf(TacticalBoard board, List<RoomActionCandidate> open)
+    {
+        foreach (var action in open) if (action.actor != null) return board.Find(action.actor);
+        return null;
+    }
+
+    private static float AwayFromShot(TacticalBoard board, HexCell hex)
+    {
+        var (x, z) = TacticalBoard.Plane(hex);
+        var (bx, bz) = TacticalBoard.Plane(board.ballHex);
+        float gx = 18.5f * .8660254f * board.direction, dx = gx - bx, dz = -bz;
+        float along = Mathf.Clamp01(((x - bx) * dx + (z - bz) * dz) / Mathf.Max(.01f, dx * dx + dz * dz));
+        float ax = x - bx - along * dx, az = z - bz - along * dz;
+        return Mathf.Sqrt(ax * ax + az * az);
+    }
+
+    private static float ShotChance(MatchManager match, TacticalBoard board, string kind)
+    {
+        var shooter = board.holder?.token != null ? board.holder.token : match.LastTokenToTouchTheBallOnPurpose;
+        if (shooter == null || !board.ballHex.CanShootFrom || board.ballHex.coordinates.x * board.direction <= 0) return 0f;
+        return match.shotManager.TryCalculateBestExpectedGoalsPreview(shooter, board.ballHex, kind,
+            out float chance, out _, out _, out _) ? Mathf.Max(0f, chance) : 0f;
+    }
+
+    // ---- Which kind of action ----
+
+    private RoomActionCandidate Kind(MatchManager match, TacticalBoard board, List<RoomActionCandidate> open)
+    {
+        bool any = false;
+        foreach (var action in open) any |= action.step == RoomDecisionStep.ChooseActionType && !string.IsNullOrEmpty(action.key);
+        if (!any) return null;
+        bool restart = match.currentState == MatchManager.GameState.FreeKickExecution;
+        return Best(open, action =>
+        {
+            if (action.step != RoomDecisionStep.ChooseActionType && !(action.step == RoomDecisionStep.Confirm && !string.IsNullOrEmpty(action.key))) return null;
+            switch (action.actionType)
+            {
+                case RoomActionType.Shot:
+                    if (action.step == RoomDecisionStep.Confirm) return 10f;
+                    return tactics[Tactic.ShotUrge] * ShotChance(match, board, restart ? "freeKick" : "fullPower");
+                case RoomActionType.StartMovement:
+                    // The longer the team only moves, the better the defence is placed.
+                    return tactics[Tactic.MoveUrge] * MoveValue(board) * Mathf.Pow(Tiring, movesInARow);
+                case RoomActionType.GroundPass:
+                    return tactics[Tactic.PassUrge] * BestPass(board, TacticalBoard.GroundRange, 1f);
+                case RoomActionType.FirstTimePass:
+                    return tactics[Tactic.FirstTimeUrge] * BestPass(board, TacticalBoard.FirstTimeRange, 1f);
+                case RoomActionType.HighPass:
+                    return tactics[Tactic.HighPassUrge] * BestCross(board, TacticalBoard.HighRange, 8);
+                case RoomActionType.LongBall:
+                    return tactics[Tactic.LongBallUrge] * .8f * BestCross(board, 40, 9);
+                case RoomActionType.GoalkeeperKick:
+                    return tactics[Tactic.HighPassUrge] * .8f * BestCross(board, 40, 8) + .01f;
+                case RoomActionType.QuickThrow:
+                    return tactics[Tactic.PassUrge] * BestPass(board, TacticalBoard.GroundRange, 1f) - .02f;
+                case RoomActionType.ThrowIn:
+                    return 1f;
+                case RoomActionType.FinalThird:
+                    return .02f;
+                case RoomActionType.FreeKick:
+                    return action.isForfeit ? -1f : 0f;
+                case RoomActionType.ContinueWithoutShot:
+                    return .1f;
+                default:
+                    return action.isForfeit ? -1f : 0f;
+            }
+        });
+    }
+
+    /// <summary>What carrying the ball and moving the team can bring from here.</summary>
+    private float MoveValue(TacticalBoard board)
+    {
+        if (!board.possession) return 5f;
+        var player = board.holder.token;
+        float stay = board.Worth(player, board.ballHex) * board.RoomAround(board.ballHex);
+        if (player.IsGoalKeeper) return stay;
+        float best = stay;
+        foreach (var hex in Reach(board, player, player.pace))
+        {
+            int steps = TacticalBoard.Distance(board.ballHex, hex);
+            if (steps == 0) continue;
+            // Defenders answer afterwards, and every step near one can lose the ball.
+            float value = board.Worth(player, hex) * board.RoomAround(hex) * (1f - .5f * board.DribbleDanger(hex)) * tactics[Tactic.DribbleUrge];
+            if (value > best) best = value;
+        }
+        return .5f * (stay + best) + .01f;
+    }
+
+    private float PassValue(TacticalBoard board, HexCell target, PlayerToken receiver)
+    {
+        float through = board.PassChance(target);
+        if (through <= 0f) return -1f;
+        float worth;
+        if (receiver != null) worth = board.Worth(receiver, target) * board.RoomAround(target);
+        else
+        {
+            // A pass into space needs a team-mate who gets there first.
+            TacticalBoard.Piece runner = null;
+            int run = int.MaxValue, chase = int.MaxValue;
+            foreach (var piece in board.attackers)
+            {
+                if (piece.keeper || piece == board.holder || piece.offside) continue;
+                int distance = TacticalBoard.Distance(piece.hex, target);
+                if (distance <= piece.token.pace && distance < run) { run = distance; runner = piece; }
+            }
+            if (runner == null) return -1f;
+            foreach (var piece in board.defenders) chase = Mathf.Min(chase, TacticalBoard.Distance(piece.hex, target));
+            if (chase <= 1) return -1f;
+            worth = board.Worth(runner.token, target) * board.RoomAround(target) * .85f;
+        }
+        return through * worth - (1f - through) * tactics[Tactic.LossFear] * LossPrice(board, target);
+    }
+
+    /// <summary>Losing the ball deep in the own half hurts more than losing it near the opposing goal.</summary>
+    private static float LossPrice(TacticalBoard board, HexCell where)
+        => .03f + .05f * Mathf.Clamp01(.5f - where.coordinates.x * board.direction / 36f);
+
+    private float BestPass(TacticalBoard board, int range, float scale)
+    {
+        float best = 0f;
+        foreach (var piece in board.attackers)
+        {
+            if (piece == board.holder || piece.offside || piece.keeper) continue;
+            if (TacticalBoard.Distance(board.ballHex, piece.hex) > range) continue;
+            best = Mathf.Max(best, PassValue(board, piece.hex, piece.token));
+        }
+        return best * scale;
+    }
+
+    private float CrossValue(TacticalBoard board, HexCell target, PlayerToken receiver, int needed)
+    {
+        var passer = board.holder?.token;
+        float accurate = passer == null ? .5f : ExpectedStatsCalculator.CalculateAttributeCheckSuccessProbability(passer.highPass, 0, needed);
+        TacticalBoard.Piece winner = null;
+        int run = int.MaxValue;
+        foreach (var piece in board.attackers)
+        {
+            if (piece.keeper || piece == board.holder || piece.offside) continue;
+            int distance = piece.token == receiver ? 0 : TacticalBoard.Distance(piece.hex, target);
+            if (distance <= 3 && distance < run) { run = distance; winner = piece; }
+        }
+        if (winner == null) return -.05f;
+        // Each defender close enough to jump makes winning the ball less likely.
+        float win = 1f;
+        foreach (var piece in board.defenders)
+        {
+            int distance = TacticalBoard.Distance(piece.hex, target);
+            if (distance > 4) continue;
+            float strength = .5f + .06f * ((piece.keeper ? piece.token.aerial : piece.token.heading) - winner.token.heading);
+            win *= 1f - Mathf.Clamp(strength, .15f, .85f) * (distance <= 2 ? 1f : .6f);
+        }
+        win = Mathf.Max(.15f, win);
+        float worth = board.Worth(winner.token, target);
+        if (target.CanHeadFrom && target.coordinates.x * board.direction > 0) worth += .12f * tactics[Tactic.ShotThreat] * winner.token.heading / 5f;
+        return accurate * win * worth - (1f - accurate * win) * tactics[Tactic.LossFear] * .5f * LossPrice(board, target);
+    }
+
+    private float BestCross(TacticalBoard board, int range, int needed)
+    {
+        float best = 0f;
+        foreach (var piece in board.attackers)
+        {
+            if (piece == board.holder || piece.offside || piece.keeper) continue;
+            int distance = TacticalBoard.Distance(board.ballHex, piece.hex);
+            if (distance > range || distance < 4) continue;
+            best = Mathf.Max(best, CrossValue(board, piece.hex, piece.token, needed));
+        }
+        return best;
+    }
+
+    // ---- Where the ball goes ----
+
+    private RoomActionCandidate PassTarget(MatchManager match, TacticalBoard board, List<RoomActionCandidate> open)
+    {
+        foreach (var action in open)
+            if (action.step == RoomDecisionStep.Confirm && Target(action) != null) return action;
+        bool any = false;
+        foreach (var action in open) any |= action.step == RoomDecisionStep.ChooseTarget && Ball(action.actionType);
+        if (!any) return null;
+        return Best(open, action =>
+        {
+            var target = Target(action);
+            if (action.step != RoomDecisionStep.ChooseTarget || target == null || !Ball(action.actionType)) return null;
+            var receiver = target.GetOccupyingToken();
+            return action.actionType switch
+            {
+                RoomActionType.HighPass or RoomActionType.GoalkeeperKick => CrossValue(board, target, receiver, 8),
+                RoomActionType.LongBall => LongBallValue(board, target),
+                RoomActionType.ThrowIn => receiver == null ? -1f : board.Worth(receiver, target) * board.RoomAround(target),
+                _ => PassValue(board, target, receiver)
+            };
+        });
+    }
+
+    private static bool Ball(RoomActionType type) => type is RoomActionType.GroundPass or RoomActionType.FirstTimePass
+        or RoomActionType.QuickThrow or RoomActionType.HighPass or RoomActionType.GoalkeeperKick or RoomActionType.LongBall
+        or RoomActionType.ThrowIn;
+
+    /// <summary>A long ball falls into space, so it goes where a team-mate arrives before the defenders.</summary>
+    private static float LongBallValue(TacticalBoard board, HexCell target)
+    {
+        int run = 99, chase = 99;
+        PlayerToken runner = null;
+        foreach (var piece in board.attackers)
+        {
+            if (piece.keeper || piece == board.holder || piece.offside) continue;
+            int distance = TacticalBoard.Distance(piece.hex, target);
+            if (distance < run) { run = distance; runner = piece.token; }
+        }
+        foreach (var piece in board.defenders) chase = Mathf.Min(chase, TacticalBoard.Distance(piece.hex, target));
+        if (runner == null) return -1f;
+        float first = Mathf.Clamp01(.5f + .12f * (chase - run)) * (run <= runner.pace ? 1f : .4f);
+        return first * board.Worth(runner, target) - (1f - first) * LossPrice(board, target);
+    }
+
+    private RoomActionCandidate ShotTarget(MatchManager match, TacticalBoard board, List<RoomActionCandidate> open)
+    {
+        bool shot = Has(open, RoomActionType.Shot, RoomDecisionStep.ChooseTarget);
+        if (!shot && !Has(open, RoomActionType.PenaltyKick, RoomDecisionStep.ChooseTarget)) return null;
+        var keeper = board.defendingKeeper;
+        var shots = match.shotManager;
+        return Best(open, action =>
+        {
+            if (action.targetHex == null) return null;
+            if (shot && shots.TryCalculateExpectedGoalsPreview(board.holder?.token ?? match.LastTokenToTouchTheBallOnPurpose,
+                    board.ballHex, action.targetHex, "fullPower", out float chance, out _, out _, out _) && chance >= 0f)
+                return chance + .001f * (float)random.NextDouble();
+            return (keeper == null ? 0 : TacticalBoard.Distance(keeper.hex, action.targetHex)) + (float)random.NextDouble();
+        });
+    }
+
+    // ---- In the air ----
+
+    private RoomActionCandidate Header(MatchManager match, TacticalBoard board, List<RoomActionCandidate> open, bool attacking)
+    {
+        var headers = match.shotManager?.headerManager;
+        if (headers == null || !headers.isActivated) return null;
+        if (headers.isWaitingForHeadedBackPassChoice) return Key(open, "F") ?? open[0];
+        if (headers.isWaitingForAttackerSelection || headers.isWaitingForDefenderSelection)
+        {
+            var jumping = headers.isWaitingForAttackerSelection ? headers.attackerWillJump : headers.defenderWillJump;
+            var confirm = Key(open, "Enter");
+            var everyone = Key(open, "A");
+            if (jumping.Count == 0 && everyone != null) return everyone;
+            if (jumping.Count >= 2 && confirm != null) return confirm;
+            return Best(open, a => Player(a) == null || !string.IsNullOrEmpty(a.key) ? null
+                    : Player(a).IsGoalKeeper ? Player(a).aerial : Player(a).heading) ?? confirm;
+        }
+        if (headers.isWaitingForControlOrHeaderDecision || headers.isWaitingForControlOrHeaderDecisionDef)
+        {
+            var side = attacking ? board.defenders : board.attackers;
+            int nearest = 99;
+            foreach (var piece in side) nearest = Mathf.Min(nearest, TacticalBoard.Distance(piece.hex, board.ballHex));
+            bool goalward = attacking && board.ballHex.CanHeadFrom;
+            return nearest > 2 && !goalward ? Key(open, "B") : Key(open, "H");
+        }
+        if (headers.isWaitingForHeaderAtGoal)
+        {
+            var keeper = board.defendingKeeper;
+            return Best(open, a => a.targetHex == null ? null
+                : (keeper == null ? 0 : TacticalBoard.Distance(keeper.hex, a.targetHex)) - .5f * TacticalBoard.Distance(board.ballHex, a.targetHex)
+                    + .2f * (float)random.NextDouble());
+        }
+        if (headers.isWaitingForHeaderTargetSelection)
+        {
+            int forward = attacking ? board.direction : -board.direction;
+            return Best(open, a =>
+            {
+                var target = Target(a);
+                if (target == null) return null;
+                var receiver = target.GetOccupyingToken();
+                float room = 0f;
+                foreach (var piece in attacking ? board.defenders : board.attackers)
+                    room -= Mathf.Max(0, 3 - TacticalBoard.Distance(piece.hex, target)) * .4f;
+                return (receiver != null ? 2f : 0f) + room + .08f * target.coordinates.x * forward;
+            });
+        }
+        return Best(open, a => Player(a) == null ? null : Player(a).heading);
+    }
+
+    private static RoomActionCandidate HighPassMove(MatchManager match, List<RoomActionCandidate> open, bool attacking)
+    {
+        var high = match.highPassManager;
+        if (high == null || !high.isActivated) return null;
+        var landing = high.currentTargetHex;
+        if (high.isWaitingForDefGKChallengeDecision) return Key(open, "G") ?? Key(open, "X");
+        if (!high.isWaitingForAttackerSelection && !high.isWaitingForDefenderSelection || landing == null) return null;
+        if (high.isWaitingForAttackerMove || high.isWaitingForDefenderMove)
+            return Best(open, a => a.targetHex == null ? null : -TacticalBoard.Distance(a.targetHex, landing));
+        // Bring the best header of the ball who is not there yet but can get close.
+        var best = Best(open, a =>
+        {
+            var player = Player(a);
+            if (player == null || player.GetCurrentHex() == null) return null;
+            int distance = TacticalBoard.Distance(player.GetCurrentHex(), landing);
+            if (distance <= 1 || distance > 5) return -distance;
+            return 10f + player.heading - distance;
+        });
+        if (best == null) return Leave(open);
+        int away = TacticalBoard.Distance(Player(best).GetCurrentHex(), landing);
+        return away > 1 && away <= 5 || Leave(open) == null ? best : Leave(open);
+    }
+
+    // ---- Who takes a restart ----
+
+    private RoomActionCandidate Taker(MatchManager match, List<RoomActionCandidate> open)
+    {
+        if (Has(open, RoomActionType.Kickoff, RoomDecisionStep.ChooseActor) || Has(open, RoomActionType.ThrowIn, RoomDecisionStep.ChooseActor))
+        {
+            var ball = match.ball.GetCurrentHex();
+            return Best(open, a => Player(a)?.GetCurrentHex() == null ? null
+                : -TacticalBoard.Distance(Player(a).GetCurrentHex(), ball) - (Player(a).IsGoalKeeper ? 50 : 0));
+        }
+        if (Has(open, RoomActionType.PenaltyKick, RoomDecisionStep.ChooseActor))
+            return Best(open, a => Player(a)?.shooting);
+        var kick = match.freeKickManager;
+        if (kick != null && kick.isActivated && (kick.isWaitingForKickerSelection || kick.isWaitingForFinalKickerSelection))
+            return Best(open, a => Player(a) == null ? null : Player(a).highPass + Player(a).shooting);
+        return Has(open, RoomActionType.PenaltyKick, RoomDecisionStep.Confirm) ? Key(open, "Enter") : null;
+    }
+
+    // ---- Moving players ----
+
+    private RoomActionCandidate KeeperMove(MatchManager match, TacticalBoard board, List<RoomActionCandidate> open, bool attacking)
+    {
+        TacticalBoard.Piece keeper = null;
+        bool stay = false;
+        foreach (var action in open)
+        {
+            if (action.actor != null && action.actor.IsGoalKeeper && (action.targetHex != null || action.key == "X")) keeper = board.Find(action.actor);
+            stay |= action.isForfeit || action.key == "X";
+        }
+        if (keeper == null) return null;
+        foreach (var action in open) if (action.targetHex != null && action.actor != keeper.token) return null;
+        int side = keeper.attacks ? -board.direction : board.direction;
+        float Away(HexCell hex) => KeeperError(board, hex, side);
+        var best = Best(open, a => a.targetHex == null ? null : -Away(a.targetHex));
+        return best != null && (!stay || Away(best.targetHex) < Away(keeper.hex) - .3f) ? best : Key(open, "X") ?? Leave(open) ?? best;
+    }
+
+    /// <summary>How far a hex is from the goalkeeper's best spot: on the line from the ball to the middle of the goal.</summary>
+    private float KeeperError(TacticalBoard board, HexCell hex, int side)
+    {
+        var (x, z) = TacticalBoard.Plane(hex);
+        var (bx, bz) = TacticalBoard.Plane(board.ballHex);
+        float gx = 18.6f * .8660254f * side, dx = bx - gx, dz = bz;
+        float length = Mathf.Max(.1f, Mathf.Sqrt(dx * dx + dz * dz));
+        float depth = Mathf.Min(length - 1f, 1.2f * tactics[Tactic.KeeperDepth] + .04f * length);
+        float ax = x - (gx + dx / length * depth), az = z - dz / length * depth;
+        return Mathf.Sqrt(ax * ax + az * az);
+    }
+
+    private RoomActionCandidate TeamMove(MatchManager match, TacticalBoard board, List<RoomActionCandidate> open, bool attacking)
+    {
+        bool targets = false, players = false;
+        foreach (var action in open)
+        {
+            targets |= action.step == RoomDecisionStep.ChooseTarget && action.targetHex != null;
+            players |= action.step == RoomDecisionStep.ChooseActor && Player(action) != null;
+        }
+        if (!targets && !players) return null;
+        float now = board.Value(null, null);
+        if (targets)
+        {
+            var mover = PieceOf(board, open) ?? board.Find(match.movementPhaseManager.selectedToken);
+            if (mover == null) return null;
+            foreach (var action in open)
+                if (action.targetHex != null && planned.token == mover.token && action.targetHex == planned.target)
+                {
+                    planned = default;
+                    return action;
+                }
+            float current = mover.attacks ? now : -now;
+            var best = Best(open, a => a.targetHex == null ? null : Gain(board, mover, a.targetHex, current));
+            if (best == null) return null;
+            float gain = Gain(board, mover, best.targetHex, current);
+            return Leave(open) != null && gain <= Price(match) ? Leave(open) : best;
+        }
+
+        var move = BestMove(match, board, open, now);
+        planned = move;
+        if (move.token == null || Leave(open) != null && move.gain <= Price(match)) return Leave(open);
+        foreach (var action in open) if (Player(action) == move.token) return action;
+        return null;
+    }
+
+    private float Price(MatchManager match) => .0002f * tactics[Tactic.Patience];
+
+    private Move BestMove(MatchManager match, TacticalBoard board, List<RoomActionCandidate> open, float now)
+    {
+        var movement = match.movementPhaseManager;
+        bool phase = movement.isActivated && !match.finalThirdManager.isActivated;
+        Move best = new(null, null, float.MinValue);
+        foreach (var action in open)
+        {
+            var player = Player(action);
+            if (player == null || action.step != RoomDecisionStep.ChooseActor) continue;
+            var piece = board.Find(player);
+            if (piece == null) continue;
+            int range = !phase ? FinalThirdManager.StandardMovementRange : movement.isMovementPhase2f2 ? 2
+                : piece == board.holder ? 1 : player.pace;
+            if (piece.keeper)
+            {
+                // The goalkeeper only leaves the goal for a loose ball that nobody else reaches first.
+                if (board.possession || TacticalBoard.Distance(piece.hex, board.ballHex) > range) continue;
+            }
+            float current = piece.attacks ? now : -now;
+            foreach (var hex in Reach(board, player, range))
+            {
+                if (hex == piece.hex || hex.isInGoal != 0) continue;
+                float gain = Gain(board, piece, hex, current);
+                if (gain > best.gain) best = new Move(player, hex, gain);
+            }
+        }
+        return best;
+    }
+
+    private static List<HexCell> Reach(TacticalBoard board, PlayerToken player, int range)
+        => HexGridUtils.GetReachableHexes(MatchManager.Instance.hexGrid, player.GetCurrentHex(), range).reachableHexes;
+
+    /// <summary>What a move does for the mover's own team.</summary>
+    private float Gain(TacticalBoard board, TacticalBoard.Piece piece, HexCell to, float current)
+    {
+        float value = board.Value(piece, to);
+        float gain = (piece.attacks ? value : -value) - current;
+        if (!board.possession)
+        {
+            // Whoever gets to a loose ball decides what happens next.
+            if (to == board.ballHex) return gain + .5f * tactics[Tactic.LooseBall] + .01f * piece.token.dribbling;
+            return gain - .002f * tactics[Tactic.LooseBall] * TacticalBoard.Distance(to, board.ballHex);
+        }
+        if (piece == board.holder)
+        {
+            // The step itself can lose the ball, and it only helps when it leads somewhere better.
+            float danger = board.DribbleDanger(to);
+            return gain * tactics[Tactic.DribbleUrge] - danger * tactics[Tactic.LossFear] * (LossPrice(board, to) + board.holder.worth * .5f);
+        }
+        if (!piece.attacks && !piece.keeper && TacticalBoard.Distance(to, board.ballHex) == 1 && !board.holder.keeper
+            && TacticalBoard.Distance(piece.hex, board.ballHex) > 1)
+        {
+            var duel = ExpectedStatsCalculator.CalculateGroundDuelExpectation(board.holder.token, piece.token);
+            float win = duel.xTackles;
+            gain += tactics[Tactic.Press] * (win * (board.holder.worth + .05f) - duel.defenderFoulProbability * (board.ballHex.isInPenaltyBox != 0 ? .4f : .03f));
+        }
+        return gain;
+    }
+}
