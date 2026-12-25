@@ -179,6 +179,18 @@ public sealed class CpuMatchPlayerFixture
         }
         Assert.That(targets[0], Is.Not.Empty);
         CollectionAssert.AreEqual(targets[0], targets[1]);
+
+        // On demand, high passes are listed when the action is chosen, and nobody waits for long balls.
+        board.high.ResetAvailableTargetPrecompute();
+        board.longBall.ResetAvailableTargetPrecompute();
+        board.match.AerialTargetsOnDemand = true;
+        Assert.That(board.high.GetEvaluatedDecisionTargets(), Is.Empty);
+        board.high.PopulateRoomDecisionContext(new RoomDecisionContext());
+        Assert.That(board.high.IsWaitingForAvailableDecisionTargetOptions(), Is.False);
+        Assert.That(board.high.GetEvaluatedDecisionTargets(), Is.Not.Empty);
+        CollectionAssert.AreEqual(targets[0].Take(board.high.GetEvaluatedDecisionTargets().Count), board.high.GetEvaluatedDecisionTargets());
+        Assert.That(board.longBall.IsWaitingForAvailableDecisionTargetOptions(), Is.False);
+        Assert.That(board.longBall.isAvailableTargetsReady, Is.False);
     }
 
     /// <summary>Dialogs block input whether they came with the scene or were added later.</summary>

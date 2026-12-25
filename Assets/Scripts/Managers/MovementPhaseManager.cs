@@ -648,7 +648,8 @@ public partial class MovementPhaseManager : MonoBehaviour
         if (goalKeeperManager.isActivated) return;
         if (looseBallManager.isActivated) return;
         if (shotManager.isActivated || shotManager.isWaitingForSnapshotDecisionFromLoose) return;
-        if (highPassManager != null && highPassManager.isActivated) return;
+        // A high pass that is still being aimed can be changed for a Movement Phase, as [M] is offered then.
+        if (highPassManager != null && highPassManager.isActivated && !(isAvailable && highPassManager.isWaitingForConfirmation)) return;
         if (freeKickManager != null && freeKickManager.isActivated) return;
         if (penaltyKickManager != null && penaltyKickManager.isActivated) return;
         if (IsThrowInOwningNonMovementDecision()) return;

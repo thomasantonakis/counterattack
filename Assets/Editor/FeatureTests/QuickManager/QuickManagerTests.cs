@@ -92,6 +92,31 @@ public sealed class QuickManagerTests
     }
 
     [Test]
+    public void AnActionWithoutTargetsIsNotOpenedAgainOnTheSameBoard()
+    {
+        board.Board(1);
+        var manager = new QuickManager(null, 1);
+        var menu = new List<RoomActionCandidate>
+        {
+            Key("P", RoomActionType.GroundPass), Key("C", RoomActionType.HighPass), Key("L", RoomActionType.LongBall), Key("M", RoomActionType.StartMovement)
+        };
+        var player = new RoomActionCandidate { manager = nameof(MovementPhaseManager), actionType = RoomActionType.StartMovement,
+            step = RoomDecisionStep.ChooseActor, actor = board.attacker, targetToken = board.attacker, isExecutableNow = true };
+        RoomActionCandidate last = null;
+        var opened = new List<string>();
+        for (int turn = 1; turn <= 8 && last != player; turn++)
+        {
+            // The game lists every action but the one that is open, and players once movement is open.
+            var listed = menu.Where(action => action != last).ToList();
+            if (last?.key == "M") listed.Add(player);
+            last = manager.Choose(board.match, true, listed, turn);
+            if (last != player) opened.Add(last.key);
+        }
+        Assert.That(last, Is.SameAs(player), string.Join(" ", opened));
+        CollectionAssert.AllItemsAreUnique(opened);
+    }
+
+    [Test]
     public void RollsComeFirstAndNothingIsChosenWithoutOptions()
     {
         board.Board(1);

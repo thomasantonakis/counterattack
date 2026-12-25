@@ -2522,6 +2522,7 @@ public partial class HighPassManager : MonoBehaviour
 
         if (isAvailable && !isActivated)
         {
+            if (MatchManager.Instance != null && MatchManager.Instance.AerialTargetsOnDemand) BeginAvailableTargetPrecompute();
             if (MatchManager.Instance != null
                 && MatchManager.Instance.difficulty_level < 3
                 && IsAvailableTargetEvaluationComplete

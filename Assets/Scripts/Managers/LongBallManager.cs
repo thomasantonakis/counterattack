@@ -1431,6 +1431,7 @@ public partial class LongBallManager : MonoBehaviour
         if (!isAvailable
             || isActivated
             || MatchManager.Instance == null
+            || MatchManager.Instance.AerialTargetsOnDemand
             || MatchManager.Instance.difficulty_level != 1
             || isAvailableTargetsReady)
         {

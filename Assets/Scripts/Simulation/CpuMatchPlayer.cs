@@ -145,6 +145,7 @@ public sealed class CpuMatchPlayer : MonoBehaviour
         turns.debugText.gameObject.SetActive(false);
         if (options.homeManager != null) decisions.quickManagers["Home"] = new QuickManager(options.homeManager, options.seed * 2);
         if (options.awayManager != null) decisions.quickManagers["Away"] = new QuickManager(options.awayManager, options.seed * 2 + 1);
+        match.AerialTargetsOnDemand = options.homeManager != null && options.awayManager != null;
         timing = match.DecisionTiming;
         timing.Recorded += OnTiming;
         Report.homeTeam = match.gameData.gameSettings.homeTeamName;
@@ -302,6 +303,7 @@ public sealed class CpuMatchPlayer : MonoBehaviour
         Disable<HexCell>();
         Disable<ScoreboardManager>();
         Disable<MainRefereeToken>();
+        Disable<MovementPhaseMovedTokensPanel>();
         // Cameras and panels stay active because gameplay waits on some of them; they stop drawing.
         foreach (var view in FindObjectsByType<Camera>(FindObjectsInactive.Include)) view.cullingMask = 0;
         foreach (var canvas in FindObjectsByType<Canvas>(FindObjectsInactive.Include)) if (canvas.isRootCanvas) canvas.enabled = false;
