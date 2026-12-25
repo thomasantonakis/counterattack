@@ -43,6 +43,8 @@ public sealed class CpuMatchPlayer : MonoBehaviour
     public const string CpuPersona = "Codex Tactician Ultra Hard";
     private const int RecentDecisionLimit = 40, ErrorLimit = 20;
     private const float StartupRealSeconds = 120f;
+    /// <summary>As in football, a team with fewer players cannot go on. The game itself has no such rule.</summary>
+    private const int FewestPlayers = 7;
 
     private CpuMatchOptions options;
     private RoomDecisionManager decisions;
@@ -211,6 +213,12 @@ public sealed class CpuMatchPlayer : MonoBehaviour
                 Finish(string.Empty);
                 yield break;
             }
+            Report.abandonedBy = PlayersLeft(match, true) < FewestPlayers ? "Home" : PlayersLeft(match, false) < FewestPlayers ? "Away" : null;
+            if (Report.abandonedBy != null)
+            {
+                Finish(string.Empty);
+                yield break;
+            }
             long board = BoardFingerprint(match);
             long activity = ActivityFingerprint(match, board);
             string stop = watchdog.Observe(activity, board, thinking, Report.gameSeconds, now);
@@ -219,6 +227,14 @@ public sealed class CpuMatchPlayer : MonoBehaviour
             Finish(stop);
             yield break;
         }
+    }
+
+    private static int PlayersLeft(MatchManager match, bool home)
+    {
+        int players = 0;
+        foreach (var token in match.playerTokenManager.allTokens)
+            if (token != null && token.isPlaying && !token.isSentOff && token.isHomeTeam == home) players++;
+        return players;
     }
 
     private static bool IsMoving(MatchManager match)
@@ -373,6 +389,8 @@ public sealed class CpuMatchPlayer : MonoBehaviour
             Report.homeGoals = match.gameData?.stats?.homeTeamStats?.totalGoals ?? 0;
             Report.awayGoals = match.gameData?.stats?.awayTeamStats?.totalGoals ?? 0;
             Report.completedActions = match.totalCompletedActions;
+            Report.homeStats = match.gameData?.stats?.homeTeamStats;
+            Report.awayStats = match.gameData?.stats?.awayTeamStats;
             match.FlushLiveLogNow();
         }
         int total = Report.homeDecisions + Report.awayDecisions + Report.otherDecisions;

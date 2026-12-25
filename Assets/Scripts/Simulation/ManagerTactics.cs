@@ -32,6 +32,8 @@ public enum Tactic
     /// <summary>Gain a player needs before it is worth moving that player.</summary>
     Patience,
     TackleWill,
+    /// <summary>Price of a booking or a sending-off.</summary>
+    CardFear,
     NutmegWill,
     SnapshotWill,
     /// <summary>How far the goalkeeper stands off the goal line.</summary>

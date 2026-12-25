@@ -103,6 +103,35 @@ public sealed class QuickManagerTests
         Assert.That(manager.Choose(board.match, true, listed, 2), Is.SameAs(roll));
     }
 
+    [Test]
+    public void ABookedPlayerAvoidsATackleThatAnotherPlayerMakes([Values(1, -1)] int side, [Values(true, false)] bool booked)
+    {
+        board.Board(side);
+        board.Place(board.attacker, board.Hex(-2 * side));
+        board.ball.PlaceAtCell(board.Hex(-2 * side));
+        board.match.attackHasPossession = true;
+        board.match.refereeLeniency = 3;
+        board.Place(board.defender, board.Hex(-2 * side + side)); // In front of the player on the ball.
+        board.movement.selectedDefender = board.defender;
+        if (booked) board.defender.ReceiveYellowCard();
+        var tackle = Key("T", RoomActionType.Tackle);
+        var stay = Key("N", RoomActionType.Tackle);
+        stay.isForfeit = true;
+        var chosen = new QuickManager(null, 1).Choose(board.match, false, new List<RoomActionCandidate> { tackle, stay }, 1);
+        Assert.That(chosen, Is.SameAs(booked ? stay : tackle));
+    }
+
+    [Test]
+    public void TheBallIsKickedAfterManyMovementPhasesInARow()
+    {
+        board.Board(1);
+        var manager = new QuickManager(null, 1);
+        var listed = new List<RoomActionCandidate> { Key("M", RoomActionType.StartMovement), Key("L", RoomActionType.LongBall) };
+        var chosen = new List<string>();
+        for (int turn = 1; turn <= 40; turn++) chosen.Add(manager.Choose(board.match, true, listed, turn).key);
+        CollectionAssert.Contains(chosen, "L");
+    }
+
     private static RoomActionCandidate Key(string key, RoomActionType type) => new()
     {
         manager = nameof(MatchManager), key = key, actionType = type, step = RoomDecisionStep.ChooseActionType, isExecutableNow = true
