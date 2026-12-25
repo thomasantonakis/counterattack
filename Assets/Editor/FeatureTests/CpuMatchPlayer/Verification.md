@@ -10,19 +10,24 @@ thinking is charged as on a steady 60 fps machine. Quick managers answer at once
 
 ## Limits
 
-The watchdog only watches. It ends a match after 60 game seconds without change, 300 game seconds without progress, 120 real
-seconds in one analysis or 90 real minutes in total, and says what was stuck. It never plays a move.
+The watchdog only watches. It ends a match after 60 game seconds without change, 300 game seconds without progress, 400
+choices in a row while the ball stays on its hex, 120 real seconds in one analysis or 90 real minutes in total, and says what
+was stuck. It never plays a move. Healthy play stays below 170 choices with the ball at rest.
 A team left with fewer than 7 players abandons the match. This applies to the match player and the league only.
 The event log, the decision trace, GameDebugMonitor and other displays are off in unattended matches.
 
 ## Checks
 
-- [x] PlayMode category `CpuMatchPlayer`: 13 passed
+- [x] EditMode `CpuMatchPlayerEditorTests`: 9 passed
+- [x] PlayMode category `CpuMatchPlayer`: 13 passed (before the latest manager changes)
 - [x] EditMode `ForcedChangesTests`: 6 passed (before the latest manager changes)
 - [x] `QuickShortMatch(1..3)`: finished without errors, 62 to 90 s each
-- [x] `QuickFullMatch(1)`: 2 x 45 minutes in 7 min 8 s, no errors, no lock
-- [x] `QuickFullMatch(2)` and `(3)`: no errors, no lock. Both ended early because one team fell below 7 players (red cards and
-  injuries): seed 2 after 167 s, seed 3 after 294 s. Only seed 1 has been played for the whole 90 minutes.
+- [x] `QuickFullMatch(1)`, 25 December, final code, referee Read (5): 2 x 45 minutes in 5 min 10 s, 12-13, 4 red cards, no
+  errors. The ball never rested for more than 86 choices.
+- [x] `QuickFullMatch(2)`, same code: no errors, no lock, but it ended early in the 46th minute, 1-11: the home team had 5
+  players sent off and fell below 7. The ball never rested for more than 81 choices.
+- Full matches before that were reported as free of locks, and were not. In several of them the ball lay still for 3 to 37
+  minutes while both managers kept playing phases that led nowhere, which the old watchdog took for progress.
 - [ ] `ShortMatch(1)` and `FullMatch(1)` with the normal planner, after the latest changes
 
 Each match writes `report.json` and its save to `TestResults/CpuMatches/<time>-<length>-seed<seed>/`.

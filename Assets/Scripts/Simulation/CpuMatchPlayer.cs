@@ -238,9 +238,11 @@ public sealed class CpuMatchPlayer : MonoBehaviour
                 Finish(string.Empty);
                 yield break;
             }
-            long board = BoardFingerprint(match);
+            long ball = BallFingerprint(match);
+            long board = BoardFingerprint(match, ball);
             long activity = ActivityFingerprint(match, board);
-            string stop = watchdog.Observe(activity, board, thinking, Report.gameSeconds, now);
+            string stop = watchdog.Observe(activity, board, thinking, Report.gameSeconds, now)
+                ?? watchdog.ObserveChoices(ball, Report.homeDecisions + Report.awayDecisions + Report.otherDecisions);
             if (stop == null) continue;
             DescribeStop(match);
             Finish(stop);
@@ -264,21 +266,25 @@ public sealed class CpuMatchPlayer : MonoBehaviour
         return false;
     }
 
-    private static long BoardFingerprint(MatchManager match)
+    private static long BallFingerprint(MatchManager match)
     {
         unchecked
         {
-            long hash = 17;
-            void Add(long value) => hash = hash * 1000003 + value;
-            Add(match.CurrentHalf);
-            Add((int)match.currentState);
-            Add(match.totalCompletedActions);
             var stats = match.gameData.stats;
-            Add(stats.homeTeamStats.totalGoals);
-            Add(stats.awayTeamStats.totalGoals);
-            Add(Position(match.ball.GetCurrentHex()));
+            long hash = 17 * 1000003 + match.CurrentHalf;
+            hash = hash * 1000003 + stats.homeTeamStats.totalGoals;
+            hash = hash * 1000003 + stats.awayTeamStats.totalGoals;
+            return hash * 1000003 + Position(match.ball.GetCurrentHex());
+        }
+    }
+
+    private static long BoardFingerprint(MatchManager match, long ball)
+    {
+        unchecked
+        {
+            long hash = (ball * 1000003 + (int)match.currentState) * 1000003 + match.totalCompletedActions;
             foreach (var token in match.playerTokenManager.allTokens)
-                Add(token == null ? -1 : Position(token.GetCurrentHex()));
+                hash = hash * 1000003 + (token == null ? -1 : Position(token.GetCurrentHex()));
             return hash;
         }
     }
