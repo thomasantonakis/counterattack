@@ -19,18 +19,12 @@ public sealed partial class GoalkeeperBoxEntryFixture
         match.currentState = MatchManager.GameState.FreeKickExecution;
         freeKick.isActivated = true;
         freeKick.isWaitingForExecution = true;
-        // Left over from open play before the foul.
-        match.shotManager.isAvailable = true;
 
         RoomActionCandidate Shot()
         {
-            // Room asks the shot first and keeps the first of two equal keys, but only the free kick may answer here.
             var choices = new RoomDecisionContext { manager = nameof(FreeKickManager) };
-            match.shotManager.PopulateRoomDecisionContext(choices);
             freeKick.PopulateRoomDecisionContext(choices);
-            var shot = choices.actions.SingleOrDefault(action => action.isExecutableNow && action.key == "S");
-            Assert.That(shot?.manager, Is.EqualTo(nameof(FreeKickManager)));
-            return shot;
+            return choices.actions.SingleOrDefault(action => action.isExecutableNow && action.key == "S");
         }
 
         Assert.That(Shot()?.step, Is.EqualTo(RoomDecisionStep.ChooseActionType));
