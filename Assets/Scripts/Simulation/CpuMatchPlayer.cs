@@ -30,6 +30,11 @@ public sealed class CpuMatchOptions
     /// result panels and the match clock keep their normal durations without the waiting.
     /// </summary>
     public float gameSecondsPerFrame = 1f / 60f;
+    /// <summary>
+    /// 1 charges the match clock the time a person takes for each choice (<see cref="HumanPace"/>), 2 twice that.
+    /// 0 leaves the clock with what the CPU really took, which is nearly nothing.
+    /// </summary>
+    public float humanPace;
     public bool hidePresentation = true;
     /// <summary>
     /// Keep the detailed event log. It costs a large part of the match. The same seed plays the same match,
@@ -364,8 +369,10 @@ public sealed class CpuMatchPlayer : MonoBehaviour
         };
     }
 
-    private void OnDecision(string team, string action, double milliseconds)
+    private void OnDecision(string team, string action, double milliseconds, RoomActionCandidate choice)
     {
+        if (options.humanPace > 0f && MatchManager.Instance != null)
+            MatchManager.Instance.LetClockRunWhileThinking(options.humanPace * HumanPace.Seconds(choice));
         if (team == "Home") Report.homeDecisions++;
         else if (team == "Away") Report.awayDecisions++;
         else Report.otherDecisions++;

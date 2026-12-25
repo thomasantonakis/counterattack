@@ -18,6 +18,8 @@ public sealed class CpuLeague
         /// <summary>Opponents each manager meets in a season, twice each with the squads swapped. 15 is everyone.</summary>
         public int opponents = 15;
         public int halfMinutes = 45, halves = 2;
+        /// <summary>1 when the clock runs as if people were choosing. See CpuMatchOptions. 0 for managers who take no time.</summary>
+        public float humanPace;
         /// <summary>The most lenient of the game's referees, so that few matches are decided by red cards.</summary>
         public string referee = "Read - 5";
         /// <summary>

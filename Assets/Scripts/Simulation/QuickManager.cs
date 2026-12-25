@@ -830,7 +830,7 @@ public sealed class QuickManager
     private float Gain(TacticalBoard board, TacticalBoard.Piece piece, HexCell to, float current)
     {
         float value = board.Value(piece, to);
-        float gain = (piece.attacks ? value : -value) - current;
+        float gain = (piece.attacks ? value : -value) - current + board.ShapeCost(piece, piece.hex) - board.ShapeCost(piece, to);
         if (!board.possession)
         {
             // Whoever gets to a loose ball decides what happens next.

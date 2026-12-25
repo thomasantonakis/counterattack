@@ -17,8 +17,8 @@ public class RoomDecisionManager : MonoBehaviour
     private string automatedAnalysisStageKey;
     private GameplayInstructionSnapshot executionInstruction;
     public bool IsThinking => automatedAnalysis != null;
-    /// <summary>Raised just before a CPU decision is submitted: team, action, analysis milliseconds.</summary>
-    public static event System.Action<string, string, double> AutomatedDecisionExecuting;
+    /// <summary>Raised just before a CPU decision is submitted: team, action, analysis milliseconds, the choice itself.</summary>
+    public static event System.Action<string, string, double, RoomActionCandidate> AutomatedDecisionExecuting;
 
     public void SuspendThinking()
     {
@@ -58,7 +58,7 @@ public class RoomDecisionManager : MonoBehaviour
         if (told.EndsWith("[D]") && chosen.manager == nameof(FinalThirdManager)) told += " to drop the ball";
         else if (told.EndsWith("]")) told += " to " + System.Text.RegularExpressions.Regex.Replace(chosen.actionType.ToString(), "(?<!^)([A-Z])", " $1").ToLowerInvariant();
         if (manager.Reason != null) told += $" ({manager.Reason})";
-        AutomatedDecisionExecuting?.Invoke(team, told, watch.Elapsed.TotalMilliseconds);
+        AutomatedDecisionExecuting?.Invoke(team, told, watch.Elapsed.TotalMilliseconds, chosen);
         ExecuteCandidate(chosen);
     }
 
@@ -1142,7 +1142,7 @@ public class RoomDecisionManager : MonoBehaviour
                 + $"plan={decision.plan?.planType}, reason={decision.reasonSummary}");
             AutomatedDecisionExecuting?.Invoke(
                 string.IsNullOrEmpty(activeKickoffAutomationTeam) ? snapshot.expectedTeam : activeKickoffAutomationTeam,
-                lastAutomatedSelectedAction, codexDecisionWall.Elapsed.TotalMilliseconds);
+                lastAutomatedSelectedAction, codexDecisionWall.Elapsed.TotalMilliseconds, decision.selectedCandidate);
             ExecuteCandidate(decision.selectedCandidate);
             if (appliedSuccessfulTackleContinuation
                 && (pendingSuccessfulTackleAction != RoomActionType.GroundPass

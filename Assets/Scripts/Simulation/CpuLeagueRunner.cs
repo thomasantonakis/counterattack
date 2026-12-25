@@ -67,7 +67,7 @@ public sealed class CpuLeagueRunner : MonoBehaviour
         var player = CpuMatchPlayer.Launch(new CpuMatchOptions
         {
             sourcePath = league.Rules.sourcePath, outputDirectory = output, seed = fixture.seed,
-            halfMinutes = league.Rules.halfMinutes, halves = league.Rules.halves, referee = league.Rules.referee,
+            halfMinutes = league.Rules.halfMinutes, halves = league.Rules.halves, referee = league.Rules.referee, humanPace = league.Rules.humanPace,
             homeManager = season.Find(fixture.home), awayManager = season.Find(fixture.away), recordEvents = false,
             recordingPath = league.ReplayFile(season.number, fixture.number)
         });

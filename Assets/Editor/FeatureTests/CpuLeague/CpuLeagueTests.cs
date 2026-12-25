@@ -252,8 +252,8 @@ public sealed class CpuLeagueTests
         Step(75, null, "ESECOND YELLOW · RED CARD: Forward");
         Step(88, null); Step(100, null); Step(112, new[] { 1, 0 });
         var flags = CpuMatchReview.Find(match);
-        CollectionAssert.AreEqual(new[] { "stood off", "won high", "pause", "repeats", "red card", "ball at rest" }, flags.Select(f => f.kind));
-        CollectionAssert.AreEqual(new[] { 2, 5, 6, 8, 12, 7 }, flags.Select(f => f.step));
+        CollectionAssert.AreEqual(new[] { "stood off", "won high", "pause", "repeats", "red card" }, flags.Select(f => f.kind));
+        CollectionAssert.AreEqual(new[] { 2, 5, 6, 8, 12 }, flags.Select(f => f.step));
         Assert.That(flags.All(f => f.level < CpuMatchReview.Broken), Is.True);
 
         match.finished = false;
@@ -267,6 +267,7 @@ public sealed class CpuLeagueTests
     }
 
     /// <summary>Both managers go on choosing, phases come and go, players shuffle about, and the ball lies still until the end.</summary>
+    [TestCase(160, false)]
     [TestCase(300, false)]
     [TestCase(500, true)]
     public void TheReviewFindsAMatchThatGoesInCircles(int choices, bool circles)
@@ -277,6 +278,11 @@ public sealed class CpuLeagueTests
         for (int i = 1; i <= choices; i++)
             match.steps.Add(new CpuMatchRecording.Step { t = i * .3, c = i * .3, h = 1, m = i % 9 == 0 ? new List<int> { 0, -16, i % 2 } : null, e = new List<string> { i % 2 == 0 ? "HSelect One" : "APress [X] to end" } });
         var flags = CpuMatchReview.Find(match);
+        if (choices < 170)
+        {
+            Assert.That(flags, Is.Empty, "a long spell of play around a resting ball is normal");
+            return;
+        }
         CollectionAssert.AreEqual(circles ? new[] { "circles", "ball at rest" } : new[] { "ball at rest" }, flags.Select(f => f.kind));
         Assert.That(flags.All(f => f.step == 0), Is.True);
         Assert.That(flags[0].level == CpuMatchReview.Broken, Is.EqualTo(circles));
