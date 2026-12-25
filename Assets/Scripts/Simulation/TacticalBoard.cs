@@ -106,7 +106,7 @@ public sealed class TacticalBoard
     /// <summary>How much the ball is worth at this hex: progress plus the chance of scoring from there.</summary>
     public float Worth(PlayerToken player, HexCell hex)
     {
-        int distance = direction > 0 ? hex.DistanceToRightGoal : hex.DistanceToLeftGoal;
+        int distance = HexGridUtils.GetHexStepDistance(hex.coordinates, new Vector3Int(19 * direction, 0, 0));
         // Rising all the way, so that every step forward counts, and faster close to goal.
         float near = Mathf.Clamp01(1f - distance / 40f);
         float worth = .02f + tactics[Tactic.Progress] * (.08f * near + .1f * near * near * near);
