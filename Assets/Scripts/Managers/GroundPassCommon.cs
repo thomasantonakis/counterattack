@@ -217,8 +217,8 @@ public static class GroundPassCommon
         return new GroundPassValidationResult(true, isDangerous, pathHexes, PassValidationFailureReason.None);
     }
 
-    internal static bool IsLegalTarget(HexCell origin, HexCell target, float ballRadius, int maxDistance,
-        IReadOnlyList<HexCell> defenders, bool isQuickThrow = false, bool ignoreMaxDistance = false)
+    public static bool IsLegalTarget(HexCell origin, HexCell target, float ballRadius, int maxDistance,
+        IEnumerable<HexCell> defenders, bool isQuickThrow = false, bool ignoreMaxDistance = false)
     {
         if (origin == null || target == null
             || !ignoreMaxDistance && HexGridUtils.GetHexStepDistance(origin, target) > maxDistance)

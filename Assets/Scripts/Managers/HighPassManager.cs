@@ -861,16 +861,8 @@ public partial class HighPassManager : MonoBehaviour
             return false;
         }
 
-        List<HexCell> pathHexes = groundBallManager.CalculateThickPath(ballHex, targetHex, ball.PhysicalRadius);
-        foreach (HexCell pathHex in pathHexes)
-        {
-            if (pathHex != null && adjacentDefenderBlockers.Contains(pathHex))
-            {
-                return true;
-            }
-        }
-
-        return false;
+        // Asks only about these defenders instead of listing the whole path.
+        return !GroundPassCommon.IsLegalTarget(ballHex, targetHex, ball.PhysicalRadius, 0, adjacentDefenderBlockers, ignoreMaxDistance: true);
     }
 
     private void LogAvailableTargetPrecomputeEnded(string outcome, int version, int validTargets, int processedCandidates)

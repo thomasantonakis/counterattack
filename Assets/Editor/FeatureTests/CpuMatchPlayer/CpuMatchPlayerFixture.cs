@@ -207,7 +207,8 @@ public sealed class CpuMatchPlayerFixture
             sourcePath = Path.GetFullPath("Assets/Tests/Fixtures/LegacyMatchRoster.json"),
             outputDirectory = Path.GetFullPath(Path.Combine("TestResults", "CpuMatches",
                 $"{DateTime.UtcNow:yyyyMMddTHHmmssZ}-{halves}x{halfMinutes}-seed{seed}")),
-            halfMinutes = halfMinutes, halves = halves, seed = seed, homeManager = home, awayManager = away
+            halfMinutes = halfMinutes, halves = halves, seed = seed, homeManager = home, awayManager = away,
+            recordEvents = home == null
         });
         while (!player.IsDone) yield return null;
         TestContext.WriteLine(player.Report.Summary);
