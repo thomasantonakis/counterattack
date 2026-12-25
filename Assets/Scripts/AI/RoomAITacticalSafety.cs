@@ -834,27 +834,48 @@ public static class RoomAITacticalSafety
     {
         if (snapshot?.ball == null) return 0f;
         int sign = (snapshot.expectedTeam == "Home" ? snapshot.homeTeamDirection : snapshot.awayTeamDirection) == "LeftToRight" ? -1 : 1;
-        var own = snapshot.tokens.Where(t => t != null && t.isPlaying && !t.isSentOff && !t.isGoalKeeper && t.currentHex != null && t.teamSide == snapshot.expectedTeam).ToList();
-        RoomHexCoordinates At(RoomAITokenSnapshot token) => token.tokenKey == movedKey && destination != null ? destination
-            : token.tokenKey == secondMovedKey && secondDestination != null ? secondDestination : token.currentHex;
-        float result = 0f;
-        foreach (var foe in snapshot.tokens.Where(t => t != null && t.isPlaying && !t.isSentOff && !t.isGoalKeeper && t.currentHex != null && t.teamSide != snapshot.expectedTeam))
+        // Planning asks this for every destination of every player, so it avoids LINQ and lists.
+        int count = 0, first = int.MinValue, second = int.MinValue, centreBackCount = 0, centreBackSum = 0;
+        if (exposureHexes.Length < snapshot.tokens.Count)
         {
-            float recover = own.Select(t => Math.Max(0, Distance(At(t), foe.currentHex) - 1) / (float)Math.Max(1, t.pace)
-                + Math.Max(0, sign * (foe.currentHex.x - At(t).x)) * .12f).DefaultIfEmpty(2f).Min();
+            exposureHexes = new RoomHexCoordinates[snapshot.tokens.Count];
+            exposurePaces = new float[snapshot.tokens.Count];
+        }
+        foreach (var t in snapshot.tokens)
+        {
+            if (!IsOutfielderInPlay(t) || t.teamSide != snapshot.expectedTeam) continue;
+            var at = t.tokenKey == movedKey && destination != null ? destination
+                : t.tokenKey == secondMovedKey && secondDestination != null ? secondDestination : t.currentHex;
+            exposureHexes[count] = at;
+            exposurePaces[count++] = Math.Max(1, t.pace);
+            int depth = sign * at.x;
+            if (depth > first) { second = first; first = depth; }
+            else if (depth > second) second = depth;
+            if (t.FormationSlot is 4 or 5) centreBackSum += centreBackCount++ == 0 ? at.x : -at.x;
+        }
+        float result = 0f;
+        foreach (var foe in snapshot.tokens)
+        {
+            if (!IsOutfielderInPlay(foe) || foe.teamSide == snapshot.expectedTeam) continue;
+            float recover = count == 0 ? 2f : float.PositiveInfinity;
+            for (int i = 0; i < count; i++)
+            {
+                float cover = Math.Max(0, Distance(exposureHexes[i], foe.currentHex) - 1) / exposurePaces[i]
+                    + Math.Max(0, sign * (foe.currentHex.x - exposureHexes[i].x)) * .12f;
+                if (cover < recover) recover = cover;
+            }
             float horizon = Math.Max(0, 12 - sign * foe.currentHex.x) / (float)Math.Max(1, foe.pace);
             result += (foe.shooting * foe.shooting + foe.heading * 2) / 48f / (1f + horizon * horizon) * recover;
         }
-        var line = own.Select(t => sign * At(t).x).OrderByDescending(x => x).ToList();
-        if (line.Count >= 2) result += (line[0] - line[1]) * .035f;
-        var centreBacks = own.Where(t => t.FormationSlot is 4 or 5).ToList();
-        if (centreBacks.Count == 2)
-        {
-            int gap = Math.Abs(At(centreBacks[0]).x - At(centreBacks[1]).x);
-            result += gap * gap * .012f;
-        }
+        if (count >= 2) result += (first - second) * .035f;
+        if (centreBackCount == 2) result += centreBackSum * centreBackSum * .012f;
         return result;
     }
+
+    private static RoomHexCoordinates[] exposureHexes = Array.Empty<RoomHexCoordinates>();
+    private static float[] exposurePaces = Array.Empty<float>();
+    private static bool IsOutfielderInPlay(RoomAITokenSnapshot t) =>
+        t != null && t.isPlaying && !t.isSentOff && !t.isGoalKeeper && t.currentHex != null;
 
     public static int CompareGoalkeeperSafety(RoomAITacticalEvaluation a, RoomAITacticalEvaluation b)
     {
