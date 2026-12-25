@@ -15,7 +15,10 @@ public sealed class CpuMatchOptions
     public string sourcePath;
     public string outputDirectory;
     public int seed = 1;
-    public int halfMinutes = 15;
+    /// <summary>The game plays halves of 15 to 60 minutes. Another number would tell everyone the wrong time left.</summary>
+    public int halfMinutes { get => half; set => half = Mathf.Clamp(value, ShortestHalf, 60); }
+    public const int ShortestHalf = 15;
+    private int half = ShortestHalf;
     public int halves = 1;
     public string tiebreaker = "None";
     /// <summary>One of the game's referees. The number is the leniency: a foul brings a card on that roll or higher.</summary>

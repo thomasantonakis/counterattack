@@ -209,6 +209,15 @@ public sealed class CpuLeagueTests
         Assert.That((read.steps.Count, read.players.Count, read.homeTeam), Is.EqualTo((2, 4, "One")));
     }
 
+    [TestCase(10, 15)]
+    [TestCase(45, 45)]
+    public void ALeagueKnowsHowLongAHalfReallyLasts(int asked, int played)
+    {
+        File.WriteAllText(Path.Combine(folder, "league.json"), JsonConvert.SerializeObject(new { halfMinutes = asked,
+            sourcePath = Path.GetFullPath("Assets/Tests/Fixtures/LegacyMatchRoster.json") }));
+        Assert.That(new CpuLeague(folder).Rules.halfMinutes, Is.EqualTo(played));
+    }
+
     [Test]
     public void TheReviewFlagsWhatAPersonShouldSee()
     {
