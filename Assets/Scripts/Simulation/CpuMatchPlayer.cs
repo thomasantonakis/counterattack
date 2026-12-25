@@ -272,7 +272,11 @@ public sealed class CpuMatchPlayer : MonoBehaviour
 
     private static void Disable<T>() where T : MonoBehaviour
     {
-        foreach (var component in FindObjectsByType<T>(FindObjectsInactive.Include)) component.enabled = false;
+        foreach (var component in FindObjectsByType<T>(FindObjectsInactive.Include))
+        {
+            component.enabled = false;
+            component.CancelInvoke(); // Repeating refreshes go on after a component is disabled.
+        }
     }
 
     private void CaptureGlobals()
