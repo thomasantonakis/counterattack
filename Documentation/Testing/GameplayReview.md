@@ -423,19 +423,26 @@ Do not relax committed-action guards. The movement pickup/dribble X/N report
 coincided with an hour-boundary InvalidAuth; reproduce with live authentication.
 This does not resolve the older initial/stationary nutmeg-X rule questions.
 
-## Throw-in with a defender who cannot move away (2026-12-25, rule to confirm)
+## Throw-in with a defender who cannot move away (2026-12-25, confirmed)
 
 A stunned or just-jumped defender inside the two-hex zone could never leave it, so [X] was
 refused and the match stopped. Such a defender now stays where they are and the phase can end.
-Question for the owner: should the defender stay, or be placed outside the zone?
-Tests: `ThrowInZoneTests`.
+Confirmed by the owner on 25 December 2026: a player surrounded by other tokens and out-of-bounds hexes is not eligible to
+move, so they stay. No defender may move to a hex within two hexes of the taker. Tests: `ThrowInZoneTests`.
 
 ## High passes, found by unattended CPU matches (2026-12-25)
 
 - [M] was offered while a high pass was being aimed, but did nothing. It now starts the Movement Phase, following the rule
-  already required for First-Time Passes. After the target is confirmed it stays closed. Tests: `HighPassSwitchTests`.
+  already required for First-Time Passes. Confirmed by the owner: once a high pass is declared, [M] is closed. Experienced
+  declares with [C]. Novice, and Intermediate as for First-Time Passes, declare by confirming the target. Tests: `HighPassSwitchTests`.
 - An inaccurate high pass that landed where nobody could jump still counted as the attack's ball. A defender arriving beside
-  it was offered a tackle on nobody and the match froze. It is now a loose ball. Tests: `UnreachedHighPassTests`.
+  it was offered a tackle on nobody and the match froze. It is now a loose ball. Confirmed by the owner: the team that played
+  the pass must then play a Movement Phase and is offered nothing else. Tests: `UnreachedHighPassTests`.
+
+## Online saves from older rules (2026-12-25, confirmed)
+
+Only the latest rules are played. An online save made under older rules is refused. The file is kept, not changed or deleted.
+Tests: `OnlineSaveResumeEditorTests.SavesFromOlderRulesAreRefusedButKept`.
 
 ## CPU goalkeeper and a dribbler in reach (2026-12-25)
 

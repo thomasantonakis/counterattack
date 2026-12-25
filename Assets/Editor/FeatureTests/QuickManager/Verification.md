@@ -7,8 +7,23 @@ the game itself lists as legal. Used only when a team is given a `ManagerTactics
 - `TacticalBoard`: one number for how promising the position is for the team in attack.
 - `QuickManager`: picks the action, and moves the player who changes that number most, one move after another.
 
-- [x] EditMode category `QuickManager`: 18 passed
+- [x] EditMode category `QuickManager`: 72 passed, with the goalkeeper's dive and free move, and who tackles whom
 - [x] PlayMode, by name: `QuickShortMatch(1..3)`, `QuickFullMatch(1)`
 
-Known weaknesses: too many fouls, red cards and injuries. Two of three full matches were abandoned with fewer than 7 players. There are also far more goals than real football. Moves are chosen one by one, so
+Red cards, 25 December: with the strictest referee (Webster, leniency 2) two full matches had 13 reds. All were second yellows, none
+came from behind, and all were chosen 11 to 20 hexes from goal. Fouls: 52 in 373 duels, 0 in 36 steals (a steal is a foul
+only against a running dribbler). Unattended matches now use the most lenient referee (Read, leniency 5).
+
+## Tackle or stand off
+
+A tackle is compared with only standing there, which blocks passes, crowds the dribbler and may steal the ball if they run on.
+The board is valued after each outcome (won, lost, loose ball, foul), with the free step the winner gets and the loser stunned.
+
+- 7, 9, 10 and 11 always tackle a player who builds up near their own box (8 or more hexes from the halfway line), even
+  against the odds. They also run there to get in reach. A substitute counts while among the team's four furthest forward.
+- Everyone else weighs the odds.
+- Cards hardly matter, except for a player who is much better than the rest of the team, and less towards the end.
+- The reason ("wins 20%, worth +0.05 against standing off") is kept in the replay.
+
+Known weaknesses: there are far more goals than real football. Moves are chosen one by one, so
 combinations of two moves are not seen.

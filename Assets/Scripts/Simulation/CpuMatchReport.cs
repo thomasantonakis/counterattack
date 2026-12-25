@@ -33,6 +33,8 @@ public sealed class CpuMatchReport
     public int homeGoals, awayGoals;
     /// <summary>The side ("Home" or "Away") that had too few players left to go on.</summary>
     public string abandonedBy;
+    /// <summary>Moments a person should look at.</summary>
+    public List<CpuMatchReview.Flag> flags;
     public MatchManager.TeamStats homeStats, awayStats;
     public int seed, halfMinutes, halves;
     public float gameSecondsPerFrame;
@@ -63,7 +65,8 @@ public sealed class CpuMatchReport
         + $" in {realSeconds / 60:0.0} real min; game time {gameSeconds / 60:0.0} min; decisions {homeDecisions}/{awayDecisions};"
         + $" clock: thinking {thinking.matchClock:0}s, movement {movement.matchClock:0}s, other {other.matchClock:0}s"
         + (string.IsNullOrEmpty(abandonedBy) ? string.Empty : $"; {abandonedBy} had too few players left")
-        + (finished ? string.Empty : $"; {stopReason}; waiting for {stuckTeam} in {stuckManager}: {stuckInstruction}");
+        + (finished ? string.Empty : $"; {stopReason}; waiting for {WaitingFor}");
+    [JsonIgnore] public string WaitingFor => finished || stuckManager == null ? null : $"{stuckTeam} in {stuckManager}: {stuckInstruction}";
 
     public void Write(string path)
     {

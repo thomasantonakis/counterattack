@@ -2845,6 +2845,9 @@ public partial class MatchManager : MonoBehaviour
         return roll;
     }
 
+    /// <summary>Every die of the match, with the player it was rolled for. For observers only.</summary>
+    public static event Action<GameplayDiceRollResult, PlayerToken, IReadOnlyDictionary<string, string>> DiceRolled;
+
     public GameplayDiceRollResult ResolveGameplayDiceRoll(
         string context,
         RollInputOverride? rollOverride = null,
@@ -2892,6 +2895,7 @@ public partial class MatchManager : MonoBehaviour
             randomJackpot = randomJackpot
         };
         PublishOnlineRoll(rollResult, actor);
+        DiceRolled?.Invoke(rollResult, actor, details);
 
         Dictionary<string, string> resultDetails = details != null
             ? new Dictionary<string, string>(details)
