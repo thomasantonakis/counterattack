@@ -440,6 +440,12 @@ public partial class PenaltyKickManager : MonoBehaviour
             return;
         }
 
+        // A taker who already stands on the spot does not move, so the ball comes to them.
+        if (selectedKicker != null && penaltySpot != null && selectedKicker.GetCurrentHex() == penaltySpot && ball.GetCurrentHex() != penaltySpot)
+        {
+            GiveBallToKicker(selectedKicker, penaltySpot);
+        }
+
         PlayerToken defendingGK = hexGrid.GetDefendingGK();
         if (defendingGK != null && defendingGKSpot != null && defendingGK.GetCurrentHex() != defendingGKSpot && IsSpotAvailableForToken(defendingGKSpot, defendingGK))
         {
@@ -465,17 +471,20 @@ public partial class PenaltyKickManager : MonoBehaviour
         yield return StartCoroutine(MoveTokenToHex(token, spot, moveBallWithToken));
         if (moveBallWithToken)
         {
-            ball.SetCurrentHex(spot);
-            ball.AdjustBallHeightBasedOnOccupancy();
-            if (!kickerOwnershipSet)
-            {
-                matchManager.ClearLastTokenChain();
-                matchManager.SetLastToken(token);
-                kickerOwnershipSet = true;
-            }
+            GiveBallToKicker(token, spot);
         }
         isMovingRequiredSpotToken = false;
         TryMoveRequiredTokensToSpots();
+    }
+
+    private void GiveBallToKicker(PlayerToken token, HexCell spot)
+    {
+        ball.SetCurrentHex(spot);
+        ball.AdjustBallHeightBasedOnOccupancy();
+        if (kickerOwnershipSet) return;
+        matchManager.ClearLastTokenChain();
+        matchManager.SetLastToken(token);
+        kickerOwnershipSet = true;
     }
 
     private IEnumerator MoveTokenToHex(PlayerToken token, HexCell targetHex, bool moveBallWithToken)
