@@ -6,7 +6,11 @@ Trello card 315. Plays a match between two CPUs in Room with the game's own mana
 
 The match clock is charged what token moves, ball moves and result panels take at normal speed. A wait is covered in one
 frame, but in the same steps of 1/60 s, so durations, box entries and interruptions stay the same. With the normal planner,
-thinking is charged as on a steady 60 fps machine. Quick managers answer at once, so no thinking time is charged.
+thinking is charged as on a steady 60 fps machine. Quick managers answer at once. In a
+match with `humanPace`, the match clock is also charged what a person takes per choice (`HumanPace`: 1 s for a roll or a
+confirmation, 2 s to pass, 4 s for a target, 5 s for a player, 6 s for an action). Nobody waits, and a clock that the rules stop stays
+stopped. A 2 x 45 match then has about 21 choices per minute on the clock. In the saved Hot Seat games on this Mac people made 21.6.
+Without it, a 15-minute match holds more football than a human 90 minutes.
 
 ## Limits
 
@@ -18,8 +22,8 @@ The event log, the decision trace, GameDebugMonitor and other displays are off i
 
 ## Checks
 
-- [x] EditMode `CpuMatchPlayerEditorTests`: 9 passed
-- [x] PlayMode category `CpuMatchPlayer`: 13 passed (before the latest manager changes)
+- [x] EditMode `CpuMatchPlayerEditorTests`: 16 passed
+- [x] PlayMode category `CpuMatchPlayer`: 13 passed
 - [x] EditMode `ForcedChangesTests`: 6 passed (before the latest manager changes)
 - [x] `QuickShortMatch(1..3)`: finished without errors, 62 to 90 s each
 - [x] `QuickFullMatch(1)`, 25 December, final code, referee Read (5): 2 x 45 minutes in 5 min 10 s, 12-13, 4 red cards, no

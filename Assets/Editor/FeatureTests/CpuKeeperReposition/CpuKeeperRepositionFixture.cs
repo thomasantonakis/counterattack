@@ -36,7 +36,7 @@ public sealed partial class GoalkeeperBoxEntryFixture
         Assert.That(turns.GetCurrentInstructionSnapshotForLog().manager, Is.EqualTo(nameof(GoalKeeperManager)));
 
         int answers = 0;
-        void Count(string team, string action, double milliseconds)
+        void Count(string team, string action, double milliseconds, RoomActionCandidate choice)
         {
             Assert.That(team, Is.EqualTo("Away"));
             answers++;

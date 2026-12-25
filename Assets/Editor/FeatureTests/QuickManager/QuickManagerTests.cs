@@ -504,6 +504,66 @@ public sealed class QuickManagerTests
         }
     }
 
+    /// <summary>
+    /// The ball is on one wing and both teams stand in their kick-off formation. Without a feeling for the team, the same
+    /// good hexes draw everybody: full-backs and centre-backs ended up shoulder to shoulder.
+    /// </summary>
+    [Test]
+    public void ATeamKeepsItsShapeWhileItMoves([Values(1, -1)] int side, [Values(true, false)] bool attacking)
+    {
+        board.Board(side);
+        bool attackHome = board.attacker.isHomeTeam;
+        // Depth in the own direction and side, for the shirts 2 to 11.
+        var formation = new[] { (-10, -8), (-10, 8), (-10, 4), (-10, -4), (-4, -4), (-4, -8), (-4, 4), (-2, 3), (-2, -3), (-4, 8) };
+        var teams = new Dictionary<bool, List<PlayerToken>> { [true] = new(), [false] = new() };
+        foreach (bool attacks in new[] { true, false })
+            for (int i = 0; i < formation.Length; i++)
+            {
+                int shirt = i + 2, forward = attacks ? side : -side;
+                var token = i == 0 ? attacks ? board.attacker : board.defender : board.Token((attacks ? "A" : "D") + shirt, attacks == attackHome, false, shirt);
+                token.jerseyNumber = shirt;
+                token.pace = 5;
+                board.Place(token, board.Hex(formation[i].Item1 * forward, formation[i].Item2 * forward));
+                teams[attacks].Add(token);
+            }
+        var carrier = teams[true][9];
+        board.ball.PlaceAtCell(carrier.GetCurrentHex());
+        board.match.attackHasPossession = true;
+        var moving = teams[attacking];
+        for (int phase = 0; phase < 3; phase++) MovementPhase(new QuickManager(null, 1), moving.Where(p => p != carrier).ToArray());
+
+        var ball = board.ball.GetCurrentHex();
+        var crowded = (from one in moving from other in moving
+            where one.jerseyNumber < other.jerseyNumber && TacticalBoard.Distance(one.GetCurrentHex(), other.GetCurrentHex()) < 2
+                && (attacking || TacticalBoard.Distance(one.GetCurrentHex(), ball) > 2) select $"{one.jerseyNumber} and {other.jerseyNumber}").ToList();
+        Assert.That(crowded, Is.Empty);
+        var width = moving.Select(p => p.GetCurrentHex().coordinates.z).ToList();
+        Assert.That(width.Max() - width.Min(), Is.GreaterThanOrEqualTo(attacking ? 14 : 9));
+        var read = Read();
+        int behind = moving.Count(p => (p.GetCurrentHex().coordinates.x - ball.coordinates.x) * (attacking ? side : -side) < 0);
+        Assert.That(behind, Is.GreaterThanOrEqualTo(4), "the back four stay behind the ball");
+    }
+
+    [TestCase(1)]
+    [TestCase(-1)]
+    public void ASubstituteTakesTheFreePlaceInTheFormation(int side)
+    {
+        board.Board(side);
+        board.attacker.jerseyNumber = 14;
+        var others = new[] { 3, 4, 5, 6, 7, 8, 9, 10, 11 };
+        for (int i = 0; i < others.Length; i++)
+        {
+            var mate = board.Token("Mate" + others[i], board.attacker.isHomeTeam, false, others[i]);
+            mate.jerseyNumber = others[i];
+            board.Place(mate, board.Hex(-(2 + i) * side, 5));
+        }
+        var read = Read();
+        var place = read.SlotOf(read.Find(board.attacker)).Value;
+        var rightBack = read.SlotOf(read.attackers.First(p => p.token.jerseyNumber == 3)).Value;
+        Assert.That(place.x, Is.EqualTo(rightBack.x).Within(.01f), "2 and 3 play on the same line");
+        Assert.That(place.y * rightBack.y, Is.LessThan(0f), "on opposite sides");
+    }
+
     [TestCase(1)]
     [TestCase(-1)]
     public void ABallThatNobodyReachesIsPlayedTowardsATeamMate(int side)

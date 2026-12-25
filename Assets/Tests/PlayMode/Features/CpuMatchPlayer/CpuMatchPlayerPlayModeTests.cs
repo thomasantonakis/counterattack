@@ -53,6 +53,9 @@ public sealed class CpuMatchPlayerPlayModeTests
     [UnityTest, Explicit, Category("CpuMatch"), Timeout(6000000)]
     public IEnumerator QuickFullMatch([Values(1, 2, 3)] int seed) => Call("RunQuickMatch", 45, 2, seed);
 
+    [UnityTest, Explicit, Category("CpuMatch"), Timeout(6000000)]
+    public IEnumerator HumanPacedMatch([Values(1, 2, 3)] int seed) => Call("RunHumanPacedMatch", seed);
+
     // Continues the league in TestResults/CpuMatches/League.
     [UnityTest, Explicit, Category("CpuLeague"), Timeout(100000000)]
     public IEnumerator League([Values(5, 60, 480)] int minutes) => Call("RunLeague", (double)minutes);

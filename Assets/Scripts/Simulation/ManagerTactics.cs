@@ -39,7 +39,11 @@ public enum Tactic
     /// <summary>How far the goalkeeper stands off the goal line.</summary>
     KeeperDepth,
     /// <summary>How readily the goalkeeper dives at the feet of a dribbler in reach.</summary>
-    DiveWill
+    DiveWill,
+    /// <summary>How firmly players keep to their place in the team's formation, which moves with the ball.</summary>
+    Shape,
+    /// <summary>How much team-mates avoid standing next to each other.</summary>
+    Spacing
 }
 
 /// <summary>One manager: a name and one number per tactic. This is what the league keeps, breeds and drops.</summary>

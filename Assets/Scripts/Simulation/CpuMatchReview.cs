@@ -9,9 +9,10 @@ using System.Linq;
 public static class CpuMatchReview
 {
     public const int Broken = 3, Odd = 2, Watch = 1;
-    // Measured in full matches: the longest pause is 9 s, after a goal, and the ball rests at most 42 s on one hex.
-    private const double LongPause = 15, BallAtRest = 60, LeadsToGoal = 45;
-    private const int FinalThird = 8, SameChoice = 4, OneSided = 5;
+    // Measured in full matches: the longest pause is 9 s, after a goal, and the managers make up to 160 choices before the
+    // ball moves. Times are those of play itself, without the time a person would take to think.
+    private const double LongPause = 15, LeadsToGoal = 45;
+    private const int BallAtRest = 170, FinalThird = 8, SameChoice = 4, OneSided = 5;
 
     [Serializable]
     public sealed class Flag
@@ -59,8 +60,7 @@ public static class CpuMatchReview
             bool halfEnds = i == steps.Count - 1 || steps[i + 1].h != step.h;
             if (step.b != null || halfEnds)
             {
-                if (step.h == steps[ballStep].h && step.c - steps[ballStep].c > BallAtRest)
-                    Add(ballStep, Odd, "ball at rest", $"The ball did not move for {step.c - steps[ballStep].c:0} seconds");
+                if (idle > BallAtRest) Add(ballStep, Odd, "ball at rest", $"The ball did not move while the managers made {idle} choices");
                 ballStep = i;
                 idle = 0;
             }
@@ -103,7 +103,7 @@ public static class CpuMatchReview
                 }
                 else if (kind == 'E')
                 {
-                    if (text.Contains("RED CARD")) Add(i, Odd, "red card", Plain(text));
+                    if (text.Contains("RED CARD")) Add(i, Watch, "red card", Plain(text));
                     else if (text.StartsWith("PENALTY")) Add(i, Watch, "penalty", Plain(text));
                 }
                 else if (kind == 'G')
@@ -112,7 +112,7 @@ public static class CpuMatchReview
                     int before = home - away;
                     if (homeScored) home++; else away++;
                     int after = home - away;
-                    bool Recent(int since) => since >= 0 && steps[since].h == step.h && step.c - steps[since].c <= LeadsToGoal;
+                    bool Recent(int since) => since >= 0 && steps[since].h == step.h && step.t - steps[since].t <= LeadsToGoal;
                     if (Recent(stayed.step) && stayed.home != homeScored)
                         Add(stayed.step, Odd, "keeper stayed", $"{Manager(match, stayed.home)}'s goalkeeper did not dive, and a goal followed");
                     if (Recent(won.step) && won.home == homeScored && won.high)

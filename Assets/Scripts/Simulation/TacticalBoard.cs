@@ -298,6 +298,92 @@ public sealed class TacticalBoard
             - tactics[Tactic.GoalSide] * .006f * Mathf.Min(7, covering);
     }
 
+    // ---- The team as a whole ----
+
+    /// <summary>
+    /// What standing there costs the mover's own team: far from the player's place in the formation, or on top of a
+    /// team-mate. The value of a position only looks at the ball, so without this everybody runs to the same good hex.
+    /// </summary>
+    public float ShapeCost(Piece piece, HexCell hex)
+    {
+        if (piece.keeper || piece == holder) return 0f;
+        var (x, z) = Plane(hex);
+        float cost = 0f;
+        if (SlotOf(piece) is { } slot)
+        {
+            const float free = 2.5f, steep = .0005f, far = 6f;
+            float away = Mathf.Max(0f, Mathf.Sqrt((x - slot.x) * (x - slot.x) + (z - slot.y) * (z - slot.y)) - free);
+            cost += tactics[Tactic.Shape] * steep * (away <= far ? away * away : far * (2f * away - far));
+        }
+        int apart = piece.attacks ? 4 : 3, toBall = Distance(hex, ballHex);
+        float each = piece.attacks ? .006f : .003f;
+        foreach (var other in piece.attacks ? attackers : defenders)
+        {
+            if (other == piece || other.keeper) continue;
+            int distance = Distance(other.hex, hex);
+            // Two defenders may close in on the ball together.
+            if (distance >= apart || !piece.attacks && toBall <= 2 && Distance(other.hex, ballHex) <= 2) continue;
+            cost += tactics[Tactic.Spacing] * each * (apart - distance);
+        }
+        return cost;
+    }
+
+    /// <summary>
+    /// A player's place on the plane, from the shirt number of the game's 4-4-2. The lines follow the ball up and down
+    /// the pitch and lean towards its side. The team spreads out with the ball and closes up without it.
+    /// </summary>
+    public Vector2? SlotOf(Piece piece)
+    {
+        int number = Number(piece);
+        if (number < 2) return null;
+        int forward = piece.attacks ? direction : -direction;
+        float ball = ballHex.coordinates.x * forward, ballSide = ballHex.coordinates.z * forward;
+        float side = number switch { 2 => -8f, 3 => 8f, 4 => 3f, 5 => -3f, 6 => -3f, 7 => -9f, 8 => 3f, 9 => 3f, 10 => -3f, _ => 9f };
+        float depth;
+        if (piece.attacks)
+        {
+            depth = number switch
+            {
+                2 or 3 => Mathf.Clamp(ball - 6f, -11f, 5f),
+                4 or 5 => Mathf.Clamp(ball - 9f, -13f, 2f),
+                6 or 8 => Mathf.Clamp(ball - 2f, -7f, 10f),
+                7 or 11 => Mathf.Clamp(ball + 3f, -4f, 13f),
+                _ => Mathf.Clamp(ball + 7f, 0f, 14f)
+            };
+            side += .2f * ballSide;
+        }
+        else
+        {
+            depth = number switch
+            {
+                2 or 3 or 4 or 5 => Mathf.Clamp(ball - 6f, -15f, -4f),
+                6 or 8 => Mathf.Clamp(ball - 1f, -12f, 3f),
+                7 or 11 => Mathf.Clamp(ball + 1f, -10f, 5f),
+                _ => Mathf.Clamp(ball + 5f, -5f, 9f)
+            };
+            side = .75f * side + .3f * ballSide;
+        }
+        return new Vector2(depth * forward * .8660254f, Mathf.Clamp(side, -11f, 11f) * forward);
+    }
+
+    /// <summary>A substitute takes over the place of a player who left.</summary>
+    private int Number(Piece piece)
+    {
+        int number = piece.token.jerseyNumber;
+        if (number <= 11) return number;
+        int before = 0, taken = 0;
+        foreach (var other in piece.attacks ? attackers : defenders)
+        {
+            if (other.keeper) continue;
+            int shirt = other.token.jerseyNumber;
+            if (shirt <= 11) taken |= 1 << shirt;
+            else if (shirt < number) before++;
+        }
+        for (int place = 2; place <= 11; place++)
+            if ((taken & 1 << place) == 0 && before-- == 0) return place;
+        return 0;
+    }
+
     private int Side(float x, int ahead) => (x - ballX) * direction * ahead > 0f ? 1 : 0;
 
     /// <summary>Chance that these opponents steal the ball from a player who dribbles onto this hex.</summary>

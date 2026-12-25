@@ -7,13 +7,14 @@
 #   bash Documentation/Setup/RunCpuLeagueMac.sh stop                   stop after the matches being played now
 #
 # Settings for a new league, as environment variables:
-#   LEAGUE=Large  MANAGERS=16  OPPONENTS=6  HALF_MINUTES=15 (15 to 60)  HALVES=1  REFEREE=5 (2 strict to 5 lenient)
+#   LEAGUE=Human  MANAGERS=12  OPPONENTS=4  HALF_MINUTES=45 (15 to 60)  HALVES=2  REFEREE=5 (2 strict to 5 lenient)
+#   HUMAN_PACE=1.3 (the clock runs as if people were choosing; more for slower people, 0 for managers who take no time)
 # A league that exists keeps its own settings, in its league.json. Run the same command again to continue it.
 # "game" needs a build first: bash Documentation/Setup/BuildEOSStandaloneMac.sh game
 set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 mode="${1:-}"
-name="${LEAGUE:-Large}"
+name="${LEAGUE:-Human}"
 case "$name" in *[!A-Za-z0-9_-]*) printf 'Use only letters, digits, - and _ in LEAGUE.\n' >&2; exit 1 ;; esac
 league="$repo_root/TestResults/CpuMatches/$name"
 
@@ -21,15 +22,15 @@ prepare() {
     mkdir -p "$league"
     rm -f "$league/stop"
     [ -f "$league/league.json" ] && return
-    managers="${MANAGERS:-16}"
+    managers="${MANAGERS:-12}"
     case "${REFEREE:-5}" in
         2) referee="Webster - 2" ;; 3) referee="Castolo - 3" ;; 4) referee="Bakker - 4" ;; 5) referee="Read - 5" ;;
         *) printf 'REFEREE is 2, 3, 4 or 5.\n' >&2; exit 1 ;;
     esac
     jq -n --arg squads "$repo_root/Assets/Tests/Fixtures/LegacyMatchRoster.json" --arg referee "$referee" --argjson managers "$managers" \
-        --argjson opponents "${OPPONENTS:-6}" --argjson minutes "${HALF_MINUTES:-15}" --argjson halves "${HALVES:-1}" \
+        --argjson opponents "${OPPONENTS:-4}" --argjson minutes "${HALF_MINUTES:-45}" --argjson halves "${HALVES:-2}" --argjson pace "${HUMAN_PACE:-1.3}" \
         '{seed: 1, managers: $managers, promoted: ([2, ($managers / 4 | floor)] | max), newcomers: ([1, ($managers / 8 | floor)] | max),
-          opponents: $opponents, halfMinutes: $minutes, halves: $halves, referee: $referee,
+          opponents: $opponents, halfMinutes: $minutes, halves: $halves, humanPace: $pace, referee: $referee,
           rankByPoints: ($minutes * $halves >= 60), benchmarkPairs: 4, sourcePath: $squads}' > "$league/league.json"
 }
 
@@ -72,5 +73,5 @@ case "$mode" in
         touch "$league/stop"
         printf 'It stops after the matches being played now.\n'
         ;;
-    *) sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 1 ;;
+    *) sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

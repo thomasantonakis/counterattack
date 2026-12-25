@@ -21,13 +21,14 @@ button[aria-pressed=true],button.main{background:var(--accent);border-color:var(
 nav button{border-color:transparent;background:none}nav button[aria-pressed=true]{background:var(--accent)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 main{padding:14px 20px 40px}
-.desk{display:grid;grid-template-columns:320px minmax(0,1fr) 300px;gap:16px;align-items:start}
+.desk{display:grid;grid-template-columns:300px minmax(0,1fr) 340px;gap:16px;align-items:start}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .panel>.top{padding:11px 13px;border-bottom:1px solid var(--line);display:grid;gap:9px}
 .row{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
 .scroll{overflow:auto}
-#queue{max-height:calc(100vh - 235px);min-height:260px;margin:0;padding:0;list-style:none}
-#feed{height:calc(100vh - 190px);min-height:300px;margin:0;padding:0;list-style:none}
+#queue{max-height:calc(100vh - 215px);min-height:260px;margin:0;padding:0;list-style:none}
+#feed{height:calc(100vh - 150px);min-height:300px;margin:0;padding:0;list-style:none}
+#checks{display:grid;gap:9px}.clock{font-size:14px;font-weight:400}
 #queue li.sort{padding:9px 13px 5px;font-weight:650;font-size:13px}
 #queue button{display:grid;grid-template-columns:10px 1fr auto;gap:2px 9px;width:100%;text-align:left;border:0;border-radius:0;border-bottom:1px solid var(--line);padding:8px 13px;background:none}
 #queue button:hover,#queue button[aria-current=true]{background:color-mix(in srgb,var(--accent) 14%,transparent)}
@@ -38,11 +39,14 @@ main{padding:14px 20px 40px}
 .chip{padding:3px 9px;font-size:13px}
 .board{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;padding:10px 14px}
 .board b{font-weight:650}.board>div:last-child{text-align:right}
-#score{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+#score{text-align:center;font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
 .dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px}
-canvas{width:100%;display:block}
-#caption{min-height:46px;padding:9px 14px;border-top:1px solid var(--line);font-weight:600}
-#caption small{font-weight:400;color:var(--soft);display:block}
+canvas{width:100%;display:block;max-height:max(300px,calc(100vh - 432px));object-fit:contain}
+#caption{min-height:62px;padding:9px 14px;border-top:1px solid var(--line);font-weight:650;font-size:17px;border-left:5px solid var(--c,transparent)}
+#caption small{font-weight:400;font-size:14px;color:var(--soft);display:block}
+.H{--c:var(--home)}.A{--c:var(--away)}
+#frozen{display:inline-block;padding:4px 11px;border-radius:7px;font-weight:650;border:1px solid currentColor;background:none;color:var(--accent)}#frozen.bad{background:var(--broken);border-color:var(--broken);color:var(--card)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}.seg button{border:0;border-radius:0;padding:6px 10px}.seg button+button{border-left:1px solid var(--line)}
 #flagbox{padding:10px 14px;border-left:5px solid var(--c);background:color-mix(in srgb,var(--c) 11%,transparent);display:grid;gap:8px}
 #flagbox input{flex:1 1 180px}
 .time{padding:4px 14px 0}
@@ -50,11 +54,16 @@ canvas{width:100%;display:block}
 #marks button{position:absolute;bottom:0;width:8px;height:14px;padding:0;margin-left:-4px;border:0;border-radius:2px;background:var(--c)}
 #marks .goal{--c:var(--ink);height:16px}
 #at{width:100%;margin:0;accent-color:var(--accent)}
-.controls{padding:6px 14px 13px}
-#play{min-width:78px}
-#feed li{padding:4px 11px;cursor:pointer;border-left:3px solid transparent;font-size:14px}
-#feed li.on{background:color-mix(in srgb,var(--accent) 16%,transparent)}
-#feed .H{border-left-color:var(--home)}#feed .A{border-left-color:var(--away)}#feed .G{font-weight:700}
+.controls{padding:8px 14px;gap:10px 14px}
+.controls .big{font-size:17px;min-width:104px;padding:8px 14px}
+#keys{padding:0 14px 12px;font-size:13px}
+#feed li{padding:5px 11px 5px 9px;cursor:pointer;border-left:4px solid var(--c,transparent);font-size:14px;display:grid;grid-template-columns:44px 1fr;gap:0 4px}
+#feed li small{grid-column:2;color:var(--soft);font-size:13px}
+#feed li:hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}
+#feed li.on{background:color-mix(in srgb,var(--accent) 20%,transparent)}
+#feed li.phase{font-weight:650;font-size:13px;border-top:1px solid var(--line);padding-top:8px;margin-top:3px}
+#feed li.goal,#feed li.foul,#feed li.froze{font-weight:650}#feed li.froze{color:var(--broken)}
+#feed li.raw{font-size:12px;color:var(--soft)}
 time{color:var(--soft);margin-right:7px;font-variant-numeric:tabular-nums}
 table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 th,td{text-align:left;padding:7px 11px;border-bottom:1px solid var(--line);white-space:nowrap}
@@ -67,29 +76,30 @@ dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);co
 dialog textarea{width:100%;height:300px;font:13px ui-monospace,monospace;background:var(--page);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:9px}
 [hidden]{display:none!important}
 @media (max-width:1180px){.desk{grid-template-columns:290px minmax(0,1fr)}#right{grid-column:1/3}#feed{height:300px}}
-@media (max-width:760px){main{padding:10px}.desk{grid-template-columns:minmax(0,1fr)}#stage{order:-1}#right{grid-column:auto}#queue{max-height:380px}.board{font-size:14px}}
+@media (max-width:760px){main{padding:10px}.desk{grid-template-columns:minmax(0,1fr)}#stage{order:-1}#right{grid-column:auto}#queue{max-height:380px}.board{font-size:14px}#caption{font-size:15px}}
 </style>
 </head>
 <body>
 <header>
   <h1>CPU league</h1>
   <nav id="tabs"><button data-tab="watch" aria-pressed="true">Watch</button><button data-tab="matches" aria-pressed="false">All matches</button><button data-tab="table" aria-pressed="false">Table</button></nav>
+  <button id="frozen"></button>
   <span class="soft" id="summary"></span>
 </header>
 <main>
 <div class="desk" id="watch">
   <div class="panel" id="left">
     <div class="top">
-      <div class="row" style="justify-content:space-between"><h2>Needs your attention</h2><span class="soft" id="progress"></span></div>
-      <div class="row"><button class="main" id="nextflag">Next moment <kbd>N</kbd></button><button id="sample">Random match</button></div>
-      <div class="row"><select id="kind" aria-label="Kind of moment"></select><label><input type="checkbox" id="unseen" checked> Hide checked</label></div>
+      <div class="row"><span class="seg" id="lists"><button data-list="matches" aria-pressed="true">Matches</button><button data-list="moments" aria-pressed="false">To check</button></span><button id="sample">Random</button></div>
+      <div id="checks" hidden><div class="row"><button class="main" id="nextflag">Next moment <kbd>N</kbd></button><span class="soft" id="progress"></span></div>
+      <div class="row"><select id="kind" aria-label="Kind of moment"></select><label><input type="checkbox" id="unseen" checked> Hide checked</label></div></div>
     </div>
     <ul id="queue" class="scroll"></ul>
     <div class="top" style="border:0;border-top:1px solid var(--line)"><button id="notes">My notes, ready to copy</button></div>
   </div>
 
   <div class="panel" id="stage">
-    <div class="empty" id="blank">Choose a moment on the left, or start with a random match.</div>
+    <div class="empty" id="blank">Choose a match on the left. It plays by itself.</div>
     <div id="replay" hidden>
       <div class="board"><div id="home"></div><div id="score"></div><div id="away"></div></div>
       <div id="flagbox" hidden>
@@ -98,19 +108,20 @@ dialog textarea{width:100%;height:300px;font:13px ui-monospace,monospace;backgro
       </div>
       <canvas id="pitch" width="1500" height="1130" aria-label="Replay of the match"></canvas>
       <div id="caption" aria-live="off"></div>
-      <div class="time"><div id="marks"></div><input type="range" id="at" min="0" max="1000" value="0" aria-label="Moment of the match"></div>
+      <div class="time"><div id="marks"></div><input type="range" id="at" min="0" max="1000" value="0" aria-label="Position in the match"></div>
       <div class="controls row">
-        <button class="main" id="play">Play</button><button id="back" aria-label="Previous event">◀</button><button id="next" aria-label="Next event">▶</button>
-        <label>Speed <select id="speed"><option>1</option><option selected>2</option><option>4</option><option>8</option><option>16</option></select></label>
-        <button id="reel" aria-pressed="false">Highlights only</button>
-        <button id="report">Flag this moment</button>
-        <span class="soft" id="clock"></span>
+        <button id="back" title="Previous action (left arrow)">◀ Back</button><button class="main big" id="play" title="Play or pause (space bar)">Play</button><button id="next" title="Next action (right arrow)">Next ▶</button>
+        <span class="row" style="gap:6px"><span class="soft">Speed</span><span class="seg" id="speeds"><button>½</button><button>1</button><button>2</button><button>4</button><button>8</button></span></span>
+        <span class="row" style="gap:6px"><span class="soft">Show</span><span class="seg" id="modes"><button data-mode="all">Full match</button><button data-mode="chances">Highlights</button><button data-mode="goals">Goals</button></span></span>
+        <label title="When a match ends, the next one starts"><input type="checkbox" id="keep" checked> Next match by itself</label>
+        <button id="report" title="Mark what you see now, with a note for Claude">Flag this moment</button>
       </div>
+      <div class="soft" id="keys"><kbd>space</kbd> play or pause, <kbd>←</kbd> <kbd>→</kbd> one action, <kbd>↑</kbd> <kbd>↓</kbd> speed, <kbd>G</kbd> next goal</div>
     </div>
   </div>
 
   <div class="panel" id="right">
-    <div class="top"><div class="row"><h2 style="flex:1">Events</h2><button class="chip" id="key" aria-pressed="true">Main</button><button class="chip" id="all" aria-pressed="false">Everything</button></div></div>
+    <div class="top"><div class="row"><h2 style="flex:1">Actions</h2><label class="soft"><input type="checkbox" id="raws"> Every key press</label></div></div>
     <ul id="feed" class="scroll"></ul>
   </div>
 </div>
@@ -147,9 +158,12 @@ const recall = () => { try { marked = JSON.parse(localStorage.getItem(store)) ||
 function showLeague(data) {
   league = data; store = 'cpu-league:' + data.folder; recall();
   all = data.seasons.flatMap(s => s.matches);
-  const done = all.filter(m => m.state !== 'running').length, froze = all.filter(m => m.state === 'froze').length;
-  $('summary').textContent = `${done} matches played, ${froze || 'none'} froze. Season ${data.seasons.length}, ${data.rules.halves} × ${data.rules.halfMinutes} minutes. Updated ${when(data.writtenUtc)}, reload for newer results.`;
-  [['all', 'All', m => true], ['flagged', 'With moments to check', m => m.flags && m.flags.some(f => f.level > 1)], ['froze', 'Froze', m => m.state === 'froze'],
+  const done = all.filter(m => m.state !== 'running').length, froze = all.filter(stuck).length;
+  const full = all.filter(m => m.state === 'played'), minutes = data.rules.halves * data.rules.halfMinutes, goals = full.reduce((n, m) => n + m.homeGoals + m.awayGoals, 0);
+  $('frozen').textContent = froze ? `${froze} of ${done} matches froze` : `No freezes in ${done} matches`; $('frozen').className = froze ? 'bad' : '';
+  $('frozen').onclick = () => { $('f-' + (froze ? 'froze' : 'all')).click(); tab('matches'); };
+  $('summary').textContent = `${data.rules.halves} × ${data.rules.halfMinutes} minutes${data.rules.humanPace ? ' at human pace' : ', instant choices'}. ${full.length ? (goals / full.length * 90 / minutes).toFixed(2) + ' goals per 90 minutes. ' : ''}Season ${data.seasons.length}. Updated ${when(data.writtenUtc)}, reload for newer results.`;
+  [['all', 'All', m => true], ['flagged', 'With moments to check', m => m.flags && m.flags.some(f => f.level > 1)], ['froze', 'Froze', stuck],
     ['running', 'Started, no result', m => m.state === 'running'], ['abandoned', 'Abandoned', m => m.state === 'abandoned'], ['errors', 'With errors', m => m.errors > 0],
     ['benchmark', 'Champion against Baseline', m => m.benchmark]].forEach(([key, text, test]) => {
     const b = make('button', `${text} (${all.filter(test).length})`, 'chip'); b.setAttribute('aria-pressed', key === filter); b.id = 'f-' + key; b.test = test;
@@ -161,6 +175,7 @@ function showLeague(data) {
   $('season').onchange = $('who').oninput = list; $('season2').onchange = table;
   kinds(); queue(); list(); table();
   const link = /^#s(\d+)m(\d+)(?:@(\d+))?$/.exec(location.hash), m = link && all.find(m => m.season == link[1] && m.number == link[2]);
+  if (!m) { const l = order(), first = l.find(m => !stuck(m)) || l[0]; if (first) openMatch(first); }
   if (m) open(m, link[3] ? moments().find(f => f.season === m.season && f.number === m.number && f.step == link[3]) || null : null);
 }
 const when = utc => utc ? new Date(utc).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '';
@@ -171,8 +186,26 @@ function kinds() {
   const count = {}; moments().forEach(f => count[f.kind] = (count[f.kind] || 0) + 1);
   const was = $('kind').value; $('kind').replaceChildren(new Option('Every kind', ''), ...Object.keys(count).sort().map(k => new Option(`${cap(k)} (${count[k]})`, k))); $('kind').value = count[was] ? was : '';
 }
+// A match that goes in circles never ends its action either, even if the clock saves it.
+const freeze = m => (m.flags || []).find(f => f.kind === 'froze' || f.kind === 'circles');
+const stuck = m => m.state === 'froze' || !!freeze(m);
+// Freezes first, then the newest season.
+const order = () => all.filter(m => m.replay).sort((a, b) => stuck(b) - stuck(a) || b.season - a.season || a.number - b.number);
+let listed = 'matches';
 const waiting = () => moments().filter(f => (!$('kind').value || f.kind === $('kind').value) && !(marked[id(f)] && marked[id(f)].verdict));
 function queue() {
+  if (listed === 'matches') {
+    const body = document.createDocumentFragment(); let sort = '';
+    order().forEach(m => {
+      const group = stuck(m) ? 'Froze' : `Season ${m.season}`; if (group !== sort) { sort = group; body.append(make('li', group, 'sort')); }
+      const reds = m.homeStats ? m.homeStats.redCards + m.awayStats.redCards : 0, li = make('li', null, stuck(m) ? 'l3' : (m.flags || []).some(f => f.level > 1) ? 'l2' : ''), b = make('button');
+      b.append(make('i'), make('b', `${m.home} ${m.homeGoals}–${m.awayGoals} ${m.away}`), make('span', '#' + m.number, 'soft'),
+        make('small', stuck(m) ? `Froze at ${mmss(freeze(m) ? freeze(m).clock : 0)}, season ${m.season}` : [m.state === 'abandoned' ? 'Abandoned' : '', m.homeStats ? `${m.homeStats.shots + m.awayStats.shots} shots` : '', reds ? `${reds} red` : ''].filter(Boolean).join(', ')));
+      b.setAttribute('aria-current', m === current); b.onclick = () => openMatch(m); li.append(b); body.append(li);
+    });
+    if (!body.children.length) body.append(make('li', 'No replays yet.', 'empty'));
+    $('queue').replaceChildren(body); const on = $('queue').querySelector('[aria-current=true]'); if (on) on.scrollIntoView({ block: 'nearest' }); return;
+  }
   const every = moments(), kind = $('kind').value, checked = every.filter(f => marked[id(f)] && marked[id(f)].verdict).length;
   $('progress').textContent = every.length ? `${checked} of ${every.length} checked` : '';
   const shown = every.filter(f => (!kind || f.kind === kind) && (!$('unseen').checked || !(marked[id(f)] && marked[id(f)].verdict) || moment && id(f) === id(moment)));
@@ -197,12 +230,12 @@ function list() {
   $('rows').replaceChildren(...rows.slice(0, 2000).map(m => {
     const tr = make('tr'), over = m.state !== 'running', cards = s => s ? `${s.yellowCards}Y ${s.redCards}R` : '?';
     const why = m.state === 'froze' ? `Froze: ${m.stopReason}. Waiting for ${m.waitingFor || 'unknown'}` : m.state === 'abandoned' ? `${m.abandonedBy} had fewer than 7 players`
-      : over ? 'Finished' + (m.errors ? `, ${m.errors} errors` : '') : 'Started, no result';
+      : stuck(m) ? `Froze at ${mmss(freeze(m).clock)}: the managers went on choosing, the ball never moved` : over ? 'Finished' + (m.errors ? `, ${m.errors} errors` : '') : 'Started, no result';
     [[m.season, 'n'], [m.number, 'n'], [m.home], [over ? `${m.homeGoals}–${m.awayGoals}` : ''], [m.away], [over ? `${m.homeChances.toFixed(1)}–${m.awayChances.toFixed(1)}` : ''],
       [m.homeStats ? cards(m.homeStats) + ' – ' + cards(m.awayStats) : ''], [why, 'why'], [(m.flags || []).filter(f => f.level > 1).length || '', 'n'], [when(m.playedUtc)], [m.replay ? 'Watch' : 'Not recorded', m.replay ? '' : 'soft']]
       .forEach(([t, c]) => tr.append(make('td', t, c)));
-    if (m.state === 'froze') tr.children[7].style.color = 'var(--broken)';
-    if (m.replay) { tr.className = 'open' + (m === current ? ' now' : ''); tr.tabIndex = 0; tr.onclick = () => open(m, null); tr.onkeydown = e => { if (e.key === 'Enter') tr.onclick(); }; }
+    if (stuck(m)) tr.children[7].style.color = 'var(--broken)';
+    if (m.replay) { tr.className = 'open' + (m === current ? ' now' : ''); tr.tabIndex = 0; tr.onclick = () => openMatch(m); tr.onkeydown = e => { if (e.key === 'Enter') tr.onclick(); }; }
     return tr;
   }));
 }
@@ -220,9 +253,142 @@ function table() {
 function tab(name) { ['watch', 'matches', 'table'].forEach(t => $(t).hidden = t !== name); [...$('tabs').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.tab === name)); if (name === 'watch') draw(); }
 [...$('tabs').children].forEach(b => b.onclick = () => tab(b.dataset.tab));
 
+// ---- From the recording to single actions ----
+// The recording has a line for every key press and every arrival. A person wants one row and one movement per action:
+// a run, a dribble, a tackle with both rolls, a free step, a pass with everything that decided it.
+const OFF = -99, die = v => v === 'star' ? '★' : v, plural = (n, w) => `${n} ${w}${n === 1 ? '' : 'es'}`;
+const cube = h => [h[0], h[1] - (h[0] - (h[0] & 1)) / 2];
+const hexes = (a, b) => { const [p, q] = cube(a), [r, s] = cube(b), x = p - r, y = q - s; return Math.max(Math.abs(x), Math.abs(y), Math.abs(x + y)); };
+const kicks = [[/^(?:Confirm )?ground pass to (.*)/i, 'passes'], [/^(?:Confirm )?first-time pass to (.*)/i, 'plays a first-time pass'], [/^High Pass to (.*)/, 'plays a high pass'], [/^Long Ball to (.*)/, 'plays a long ball'],
+  [/^Headed pass to (.*)/, 'heads the ball on'], [/^Throw to (.*)/, 'throws the ball in'], [/^Shoot at goal hex (.*)/, 'shoots'], [/^Head at goal to hex (.*)/, 'heads at goal']];
+const words = { run: 'runs', high: 'moves in for the high pass', ftp: 'moves in for the first-time pass', f3: 'moves up', block: 'steps in to block', repo: 'takes the free step', setup: 'takes position', back: 'goes back' };
+function direct(d) {
+  const P = d.players, pos = P.map(() => null), out = [], raw = [], before = [];
+  let ball = null, score = [0, 0], how = 'run', phase = '', cur = null, kick = null, i = 0;
+  const name = k => k >= 0 ? P[k].name : 'Nobody', at = h => h ? pos.findIndex(p => p && p[0] === h[0] && p[1] === h[1]) : -1;
+  const find = (n, home) => { const k = P.findIndex(p => p.name === n && (home == null || p.home === home)); return k >= 0 ? k : P.findIndex(p => p.name === n); };
+  const side = k => k >= 0 ? P[k].home ? 'H' : 'A' : '';
+  const add = (kind, who, text, more) => {
+    const s = d.steps[i]; before.push({ pos: pos.slice(), ball, score: score.slice() });
+    cur = { kind, i, half: s.h, clock: s.c, side: typeof who === 'string' ? who : side(who), text, notes: [], moves: [], ball: null, dice: [], people: typeof who === 'number' && who >= 0 ? [who] : [], ...more }; out.push(cur); return cur;
+  };
+  const heading = (key, who, text) => { if (phase !== key) { phase = key; add('phase', who, text); } };
+  const team = h => (h ? d.homeManager : d.awayManager) || (h ? 'Home' : 'Away');
+  // The ball leaves only after others have moved in, so its flight can be an action of its own.
+  const flight = () => { if (kick && cur !== kick.now) { const k = kick; kick.now = add(k.shot ? 'shot' : 'flight', k.p >= 0 ? k.p : '', k.saved ? 'The goalkeeper holds the shot' : k.shot ? k.p >= 0 ? `${name(k.p)}'s shot` : 'The shot' : k.high ? `The ${k.long ? 'long ball' : 'high pass'} comes in` : `${name(k.p)}'s pass arrives`); } return kick ? kick.now : cur; };
+  const rolled = (b, k, v) => { if (k >= 0) { b.dice.push([k, die(v)]); if (!b.people.includes(k)) b.people.push(k); } };
+  const choice = (home, text) => {
+    let m; const who = home ? 'H' : 'A'; raw.push({ i, side: who, text });
+    if (/^Press \[M\]/.test(text)) { phase = 'mp'; kick = null; how = 'run'; add('phase', who, `Movement Phase, ${team(home)} attacks`); return; }
+    if (/for the High Pass$/.test(text)) how = 'high'; else if (/FTP move$/.test(text)) how = 'ftp'; else if (/for Final Third/.test(text)) { how = 'f3'; heading('f3', '', 'Final Third moves'); }
+    else if (/setup mover|set-piece taker|penalty setup/.test(text)) { how = 'setup'; heading('setup', '', 'Set piece: players take position, the clock stands still'); }
+    else if (/^Select .* to block/.test(text)) how = 'block'; else if (/^Reposition/.test(text)) how = 'repo'; else if (/^Select .* to move$/.test(text)) how = 'run';
+    if (m = /^Press \[T\] to tackle \((.*) on (.*), wins (\d+)%/.exec(text)) { const p = find(m[1], home), q = find(m[2], !home); add('tackle', p, '', { by: p, on: q, chance: m[3] }).people.push(q); }
+    else if (m = /without tackling \((.*) on (.*), wins (\d+)%/.exec(text)) add('stand', find(m[1], home), `${m[1]} stands off ${m[2]}`).notes.push(`A tackle would win ${m[3]}% of the time`);
+    else if (/dive at feet/.test(text) && /\[D\]/.test(text)) add('dive', who, 'The goalkeeper dives at the feet of the dribbler');
+    else if (m = /^Nutmeg (.*)/.exec(text)) add('nutmeg', at(ball), `${name(at(ball))} tries a nutmeg on ${m[1]}`);
+    else if (/play advantage/.test(text)) add('event', who, 'The referee plays advantage');
+    for (const [test, verb] of kicks) if (m = test.exec(text)) {
+      const h = /\((-?\d+), 0, (-?\d+)\)/.exec(m[1]), to = h ? [+h[1], +h[2]] : pos[find(m[1].replace(/^hex /, ''), home)] || null, shot = /shoots|at goal/.test(verb);
+      if (kick && kick.now === cur && !cur.ball) { if (to) kick.to = to; return; } // The same kick, confirmed.
+      const p = at(ball), k = to && !shot ? at(to) : -1;
+      phase = ''; how = 'run'; const b = add(shot ? 'shot' : 'pass', p >= 0 ? p : who, `${p >= 0 ? name(p) : team(home)} ${verb}${shot ? '' : k >= 0 && k !== p ? ' to ' + name(k) : ' into space'}`);
+      kick = { now: b, first: b, p, to, shot, high: /high|long/.test(verb), long: /long/.test(verb) }; return;
+    }
+  };
+  const roll = text => {
+    const m = /^(.*?): (\w+)( while dribbling)?(?: \((.*)\))?$/.exec(text); if (!m) return;
+    const [, what, v, , n] = m, k = n ? find(n) : -1; raw.push({ i, side: side(k), text: `${what}: ${die(v)}${n ? ' (' + n + ')' : ''}` });
+    if (what === 'movement tackle defender') { const b = cur && cur.kind === 'tackle' && !cur.a ? cur : add('tackle', k, '', { by: k }); b.by = k; b.a = v; rolled(b, k, v); }
+    else if (what === 'movement tackle attacker') { const b = cur && cur.kind === 'tackle' ? cur : add('tackle', k, '', { on: k }); b.on = k; b.b = v; rolled(b, k, v); }
+    else if (what === 'movement ball interception') rolled(add('steal', k, `${n} tries to steal the ball in passing`, { by: k, a: v }), k, v);
+    else if (/foul card/.test(what)) { if (cur) cur.notes.push(`Card roll ${die(v)}`); } else if (/injury/.test(what)) { if (cur) cur.notes.push(`Injury roll ${die(v)}`); }
+    else if (/off target randomizer/.test(what)) { if (cur) cur.wide = true; } // Where a missed shot goes interests nobody.
+    else if (what === 'loose ball direction') { kick = null; add('loose', '', `The ball bounces loose${n ? ' off ' + n : ''}`).notes.push(`Direction ${die(v)}`); }
+    else if (what === 'loose ball distance') cur.notes.push(`distance ${die(v)}`);
+    else if (what === 'header challenge') { const b = cur && cur.kind === 'header' ? cur : add('header', '', 'Header duel'); rolled(b, k, v); b.notes.push(`${n} ${die(v)}`); kick = null; how = 'run'; }
+    else if (what === 'header control') { add('header', k, `${n} brings the ball down`).notes.push(`Control roll ${die(v)}`); rolled(cur, k, v); }
+    else if (/accuracy/.test(what)) { const b = flight(); if (b) { rolled(b, k, v); b.notes.push(`Accuracy roll ${die(v)}`); } }
+    else if (/direction/.test(what)) { const b = flight(); if (b) { b.off = true; b.notes.push(`off target, direction ${die(v)}`); } }
+    else if (/distance/.test(what)) { const b = flight(); if (b) b.notes.push(`distance ${die(v)}`); }
+    else if (/stoppage/.test(what)) return;
+    else { // A shot, a save, a block or an interception belongs to the kick it answers.
+      const handles = /handling/.test(what), b = !handles && kick && (kick.shot || !/pass|flight/.test(cur.kind)) ? flight() : cur && /pass|flight|shot|loose|header/.test(cur.kind) ? cur
+        : add('shot', k, handles ? `${n} gathers the ball` : /save/.test(what) ? `${n} goes for the ball` : `${n} steps in`); rolled(b, k, v); how = 'run';
+      const label = /shot roll/.test(what) ? 'shot roll' : /handling/.test(what) ? 'handling' : /save/.test(what) ? 'save' : /block/.test(what) ? 'block' : 'interception'; b.notes.push(`${n} ${label} ${die(v)}`); if (label === 'save') { b.saved = true; if (kick) kick.saved = true; } if (label === 'block' && v === 'star') b.blocked = true;
+    }
+  };
+  const event = text => {
+    let m; raw.push({ i, side: '', text });
+    if (m = /^FOUL: (.*)/.exec(text)) { if (cur && /tackle|steal/.test(cur.kind)) cur.foul = true; kick = null; phase = ''; add('foul', find(m[1]), `Foul on ${m[1]}`); return; }
+    if (m = /^(SECOND YELLOW · RED CARD|RED CARD|YELLOW CARD): (.*)/.exec(text)) { const b = cur && cur.kind === 'foul' ? cur : add('foul', find(m[2]), 'Foul'); b.text += `. ${cap(quiet(m[1]))} for ${m[2]}`; b.red = b.red || m[1].includes('RED'); b.people.push(find(m[2])); (b.cards = b.cards || []).push([find(m[2]), m[1].includes('RED') ? '#e0201b' : '#ffd400']); return; }
+    if (m = /^(SECOND )?INJURY: (.*)/.exec(text)) { const b = cur && cur.kind === 'foul' ? cur : add('foul', find(m[2]), ''); b.text += `${b.text ? '. ' : ''}${m[2]} is injured${m[1] ? ' again and must go off' : ''}`; return; }
+    if (cur && cur.kind === 'shot' && /GOAL KICK|CORNER/.test(text) && !cur.saved) cur.wide = true;
+    kick = null; phase = ''; how = /END OF HALF/.test(text) ? 'back' : 'setup'; add(/PENALTY/.test(text) ? 'penalty' : 'event', '', quiet(text));
+  };
+  const travel = (moved, b) => {
+    const real = moved.filter(([k, to]) => to && pos[k] && (pos[k][0] !== to[0] || pos[k][1] !== to[1]));
+    if (how === 'back' && real.length) { // After a goal or a half everybody goes back at once.
+      const on = cur && cur.back ? cur : add('setup', '', 'The teams go back for the kick-off', { back: true });
+      real.forEach(([k, to]) => { const m = on.moves.find(x => x.p === k); if (m) m.path[1] = to; else on.moves.push({ p: k, path: [pos[k], to] }); });
+    } else if (real.length > 1 || moved.length > 1) {
+      if (real.length || pos.every(p => !p)) add('setup', '', real.length ? `${real.length} players take position` : 'The teams line up', { moves: real.map(([k, to]) => ({ p: k, path: [pos[k], to] })) });
+    } else if (real.length) {
+      const [k, to] = real[0], ran = hexes(pos[k], to), carries = b && b[0] === to[0] && b[1] === to[1] && ball && hexes(ball, pos[k]) <= 1;
+      if (carries && how !== 'setup') {
+        if (cur && cur.kind === 'dribble' && cur.people[0] === k) { cur.moves[0].path.push(to); cur.text = `${name(k)} dribbles ${plural(cur.moves[0].path.length - 1, 'hex')}`; }
+        else add(how === 'repo' ? 'step' : 'dribble', k, `${name(k)} ${how === 'repo' ? 'takes the free step with the ball' : 'dribbles ' + plural(ran, 'hex')}`, { moves: [{ p: k, path: [pos[k], to] }], carries: true });
+        cur.end = to;
+      } else add(how === 'repo' ? 'step' : how === 'setup' ? 'setup' : 'run', k, `${name(k)} ${words[how]}${how === 'run' ? ' ' + plural(ran, 'hex') : ''}`, { moves: [{ p: k, path: [pos[k], to] }], carries });
+      if (how === 'repo') how = 'run';
+      moved.forEach(([k, to]) => pos[k] = to); if (carries) { ball = b; return true; } return false;
+    }
+    moved.forEach(([k, to]) => { if (!to && pos[k] && cur && cur.kind !== 'setup') (cur.gone = cur.gone || []).push(k); pos[k] = to; }); return false;
+  };
+  const rolls = b => {
+    const k = at(b), t = cur && /tackle|steal/.test(cur.kind) ? cur : kick ? flight() : cur && /loose|header|shot|pass|flight/.test(cur.kind) ? cur : null;
+    if (!ball) { ball = b; return; }
+    // Into the net, over the line, or back to the spot for the restart.
+    const on = cur && cur.kind === 'goal' && Math.abs(b[0]) > 18 || cur && cur.kind === 'event' && !cur.ball || cur && cur.back ? cur
+      : t || add('ball', k, k >= 0 ? `${name(k)} has the ball` : 'The ball is placed for the restart');
+    (on.ball = on.ball || [ball]).push(b); on.got = k; if (k >= 0 && !on.people.includes(k)) on.people.push(k);
+    if (/tackle|steal/.test(on.kind)) on.won = k === on.by; if (kick && !kick.high) kick = null; ball = b;
+  };
+  for (; i < d.steps.length; i++) {
+    const s = d.steps[i], moved = []; for (let k = 0; s.m && k < s.m.length; k += 3) moved.push([s.m[k], s.m[k + 1] === OFF ? null : [s.m[k + 1], s.m[k + 2]]]);
+    for (const e of s.e || []) if (e[0] === 'H' || e[0] === 'A') choice(e[0] === 'H', e.slice(1)); else if (e[0] === 'D') roll(e.slice(1)); else if (e[0] === 'E') event(e.slice(1));
+    const b = s.b && s.b[0] !== OFF ? s.b : null, carried = moved.length ? travel(moved, b) : false; if (b && !carried) rolls(b);
+    if (s.s) { score = s.s.slice(); if (!i) before.forEach(x => x.score = score); }
+    for (const e of s.e || []) if (e[0] === 'G') { kick = null; phase = ''; raw.push({ i, side: '', text: 'Goal' }); if (cur) cur.goal = true; how = 'back'; add('goal', e.slice(1) === d.homeTeam ? 'H' : 'A', `Goal for ${team(e.slice(1) === d.homeTeam)}`); }
+  }
+  i = d.steps.length - 1;
+  if (i >= 0) if (d.finished) add('end', '', d.abandonedBy ? `Abandoned: ${team(d.abandonedBy === 'Home')} has fewer than 7 players` : `Full time, ${score[0]}–${score[1]}`); else add('froze', '', 'The match froze here').notes.push(`${d.stopReason}. It was waiting for ${d.waitingFor || 'unknown'}`);
+  before.push({ pos: pos.slice(), ball, score });
+  const skill = (k, key) => k >= 0 && P[k][key] ? ` +${P[k][key]}` : '';
+  out.forEach((b, n) => {
+    const after = out[n + 1];
+    if (b.kind === 'tackle') {
+      b.text = `${name(b.by)} tackles ${name(b.on)}`;
+      const result = b.foul ? 'foul' : b.won ? `${name(b.by)} wins the ball` : after && after.kind === 'loose' ? 'a tie, the ball runs loose' : `${name(b.on)} keeps the ball`;
+      b.notes = [b.a ? `${die(b.a)}${skill(b.by, P[b.by] && P[b.by].keeper ? 'sv' : 'tk')} against ${die(b.b || '?')}${skill(b.on, 'dr')}: ${result}` : cap(result)];
+    } else if (b.kind === 'steal') b.notes = [`Rolls ${die(b.a)}: ${b.foul ? 'foul' : b.won ? 'wins the ball' : 'no'}`];
+    else if (b.kind === 'shot' && b.notes.length && !/gathers|holds/.test(b.text)) b.notes.push(b.goal || after && after.kind === 'goal' ? 'goal' : b.wide ? 'off target' : b.blocked ? 'blocked' : b.saved ? 'saved' : '');
+    else if (/pass|flight/.test(b.kind) && b.ball) { const k = b.got; b.notes.push(k < 0 ? 'nobody there' : b.side && side(k) !== b.side ? `${name(k)} cuts it out` : b.kind === 'flight' || b.off ? `${name(k)} is there` : ''); }
+    else if (b.kind === 'loose' && b.ball) b.notes.push(b.got >= 0 ? `${name(b.got)} gets it` : 'nobody gets it');
+    b.note = cap(b.notes.filter(Boolean).join(', '));
+    const far = b.ball ? hexes(b.ball[0], b.ball[b.ball.length - 1]) : 0, ran = b.moves.length ? Math.max(...b.moves.map(m => m.path.slice(1).reduce((n, h, x) => n + hexes(m.path[x], h), 0))) : 0;
+    b.time = { phase: .8, tackle: 2.4, steal: 1.6, foul: 2.4, goal: 3, header: 2, shot: 1.8, loose: 1.4, stand: 1, event: 1.4, penalty: 2, end: 2, froze: 4, dive: 1.2, nutmeg: 1.2 }[b.kind] || (b.moves.length ? .35 + .12 * Math.min(12, ran) : .7);
+    if (far) b.time = Math.max(b.time, .7 + .05 * far); if (b.dice.length > 1 && b.kind === 'pass') b.time += .5;
+    b.before = before[n]; b.after = before[n + 1];
+  });
+  return { beats: out, raw };
+}
+
 // ---- The replay ----
-const OFF = -99, gap = 1.2;
-let game = null, tracks, ballTrack, scoreAt, real, marks, now = 0, stopAt = Infinity, playing = false, last = 0, mode = 'key', items = [], windows = [], booked;
+let game = null, beats = [], raw = [], start0 = [], beat = 0, now = 0, playing = false, last = 0, mode = 'all', windows = null, rows = [], speed = 2, booked = [];
+const speeds = [.5, 1, 2, 4, 8];
+/** A frozen match opens where it froze, any other from the start. */
+function openMatch(m) { const f = freeze(m); open(m, f ? { ...f, season: m.season, number: m.number, match: m } : null); }
 function open(m, f) {
   tab('watch'); moment = f;
   if (m === current && game) { start(); return; }
@@ -232,38 +398,31 @@ function open(m, f) {
   document.head.append(s);
 }
 const px = (x, z) => [x * .8660254, -(z + (x & 1) * .5)];
+const total = () => beats.length ? start0[beats.length] : 1;
+const beatOf = step => { let k = 0; beats.forEach((b, n) => { if (b.i <= step) k = n; }); return k; };
+// A moment makes sense from the start of the phase it belongs to.
+const lead = (k, most) => { let a = k; while (a > 0 && k - a < most && beats[a].kind !== 'phase') a--; return a; };
 function showMatch(data) {
-  game = data; const n = data.players.length; tracks = data.players.map(() => []); ballTrack = []; scoreAt = []; marks = []; real = []; let t = 0;
-  data.steps.forEach((s, i) => {
-    t += i ? Math.min(gap, Math.max(0, s.t - data.steps[i - 1].t)) : 0; real.push(t); // Long waits are shortened.
-    for (let k = 0; s.m && k < s.m.length; k += 3) tracks[s.m[k]].push([i, s.m[k + 1], s.m[k + 2]]);
-    if (s.b) ballTrack.push([i, s.b[0], s.b[1]]);
-    if (s.s) scoreAt.push([i, s.s]);
-    (s.e || []).forEach(e => marks.push({ i, kind: e[0], text: e.slice(1) }));
-  });
+  game = data; ({ beats, raw } = direct(data)); start0 = [0]; beats.forEach((b, n) => start0.push(start0[n] + b.time));
   if (!league) { // A folder with one match.
-    current = { season: 1, number: 1, home: data.homeManager || 'Home', away: data.awayManager || 'Away', homeGoals: 0, awayGoals: 0, halves: data.halves, flags: data.flags };
-    if (scoreAt.length) [current.homeGoals, current.awayGoals] = scoreAt[scoreAt.length - 1][1];
+    const end = beats.length ? beats[beats.length - 1].after.score : [0, 0];
+    current = { season: 1, number: 1, home: data.homeManager || 'Home', away: data.awayManager || 'Away', homeGoals: end[0], awayGoals: end[1], halves: data.halves, flags: data.flags, replay: 'replay.js', state: data.finished ? 'played' : 'froze' };
     all = [current]; store = 'cpu-match:' + location.pathname; recall(); kinds(); $('tabs').hidden = true; $('sample').hidden = true;
+    $('frozen').textContent = data.finished ? 'No freeze' : 'This match froze'; $('frozen').className = data.finished ? '' : 'bad';
   }
-  booked = marks.filter(m => m.kind === 'E' && m.text.startsWith('YELLOW CARD: ')).map(m => [m.i, m.text.slice(13)]);
+  booked = beats.flatMap((b, n) => (b.cards || []).map(c => [n, ...c]));
   $('blank').hidden = true; $('replay').hidden = false;
-  const side = (target, c, manager, team) => target.replaceChildren(dot(c), make('b', manager), make('div', team, 'soft'));
-  side($('home'), '--home', data.homeManager || 'Home', data.homeTeam); side($('away'), '--away', data.awayManager || 'Away', data.awayTeam);
-  windows = [];
-  const flags = (data.flags || []).map(f => f.step);
-  [...marks.filter(m => m.kind === 'G' || m.kind === 'E' && /RED|PENALTY/.test(m.text) || m.kind === 'D' && /^shot roll|header at goal/.test(m.text)).map(m => m.i), ...flags].sort((a, b) => a - b).forEach(i => {
-    const a = Math.max(0, real[i] - 7), b = real[i] + 2, w = windows[windows.length - 1]; if (w && a <= w[1]) w[1] = Math.max(w[1], b); else windows.push([a, b]); });
-  const strip = document.createDocumentFragment(), put = (i, cls, title, go) => { const b = make('button', null, cls); b.style.left = 100 * real[i] / total() + '%'; b.title = title; b.tabIndex = -1; b.onclick = go; strip.append(b); };
-  marks.filter(m => m.kind === 'G').forEach(m => put(m.i, 'goal', `Goal: ${m.text}, ${mmss(data.steps[m.i].c)}`, () => { moment = null; seek(real[m.i] - 7, true); }));
-  (data.flags || []).forEach(f => put(f.step, 'l' + f.level, `${cap(f.kind)}: ${f.text}`, () => { moment = moments().find(x => x.season === current.season && x.number === current.number && x.step === f.step && x.kind === f.kind); start(); }));
-  $('marks').replaceChildren(strip); feed(); start();
+  const label = (target, c, manager, team) => target.replaceChildren(dot(c), make('b', manager), make('div', team, 'soft'));
+  label($('home'), '--home', data.homeManager || 'Home', data.homeTeam); label($('away'), '--away', data.awayManager || 'Away', data.awayTeam);
+  const strip = document.createDocumentFragment(), put = (k, cls, title, go) => { const b = make('button', null, cls); b.style.left = 100 * start0[k] / total() + '%'; b.title = title; b.tabIndex = -1; b.onclick = go; strip.append(b); };
+  beats.forEach((b, k) => { if (b.kind === 'goal') put(k, 'goal', `${b.text}, ${mmss(b.clock)}`, () => { moment = null; flagbox(); seek(start0[lead(k, 10)]); go(true); }); });
+  (data.flags || []).forEach(f => put(beatOf(f.step), 'l' + f.level, `${cap(f.kind)}: ${quiet(f.text)}`, () => { moment = moments().find(x => x.season === current.season && x.number === current.number && x.step === f.step && x.kind === f.kind); start(); }));
+  $('marks').replaceChildren(strip); show(mode); feed(); start();
 }
 function start() {
   if (!game) { queue(); return; }
   if (league) { try { history.replaceState(null, '', `#s${current.season}m${current.number}${moment ? '@' + moment.step : ''}`); } catch { } list(); }
-  if (moment) { reel(false); stopAt = Math.min(total(), real[moment.step] + 2.5); now = Math.max(0, real[moment.step] - 9); }
-  else { stopAt = Infinity; now = 0; }
+  if (moment) { show('all'); now = start0[lead(beatOf(moment.step), 8)]; } else now = 0;
   flagbox(); queue(); go(true);
 }
 function flagbox() {
@@ -281,15 +440,12 @@ function nextMoment() {
   const every = moments().map(id), from = moment ? every.indexOf(id(moment)) : -1, f = left.find(f => every.indexOf(id(f)) > from) || left[0]; open(f.match, f);
 }
 const dot = c => { const d = make('span', null, 'dot'); d.style.background = `var(${c})`; return d; };
-const total = () => real && real.length ? real[real.length - 1] || 1 : 1;
-function stepAt(t) { let a = 0, b = real.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (real[m] <= t) a = m; else b = m - 1; } return a; }
-function find(track, i) { let a = 0, b = track.length; while (a < b) { const m = (a + b) >> 1; if (track[m][0] <= i) a = m + 1; else b = m; } return a - 1; }
-function place(track, i, t, pace) {
-  // A step is recorded on arrival, so the run towards the next one is drawn before it.
-  const k = find(track, i), from = track[k], to = track[k + 1]; if (!from || from[1] === OFF) return null;
-  const a = px(from[1], from[2]); if (!to || to[1] === OFF) return a;
-  const b = px(to[1], to[2]), far = Math.hypot(b[0] - a[0], b[1] - a[1]), begin = Math.max(real[from[0]], real[to[0]] - far * pace), part = real[to[0]] > begin ? (t - begin) / (real[to[0]] - begin) : 0;
-  return part <= 0 ? a : [a[0] + (b[0] - a[0]) * Math.min(1, part), a[1] + (b[1] - a[1]) * Math.min(1, part)];
+function show(m) {
+  mode = m; [...$('modes').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m)); windows = null; if (m === 'all') return;
+  windows = []; beats.forEach((b, k) => {
+    if (!(b.kind === 'goal' || m === 'chances' && (b.kind === 'shot' || b.kind === 'penalty' || b.kind === 'froze' || b.red))) return;
+    const from = start0[lead(k, 10)], to = start0[k + 1], w = windows[windows.length - 1]; if (w && from <= w[1]) w[1] = to; else windows.push([from, to]);
+  });
 }
 const pitch = document.createElement('canvas'); let theme = '';
 function drawPitch(c, u) {
@@ -302,75 +458,82 @@ function drawPitch(c, u) {
   for (const x of [-19, 19]) for (let z = -4; z <= 3; z++) hex(x, z, css('--net'), '#ffffff99');
   g.strokeStyle = '#ffffff70'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, -12.6 * u); g.lineTo(0, 12.6 * u); g.stroke();
 }
+const ease = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+/** The point a part of the way along a path of hexes. */
+function along(path, part) { const n = path.length - 1, x = Math.min(n - 1, Math.floor(part * n)), a = px(...path[x]), b = px(...path[x + 1]), t = part * n - x; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }
 function draw() {
-  if (!game || !game.steps.length || $('watch').hidden) return;
+  if (!game || !beats.length || $('watch').hidden) return;
+  let a = 0, z = beats.length - 1; while (a < z) { const m = (a + z + 1) >> 1; if (start0[m] <= now + 1e-6) a = m; else z = m - 1; } beat = a;
+  const b = beats[beat], part = Math.min(1, (now - start0[beat]) / b.time), moved = ease(part / .85), flown = ease(b.kind === 'tackle' || b.kind === 'steal' || b.kind === 'header' ? (part - .6) / .3 : (part - .15) / .65);
   const c = $('pitch'), u = c.width / 34.6, look = css('--grass'); if (theme !== look) { theme = look; drawPitch(c, u); }
-  const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.drawImage(pitch, 0, 0); g.translate(c.width / 2, c.height / 2);
-  const i = stepAt(now), step = game.steps[i], cards = new Set(booked.filter(b => b[0] <= i).map(b => b[1]));
-  let said = null; for (let k = marks.length - 1; k >= 0; k--) if (marks[k].i <= i) { said = marks[k]; break; }
-  for (let k = marks.length - 1; k >= 0; k--) if (marks[k].i <= i && real[i] - real[marks[k].i] < 2.5 && (main(marks[k]) || marks[k].kind === 'D')) { said = marks[k]; break; } else if (marks[k].i <= i && real[i] - real[marks[k].i] >= 2.5) break;
-  const names = said ? said.text : '';
-  g.textAlign = 'center'; g.textBaseline = 'middle';
-  const k0 = find(ballTrack, i), before = ballTrack[k0 - 1], here = ballTrack[k0];
-  if (before && here && before[1] !== OFF && here[1] !== OFF && real[i] - real[here[0]] < 3) { const a = px(before[1], before[2]), b = px(here[1], here[2]); g.strokeStyle = '#ffffffb0'; g.lineWidth = 4; g.setLineDash([10, 9]); g.beginPath(); g.moveTo(a[0] * u, a[1] * u); g.lineTo(b[0] * u, b[1] * u); g.stroke(); g.setLineDash([]); }
-  game.players.forEach((p, k) => {
-    const at = place(tracks[k], i, now, .3); if (!at) return; const x = at[0] * u, y = at[1] * u;
-    if (names.includes(p.name)) { g.beginPath(); g.arc(x, y, .72 * u, 0, 7); g.fillStyle = '#ffffff66'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#fff'; g.stroke(); }
+  const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.drawImage(pitch, 0, 0); g.translate(c.width / 2, c.height / 2); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  const line = (path, to, dash) => { g.strokeStyle = '#ffffffc0'; g.lineWidth = 5; g.setLineDash(dash); g.beginPath(); const n = Math.floor(to * (path.length - 1)); path.slice(0, n + 1).forEach(h => { const p = px(...h); g.lineTo(p[0] * u, p[1] * u); }); const e = along(path, to); g.lineTo(e[0] * u, e[1] * u); g.stroke(); g.setLineDash([]); };
+  const spots = b.before.pos.map(p => p && px(...p)); b.moves.forEach(m => { if (b.moves.length < 4) line(m.path, moved, []); spots[m.p] = along(m.path, moved); });
+  if (b.kind === 'setup' && !b.moves.length) b.after.pos.forEach((p, k) => spots[k] = p && px(...p));
+  if (b.gone && part > .8) b.gone.forEach(k => spots[k] = null);
+  let ball = b.before.ball && px(...b.before.ball); if (b.carries) ball = spots[b.moves[0].p]; else if (b.ball) { line(b.ball, flown, [12, 10]); ball = along(b.ball, flown); } else if (!ball && b.after.ball) ball = px(...b.after.ball);
+  const drawn = [], late = [], cards = {}; booked.forEach(([n, k, colour]) => { if (n <= beat) cards[k] = colour; });
+  game.players.map((p, k) => k).sort((x, y) => b.people.includes(x) - b.people.includes(y)).forEach(k => {
+    const at = spots[k], p = game.players[k]; if (!at) return; const x = at[0] * u, y = at[1] * u, busy = b.people.includes(k);
+    if (busy) { g.beginPath(); g.arc(x, y, .72 * u, 0, 7); g.fillStyle = '#ffffff66'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#fff'; g.stroke(); }
     g.beginPath(); g.arc(x, y, .45 * u, 0, 7); g.fillStyle = css(p.home ? '--home' : '--away'); g.fill(); g.lineWidth = p.keeper ? 5 : 2; g.strokeStyle = p.keeper ? '#ffe36e' : '#ffffffcc'; g.stroke();
-    g.fillStyle = '#fff'; g.font = `700 ${.48 * u}px system-ui`; g.fillText(p.number, x, y + 1);
-    g.font = `600 ${.36 * u}px system-ui`; g.lineWidth = 4; g.strokeStyle = '#0008'; g.strokeText(p.name, x, y + .74 * u); g.fillText(p.name, x, y + .74 * u);
-    if (cards.has(p.name)) { g.fillStyle = '#ffd400'; g.fillRect(x + .27 * u, y - .58 * u, .22 * u, .32 * u); }
+    g.fillStyle = '#fff'; g.font = `700 ${.48 * u}px system-ui`; g.fillText(p.number, x, y + 1); late.push([k, x, y, busy]);
+    if (cards[k]) { g.fillStyle = cards[k]; g.fillRect(x + .27 * u, y - .58 * u, .22 * u, .32 * u); }
   });
-  const b = place(ballTrack, i, now, .12);
-  if (b) { g.beginPath(); g.arc((b[0] + .25) * u, (b[1] + .25) * u, .22 * u, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#111'; g.stroke(); }
-  const right = game.players.some((p, k) => { const t = tracks[k][find(tracks[k], i)]; return p.keeper && t && t[1] !== OFF && Math.abs(t[1]) > 5 && p.home === t[1] < 0; });
+  if (ball) { g.beginPath(); g.arc((ball[0] + .25) * u, (ball[1] + .25) * u, .23 * u, 0, 7); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#111'; g.stroke(); }
+  // Names last, those of the players in the action first, and none on top of another.
+  late.sort((x, y) => y[3] - x[3]).forEach(([k, x, y, busy]) => {
+    const name = game.players[k].name.split(' ').pop(); g.font = `${busy ? 700 : 600} ${(busy ? .46 : .36) * u}px system-ui`; const w = g.measureText(name).width / 2, ty = y + (busy ? .98 : .74) * u;
+    if (drawn.some(d => Math.abs(d[0] - x) < d[2] + w + 4 && Math.abs(d[1] - ty) < .42 * u)) return; drawn.push([x, ty, w]); g.lineWidth = 5; g.strokeStyle = '#000a'; g.strokeText(name, x, ty); g.fillStyle = '#fff'; g.fillText(name, x, ty);
+  });
+  if (part > .12) b.dice.forEach(([k, v]) => { const at = spots[k]; if (!at) return; const x = at[0] * u, y = (at[1] - 1.15) * u, r = .42 * u; g.beginPath(); g.roundRect(x - r, y - r, 2 * r, 2 * r, .14 * u); g.fillStyle = '#fff'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#111'; g.stroke(); g.fillStyle = '#111'; g.font = `800 ${.62 * u}px system-ui`; g.fillText(v, x, y + 2); });
+  const at = part >= 1 || b.kind === 'goal' ? b.after : b.before, right = game.players.some((p, k) => { const t = b.after.pos[k]; return p.keeper && t && Math.abs(t[0]) > 5 && p.home === t[0] < 0; });
   $('home').lastChild.textContent = `${game.homeTeam}, attacks ${right ? 'right →' : 'left ←'}`; $('away').lastChild.textContent = `${game.awayTeam}, attacks ${right ? 'left ←' : 'right →'}`;
-  const s = scoreAt[find(scoreAt, i)]; $('score').textContent = s ? `${s[1][0]} – ${s[1][1]}` : '0 – 0';
-  if (said) { const [text, why] = split(said), who = said.kind === 'H' ? game.homeManager || 'Home' : said.kind === 'A' ? game.awayManager || 'Away' : ''; $('caption').replaceChildren(who ? `${who}: ${text}` : text, make('small', why)); } else $('caption').textContent = '';
-  $('clock').textContent = `Half ${step.h}, ${mmss(step.c)}`; $('at').value = 1000 * now / total(); $('play').textContent = playing ? 'Pause' : 'Play';
-  let k = -1; for (let a = 0, z = items.length - 1; a <= z;) { const m = (a + z) >> 1; if (items[m].mark.i <= i) { k = m; a = m + 1; } else z = m - 1; }
-  if (items.on !== k) { if (items.on >= 0) items[items.on].li.classList.remove('on'); items.on = k; if (k >= 0) { const li = items[k].li; li.classList.add('on'); $('feed').scrollTop = li.offsetTop - $('feed').offsetTop - $('feed').clientHeight / 2; } }
-}
-// 'Press [T] to tackle (reason)' is an instruction. The replay says what the manager did, and why.
-function split(mark) {
-  let text = mark.text, why = '';
-  if (/^[HA]$/.test(mark.kind)) { const w = /^(.*?) \((.* standing off)\)$/.exec(text); if (w) [, text, why] = w; const m = /^Press \[[^\]]+\] ?(?:again )?(?:to )?(.*)$/.exec(text); if (m && m[1]) text = m[1]; }
-  if (mark.kind === 'D') { const d = /^(?:movement )?(.*?): (\w+)( while dribbling)?(?: \((.*)\))?$/.exec(text); if (d) text = `${d[4] || 'Roll'}${d[4] ? ' rolls' : ''} ${d[2]}: ${d[1].replace('tackle defender', 'tackle').replace('tackle attacker', 'keeps the ball').replace('foul card leniency', 'booking').replace('gk save', 'save')}${d[3] || ''}`; }
-  if (mark.kind === 'E') text = quiet(text);
-  return [mark.kind === 'G' ? 'GOAL: ' + text : cap(text), cap(why)];
+  $('score').replaceChildren(`${at.score[0]} – ${at.score[1]}`, make('div', `${game.halves > 1 ? 'Half ' + b.half + ', ' : ''}${mmss(b.clock)}`, 'soft clock'));
+  $('caption').className = b.side; $('caption').replaceChildren(b.text, make('small', b.note)); $('at').value = 1000 * now / total(); $('play').textContent = playing ? 'Pause' : 'Play';
+  if (rows.on !== beat) {
+    if (rows.li) rows.li.classList.remove('on'); rows.on = beat; rows.li = rows[beat];
+    if (rows.li) { rows.li.classList.add('on'); $('feed').scrollTop = rows.li.offsetTop - $('feed').offsetTop - $('feed').clientHeight / 2; }
+  }
 }
 // 'SECOND YELLOW · RED CARD: Abraham' reads as 'Second yellow, red card: Abraham'.
 const quiet = t => t.replace(/^[A-Z][A-Z ·-]+(?=:|$)/, c => cap(c.toLowerCase().replace(' · ', ', ')));
-const main = m => m.kind === 'G' || m.kind === 'E' || m.kind === 'D' && /shot|save|header at goal|tackle/.test(m.text) || /^[HA]$/.test(m.kind) && /\[(S|D|P|C|L|F|T|N)\]/.test(m.text);
 function feed() {
-  items = marks.filter(m => mode === 'all' || main(m)).map(mark => {
-    const li = make('li', null, mark.kind), s = game.steps[mark.i], [text, why] = split(mark); li.tabIndex = 0; if (why) li.title = why;
-    li.append(make('time', mmss(s.c)), text); li.onclick = () => seek(real[mark.i], false); li.onkeydown = e => { if (e.key === 'Enter') li.onclick(); }; return { mark, li };
-  });
-  items.on = -1; $('feed').replaceChildren(...items.map(f => f.li));
+  const list = [], every = $('raws').checked; let r = 0; rows = [];
+  const line = (b, k) => {
+    const li = make('li', null, `${b.kind || 'raw'} ${b.side || ''}`); li.tabIndex = 0; li.append(make('time', mmss(b.clock != null ? b.clock : game.steps[b.i].c)), make('span', b.text));
+    if (b.note) li.append(make('small', b.note)); li.onclick = () => { seek(start0[k]); }; li.onkeydown = e => { if (e.key === 'Enter') li.onclick(); }; list.push(li); return li;
+  };
+  beats.forEach((b, k) => { if (every) for (; r < raw.length && raw[r].i < b.i; r++) line(raw[r], Math.max(0, k - 1)); rows[k] = line(b, k); });
+  if (every) for (; r < raw.length; r++) line(raw[r], beats.length - 1);
+  $('feed').replaceChildren(...list);
 }
-function seek(t, run) { now = Math.max(0, Math.min(total(), t)); stopAt = Infinity; if (!run) playing = false; flagbox(); draw(); if (run) go(true); }
-function go(on) { if (!game) return; const was = playing; playing = on; if (on) { if (now >= Math.min(stopAt, total())) { if (now >= total()) now = 0; stopAt = Infinity; } last = performance.now(); if (!was) requestAnimationFrame(tick); } draw(); }
+function seek(t) { now = Math.max(0, Math.min(total(), t)); draw(); }
+function go(on) { if (!game) return; const was = playing; playing = on; if (on) { if (now >= total()) now = 0; last = performance.now(); if (!was) requestAnimationFrame(tick); } draw(); }
 function tick(time) {
   if (!playing) return;
-  now += Math.min(.1, Math.max(0, time - last) / 1000) * $('speed').value; last = time;
-  if (reelOn) { const w = windows.find(w => now < w[1]); if (!w) now = total(); else if (now < w[0]) now = w[0]; }
-  const end = Math.min(stopAt, total()); if (now >= end) { now = end; playing = false; }
+  now += Math.min(.1, Math.max(0, time - last) / 1000) * speed; last = time;
+  if (windows) { const w = windows.find(w => now < w[1]); if (!w) now = total(); else if (now < w[0]) now = w[0]; }
+  if (now >= total()) { now = total(); playing = false; draw(); if ($('keep').checked && !moment) following(); return; }
   draw(); requestAnimationFrame(tick);
 }
-let reelOn = false; const reel = on => { reelOn = on; $('reel').setAttribute('aria-pressed', on); };
-const jump = way => { if (!game) return; const i = stepAt(now), l = items.filter(f => way > 0 ? f.mark.i > i : f.mark.i < i), f = way > 0 ? l[0] : l[l.length - 1]; if (f) seek(real[f.mark.i], false); };
-$('play').onclick = () => go(!playing); $('at').oninput = e => seek(total() * e.target.value / 1000, false);
+function following() { const l = order(), m = l[l.indexOf(current) + 1], from = current; if (m) setTimeout(() => { if (current === from && !playing && now >= total()) openMatch(m); }, 1500); }
+const jump = way => { if (!game) return; go(false); seek(start0[Math.max(0, Math.min(beats.length - 1, beat + way))]); if (way > 0 || beat) { const b = beats[beat]; now = start0[beat] + b.time * .97; draw(); } };
+const setSpeed = v => { speed = v; [...$('speeds').children].forEach((b, k) => b.setAttribute('aria-pressed', speeds[k] === v)); }, pace = way => setSpeed(speeds[Math.max(0, Math.min(speeds.length - 1, speeds.indexOf(speed) + way))]);
+const nextGoal = () => { const k = beats.findIndex((b, n) => n > beat && b.kind === 'goal'); if (k >= 0) { const from = lead(k, 10); seek(start0[from > beat ? from : beat + 1]); go(true); } };
+$('play').onclick = () => go(!playing); $('at').oninput = e => seek(total() * e.target.value / 1000);
 $('next').onclick = () => jump(1); $('back').onclick = () => jump(-1);
-$('reel').onclick = () => { reel(!reelOn); if (reelOn) { stopAt = Infinity; go(true); } };
-$('key').onclick = $('all').onclick = e => { mode = e.target.id; $('key').setAttribute('aria-pressed', mode === 'key'); $('all').setAttribute('aria-pressed', mode === 'all'); if (game) { feed(); draw(); } };
+[...$('speeds').children].forEach((b, k) => b.onclick = () => setSpeed(speeds[k])); setSpeed(2);
+[...$('modes').children].forEach(b => b.onclick = () => { show(b.dataset.mode); if (game) { if (now >= total() || b.dataset.mode !== 'all') now = 0; go(true); } }); show('all');
+$('raws').onchange = () => { if (game) { feed(); draw(); } };
 $('nextflag').onclick = nextMoment; $('fine').onclick = () => verdict('fine'); $('problem').onclick = () => verdict('problem'); $('again').onclick = start;
 $('note').onchange = () => { if (moment) { const k = id(moment); if (marked[k]) { marked[k].note = $('note').value.trim(); save(); } } };
 $('note').onkeydown = e => { if (e.key === 'Enter') verdict('problem'); };
+[...$('lists').children].forEach(b => b.onclick = () => { listed = b.dataset.list; [...$('lists').children].forEach(c => c.setAttribute('aria-pressed', c === b)); $('checks').hidden = listed !== 'moments'; queue(); });
 $('kind').onchange = $('unseen').onchange = queue;
-$('sample').onclick = () => { const l = all.filter(m => m.replay && m !== current); if (l.length) { reel(true); open(l[Math.floor(Math.random() * l.length)], null); } };
+$('sample').onclick = () => { const l = all.filter(m => m.replay && m !== current); if (l.length) open(l[Math.floor(Math.random() * l.length)], null); };
 $('report').onclick = () => {
-  if (!game) return; playing = false; const i = stepAt(now), s = game.steps[i], own = { step: i, half: s.h, clock: s.c, level: 2, kind: 'my flag', text: 'You flagged this moment', season: current.season, number: current.number };
+  if (!game) return; go(false); const i = beats[beat].i, s = game.steps[i], own = { step: i, half: s.h, clock: s.c, level: 2, kind: 'my flag', text: 'You flagged this moment', season: current.season, number: current.number };
   moment = { ...own, match: current }; marked[id(own)] = { own }; save(); kinds(); flagbox(); queue(); draw(); $('note').focus();
 };
 $('notes').onclick = () => {
@@ -382,7 +545,7 @@ $('copy').onclick = () => { $('copytext').select(); try { navigator.clipboard.wr
 $('shut').onclick = () => $('copybox').close();
 addEventListener('keydown', e => {
   if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox' || e.metaKey || e.ctrlKey || e.altKey || $('copybox').open || $('watch').hidden) return;
-  const act = { ' ': () => go(!playing), ArrowRight: () => jump(1), ArrowLeft: () => jump(-1), n: nextMoment, f: () => verdict('fine'), p: () => verdict('problem'), r: () => moment && start() }[e.key.length > 1 ? e.key : e.key.toLowerCase()];
+  const act = { ' ': () => go(!playing), ArrowRight: () => jump(1), ArrowLeft: () => jump(-1), ArrowUp: () => pace(1), ArrowDown: () => pace(-1), g: nextGoal, n: nextMoment, f: () => verdict('fine'), p: () => verdict('problem'), r: () => moment && start() }[e.key.length > 1 ? e.key : e.key.toLowerCase()];
   if (act && !(e.key === ' ' && e.target.tagName === 'BUTTON')) { e.preventDefault(); act(); }
 });
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change', draw);

@@ -107,7 +107,7 @@ public sealed class CpuLeagueReport
         Replace(Path.Combine(league.Folder, "matches.js"), "showLeague(" + JsonConvert.SerializeObject(new
         {
             writtenUtc = DateTime.UtcNow.ToString("s", CultureInfo.InvariantCulture) + "Z", folder = league.Folder,
-            rules = new { rules.managers, rules.promoted, rules.newcomers, rules.opponents, rules.halfMinutes, rules.halves, rules.rankByPoints, rules.seasons },
+            rules = new { rules.managers, rules.promoted, rules.newcomers, rules.opponents, rules.halfMinutes, rules.halves, rules.rankByPoints, rules.seasons, rules.humanPace },
             seasons = pages
         }, new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore }) + ")");
         Replace(Path.Combine(league.Folder, "matches.csv"), Csv(pages.SelectMany(page => page.matches)));

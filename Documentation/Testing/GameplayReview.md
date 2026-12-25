@@ -455,3 +455,10 @@ Tests: `OnlineSaveResumeEditorTests.SavesFromOlderRulesAreRefusedButKept`.
 
 A dribbler who runs into the goalkeeper's reach waits for the goalkeeper to choose a dive. The CPU did not answer, or roll,
 because the dribbler was still marked as moving, so a match against the CPU stopped there. Tests: `CpuKeeperDive`.
+
+## Final Thirds without an eligible player on the goalkeeper's side (2026-12-25, to confirm)
+
+A goalkeeper who holds the ball and presses [K] starts Final Third moves on both sides. When every player on the first side had
+jumped for the last header or was stunned, the phase was dropped and the match froze. That side is now skipped and the other side
+moves next. If nobody there may move either, the goalkeeper goes straight to the choice of [Q], [K] or [D]. Who is excluded did not change.
+Tests: `RestartStalls`.

@@ -7,7 +7,7 @@ the game itself lists as legal. Used only when a team is given a `ManagerTactics
 - `TacticalBoard`: one number for how promising the position is for the team in attack.
 - `QuickManager`: picks the action, and moves the player who changes that number most, one move after another.
 
-- [x] EditMode category `QuickManager`: 86 passed, with the goalkeeper's dive and free move, who tackles whom, and the two stalls below
+- [x] EditMode category `QuickManager`: 92 passed (the shape test fails without the new prices), with the goalkeeper's dive and free move, who tackles whom, and the two stalls below
 - [x] PlayMode, by name: `QuickShortMatch(1..3)`, `QuickFullMatch(1)`
 
 Red cards, 25 December: with the strictest referee (Webster, leniency 2) two full matches had 13 reds. All were second yellows, none
@@ -25,6 +25,18 @@ The board is valued after each outcome (won, lost, loose ball, foul), with the f
 - Cards hardly matter, except for a player who is much better than the rest of the team, and less towards the end.
 - The reason ("wins 20%, worth +0.05 against standing off") is kept in the replay.
 
+## Keeping a team shape
+
+Each move used to be judged only by what it does for the ball. The same good hex drew several players: full-backs and centre-backs
+stood shoulder to shoulder, and nobody held a line. `TacticalBoard.ShapeCost` now adds two prices, which the league can breed
+(`Tactic.Shape`, `Tactic.Spacing`):
+
+- Distance from the player's place in the game's 4-4-2, by shirt number. The lines follow the ball up and down, lean to its side,
+  spread with the ball and close up without it. The first 2.5 hexes are free. A substitute takes the free place.
+- Standing within 3 hexes of a team-mate (2 when defending). Two defenders may still close in on the ball together.
+
+The player on the ball and the goalkeeper are not affected.
+
 ## Two ways to stand still, found in recordings
 
 - A loose ball nobody wanted. The taker of a throw-in may not touch the ball next, but the manager kept choosing that player to
@@ -35,5 +47,5 @@ The board is valued after each outcome (won, lost, loose ball, foul), with the f
   The game did not offer that player to a CPU, because there was no free hex, although a person can choose the player. Now it
   does. The team gets one phase to help, then the nutmeg comes first.
 
-Known weaknesses: there are far more goals than real football. Moves are chosen one by one, so
+Known weaknesses: moves are chosen one by one, so
 combinations of two moves are not seen.

@@ -78,6 +78,47 @@ public sealed class CpuMatchPlayerEditorTests
     }
 
     [Test]
+    public void ThinkingTimeIsChargedOnlyWhileTheClockRunsAndNeverEndsTheHalf()
+    {
+        var board = new GoalkeeperBoxEntryFixture();
+        try
+        {
+            board.Board(1);
+            var match = board.match;
+            match.gameData ??= new MatchManager.GameData();
+            match.gameData.gameSettings ??= new MatchManager.GameSettings();
+            match.gameData.gameSettings.halfDuration = 15;
+            match.currentState = MatchManager.GameState.MovementPhase;
+            match.isClockRunning = true;
+            double before = match.OnlineRegulationSeconds;
+            match.LetClockRunWhileThinking(6f);
+            Assert.That(match.OnlineRegulationSeconds - before, Is.EqualTo(6).Within(.01));
+            match.isClockRunning = false;
+            match.LetClockRunWhileThinking(6f);
+            Assert.That(match.OnlineRegulationSeconds - before, Is.EqualTo(6).Within(.01), "a stopped clock stays where it is");
+            match.isClockRunning = true;
+            for (int i = 0; i < 200; i++) match.LetClockRunWhileThinking(6f);
+            Assert.That(match.isHalfExpired, Is.False, "play itself has to reach the end of the half");
+            Assert.That(match.OnlineRegulationSeconds, Is.EqualTo(900).Within(.2));
+        }
+        finally { board.Dispose(); }
+    }
+
+    /// <summary>The allowances are those of the least experienced players, for the choice itself.</summary>
+    [TestCase(RoomDecisionStep.ChooseActionType, 30f)]
+    [TestCase(RoomDecisionStep.ChooseActor, 20f)]
+    [TestCase(RoomDecisionStep.ChooseTarget, 20f)]
+    [TestCase(RoomDecisionStep.Confirm, 20f)]
+    [TestCase(RoomDecisionStep.InterruptionChoice, 15f)]
+    [TestCase(RoomDecisionStep.Roll, 5f)]
+    public void APersonTakesAMomentForEveryChoiceButLessThanTheGameAllows(RoomDecisionStep step, float allowed)
+    {
+        float seconds = HumanPace.Seconds(new RoomActionCandidate { actionType = RoomActionType.GroundPass, step = step });
+        Assert.That(seconds, Is.GreaterThan(0f).And.LessThan(allowed));
+        Assert.That(HumanPace.Seconds(null), Is.Zero);
+    }
+
+    [Test]
     public void BothTeamsBelongToTheCpuWithoutTimeoutHelp()
     {
         Assert.That(new CpuMatchOptions { halfMinutes = 10 }.halfMinutes, Is.EqualTo(15), "The game never plays a shorter half");
