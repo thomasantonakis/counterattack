@@ -894,6 +894,83 @@ public sealed class QuickManagerTests
         Assert.That(beaten, Is.GreaterThan(ready));
     }
 
+    /// <summary>
+    /// With good headers and against poor hands a dribbler with all the time in the world still shoots: a spilled save is
+    /// likely to end in a corner. Against safe hands the same player waits for the full shot.
+    /// </summary>
+    [Test]
+    public void ATeamWithGoodHeadersShootsOnSightAgainstPoorHands([Values(1, -1)] int side, [Values(2, 6)] int handling, [Values(6, 3)] int heading)
+    {
+        InTheBox(side, board.Hex(13 * side), board.Hex(16 * side), board.Hex(-12 * side, 5));
+        board.attacker.shooting = 4;
+        board.awayGK.handling = handling;
+        for (int i = 0; i < 3; i++)
+        {
+            var mate = board.Token($"Header {i}", board.attacker.isHomeTeam, false, 30 + i);
+            mate.heading = heading;
+            board.Place(mate, board.Hex(-3 * side, 3 * i - 3));
+        }
+        board.movement.isActivated = board.movement.isMovementPhaseAttack = true;
+        board.movement.isDribblerRunning = false;
+        board.movement.remainingDribblerPace = 0;
+        var shoot = Key("S", RoomActionType.Shot);
+        var carryOn = Key("X", RoomActionType.ContinueWithoutShot);
+        shoot.step = carryOn.step = RoomDecisionStep.InterruptionChoice;
+        carryOn.isForfeit = true;
+        var manager = new QuickManager(null, 1);
+        var chosen = manager.Choose(board.match, board.attacker.isHomeTeam, new List<RoomActionCandidate> { shoot, carryOn }, 1);
+        Assert.That(chosen, Is.SameAs(handling == 2 && heading == 6 ? shoot : carryOn), manager.Reason);
+    }
+
+    /// <summary>A won header goes to the better dribbler of two free team-mates.</summary>
+    [Test]
+    public void AHeaderGoesToTheBetterDribbler([Values(1, -1)] int side, [Values(true, false)] bool onTheLeft)
+    {
+        var (passer, left, right, markLeft, markRight) = TwoWays(side, 0);
+        (onTheLeft ? left : right).dribbling = 6;
+        (onTheLeft ? right : left).dribbling = 2;
+        var headers = board.match.shotManager.headerManager;
+        headers.isActivated = headers.isWaitingForHeaderTargetSelection = true;
+        var listed = new[] { left, right }.Select(p => new RoomActionCandidate { manager = nameof(HeaderManager), actionType = RoomActionType.Header,
+            step = RoomDecisionStep.ChooseTarget, targetHex = p.GetCurrentHex(), isExecutableNow = true }).ToList();
+        var chosen = new QuickManager(null, 1).Choose(board.match, passer.isHomeTeam, listed, 1);
+        headers.isActivated = headers.isWaitingForHeaderTargetSelection = false;
+        Assert.That(chosen.targetHex, Is.SameAs((onTheLeft ? left : right).GetCurrentHex()));
+    }
+
+    // ---- The score and the clock ----
+
+    /// <summary>A central defender against the odds in midfield: only a team that is behind near the end tackles.</summary>
+    [Test]
+    public void ATeamThatIsBehindNearTheEndTacklesWithEverybody([Values(1, -1)] int side, [Values(-1, 0, 1)] int lead, [Values(true, false)] bool late)
+    {
+        Beside(side, 0, 1, 6);
+        board.defender.jerseyNumber = 5;
+        Score(lead, late);
+        Assert.That(Tackles(), Is.EqualTo(lead < 0 && late));
+    }
+
+    /// <summary>In front of the own goal the odds still count, whatever the score.</summary>
+    [TestCase(1)]
+    [TestCase(-1)]
+    public void ATeamThatIsBehindStaysCarefulInFrontOfItsGoal(int side)
+    {
+        Beside(side, 13, 1, 6);
+        board.defender.jerseyNumber = 5;
+        Score(-1, true);
+        Assert.That(Tackles(), Is.False);
+    }
+
+    /// <summary>The goals of the defending away team against the home team, early or ten minutes before the end.</summary>
+    private void Score(int lead, bool late)
+    {
+        board.match.gameData.gameSettings.halfDuration = 45;
+        board.match.gameData.gameSettings.numberOfHalfs = 1;
+        GoalkeeperBoxEntryFixture.Set(board.match, "currentHalfRegulationSeconds", late ? 40f * 60f : 0f);
+        board.match.gameData.stats.homeTeamStats.totalGoals = lead < 0 ? 1 : 0;
+        board.match.gameData.stats.awayTeamStats.totalGoals = lead > 0 ? 1 : 0;
+    }
+
     /// <summary>The run goes on until no hex within the pace left gives a better chance, and then the snapshot is taken.</summary>
     [Test]
     public void ADribblerRunsToTheBestAngleAndShootsFromThere([Values(1, -1)] int side, [Values(-5, 5)] int wide, [Values(2, 4)] int pace)

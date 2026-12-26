@@ -93,3 +93,16 @@ How the owner plays, from interviews that started on 26 December 2026. It is the
 - Man to man, on the next hex: the best headers on their best headers.
 - There are at most four header targets, so the attack also prepares a short pass for a snapshot. Mark that snapshot, not the
   pass: a good tackler within two hexes of its line. Heading does not matter for that player.
+
+## Order of work
+
+Written, not tested yet: the score and the clock, corners from spilled saves, headers to the right player, courage near the goal,
+the best shooting angle and the two-hex block.
+
+Next, by expected effect:
+1. Movement Phase in the build-up: the best dribblers wait for the 2f2 moves, headers come within 15 hexes, wingers go wide.
+2. Defence: close passes to good dribblers first, foresee long balls to fast forwards, leave them offside, goalkeeper up.
+3. Prepare the counter-attack before a tackle against the odds.
+4. Man-marking of headers at corners, and a tackler for the short pass that sets up a snapshot.
+5. A plan from the eleven before kick-off.
+6. Injuries against bookings, stalling in the corner, dribbling past the goalkeeper, the last attack in the extra actions.

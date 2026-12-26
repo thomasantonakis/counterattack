@@ -89,6 +89,14 @@ From the owner's remarks after season 3:
   (`ShotAfterAnswer`). A stunned defender may not. The defending CPU now makes exactly that move; before, it went to the hex closest to the middle of
   the goal.
 
+From the owner's interview (`Documentation/Plans/CpuTacticsPlaybook.md`), first part:
+
+- The score and the clock change the tactics (`AdaptToTheScore`): behind near the end, more players forward and everybody
+  tackles; ahead, fewer risks with the ball but the same wish to score.
+- A shot at a goalkeeper with poor handling is worth more to a team with good headers (`CornerHope`). With three of them against
+  handling 3 or less, every snapshot is taken (`CornersAreWelcome`).
+- A won header goes to a good dribbler, or to a player who can shoot from there or reach the box (`AfterTheHeader`).
+
 - [ ] Compiles in the Editor
 - [ ] `ASnapshotIsWorthWhatTheGameGivesAfterTheBestAnswer`: same numbers as `ShotManager` for every possible answer
 - [ ] The other new tests, and all tests of `QuickManagerTests`

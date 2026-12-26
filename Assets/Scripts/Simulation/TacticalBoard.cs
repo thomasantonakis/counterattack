@@ -428,7 +428,42 @@ public sealed class TacticalBoard
     /// Scoring chance of a snapshot from this hex, which costs one point of shooting and is only offered in the box.
     /// </summary>
     public float Snapshot(PlayerToken shooter, HexCell hex)
-        => hex.isInPenaltyBox == 0 ? 0f : ShotAfterAnswer(shooter, hex, 1);
+    {
+        float chance = hex.isInPenaltyBox == 0 ? 0f : ShotAfterAnswer(shooter, hex, 1);
+        return chance <= 0f ? 0f : chance + CornerHope;
+    }
+
+    /// <summary>
+    /// What a shot is worth beyond the goal itself: a goalkeeper with poor handling spills most saves, and then a corner is
+    /// likely. That only helps a team with good headers. A held save needs a roll below the handling.
+    /// </summary>
+    public float CornerHope
+    {
+        get
+        {
+            if (cornerHope >= 0f) return cornerHope;
+            const float saved = .75f, spillToCorner = .66f, perHeader = .025f;
+            return cornerHope = defendingKeeper == null ? 0f
+                : saved * Spills * spillToCorner * perHeader * Mathf.Min(4, GoodHeaders);
+        }
+    }
+
+    /// <summary>Three good headers against poor hands: every snapshot is welcome.</summary>
+    public bool CornersAreWelcome => defendingKeeper != null && defendingKeeper.token.handling <= 3 && GoodHeaders >= 3;
+
+    private float Spills => 1f - Mathf.Clamp01((defendingKeeper.token.handling - 1) / 6f);
+
+    private int GoodHeaders
+    {
+        get
+        {
+            int good = 0;
+            foreach (var piece in attackers) if (!piece.keeper && piece.token.heading >= 5) good++;
+            return good;
+        }
+    }
+
+    private float cornerHope = -1f;
 
     /// <summary>
     /// Scoring chance once the defence has answered: one defender or the goalkeeper may move two hexes into the way, and
@@ -605,7 +640,7 @@ public sealed class TacticalBoard
         foreach (var place in safest)
         {
             float open = place.Key.isInPenaltyBox == 0 ? 0f : OpenShot(player, place.Key, 1);
-            if (open > 0f) places.Add((open * place.Value, place.Value, place.Key));
+            if (open > 0f) places.Add(((open + CornerHope) * place.Value, place.Value, place.Key));
         }
         places.Sort((a, b) => b.most.CompareTo(a.most));
         float best = 0f;

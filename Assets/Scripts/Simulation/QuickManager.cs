@@ -17,7 +17,13 @@ public sealed class QuickManager
         public Move(PlayerToken token, HexCell target, float gain) { this.token = token; this.target = target; this.gain = gain; }
     }
 
-    public readonly ManagerTactics tactics;
+    /// <summary>What this manager was bred with.</summary>
+    private readonly ManagerTactics own;
+    /// <summary>The same, changed for the score and the time left. Every choice uses these.</summary>
+    private ManagerTactics tactics;
+    private readonly Dictionary<int, ManagerTactics> forTheScore = new();
+    /// <summary>Behind with little time left: everybody tackles.</summary>
+    private bool chasing;
     private readonly System.Random random;
     private Move planned;
     // Movement Phases in a row that this team started without another action between them.
@@ -56,7 +62,7 @@ public sealed class QuickManager
 
     public QuickManager(ManagerTactics tactics, int seed)
     {
-        this.tactics = tactics ?? new ManagerTactics();
+        own = this.tactics = tactics ?? new ManagerTactics();
         random = new System.Random(seed);
     }
 
@@ -109,6 +115,7 @@ public sealed class QuickManager
     private RoomActionCandidate Rank(MatchManager match, bool home, List<RoomActionCandidate> open)
     {
         foreach (var action in open) if (action.actionType == RoomActionType.Roll) return action;
+        AdaptToTheScore(match, home);
         var board = new TacticalBoard(match, tactics);
         bool attacking = home == (match.teamInAttack == MatchManager.TeamInAttack.Home);
         return Interruption(match, board, open, attacking)
@@ -123,6 +130,43 @@ public sealed class QuickManager
             ?? TeamMove(match, board, open, attacking)
             ?? Leave(open)
             ?? open[random.Next(open.Count)];
+    }
+
+    /// <summary>
+    /// From about 25 minutes before the end the score matters, and fully in the last 15. A team that is behind brings more
+    /// players forward and presses with everybody, but does not shoot from worse places. A team that is ahead takes fewer
+    /// risks with the ball. It goes on attacking: nothing that makes it want to score is changed.
+    /// </summary>
+    private void AdaptToTheScore(MatchManager match, bool home)
+    {
+        const float from = .28f, fully = .17f;
+        var stats = match.gameData?.stats;
+        int lead = (stats?.homeTeamStats?.totalGoals ?? 0) - (stats?.awayTeamStats?.totalGoals ?? 0);
+        if (!home) lead = -lead;
+        int step = lead == 0 ? 0 : Mathf.RoundToInt(4f * Mathf.Clamp01((from - MatchLeft(match)) / (from - fully)));
+        chasing = lead < 0 && step == 4;
+        if (step == 0) { tactics = own; return; }
+        int key = lead > 0 ? step : -step;
+        if (forTheScore.TryGetValue(key, out tactics)) return;
+        var changed = new ManagerTactics { name = own.name, values = new Dictionary<string, float>(own.values) };
+        void Change(Tactic tactic, float factor) => changed[tactic] = own[tactic] * Mathf.Lerp(1f, factor, step / 4f);
+        if (lead < 0)
+        {
+            Change(Tactic.RestDefence, .3f);
+            Change(Tactic.GoalSide, .6f);
+            Change(Tactic.Boldness, 1.6f);
+            Change(Tactic.LossFear, .7f);
+            Change(Tactic.Press, 1.5f);
+            Change(Tactic.TackleWill, 1.5f);
+            Change(Tactic.CardFear, .4f);
+        }
+        else
+        {
+            Change(Tactic.BallSafety, 1.5f);
+            Change(Tactic.LossFear, 1.3f);
+            Change(Tactic.RestDefence, 1.3f);
+        }
+        tactics = forTheScore[key] = changed;
     }
 
     /// <summary>Movement was chosen and its players are listed, next to the actions it could still be changed for.</summary>
@@ -252,12 +296,15 @@ public sealed class QuickManager
                 float there = RunSnapshot(match, board, hex, movement.remainingDribblerPace - 1);
                 if (there > ahead) { ahead = there; better = hex; }
             }
-        Reason = $"scores {now * 100f:0}% now, {ahead * 100f:0}% from a better angle";
+        string corner = board.CornersAreWelcome ? ", and a corner is likely" : "";
+        Reason = $"worth {now * 100f:0}% now, {ahead * 100f:0}% from a better angle{corner}";
         // The same player and the same kind of shot, so only the chance decides.
         if (ahead > now) return false;
         better = null;
-        float later = (1f - board.TackleRisk(player, board.ballHex)) * spaceClosed * board.ShotAfterAnswer(player, board.ballHex, 0);
-        Reason = $"scores {now * 100f:0}% now, {later * 100f:0}% with a full shot later";
+        float later = (1f - board.TackleRisk(player, board.ballHex)) * spaceClosed * (board.ShotAfterAnswer(player, board.ballHex, 0) + board.CornerHope);
+        Reason = $"worth {now * 100f:0}% now, {later * 100f:0}% with a full shot later{corner}";
+        // The owner's rule: with good headers against poor hands, shoot on sight.
+        if (board.CornersAreWelcome && now > 0f) return true;
         now *= tactics[Tactic.SnapshotWill];
         return now >= worthTrying && now >= later;
     }
@@ -390,11 +437,13 @@ public sealed class QuickManager
             + duel.attackerWinProbability * (lost - stay)
             + duel.tieProbability * (.5f * (won + lost) - stay)
             + duel.defenderFoulProbability * (foul - stay);
-        // The owner's rule: whoever builds up near their own penalty box is always tackled by a forward in reach, even with
-        // the odds against it. The prize is the ball next to the opposing goal. Everyone else weighs the odds.
+        // The owner's rules: whoever builds up near their own penalty box is always tackled by a forward in reach, even with
+        // the odds against it. The prize is the ball next to the opposing goal. A team that is behind near the end tackles
+        // with everybody, except in front of its own goal. Everyone else weighs the odds.
         const int finalThird = 8;
-        bool buildsUp = board.ballHex.coordinates.x * board.direction <= -finalThird;
-        return buildsUp && IsForward(board, piece) ? Mathf.Max(gain, .1f * Mathf.Max(0f, won - stay)) : gain;
+        int upField = board.ballHex.coordinates.x * board.direction;
+        bool always = upField <= -finalThird && IsForward(board, piece) || chasing && !piece.keeper && upField < finalThird;
+        return always ? Mathf.Max(gain, .1f * Mathf.Max(0f, won - stay)) : gain;
     }
 
     /// <summary>7, 9, 10 and 11. A substitute has another number, and counts while among the four furthest forward.</summary>
@@ -755,10 +804,22 @@ public sealed class QuickManager
                 float room = 0f;
                 foreach (var piece in attacking ? board.defenders : board.attackers)
                     room -= Mathf.Max(0, 3 - TacticalBoard.Distance(piece.hex, target)) * .4f;
-                return (receiver != null ? 2f : 0f) + room + .08f * target.coordinates.x * forward;
+                return (receiver != null ? 2f + AfterTheHeader(board, receiver, target, attacking) : 0f) + room + .08f * target.coordinates.x * forward;
             });
         }
         return Best(open, a => Player(a) == null ? null : Player(a).heading);
+    }
+
+    /// <summary>
+    /// Who should get a headed pass: a good dribbler, or a player who can shoot from there or run into the box and shoot.
+    /// </summary>
+    private static float AfterTheHeader(TacticalBoard board, PlayerToken receiver, HexCell target, bool attacking)
+    {
+        const int box = 12;
+        float value = .15f * receiver.dribbling;
+        if (!attacking) return value;
+        bool reachesTheBox = box - target.coordinates.x * board.direction <= receiver.pace;
+        return value + (reachesTheBox ? .12f * receiver.shooting : 0f) + 3f * board.Snapshot(receiver, target);
     }
 
     private static RoomActionCandidate HighPassMove(MatchManager match, List<RoomActionCandidate> open, bool attacking)
