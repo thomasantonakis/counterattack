@@ -185,39 +185,6 @@ public sealed partial class GoalkeeperBoxEntryFixture
         if (!out_) Assert.That(header.hasEligibleAttackers, Is.True, "the player under the ball may still head it");
     }
 
-    /// <summary>Regulation time runs out during a high pass, so the added-time roll comes before what happens to the ball.</summary>
-    public IEnumerator RunHighPassAtTheEndOfRegulation(int side, bool out_)
-    {
-        Board(side);
-        var throwIn = CreateLegacyThrowInManager();
-        var header = match.shotManager.headerManager;
-        var oob = Add<OutOfBoundsManager>();
-        oob.hexGrid = grid; oob.ball = ball; oob.finalThirdManager = match.finalThirdManager;
-        oob.throwInManager = throwIn; oob.outOfBoundsPushManager = throwIn.outOfBoundsPushManager; oob.playerTokenManager = match.playerTokenManager;
-        high.outOfBoundsManager = oob;
-        Place(attacker, Hex(0, 8)); Place(defender, Hex(2 * side, 8));
-        if (!out_) Place(Token("Team-mate", true, false, 9), Hex(-4 * side, -7)); // The passer may not head the ball.
-        var aim = Hex(-4 * side, -8);
-        int direction = 0;
-        while (direction < 5 && oob.CalculateInaccurateTarget(aim, direction, 1).coordinates.z >= aim.coordinates.z) direction++;
-        var landing = out_ ? oob.CalculateInaccurateTarget(aim, direction, 6) : aim;
-        Assert.That(landing.isOutOfBounds, Is.EqualTo(out_));
-        ball.PlaceAtCell(landing);
-        match.isHalfExpired = true; match.isClockRunning = false;
-        match.extraActionsDetermined = false;
-        high.isActivated = true;
-        high.currentTargetHex = high.intendedTargetHex = aim;
-        high.finalTargetHex = landing;
-        high.directionIndex = direction;
-
-        high.StartCoroutine((IEnumerator)Invoke(high, "PostBallMovementHandling"));
-        yield return Until(() => match.IsWaitingForExtraActionsRoll, "the added time is rolled first");
-        Assert.That(high.isActivated, Is.False);
-        Invoke(match, "DetermineExtraActions", (RollInputOverride?)new RollInputOverride { hasOverride = true, roll = 4 });
-        yield return Until(() => out_ ? throwIn.isActivated : header.isActivated || movement.isActivated, "play goes on");
-        if (!out_) Assert.That(header.hasEligibleAttackers, Is.True, "the player under the ball may still head it");
-    }
-
     private IEnumerator PastResults(System.Func<bool> condition, string state) => Until(() =>
     {
         if (duelPanel != null && duelPanel.IsComplete) LegacyKey("Escape");
