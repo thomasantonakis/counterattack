@@ -27,6 +27,10 @@ public sealed class RestartStallsPlayModeTests
         => (IEnumerator)Bridge.GetMethod("RunKeeperSpillsTheLastShotOfTheHalf").Invoke(fixture, new object[] { side, end });
 
     [UnityTest]
+    public IEnumerator TheHalfEndsWhenItsLastSnapshotGoesWide([Values(1, -1)] int side)
+        => (IEnumerator)Bridge.GetMethod("RunLastSnapshotGoesWide").Invoke(fixture, new object[] { side });
+
+    [UnityTest]
     public IEnumerator AHighPassGoesOnAfterTheAddedTimeRoll([Values(1, -1)] int side, [Values(false, true)] bool outOfBounds)
         => (IEnumerator)Bridge.GetMethod("RunHighPassAtTheEndOfRegulation").Invoke(fixture, new object[] { side, outOfBounds });
 }

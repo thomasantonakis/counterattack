@@ -29,6 +29,15 @@ half-time). Now the ball still ends where it rolls, and then the whistle goes wi
 - [x] 8 cases passed: both attacking directions, and the ball reaching nobody, a team-mate, an opponent or the goal line (corner). All 8
   failed without the change.
 
+## The last snapshot of the half goes wide
+
+A snapshot also ends the Movement Phase that it came from. When that phase was the last added action it was counted only after the goal
+kick had been set up. The whistle then went in the middle of the goal kick, its Final Third moves ran together with the kick-off set-up of
+the next half, and the match froze. It happens to people too. Found in a CPU league match (Human, season 3, match 49, half-time). Now the
+phase is counted first, and after the whistle there is no goal kick.
+
+- [x] 2 cases passed, one per attacking direction. Both failed without the change.
+
 ## A high pass when regulation time runs out
 
 The added-time roll comes before what happens to the ball, but by then the high pass had cleared its own target. Out of bounds
@@ -37,6 +46,6 @@ Found in a CPU league match (Human, season 2, match 2, end of the first half). T
 
 - [x] 4 cases passed: both attacking directions, inside the pitch and out of bounds. All 4 failed without the change.
 
-All parts: PlayMode category `RestartStalls`, 20 passed.
+All parts: PlayMode category `RestartStalls`, 22 passed.
 
 The other freeze found that day, a penalty taker who already stood on the spot, has its own folder: `PenaltyTakerOnSpot`.

@@ -50,11 +50,7 @@ public sealed partial class GoalkeeperBoxEntryFixture
     {
         yield return KeeperSavesTheLastShotOfTheHalf(side, false);
         var shot = match.shotManager;
-        var throwIn = CreateLegacyThrowInManager();
-        var oob = Add<OutOfBoundsManager>();
-        oob.hexGrid = grid; oob.ball = ball; oob.finalThirdManager = match.finalThirdManager; oob.freeKickManager = match.freeKickManager;
-        oob.throwInManager = throwIn; oob.outOfBoundsPushManager = throwIn.outOfBoundsPushManager; oob.playerTokenManager = match.playerTokenManager;
-        loose.outOfBoundsManager = shot.outOfBoundsManager = oob;
+        PrepareForBallsThatGoOut();
         shot.StartCoroutine(shot.ResolveHandlingTest(6));
         yield return PastResults(() => loose.isWaitingForDirectionRoll, "the goalkeeper spills the ball");
         bool corner = end == "corner";
@@ -63,7 +59,7 @@ public sealed partial class GoalkeeperBoxEntryFixture
         if (!corner)
         {
             yield return PastResults(() => loose.isWaitingForDistanceRoll, "the distance roll");
-            var landing = oob.CalculateInaccurateTarget(awayGK.currentHex, direction, 2);
+            var landing = loose.outOfBoundsManager.CalculateInaccurateTarget(awayGK.currentHex, direction, 2);
             Assert.That(landing.isOutOfBounds, Is.False);
             if (end == "attacker") Place(Token("Team-mate", true, false, 9), landing);
             if (end == "defender") Place(defender, landing);
@@ -71,6 +67,29 @@ public sealed partial class GoalkeeperBoxEntryFixture
         }
         yield return PastResults(() => match.currentState == MatchManager.GameState.MatchEnded, "the whistle goes");
         yield return NothingIsLeftOpenAfterTheWhistle();
+    }
+
+    /// <summary>A snapshot goes wide. It also ends its Movement Phase, which was the last added action, so the whistle goes.</summary>
+    public IEnumerator RunLastSnapshotGoesWide(int side)
+    {
+        yield return AimTheLastShotOfTheHalf(side, true);
+        var shot = match.shotManager;
+        PrepareForBallsThatGoOut();
+        int seed = 0;
+        do Random.InitState(++seed); while (Random.Range(1, 7) == 3);
+        Random.InitState(seed); // 3 hits the camera, and this board has none.
+        shot.StartCoroutine(shot.StartShotRoll(1));
+        yield return PastResults(() => match.currentState == MatchManager.GameState.MatchEnded, "the whistle goes");
+        yield return NothingIsLeftOpenAfterTheWhistle();
+    }
+
+    private void PrepareForBallsThatGoOut()
+    {
+        var throwIn = CreateLegacyThrowInManager();
+        var oob = Add<OutOfBoundsManager>();
+        oob.hexGrid = grid; oob.ball = ball; oob.finalThirdManager = match.finalThirdManager; oob.freeKickManager = match.freeKickManager;
+        oob.throwInManager = throwIn; oob.outOfBoundsPushManager = throwIn.outOfBoundsPushManager; oob.playerTokenManager = match.playerTokenManager;
+        loose.outOfBoundsManager = match.shotManager.outOfBoundsManager = oob;
     }
 
     private IEnumerator NothingIsLeftOpenAfterTheWhistle()
@@ -84,6 +103,16 @@ public sealed partial class GoalkeeperBoxEntryFixture
     }
 
     private IEnumerator KeeperSavesTheLastShotOfTheHalf(int side, bool snapshot)
+    {
+        yield return AimTheLastShotOfTheHalf(side, snapshot);
+        var shot = match.shotManager;
+        shot.StartCoroutine(shot.StartShotRoll(3));
+        yield return PastResults(() => shot.isWaitingForGKDiceRoll, "the save roll");
+        shot.StartCoroutine(InvokeLegacyShotRoll("ResolveGKSavingAttempt", 6, CurrentLegacyShotInteraction()));
+        yield return PastResults(() => shot.isWaitingforHandlingTest, "the handling roll");
+    }
+
+    private IEnumerator AimTheLastShotOfTheHalf(int side, bool snapshot)
     {
         Board(side);
         Place(attacker, Hex(12 * side));
@@ -120,10 +149,6 @@ public sealed partial class GoalkeeperBoxEntryFixture
         yield return Until(() => keeper.isActivated || shot.isWaitingForShotRoll, "the shot is on its way");
         if (keeper.isActivated) LegacyKey("X");
         yield return Until(() => shot.isWaitingForShotRoll, "the shot roll");
-        shot.StartCoroutine(shot.StartShotRoll(3));
-        yield return PastResults(() => shot.isWaitingForGKDiceRoll, "the save roll");
-        shot.StartCoroutine(InvokeLegacyShotRoll("ResolveGKSavingAttempt", 6, CurrentLegacyShotInteraction()));
-        yield return PastResults(() => shot.isWaitingforHandlingTest, "the handling roll");
         UnityEngine.TestTools.LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("EndGamePanel")); // Not in this board.
     }
 

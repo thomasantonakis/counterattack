@@ -4729,6 +4729,25 @@ public partial class ShotManager : MonoBehaviour
         return hexGrid.GetHexCellAt(new Vector3Int(x, 0, clampedZ));
     }
 
+    /// <summary>
+    /// A snapshot also ends the Movement Phase it came from. When that was the last added action it has to count
+    /// before the goal kick is set up, or the whistle interrupts the goal kick.
+    /// </summary>
+    private bool TryEndTheHalfAfterItsLastSnapshot()
+    {
+        MatchManager match = MatchManager.Instance;
+        if (shotType != "snapshot" || match == null || !match.isHalfExpired || !match.extraActionsDetermined
+            || match.extraActionsRemaining > 1 || movementPhaseManager == null || !movementPhaseManager.isActivated
+            || !movementPhaseManager.committedMovementConsumesExtraAction)
+        {
+            return false;
+        }
+
+        EndMovementPhaseForShotResolutionIfNeeded(clearStunnedTokens: true);
+        RecordSnapshotEndedMovementPhaseIfNeeded();
+        return true;
+    }
+
     private IEnumerator ResolveOffTargetGoalKick(HexCell lastInboundsHex, int goalSide)
     {
         OutOfBoundsManager manager = EnsureOutOfBoundsManager();
@@ -4737,6 +4756,8 @@ public partial class ShotManager : MonoBehaviour
             Debug.LogError("Shot off-target could not start GoalKick flow because OutOfBoundsManager or last inbounds hex is missing.");
             yield break;
         }
+
+        if (TryEndTheHalfAfterItsLastSnapshot()) yield break;
 
         string outOfBoundsSide = goalSide > 0 ? "RightGoalLine" : "LeftGoalLine";
         PlayerToken lastTouchToken = MatchManager.Instance.LastTokenToTouchTheBallOnPurpose ?? shooter;
