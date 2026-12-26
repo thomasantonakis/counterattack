@@ -255,12 +255,12 @@ public sealed class OfflineDlcEnforcementTests
             LeagueSchedule = CampaignLeagueSchedule.SingleRoundRobin,
             StandingsTieBreaker = CampaignStandingsTieBreaker.AmongTyingTeamsFirst,
             PlayerAssistance = 2,
-            HomeKitId = "Liverpool", AwayKitId = "Palmeiras", ThirdKitId = "Chelsea", GoalkeeperKitId = "gk1"
+            HomeKitId = "Liverpool", AwayKitId = "Everton", ThirdKitId = "Villarreal", GoalkeeperKitId = "gk1"
         };
         Assert.That(CampaignSetupRules.Validate(setup, CampaignSetupRules.AvailableTeamCapacity()), Is.Empty);
         setup.ThirdKitId = "Atleti";
         Assert.That(CampaignSetupRules.Validate(setup, CampaignSetupRules.AvailableTeamCapacity()), Does.Contain("requires DLC ownership"));
-        setup.ThirdKitId = "Chelsea";
+        setup.ThirdKitId = "Villarreal";
 
         var draft = CampaignDraft.FromCatalog(setup, new System.Random(5));
         while (!draft.IsComplete)

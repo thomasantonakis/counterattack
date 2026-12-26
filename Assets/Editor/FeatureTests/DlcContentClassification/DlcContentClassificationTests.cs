@@ -41,12 +41,13 @@ public sealed class DlcContentClassificationTests
         Assert.That(inspection.InternationalTeams.Values.Distinct(), Is.EqualTo(new[] { "international_teams" }));
         Assert.That(inspection.Issues, Is.Empty);
 
-        var nonNational = kits.Where(kit => kit.EntitlementId != "international_teams").ToArray();
-        var baseKits = nonNational.Where(kit => kit.Id.StartsWith("gk", System.StringComparison.Ordinal)
-            || kit.Style.family == TokenStyleFamily.Plain).ToArray();
-        Assert.That(baseKits, Has.Length.EqualTo(30));
-        Assert.That(baseKits.All(kit => kit.EntitlementId == "base"), Is.True);
-        Assert.That(nonNational.Except(baseKits).Count(kit => kit.EntitlementId == "kits_expansion"), Is.EqualTo(48));
+        var baseIds = kits.Where(kit => kit.EntitlementId == "base").Select(kit => kit.Id);
+        Assert.That(baseIds, Is.EquivalentTo(new[]
+        {
+            "Everton", "Liverpool", "Villarreal", "Ajax", "Betis", "Juventus",
+            "gk1", "gk2", "gk3", "gk4", "gk5", "gk6"
+        }));
+        Assert.That(kits.Count(kit => kit.EntitlementId == "kits_expansion"), Is.EqualTo(66));
     }
 
     [Test]
