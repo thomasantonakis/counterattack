@@ -18,7 +18,7 @@ spec.loader.exec_module(diag)
 
 class MacSessionDiagnosticsTests(unittest.TestCase):
     def session(self, home, name, modified, room=True):
-        path=home/"Library/Application Support/DefaultCompany/CA from Chatgpt/OnlineSessions"/name
+        path=home/"Library/Application Support/Webstar Games Ltd/Counter Attack/OnlineSessions"/name
         path.mkdir(parents=True)
         if room:
             (path/"room-bootstrap.json").write_text('{"roomSessionId":"'+name+'"}')
@@ -51,7 +51,7 @@ class MacSessionDiagnosticsTests(unittest.TestCase):
 
     def test_log_collection_is_bounded_to_tail_and_redacts_tokens(self):
         with tempfile.TemporaryDirectory() as temporary:
-            home=Path(temporary);path=home/"Library/Logs/DefaultCompany/CA from Chatgpt/Player.log";path.parent.mkdir(parents=True)
+            home=Path(temporary);path=home/"Library/Logs/Webstar Games Ltd/Counter Attack/Player.log";path.parent.mkdir(parents=True)
             path.write_text("discard-start\n"+"x"*300000+"\naccessToken=private-value\nidToken=private-id\neyJabc.def.signature\n[Licensing::Client] do not collect\nfinal-crash-marker",encoding="utf-8")
             before=path.read_bytes();result=diag.collect(home);entry=result["artifacts"][0]
             self.assertTrue(entry["truncated"])
