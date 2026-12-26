@@ -986,6 +986,7 @@ public class RoomDecisionManager : MonoBehaviour
         RoomAIDecisionSnapshot decisionSnapshot = preparedCodexSnapshot;
         RoomAIProviderDecision decision = preparedCodexDecision;
         string movementAttackStateSignature = BuildMovementAttackStateSignature(decisionSnapshot, candidates);
+        ApplyRunningSnapshotDecision(decision);
         bool appliedCommittedDribbleRoute = ApplyPendingDribbleRoute(decision, decisionSnapshot);
         bool appliedSuccessfulTackleContinuation = ApplyPendingSuccessfulTackleContinuation(
             decision,
@@ -1268,6 +1269,30 @@ public class RoomDecisionManager : MonoBehaviour
         pendingSuccessfulTackleTeam = snapshot?.expectedTeam ?? string.Empty;
         pendingSuccessfulTackleReceiverKey = explanation.plannedNextReceiverTokenKey ?? string.Empty;
         pendingSuccessfulTackleTargetHex = explanation.plannedNextActionTargetHex;
+    }
+
+    /// <summary>
+    /// With pace left the CPU shoots only when the snapshot is worth more than carrying on, which counts the chance of losing
+    /// the ball first. The planner's scores cannot decide this: they give every shot on offer a high bonus. Carrying on is the
+    /// best next step, because [X] would end the run. A chosen snapshot also ends the route that was planned before.
+    /// </summary>
+    private void ApplyRunningSnapshotDecision(RoomAIProviderDecision decision)
+    {
+        var chosen = decision?.selectedCandidate;
+        if (chosen?.manager != nameof(MovementPhaseManager)
+            || chosen.actionType is not (RoomActionType.Shot or RoomActionType.ContinueWithoutShot)) return;
+        var step = decision.rankedCandidates?.FirstOrDefault(item => item.candidate?.actionType == RoomActionType.StartMovement
+            && item.candidate.step == RoomDecisionStep.ChooseTarget && item.candidate.targetHex != null);
+        float Goals(RoomActionType type) => decision.rankedCandidates?.FirstOrDefault(item => item.candidate?.actionType == type
+            && item.explanation?.isSnapshotDecision == true)?.explanation.expectedGoals ?? 0f;
+        float now = Goals(RoomActionType.Shot), later = Goals(RoomActionType.ContinueWithoutShot);
+        if (step != null && (chosen.actionType == RoomActionType.ContinueWithoutShot || later > now))
+        {
+            decision.selectedEvaluation = step;
+            decision.selectedCandidate = step.candidate;
+            decision.reasonSummary = $"Carries on with the run: {later:0.00} goals expected, {now:0.00} from a snapshot here";
+        }
+        else if (chosen.actionType == RoomActionType.Shot) ClearPendingDribbleRoute();
     }
 
     private bool ApplyPendingDribbleRoute(
@@ -2234,6 +2259,13 @@ public class RoomDecisionManager : MonoBehaviour
             ClearExecutionLock();
             return interruption;
         }
+        var snapshotChoices = BuildRunningSnapshotCandidates(context);
+        if (snapshotChoices.Count > 0)
+        {
+            ClearCommittedBranch();
+            ClearExecutionLock();
+            return snapshotChoices;
+        }
         List<RoomActionCandidate> committedBranchCandidates = BuildCommittedBranchCandidates(context);
         if (committedBranchCandidates.Count > 0)
         {
@@ -2656,6 +2688,13 @@ public class RoomDecisionManager : MonoBehaviour
             ClearCommittedBranch();
             ClearExecutionLock();
             return interruption;
+        }
+        var snapshotChoices = BuildRunningSnapshotCandidates(context);
+        if (snapshotChoices.Count > 0)
+        {
+            ClearCommittedBranch();
+            ClearExecutionLock();
+            return snapshotChoices;
         }
         List<RoomActionCandidate> committedBranchCandidates = BuildCommittedBranchCandidates(context);
         if (committedBranchCandidates.Count > 0)
@@ -3103,6 +3142,21 @@ public class RoomDecisionManager : MonoBehaviour
         return context?.actions.Where(action => action != null && action.isExecutableNow
             && action.manager == nameof(MovementPhaseManager) && action.key == "V"
             && action.actionType == RoomActionType.StartMovement).ToList() ?? moves;
+    }
+
+    /// <summary>
+    /// A snapshot during a run is a new choice, not a part of the run that was chosen before. Shooting, ending the run and
+    /// the next steps are all open, as they are for a person.
+    /// </summary>
+    private static List<RoomActionCandidate> BuildRunningSnapshotCandidates(RoomDecisionContext context)
+    {
+        var choices = context?.actions.Where(action => action != null && action.isExecutableNow
+            && action.manager == nameof(MovementPhaseManager)
+            && ((action.step == RoomDecisionStep.InterruptionChoice
+                    && action.actionType is RoomActionType.Shot or RoomActionType.ContinueWithoutShot)
+                || (action.actionType == RoomActionType.StartMovement && action.step == RoomDecisionStep.ChooseTarget
+                    && action.targetHex != null))).ToList() ?? new List<RoomActionCandidate>();
+        return choices.Exists(action => action.actionType == RoomActionType.Shot) ? choices : new List<RoomActionCandidate>();
     }
 
     private static List<RoomActionCandidate> BuildMovementPhaseExecutableCandidates(RoomDecisionContext context)
