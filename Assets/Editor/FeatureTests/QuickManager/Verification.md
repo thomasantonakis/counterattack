@@ -97,12 +97,22 @@ From the owner's interview (`Documentation/Plans/CpuTacticsPlaybook.md`), first 
   handling 3 or less, every snapshot is taken (`CornersAreWelcome`).
 - A won header goes to a good dribbler, or to a player who can shoot from there or reach the box (`AfterTheHeader`).
 
-- [ ] Compiles in the Editor
-- [ ] `ASnapshotIsWorthWhatTheGameGivesAfterTheBestAnswer`: same numbers as `ShotManager` for every possible answer
-- [ ] The other new tests, and all tests of `QuickManagerTests`
-- [ ] `ADribblerWhoDoesNotShootYetGoesOn` in the middle: it expects a shot at once with 4 pace left. If another hex in reach is
-      now worth more, going there first is the wanted behaviour, so compare the numbers before changing code or test
+A plan for every attack (`TacticalBoard.Plan.cs`, bred as `Tactic.Planning`):
+
+- The best chain of up to three passes, on the ground or in the air, to a player who can finish. It is looked for again at every
+  choice, so it changes when the defence closes a way, and otherwise only for one that is clearly better.
+- Passes, throw-ins, dribbles and every move of a player count what can follow. Defenders move against the plan as well.
+- The replay shows the plan with each pass and each choice of action.
+
+- [x] Compiles in the Editor
+- [x] `ASnapshotIsWorthWhatTheGameGivesAfterTheBestAnswer`: same numbers as `ShotManager` for every possible answer
+- [x] `QuickManagerTests`: 196 passed, 26 December
+- [x] `ADribblerWhoDoesNotShootYetGoesOn` in the middle now goes on when the game's own numbers are better from another hex in
+      reach. Before, it had to shoot at once
+- [x] One full match: 56 seconds, 3-2, no freeze and no error
 - [ ] A new league season: goals, duels, shots and time per match against season 3
+
+The tests found that the search for a snapshot skipped places beside the goalkeeper, where the shot is worth most. Fixed.
 
 Known weaknesses: moves are chosen one by one, so
 combinations of two moves are not seen.
