@@ -31,4 +31,10 @@ keeps your answers ("Looks fine", "Problem", a note) in that browser. "My notes"
   reported as frozen, but the recordings showed 5 matches in which the ball lay still for 3 to 14 minutes. Causes and
   fixes: see `QuickManager/Verification.md`. The same 5 fixtures, and one with a long rest, were played again with the same
   managers and seeds after the fix: all 6 played out in 38 to 44 s.
+- [x] `Human` league (12 managers, human pace), 26 December: 3 seasons, 160 matches, all finished, no errors. Two matches froze at half-time
+  and were played to the end with the same seeds after the fixes: see `RestartStalls/Verification.md`. The champions are not
+  clearly better than `Baseline`: season 1's champion won 3, drew 3 and lost 2 of 8 matches (goals 8-6), season 2's won 3, drew 2
+  and lost 3 (goals 12-12).
+- The Editor does not give back all graphics memory between matches. After 26 hours of matches and tests it held 15 GB and a match took 64 to
+  83 s instead of about 31 s. Restart the Editor before a long league.
 - [ ] Built game with `-cpuLeague`, one copy and then two. Not run yet: the build is started by hand.

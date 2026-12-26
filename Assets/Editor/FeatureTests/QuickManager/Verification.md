@@ -7,7 +7,7 @@ the game itself lists as legal. Used only when a team is given a `ManagerTactics
 - `TacticalBoard`: one number for how promising the position is for the team in attack.
 - `QuickManager`: picks the action, and moves the player who changes that number most, one move after another.
 
-- [x] EditMode category `QuickManager`: 92 passed (the shape test fails without the new prices), with the goalkeeper's dive and free move, who tackles whom, and the two stalls below
+- [x] EditMode category `QuickManager`: 110 passed (the shape test fails without the new prices), with the goalkeeper's dive and free move, who tackles whom, and the two stalls below
 - [x] PlayMode, by name: `QuickShortMatch(1..3)`, `QuickFullMatch(1)`
 
 Red cards, 25 December: with the strictest referee (Webster, leniency 2) two full matches had 13 reds. All were second yellows, none
@@ -60,6 +60,20 @@ From the owner's remarks on the recordings:
   player who has a good snapshot at once. At full strength it halved the duels and kept players out of the box.
 - Declining a snapshot no longer ends the run: with pace left the dribbler takes another step if that leads to a better place.
 - Most declined snapshots were not a choice at all: see `CpuInputAcceptance/Verification.md`.
+
+Measured in the `Human` league, 48 matches between managers per season. Season 1 is from before this change.
+
+| | Season 1 | Season 2 | Season 3 |
+|---|---|---|---|
+| Set-piece moves by a player who had already moved | 49% | 21% | 24% |
+| Different players moved, per side and set piece | 4.8 | 7.9 | 7.9 |
+| Snapshot offers taken | 72% | 94% | 96% |
+| Receiver of the kick-off tackled in the first Movement Phase | 53% | 3% | 2% |
+| Duels per match | 70 | 35 | 27 |
+| Goals per match (human matches: 2.54) | 2.85 | 2.40 | 1.94 |
+
+Play has become more careful than people play. The change to the price of losing the ball halved the duels, and the league goes on in that
+direction: the average `LossFear` rose from 1.02 to 1.53.
 
 Known weaknesses: moves are chosen one by one, so
 combinations of two moves are not seen.
