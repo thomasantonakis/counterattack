@@ -39,3 +39,30 @@ How the owner plays, from interviews that started on 26 December 2026. It is the
 - Standing next to a dribbler without a tackle also blocks passes.
 - A great dribbler is rarely a great shooter, so the shot may be left free.
 - Today: the best expected tackle is chosen and cards have a price. Injuries and resilience are not looked at.
+
+## Round 2
+
+### The plan before kick-off
+- All four comparisons count: dribbling against tackling, heading against heading, pace against their defence, and shooting
+  against their goalkeeper. No thresholds given.
+
+### One goal behind, about 15 minutes left
+- Press with everyone, and put more players forward. Not: worse shots, or skipping the build-up.
+
+### One goal ahead, about 15 minutes left
+- Lower risks and safer ground passes are fine, but there is always a plan to attack. Passing between the central defenders
+  and the goalkeeper until the end is unsporting, and the CPU must not do it.
+- Best is an attack that ends with a shot in the extra actions, so that no counter-attack can follow. Against good players
+  that is not always possible.
+
+### A high line against a fast forward
+- First of all, do not give the long ball as an option: leave the fast forward offside. The forward can get out of it with the
+  2f2 moves of the Movement Phase, or by going back to the halfway line.
+- See it coming before the own defensive moves. If the long ball will be possible, drop back a little and put defenders near
+  the hex where it would land.
+- The goalkeeper moves up too, to use the free rush on a long ball. Only the goalkeeper's pace makes that possible:
+  - target with pace 6: the goalkeeper controls the hexes within one times their own pace;
+  - target with pace 5: within two times their own pace, because that forward needs two Movement Phases to reach an accurate
+    long ball.
+- The goalkeeper stands a little to the side of the target, and a little outside the box.
+- Today: the offside line is only read, never used on purpose. Long-ball targets are not foreseen in defence.
