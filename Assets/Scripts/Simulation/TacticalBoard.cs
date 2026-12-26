@@ -1,0 +1,435 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// The pitch as plain numbers, read once per choice. It answers one question quickly: how promising is this
+/// position for the team in attack? Attackers move to raise that number and defenders move to lower it, so
+/// every move is judged by what it does for the whole team.
+/// </summary>
+public sealed class TacticalBoard
+{
+    public const int GroundRange = 11, FirstTimeRange = 6, HighRange = 15;
+    private const float BlockedWidth = .55f, StealWidth = 1.5f;
+
+    /// <summary>How much a defender lowers a player's worth, by distance. The long tail draws defenders towards attackers.</summary>
+    private static readonly float[] Pressure = { .3f, .28f, .17f, .1f, .06f, .035f, .02f, .01f };
+
+    public sealed class Piece
+    {
+        public PlayerToken token;
+        public HexCell hex;
+        public bool attacks, keeper;
+        public float px, pz;
+        /// <summary>Chance to cut out a ball that passes next to this player.</summary>
+        public float steal;
+        public float worth;
+        public bool offside;
+        /// <summary>Lost a duel and is stunned: still in the way of a pass, but no threat to anyone.</summary>
+        public bool beaten;
+    }
+
+    public readonly List<Piece> attackers = new(), defenders = new();
+    public readonly ManagerTactics tactics;
+    public readonly int direction;
+    public readonly bool possession;
+    public readonly HexCell ballHex;
+    public readonly Piece holder, attackingKeeper, defendingKeeper;
+    private readonly float ballX, ballZ, offsideLine;
+    // Per defender and attacker: what that defender leaves of the pass to, and of the room around, that attacker.
+    private readonly float[,] laneLeft, roomLeft;
+    private readonly float[] options;
+    private int behindBall, goalSide;
+
+    public TacticalBoard(MatchManager match, ManagerTactics tactics)
+        : this(tactics, Direction(match), match.ball.GetCurrentHex(), Read(match), match.attackHasPossession) { }
+
+    private TacticalBoard(ManagerTactics tactics, int direction, HexCell ballHex, List<Piece> pieces, bool attackHasPossession)
+    {
+        this.tactics = tactics;
+        this.direction = direction;
+        this.ballHex = ballHex;
+        (ballX, ballZ) = Plane(ballHex);
+        foreach (var piece in pieces)
+        {
+            Put(piece, piece.hex);
+            (piece.attacks ? attackers : defenders).Add(piece);
+            if (piece.keeper && piece.attacks) attackingKeeper = piece;
+            if (piece.keeper && !piece.attacks) defendingKeeper = piece;
+            if (piece.attacks && piece.hex == ballHex) holder = piece;
+        }
+        possession = holder != null && attackHasPossession;
+
+        float last = float.MinValue, secondLast = float.MinValue;
+        foreach (var defender in defenders)
+        {
+            float depth = defender.px * direction;
+            if (depth > last) { secondLast = last; last = depth; }
+            else if (depth > secondLast) secondLast = depth;
+        }
+        offsideLine = Math.Max(0f, Math.Max(ballX * direction, secondLast));
+
+        laneLeft = new float[defenders.Count, attackers.Count];
+        roomLeft = new float[defenders.Count, attackers.Count];
+        options = new float[attackers.Count];
+        for (int a = 0; a < attackers.Count; a++)
+        {
+            Judge(attackers[a]);
+            for (int d = 0; d < defenders.Count; d++)
+            {
+                laneLeft[d, a] = Lane(defenders[d], defenders[d].px, defenders[d].pz, attackers[a].px, attackers[a].pz);
+                roomLeft[d, a] = Room(defenders[d], attackers[a].hex);
+            }
+        }
+        foreach (var piece in attackers) if (!piece.keeper && piece.px * direction < ballX * direction) behindBall++;
+        foreach (var piece in defenders) if (!piece.keeper && piece.px * direction > ballX * direction) goalSide++;
+    }
+
+    private static int Direction(MatchManager match)
+        => (match.teamInAttack == MatchManager.TeamInAttack.Home ? match.homeTeamDirection : match.awayTeamDirection)
+            == MatchManager.TeamAttackingDirection.LeftToRight ? 1 : -1;
+
+    private static List<Piece> Read(MatchManager match)
+    {
+        bool homeAttacks = match.teamInAttack == MatchManager.TeamInAttack.Home;
+        var pieces = new List<Piece>();
+        foreach (var token in match.playerTokenManager.allTokens)
+        {
+            if (token == null || !token.isPlaying || token.isSentOff || token.GetCurrentHex() == null) continue;
+            pieces.Add(new Piece { token = token, hex = token.GetCurrentHex(), attacks = token.isHomeTeam == homeAttacks, keeper = token.IsGoalKeeper,
+                steal = ExpectedStatsCalculator.CalculateRecoveryProbability(token.IsGoalKeeper ? token.saving : token.tackling) });
+        }
+        return pieces;
+    }
+
+    /// <summary>
+    /// The board after a tackle from this hex. If it is won, the tackler has the ball and the other team attacks.
+    /// If it is lost, the tackler is stunned and the attack goes on.
+    /// </summary>
+    public TacticalBoard AfterTackle(Piece tackler, HexCell from, bool won)
+    {
+        var pieces = new List<Piece>(attackers.Count + defenders.Count);
+        void Copy(Piece piece)
+        {
+            bool tackles = piece == tackler;
+            pieces.Add(new Piece { token = piece.token, hex = tackles ? from : piece.hex, attacks = piece.attacks != won, keeper = piece.keeper,
+                beaten = tackles && !won, steal = tackles && !won ? 0f : piece.steal });
+        }
+        foreach (var piece in attackers) Copy(piece);
+        foreach (var piece in defenders) Copy(piece);
+        return new TacticalBoard(tactics, won ? -direction : direction, won ? from : ballHex, pieces, true);
+    }
+
+    /// <summary>The value of this position once the winner of a duel has taken the free step around the loser.</summary>
+    public float ValueAfterFreeStep(HexCell loser, HexGrid grid)
+    {
+        float best = Value(null, null);
+        foreach (var hex in loser.GetNeighbors(grid))
+        {
+            if (hex == null || hex.isOutOfBounds || hex.isInGoal != 0) continue;
+            bool taken = false;
+            foreach (var piece in attackers) taken |= piece.hex == hex;
+            foreach (var piece in defenders) taken |= piece.hex == hex;
+            if (!taken) best = Mathf.Max(best, Value(holder, hex));
+        }
+        return best;
+    }
+
+    /// <summary>Hex centres on a plane where neighbours are one apart.</summary>
+    public static (float x, float z) Plane(HexCell hex)
+        => (hex.coordinates.x * .8660254f, hex.coordinates.z + (hex.coordinates.x & 1) * .5f);
+
+    public static int Distance(HexCell a, HexCell b) => HexGridUtils.GetHexStepDistance(a.coordinates, b.coordinates);
+
+    private void Put(Piece piece, HexCell hex)
+    {
+        piece.hex = hex;
+        (piece.px, piece.pz) = Plane(hex);
+    }
+
+    private void Judge(Piece attacker)
+    {
+        attacker.worth = Worth(attacker.token, attacker.hex);
+        attacker.offside = attacker.hex != ballHex && attacker.px * direction > offsideLine + .1f;
+    }
+
+    /// <summary>How much the ball is worth at this hex: progress plus the chance of scoring from there.</summary>
+    public float Worth(PlayerToken player, HexCell hex)
+    {
+        int distance = HexGridUtils.GetHexStepDistance(hex.coordinates, new Vector3Int(19 * direction, 0, 0));
+        // Rising all the way, so that every step forward counts, and faster close to goal.
+        float near = Mathf.Clamp01(1f - distance / 40f);
+        float worth = .02f + tactics[Tactic.Progress] * (.08f * near + .1f * near * near * near);
+        return worth + tactics[Tactic.ShotThreat] * .5f * OpenShot(player, hex);
+    }
+
+    /// <summary>Scoring chance against the goalkeeper alone. Defenders in the way are counted where it matters.</summary>
+    public float OpenShot(PlayerToken shooter, HexCell hex, int handicap = 0)
+    {
+        if (!hex.CanShootFrom || hex.coordinates.x * direction <= 0 || shooter.IsGoalKeeper) return 0f;
+        int penalty = Mathf.Min(3, handicap + (hex.isInPenaltyBox == 0 ? 1 : 0) + (hex.isDifficultShotPosition ? 1 : 0));
+        int saving = defendingKeeper?.token.saving ?? 0;
+        int key = Mathf.Clamp(shooter.shooting, 0, 15) * 100 + Mathf.Clamp(saving, 0, 15) * 4 + penalty;
+        if (Shots.TryGetValue(key, out float chance)) return chance;
+        return Shots[key] = ExpectedStatsCalculator.CalculateShotGoalProbability(shooter, penalty, null,
+            defendingKeeper?.token);
+    }
+
+    private static readonly Dictionary<int, float> Shots = new();
+
+    /// <summary>What a defender standing at this point leaves of a ground pass from the ball. Zero means blocked.</summary>
+    private float Lane(Piece defender, float x, float z, float toX, float toZ)
+        => Lane(defender.steal, x, z, ballX, ballZ, toX, toZ);
+
+    private static float Lane(float steal, float x, float z, float fromX, float fromZ, float toX, float toZ)
+    {
+        float dx = toX - fromX, dz = toZ - fromZ, length = dx * dx + dz * dz;
+        if (length < .01f) return 1f;
+        float along = ((x - fromX) * dx + (z - fromZ) * dz) / length;
+        along = along < 0f ? 0f : along > 1f ? 1f : along;
+        float awayX = x - fromX - along * dx, awayZ = z - fromZ - along * dz;
+        float away = awayX * awayX + awayZ * awayZ;
+        return away <= BlockedWidth * BlockedWidth ? 0f : away <= StealWidth * StealWidth ? 1f - steal : 1f;
+    }
+
+    private float Room(Piece defender, HexCell attacker) => defender.beaten ? 1f : Room(defender.hex, attacker);
+
+    private float Room(HexCell defender, HexCell attacker)
+    {
+        int distance = Distance(defender, attacker);
+        return distance >= Pressure.Length ? 1f : 1f - Mathf.Min(.9f, tactics[Tactic.Openness] * Pressure[distance]);
+    }
+
+    /// <summary>Chance that a ground pass from the ball gets through to this hex.</summary>
+    public float PassChance(HexCell target)
+    {
+        var (x, z) = Plane(target);
+        float left = 1f;
+        foreach (var defender in defenders) left *= Lane(defender, defender.px, defender.pz, x, z);
+        return left;
+    }
+
+    public float RoomAround(HexCell target)
+    {
+        float left = 1f;
+        foreach (var defender in defenders) left *= Room(defender.hex, target);
+        return left;
+    }
+
+    /// <summary>Lowers a shot's worth by the players standing in its way.</summary>
+    public float ShotLane(HexCell from)
+    {
+        var (x, z) = Plane(from);
+        float goalX = 18.5f * .8660254f * direction, left = 1f;
+        foreach (var defender in defenders)
+            if (!defender.keeper) left *= Mathf.Max(.55f, Lane(.2f, defender.px, defender.pz, x, z, goalX, 0f));
+        return left;
+    }
+
+    /// <summary>The whole position for the attacking team, if one player stood somewhere else.</summary>
+    public float Value(Piece moved, HexCell to)
+    {
+        int movedAttacker = -1, movedDefender = -1;
+        if (moved != null)
+        {
+            if (moved.attacks) movedAttacker = attackers.IndexOf(moved);
+            else movedDefender = defenders.IndexOf(moved);
+        }
+        return Value(movedAttacker, movedDefender, to);
+    }
+
+    private float Value(int movedAttacker, int movedDefender, HexCell to)
+    {
+        float toX = 0f, toZ = 0f;
+        if (to != null) (toX, toZ) = Plane(to);
+        float first = 0f, second = 0f, third = 0f, every = 0f, held = 0f;
+        for (int a = 0; a < attackers.Count; a++)
+        {
+            var attacker = attackers[a];
+            if (attacker.keeper) continue;
+            bool isHolder = attacker == holder;
+            float worth = attacker.worth, ax = attacker.px, az = attacker.pz;
+            bool offside = attacker.offside;
+            var hex = attacker.hex;
+            if (a == movedAttacker)
+            {
+                hex = to; ax = toX; az = toZ;
+                worth = Worth(attacker.token, to);
+                offside = !isHolder && ax * direction > offsideLine + .1f;
+            }
+            if (!isHolder && offside) continue;
+            int distance = isHolder ? 0 : Distance(ballHex, hex);
+            if (distance > HighRange) continue;
+            float lane = 1f, room = 1f;
+            for (int d = 0; d < defenders.Count; d++)
+            {
+                if (d == movedDefender)
+                {
+                    if (!isHolder) lane *= Lane(defenders[d], toX, toZ, ax, az);
+                    room *= Room(to, hex);
+                }
+                else if (a == movedAttacker)
+                {
+                    if (!isHolder) lane *= Lane(defenders[d], defenders[d].px, defenders[d].pz, ax, az);
+                    room *= Room(defenders[d], hex);
+                }
+                else
+                {
+                    if (!isHolder) lane *= laneLeft[d, a];
+                    room *= roomLeft[d, a];
+                }
+            }
+            if (isHolder) { held = worth * room; continue; }
+            // A blocked or distant player can still be reached through the air, at a price.
+            float reach = Mathf.Max(distance <= GroundRange ? lane : 0f, .3f);
+            float option = worth * room * reach;
+            every += option;
+            if (option > first) { third = second; second = first; first = option; }
+            else if (option > second) { third = second; second = option; }
+            else if (option > third) third = option;
+        }
+        int behind = behindBall, covering = goalSide;
+        if (movedAttacker >= 0 && attackers[movedAttacker] != holder)
+            behind += Side(toX, -1) - Side(attackers[movedAttacker].px, -1);
+        if (movedDefender >= 0 && !defenders[movedDefender].keeper)
+            covering += Side(toX, 1) - Side(defenders[movedDefender].px, 1);
+        return held * 1.2f + first + tactics[Tactic.Support] * (.4f * second + .2f * third + .1f * every)
+            + tactics[Tactic.RestDefence] * .004f * Mathf.Min(4, behind)
+            - tactics[Tactic.GoalSide] * .006f * Mathf.Min(7, covering);
+    }
+
+    // ---- The team as a whole ----
+
+    /// <summary>
+    /// What standing there costs the mover's own team: far from the player's place in the formation, or on top of a
+    /// team-mate. The value of a position only looks at the ball, so without this everybody runs to the same good hex.
+    /// </summary>
+    public float ShapeCost(Piece piece, HexCell hex)
+    {
+        if (piece.keeper || piece == holder) return 0f;
+        var (x, z) = Plane(hex);
+        float cost = 0f;
+        if (SlotOf(piece) is { } slot)
+        {
+            const float free = 2.5f, steep = .0005f, far = 6f;
+            float away = Mathf.Max(0f, Mathf.Sqrt((x - slot.x) * (x - slot.x) + (z - slot.y) * (z - slot.y)) - free);
+            cost += tactics[Tactic.Shape] * steep * (away <= far ? away * away : far * (2f * away - far));
+        }
+        int apart = piece.attacks ? 4 : 3, toBall = Distance(hex, ballHex);
+        float each = piece.attacks ? .006f : .003f;
+        foreach (var other in piece.attacks ? attackers : defenders)
+        {
+            if (other == piece || other.keeper) continue;
+            int distance = Distance(other.hex, hex);
+            // Two defenders may close in on the ball together.
+            if (distance >= apart || !piece.attacks && toBall <= 2 && Distance(other.hex, ballHex) <= 2) continue;
+            cost += tactics[Tactic.Spacing] * each * (apart - distance);
+        }
+        return cost;
+    }
+
+    /// <summary>
+    /// A player's place on the plane, from the shirt number of the game's 4-4-2. The lines follow the ball up and down
+    /// the pitch and lean towards its side. The team spreads out with the ball and closes up without it.
+    /// </summary>
+    public Vector2? SlotOf(Piece piece)
+    {
+        int number = Number(piece);
+        if (number < 2) return null;
+        int forward = piece.attacks ? direction : -direction;
+        float ball = ballHex.coordinates.x * forward, ballSide = ballHex.coordinates.z * forward;
+        float side = number switch { 2 => -8f, 3 => 8f, 4 => 3f, 5 => -3f, 6 => -3f, 7 => -9f, 8 => 3f, 9 => 3f, 10 => -3f, _ => 9f };
+        float depth;
+        if (piece.attacks)
+        {
+            depth = number switch
+            {
+                2 or 3 => Mathf.Clamp(ball - 6f, -11f, 5f),
+                4 or 5 => Mathf.Clamp(ball - 9f, -13f, 2f),
+                6 or 8 => Mathf.Clamp(ball - 2f, -7f, 10f),
+                7 or 11 => Mathf.Clamp(ball + 3f, -4f, 13f),
+                _ => Mathf.Clamp(ball + 7f, 0f, 14f)
+            };
+            side += .2f * ballSide;
+        }
+        else
+        {
+            depth = number switch
+            {
+                2 or 3 or 4 or 5 => Mathf.Clamp(ball - 6f, -15f, -4f),
+                6 or 8 => Mathf.Clamp(ball - 1f, -12f, 3f),
+                7 or 11 => Mathf.Clamp(ball + 1f, -10f, 5f),
+                _ => Mathf.Clamp(ball + 5f, -5f, 9f)
+            };
+            side = .75f * side + .3f * ballSide;
+        }
+        return new Vector2(depth * forward * .8660254f, Mathf.Clamp(side, -11f, 11f) * forward);
+    }
+
+    /// <summary>A substitute takes over the place of a player who left.</summary>
+    private int Number(Piece piece)
+    {
+        int number = piece.token.jerseyNumber;
+        if (number <= 11) return number;
+        int before = 0, taken = 0;
+        foreach (var other in piece.attacks ? attackers : defenders)
+        {
+            if (other.keeper) continue;
+            int shirt = other.token.jerseyNumber;
+            if (shirt <= 11) taken |= 1 << shirt;
+            else if (shirt < number) before++;
+        }
+        for (int place = 2; place <= 11; place++)
+            if ((taken & 1 << place) == 0 && before-- == 0) return place;
+        return 0;
+    }
+
+    private int Side(float x, int ahead) => (x - ballX) * direction * ahead > 0f ? 1 : 0;
+
+    /// <summary>Chance that these opponents steal the ball from a player who dribbles onto this hex.</summary>
+    public float DribbleDanger(HexCell to)
+    {
+        float safe = 1f;
+        foreach (var defender in defenders)
+            if (Distance(defender.hex, to) == 1) safe *= 1f - defender.steal - .05f;
+        return 1f - safe;
+    }
+
+    /// <summary>
+    /// Chance that a player who has the ball on this hex loses it before the own team acts again: the two best tacklers
+    /// who can run up to it each get their duel.
+    /// </summary>
+    public float TackleRisk(PlayerToken player, HexCell hex)
+    {
+        float first = 0f, second = 0f;
+        foreach (var defender in defenders)
+        {
+            if (defender.beaten || defender.keeper || Distance(defender.hex, hex) - 1 > defender.token.pace) continue;
+            float wins = DuelLost(player, defender.token);
+            if (wins > first) { second = first; first = wins; }
+            else if (wins > second) second = wins;
+        }
+        return 1f - (1f - first) * (1f - second);
+    }
+
+    private static float DuelLost(PlayerToken player, PlayerToken tackler)
+    {
+        int key = player.dribbling * 100 + tackler.tackling;
+        if (Duels.TryGetValue(key, out float lost)) return lost;
+        var duel = ExpectedStatsCalculator.CalculateGroundDuelExpectationWithDefenderSkill(player, tackler, tackler.tackling);
+        return Duels[key] = duel.defenderWinProbability + .5f * duel.tieProbability;
+    }
+
+    private static readonly Dictionary<int, float> Duels = new();
+
+    /// <summary>Scoring chance of a snapshot from this hex, which costs one point of shooting and is only offered in the box.</summary>
+    public float Snapshot(PlayerToken shooter, HexCell hex)
+        => hex.isInPenaltyBox == 0 ? 0f : OpenShot(shooter, hex, 1) * ShotLane(hex);
+
+    public Piece Find(PlayerToken token)
+    {
+        foreach (var piece in attackers) if (piece.token == token) return piece;
+        foreach (var piece in defenders) if (piece.token == token) return piece;
+        return null;
+    }
+}

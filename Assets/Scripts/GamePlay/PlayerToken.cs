@@ -482,6 +482,7 @@ public class PlayerToken : MonoBehaviour
             flatPosition.y += jumpHeight * Mathf.Sin(Mathf.PI * progress);
 
             transform.position = flatPosition;
+            GameClock.SkipAhead(travelDuration - elapsedTime);
             yield return null;
         }
 

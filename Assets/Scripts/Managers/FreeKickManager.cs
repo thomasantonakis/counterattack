@@ -1996,37 +1996,18 @@ public partial class FreeKickManager : MonoBehaviour
             yield break;
         }
 
+        // These are the same for every hex, and naming a state is slow.
+        bool keepsDistance = state.ToString().StartsWith("FreeKickDef");
+        HexCell ballHex = ball != null ? ball.GetCurrentHex() : null;
+        if (!IsSelectedTokenValidForSetupState(state) || keepsDistance && ballHex == null) yield break;
         foreach (HexCell hex in hexGrid.cells)
         {
-            if (IsLegalSetupDestinationForDecision(hex, state))
+            if (hex != null && !hex.isOutOfBounds && !hex.isAttackOccupied && !hex.isDefenseOccupied
+                && (!keepsDistance || HexGridUtils.GetHexStepDistance(hex.coordinates, ballHex.coordinates) > 2))
             {
                 yield return hex;
             }
         }
-    }
-
-    private bool IsLegalSetupDestinationForDecision(HexCell hex, MatchManager.GameState state)
-    {
-        if (hex == null || hex.isOutOfBounds || hex.isAttackOccupied || hex.isDefenseOccupied)
-        {
-            return false;
-        }
-
-        if (!IsSelectedTokenValidForSetupState(state))
-        {
-            return false;
-        }
-
-        if (state.ToString().StartsWith("FreeKickDef"))
-        {
-            HexCell ballHex = ball != null ? ball.GetCurrentHex() : null;
-            if (ballHex == null || HexGridUtils.GetHexStepDistance(hex.coordinates, ballHex.coordinates) <= 2)
-            {
-                return false;
-            }
-        }
-
-        return true;
     }
 
     public string GetInstructions()

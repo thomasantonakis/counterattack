@@ -25,6 +25,13 @@ public partial class MatchManager
         AdvanceDecisionTiming(seconds);
         AdvanceMatchTime(seconds);
     }
+    /// <summary>
+    /// For matches between CPUs that answer at once: the match clock runs on as long as a person would have taken. It
+    /// stands still whenever the rules stop the clock, and never ends a half by itself.
+    /// </summary>
+    public void LetClockRunWhileThinking(float seconds)
+        => AdvanceMatchTime(Mathf.Min(seconds, GetHalfDurationSeconds() - currentHalfRegulationSeconds - .1f));
+
     public DecisionTimingService DecisionTiming
     {
         get

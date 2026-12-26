@@ -9,14 +9,14 @@ public sealed class RoomAIHumanShadowCache
     private readonly Dictionary<string, RoomAIExpectedGoalsPreview> goals = new();
     private readonly Dictionary<string, RoomAIReachabilityPreview> reachability = new();
     private readonly Dictionary<string, RoomAIPassRacePreview> races = new();
-    private readonly Dictionary<string, Dictionary<PlayerToken, HashSet<HexCell>>> defensiveReach = new();
+    private readonly Dictionary<string, RoomAIPassRaceBoard> raceBoards = new();
 
     public void Remember(RoomAIDecisionSnapshot snapshot)
     {
         foreach (var pair in snapshot.passRaceCache) races[pair.Key] = pair.Value;
         foreach (var pair in snapshot.expectedGoalsCache) goals[pair.Key] = pair.Value;
         foreach (var pair in snapshot.reachabilityCache) reachability[pair.Key] = pair.Value;
-        foreach (var pair in snapshot.passRaceDefensiveReachCache) defensiveReach[pair.Key] = pair.Value;
+        foreach (var pair in snapshot.passRaceBoards) raceBoards[pair.Key] = pair.Value;
     }
 
     public void Attach(RoomAIDecisionSnapshot snapshot)
@@ -24,7 +24,7 @@ public sealed class RoomAIHumanShadowCache
         snapshot.expectedGoalsCache = goals;
         snapshot.reachabilityCache = reachability;
         snapshot.passRaceCache = races;
-        snapshot.passRaceDefensiveReachCache = defensiveReach;
+        snapshot.passRaceBoards = raceBoards;
     }
 
     public static string CandidateKey(RoomActionCandidate action)

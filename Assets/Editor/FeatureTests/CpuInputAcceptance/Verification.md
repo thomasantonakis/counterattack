@@ -10,5 +10,7 @@ Found by the CPU match player (Trello card 315), seed 1.
 
 - The goalkeeper's free move runs inside a dribble step. When it ended it marked all movement as finished, so [X] could end the dribble a frame early and leave the step without a player (an exception). The step now stays marked as moving.
 
-- [ ] EditMode category `CpuInputAcceptance`: 9 cases
+- After a CPU chose to run or to collect the ball, its list was locked to that run. In the penalty area the game offers a snapshot between the steps, but [S] was filtered out, so no CPU could shoot during a run with pace left. A snapshot is now a new choice, next to the further steps and [X].
+
+- [ ] EditMode category `CpuInputAcceptance`: 11 cases
 - [ ] PlayMode category `CpuInputAcceptance`, both attacking directions

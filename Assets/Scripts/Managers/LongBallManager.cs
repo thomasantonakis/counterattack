@@ -45,6 +45,7 @@ public partial class LongBallManager : MonoBehaviour
     private bool isResolvingLandingInterception;
     private readonly HashSet<PlayerToken> attemptedLongBallInterceptors = new();
     private readonly List<HexCell> defenderLongBallMoveHexes = new();
+    // Spread over frames to keep a player's screen smooth. An unattended match calculates all targets at once.
     private const int TARGET_PRECOMPUTE_BATCH_SIZE = 16;
     private readonly List<HexCell> availableLongBallTargetHexes = new();
     private HexCell hoveredLongBallTargetHex;
@@ -252,6 +253,8 @@ public partial class LongBallManager : MonoBehaviour
         availableTargetPrecomputeRoutine = StartCoroutine(useSlowerTargetPrecompute
             ? PrecomputeAvailableLongBallTargets_slower_attempt(version)
             : PrecomputeAvailableLongBallTargets(version));
+        // An unattended match finishes before the routine is stored.
+        if (isAvailableTargetsReady) availableTargetPrecomputeRoutine = null;
     }
 
     public void ResetAvailableTargetPrecompute()
@@ -295,7 +298,7 @@ public partial class LongBallManager : MonoBehaviour
             }
 
             processed++;
-            if (processed % TARGET_PRECOMPUTE_BATCH_SIZE == 0)
+            if (processed % TARGET_PRECOMPUTE_BATCH_SIZE == 0 && !GameClock.IsStepped)
             {
                 yield return null;
             }
@@ -357,7 +360,7 @@ public partial class LongBallManager : MonoBehaviour
             }
 
             processed++;
-            if (processed % TARGET_PRECOMPUTE_BATCH_SIZE == 0)
+            if (processed % TARGET_PRECOMPUTE_BATCH_SIZE == 0 && !GameClock.IsStepped)
             {
                 yield return null;
             }
@@ -423,16 +426,8 @@ public partial class LongBallManager : MonoBehaviour
             return false;
         }
 
-        List<HexCell> pathHexes = groundBallManager.CalculateThickPath(ballHex, targetHex, ball.PhysicalRadius);
-        foreach (HexCell pathHex in pathHexes)
-        {
-            if (pathHex != null && adjacentDefenderBlockers.Contains(pathHex))
-            {
-                return true;
-            }
-        }
-
-        return false;
+        // Asks only about these defenders instead of listing the whole path.
+        return !GroundPassCommon.IsLegalTarget(ballHex, targetHex, ball.PhysicalRadius, 0, adjacentDefenderBlockers, ignoreMaxDistance: true);
     }
 
     private void LogAvailableTargetPrecomputeEnded(string outcome, int version, int validTargets, int processedCandidates)
@@ -462,6 +457,8 @@ public partial class LongBallManager : MonoBehaviour
         {
             int version = ++availableTargetPrecomputeVersion;
             availableTargetPrecomputeRoutine = StartCoroutine(PrecomputeAvailableLongBallTargets(version));
+            // An unattended match finishes before the routine is stored.
+            if (isAvailableTargetsReady) availableTargetPrecomputeRoutine = null;
         }
 
         return false;
@@ -872,6 +869,7 @@ public partial class LongBallManager : MonoBehaviour
                 Vector3 flatPosition = Vector3.Lerp(startPosition, targetPosition, progress);
                 flatPosition.y += height * Mathf.Sin(Mathf.PI * progress);
                 ball.transform.position = flatPosition;
+                GameClock.SkipAhead(travelDuration - elapsedTime);
                 yield return null;
             }
         }
@@ -1433,6 +1431,7 @@ public partial class LongBallManager : MonoBehaviour
         if (!isAvailable
             || isActivated
             || MatchManager.Instance == null
+            || MatchManager.Instance.AerialTargetsOnDemand
             || MatchManager.Instance.difficulty_level != 1
             || isAvailableTargetsReady)
         {
@@ -1474,9 +1473,10 @@ public partial class LongBallManager : MonoBehaviour
 
         if (isAwaitingTargetSelection)
         {
+            // An unattended match has the list as soon as it asks for it.
+            if (IsWaitingForDecisionTargetOptions()) BeginAvailableTargetPrecompute();
             if (IsWaitingForDecisionTargetOptions())
             {
-                BeginAvailableTargetPrecompute();
                 context.AddAction(new RoomActionCandidate
                 {
                     manager = nameof(LongBallManager),

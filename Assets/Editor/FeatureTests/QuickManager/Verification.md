@@ -1,0 +1,79 @@
+# Quick manager
+
+A CPU manager for unattended matches. It answers at once from numbers instead of the normal search, and only ranks actions
+the game itself lists as legal. Used only when a team is given a `ManagerTactics` in `CpuMatchOptions`; normal play is unchanged.
+
+- `ManagerTactics`: one multiplier around 1 per `Tactic`. This is what a league keeps, breeds and drops.
+- `TacticalBoard`: one number for how promising the position is for the team in attack.
+- `QuickManager`: picks the action, and moves the player who changes that number most, one move after another.
+
+- [x] EditMode category `QuickManager`: 110 passed (the shape test fails without the new prices), with the goalkeeper's dive and free move, who tackles whom, and the two stalls below
+- [x] PlayMode, by name: `QuickShortMatch(1..3)`, `QuickFullMatch(1)`
+
+Red cards, 25 December: with the strictest referee (Webster, leniency 2) two full matches had 13 reds. All were second yellows, none
+came from behind, and all were chosen 11 to 20 hexes from goal. Fouls: 52 in 373 duels, 0 in 36 steals (a steal is a foul
+only against a running dribbler). Unattended matches now use the most lenient referee (Read, leniency 5).
+
+## Tackle or stand off
+
+A tackle is compared with only standing there, which blocks passes, crowds the dribbler and may steal the ball if they run on.
+The board is valued after each outcome (won, lost, loose ball, foul), with the free step the winner gets and the loser stunned.
+
+- 7, 9, 10 and 11 always tackle a player who builds up near their own box (8 or more hexes from the halfway line), even
+  against the odds. They also run there to get in reach. A substitute counts while among the team's four furthest forward.
+- Everyone else weighs the odds.
+- Cards hardly matter, except for a player who is much better than the rest of the team, and less towards the end.
+- The reason ("wins 20%, worth +0.05 against standing off") is kept in the replay.
+
+## Keeping a team shape
+
+Each move used to be judged only by what it does for the ball. The same good hex drew several players: full-backs and centre-backs
+stood shoulder to shoulder, and nobody held a line. `TacticalBoard.ShapeCost` now adds two prices, which the league can breed
+(`Tactic.Shape`, `Tactic.Spacing`):
+
+- Distance from the player's place in the game's 4-4-2, by shirt number. The lines follow the ball up and down, lean to its side,
+  spread with the ball and close up without it. The first 2.5 hexes are free. A substitute takes the free place.
+- Standing within 3 hexes of a team-mate (2 when defending). Two defenders may still close in on the ball together.
+
+The player on the ball and the goalkeeper are not affected.
+
+## Two ways to stand still, found in recordings
+
+- A loose ball nobody wanted. The taker of a throw-in may not touch the ball next, but the manager kept choosing that player to
+  fetch it. And when no player was in reach, each found the own position worth more than the run. Now each phase somebody
+  has to come closer to a loose ball than the whole team was. A throw that nobody reaches goes towards a team-mate;
+  before, it went to the first hex in the list, next to the own goal line.
+- A player walled in at the touchline. Defenders on the three hexes inside the pitch block every kick, so only a nutmeg helps.
+  The game did not offer that player to a CPU, because there was no free hex, although a person can choose the player. Now it
+  does. The team gets one phase to help, then the nutmeg comes first.
+
+## Set pieces, snapshots and the kick-off, 26 December
+
+From the owner's remarks on the recordings:
+
+- Half of all set-piece moves went to a player who had already moved. Each move now brings another player, who may go anywhere
+  the rules allow. Before, only places within six hexes were considered.
+- A snapshot is compared with what follows without it: a better place in the same run, or a full shot if no tackle comes first
+  (`WantsSnapshot`). A dribbler also runs towards a snapshot that is within the pace left (`SnapshotAhead`).
+- Having the ball where an opponent can run up and tackle has a price (`RiskOf`, bred as `Tactic.BallSafety`). It counts for
+  passes and dribbles, and much more after a kick-off, so the ball goes back to somebody out of reach. It does not count for a
+  player who has a good snapshot at once. At full strength it halved the duels and kept players out of the box.
+- Declining a snapshot no longer ends the run: with pace left the dribbler takes another step if that leads to a better place.
+- Most declined snapshots were not a choice at all: see `CpuInputAcceptance/Verification.md`.
+
+Measured in the `Human` league, 48 matches between managers per season. Season 1 is from before this change.
+
+| | Season 1 | Season 2 | Season 3 |
+|---|---|---|---|
+| Set-piece moves by a player who had already moved | 49% | 21% | 24% |
+| Different players moved, per side and set piece | 4.8 | 7.9 | 7.9 |
+| Snapshot offers taken | 72% | 94% | 96% |
+| Receiver of the kick-off tackled in the first Movement Phase | 53% | 3% | 2% |
+| Duels per match | 70 | 35 | 27 |
+| Goals per match (human matches: 2.54) | 2.85 | 2.40 | 1.94 |
+
+Play has become more careful than people play. The change to the price of losing the ball halved the duels, and the league goes on in that
+direction: the average `LossFear` rose from 1.02 to 1.53.
+
+Known weaknesses: moves are chosen one by one, so
+combinations of two moves are not seen.

@@ -77,6 +77,10 @@ public sealed class RoomDecisionContext
     public readonly List<string> validActionSummaries = new();
     public readonly List<PlayerToken> validTokens = new();
     public readonly List<HexCell> validHexes = new();
+    // A pass can list hundreds of targets, so duplicates are found by lookup instead of rereading each list.
+    private readonly HashSet<string> actionIds = new();
+    private readonly HashSet<string> knownSummaries = new();
+    private readonly HashSet<HexCell> knownHexes = new();
 
     public void AddAction(RoomActionCandidate action)
     {
@@ -98,6 +102,7 @@ public sealed class RoomDecisionContext
         if (!ContainsAction(action.id))
         {
             actions.Add(action);
+            actionIds.Add(action.id);
         }
 
         if (!string.IsNullOrWhiteSpace(action.key))
@@ -229,7 +234,7 @@ public sealed class RoomDecisionContext
 
     public void AddActionSummary(string summary)
     {
-        if (!string.IsNullOrWhiteSpace(summary) && !validActionSummaries.Contains(summary))
+        if (!string.IsNullOrWhiteSpace(summary) && Unlisted(knownSummaries, validActionSummaries, summary))
         {
             validActionSummaries.Add(summary);
         }
@@ -237,7 +242,7 @@ public sealed class RoomDecisionContext
 
     public void AddHex(HexCell hex)
     {
-        if (hex != null && !validHexes.Contains(hex))
+        if (hex != null && Unlisted(knownHexes, validHexes, hex))
         {
             validHexes.Add(hex);
         }
@@ -250,15 +255,29 @@ public sealed class RoomDecisionContext
             return false;
         }
 
-        foreach (RoomActionCandidate action in actions)
+        // Someone may have changed the public list directly.
+        if (actionIds.Count != actions.Count)
         {
-            if (action != null && action.id == id)
+            actionIds.Clear();
+            foreach (RoomActionCandidate action in actions)
             {
-                return true;
+                if (action != null) actionIds.Add(action.id);
             }
         }
 
-        return false;
+        return actionIds.Contains(id);
+    }
+
+    /// <summary>Whether the item is new to the list. The caller adds it.</summary>
+    private static bool Unlisted<T>(HashSet<T> known, List<T> listed, T item)
+    {
+        if (known.Count != listed.Count)
+        {
+            known.Clear();
+            known.UnionWith(listed);
+        }
+
+        return known.Add(item);
     }
 
     private static string BuildActionId(RoomActionCandidate action)

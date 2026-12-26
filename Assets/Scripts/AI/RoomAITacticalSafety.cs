@@ -465,7 +465,6 @@ public static class RoomAITacticalSafety
         threats = threats.OrderByDescending(Threat).Take(6).ToList();
         var threatWeights = threats.ToDictionary(token => token.tokenKey, Threat);
         var escapeRoutes = new Dictionary<string, List<List<RoomHexCoordinates>>>();
-        var escapeExposureCache = new Dictionary<(string defender, int x, int z, string threat, int route), float>();
         var grid = MatchManager.Instance?.hexGrid;
         var keeperOutlets = new List<RoomAITokenSnapshot>();
         var keeperRelays = new List<KeeperFtpRelay>();
@@ -604,6 +603,58 @@ public static class RoomAITacticalSafety
             }
             return best;
         }
+        // What one defender standing on one hex does to every threat. The search asks for the same
+        // defender and hex again whenever another player moves.
+        var spots = new RoomHexCoordinates[defenders.Count];
+        var influences = new (float[] control, double[] pass, float[][] routes)[defenders.Count];
+        var influenceCache = new Dictionary<(int defender, int x, int z), (float[] control, double[] pass, float[][] routes)>();
+        var threatRoutes = threats.Select(threat => escapeRoutes.TryGetValue(threat.tokenKey, out var paths) ? paths : null).ToArray();
+        var backs = defenders.Where(t => t.FormationSlot is 4 or 5).ToList();
+        int[] otherColumns = snapshot.tokens.Where(t => t.isPlaying && t.teamSide == snapshot.expectedTeam && t.currentHex != null
+            && !positions.ContainsKey(t.tokenKey)).Select(t => goalSign * t.currentHex.x).ToArray();
+        (float[] control, double[] pass, float[][] routes) InfluenceOn(int index, RoomHexCoordinates at)
+        {
+            if (influenceCache.TryGetValue((index, at.x, at.z), out var known)) return known;
+            var defender = defenders[index];
+            var control = new float[threats.Count];
+            var pass = new double[threats.Count];
+            var routes = new float[threats.Count][];
+            for (int t = 0; t < threats.Count; t++)
+            {
+                var threat = threats[t];
+                int distance = Distance(at, threat.currentHex);
+                int wrongSide = Math.Max(0, goalSign * (threat.currentHex.x - at.x));
+                float recovery = Math.Max(0, distance - 1) / (float)Math.Max(1, defender.pace);
+                float escape = wrongSide * .14f + Math.Max(0, threat.pace - defender.pace) * wrongSide * .06f;
+                bool aerialReceiver = threat.heading >= 5 && threat.dribbling <= 2;
+                float quality = aerialReceiver ? defender.heading / 6f : defender.tackling / 6f;
+                control[t] = Math.Min(1f, .18f + recovery * .50f + escape - quality * (aerialReceiver ? .16f : .08f));
+                // Price the failed-interception branch too: this only
+                // reduces delivery probability, never substitutes for cover.
+                int length = Distance(snapshot.ball, threat.currentHex);
+                int detour = Distance(snapshot.ball, at) + distance - length;
+                pass[t] = length > 0 && detour <= 1 && Distance(at, snapshot.ball) > 0
+                    ? 1.0 - (double)Math.Max(0f, Math.Min(.67f, (defender.tackling - 1) / 6f)) * .65f : 1.0;
+                if (threatRoutes[t] == null) continue;
+                routes[t] = new float[threatRoutes[t].Count];
+                for (int routeIndex = 0; routeIndex < routes[t].Length; routeIndex++)
+                {
+                    int nearest = int.MaxValue;
+                    foreach (var hex in threatRoutes[t][routeIndex]) nearest = Math.Min(nearest, Distance(at, hex));
+                    float factor = 1f;
+                    if (nearest == 0) factor = 0f;
+                    else if (nearest == 1 && liveDefenders.TryGetValue(defender.tokenKey, out var token))
+                    {
+                        var movement = MatchManager.Instance?.movementPhaseManager;
+                        if (movement?.stunnedTokens.Contains(token) != true
+                            && movement?.stunnedforNext.Contains(token) != true)
+                            factor = ExpectedStatsCalculator.CalculateMovementInterceptionExpectation(token).continuationProbability;
+                    }
+                    routes[t][routeIndex] = factor;
+                }
+            }
+            return influenceCache[(index, at.x, at.z)] = (control, pass, routes);
+        }
         float TeamDanger()
         {
             if (loose)
@@ -669,27 +720,23 @@ public static class RoomAITacticalSafety
             }
             float sum = 0f, worst = 0f;
             int deepest = int.MinValue, secondDeepest = int.MinValue;
-            foreach (var token in snapshot.tokens.Where(t => t.isPlaying && t.teamSide == snapshot.expectedTeam && t.currentHex != null))
+            for (int i = 0; i < defenders.Count; i++)
             {
-                int column = goalSign * (positions.TryGetValue(token.tokenKey, out var at) ? at.x : token.currentHex.x);
+                spots[i] = positions[defenders[i].tokenKey];
+                influences[i] = InfluenceOn(i, spots[i]);
+                Deepen(goalSign * spots[i].x);
+            }
+            foreach (int column in otherColumns) Deepen(column);
+            void Deepen(int column)
+            {
                 if (column > deepest) { secondDeepest = deepest; deepest = column; }
                 else if (column > secondDeepest) secondDeepest = column;
             }
-            foreach (var threat in threats)
+            for (int t = 0; t < threats.Count; t++)
             {
+                var threat = threats[t];
                 float control = 1f;
-                foreach (var defender in defenders)
-                {
-                    var at = positions[defender.tokenKey];
-                    int distance = Distance(at, threat.currentHex);
-                    int wrongSide = Math.Max(0, goalSign * (threat.currentHex.x - at.x));
-                    float recovery = Math.Max(0, distance - 1) / (float)Math.Max(1, defender.pace);
-                    float escape = wrongSide * .14f + Math.Max(0, threat.pace - defender.pace) * wrongSide * .06f;
-                    bool aerialReceiver = threat.heading >= 5 && threat.dribbling <= 2;
-                    float quality = aerialReceiver ? defender.heading / 6f : defender.tackling / 6f;
-                    control = Math.Min(control, Math.Min(1f, .18f + recovery * .50f + escape
-                        - quality * (aerialReceiver ? .16f : .08f)));
-                }
+                for (int i = 0; i < influences.Length; i++) control = Math.Min(control, influences[i].control[t]);
                 float passSurvival = 1f;
                 int length = Distance(snapshot.ball, threat.currentHex);
                 bool offsideAtCurrentPass = length > 0 && secondDeepest != int.MinValue
@@ -697,44 +744,14 @@ public static class RoomAITacticalSafety
                 // A pass now cannot legally reach this receiver. They can still
                 // reposition, or the carrier can dribble: retain that future risk.
                 if (offsideAtCurrentPass) passSurvival *= .5f;
-                if (length > 0)
-                    foreach (var defender in defenders)
-                    {
-                        var at = positions[defender.tokenKey];
-                        // Price the failed-interception branch too: this only
-                        // reduces delivery probability, never substitutes for cover.
-                        int detour = Distance(snapshot.ball, at) + Distance(at, threat.currentHex) - length;
-                        if (detour <= 1 && Distance(at, snapshot.ball) > 0)
-                            passSurvival *= 1f - Math.Max(0f, Math.Min(.67f, (defender.tackling - 1) / 6f)) * .65f;
-                    }
+                for (int i = 0; i < influences.Length; i++) passSurvival = (float)(passSurvival * influences[i].pass[t]);
                 float escapeThreat = 0f;
-                if (escapeRoutes.TryGetValue(threat.tokenKey, out var paths))
+                if (threatRoutes[t] != null)
                 {
-                    for (int routeIndex = 0; routeIndex < paths.Count; routeIndex++)
+                    for (int routeIndex = 0; routeIndex < threatRoutes[t].Count; routeIndex++)
                     {
-                        var path = paths[routeIndex];
                         float survival = 1f;
-                        foreach (var defender in defenders)
-                        {
-                            var at = positions[defender.tokenKey];
-                            var cacheKey = (defender.tokenKey, at.x, at.z, threat.tokenKey, routeIndex);
-                            if (!escapeExposureCache.TryGetValue(cacheKey, out float factor))
-                            {
-                                factor = 1f;
-                                if (path.Any(hex => Distance(at, hex) == 0)) factor = 0f;
-                                else if (path.Any(hex => Distance(at, hex) == 1)
-                                    && liveDefenders.TryGetValue(defender.tokenKey, out var token))
-                                {
-                                    var movement = MatchManager.Instance?.movementPhaseManager;
-                                    if (movement?.stunnedTokens.Contains(token) != true
-                                        && movement?.stunnedforNext.Contains(token) != true)
-                                        factor = ExpectedStatsCalculator.CalculateMovementInterceptionExpectation(token).continuationProbability;
-                                }
-                                escapeExposureCache[cacheKey] = factor;
-                            }
-                            survival *= factor;
-                            if (survival <= 0f) break;
-                        }
+                        for (int i = 0; i < influences.Length && survival > 0f; i++) survival *= influences[i].routes[t][routeIndex];
                         escapeThreat = Math.Max(escapeThreat, survival * threat.shooting / 6f);
                     }
                 }
@@ -744,7 +761,6 @@ public static class RoomAITacticalSafety
             }
             // Prevent abandoning central cover while an isolated CB holds the
             // line. Raising the unit is useful only if its resulting threats fall.
-            var backs = defenders.Where(t => t.FormationSlot is 4 or 5).ToList();
             int lineGap = backs.Count == 2 ? Math.Abs(positions[backs[0].tokenKey].x - positions[backs[1].tokenKey].x) : 0;
             // A widening gap gets progressively more expensive. A real recovery
             // emergency can still justify it through the resulting threat drop.
@@ -772,12 +788,12 @@ public static class RoomAITacticalSafety
             foreach (var defender in defenders.Where(t => reachable.ContainsKey(t.tokenKey) && !used.Contains(t.tokenKey)))
             {
                 var origin = positions[defender.tokenKey];
+                var taken = snapshot.tokens.Where(t => t != null && t.isPlaying && !t.isSentOff && t.currentHex != null
+                    && !positions.ContainsKey(t.tokenKey)).Select(t => t.currentHex).Concat(positions.Values)
+                    .Select(at => (at.x, at.z)).ToHashSet();
                 foreach (var hex in reachable[defender.tokenKey])
                 {
-                    if (hex == null || Distance(origin, hex) == 0
-                        || positions.Any(pair => pair.Key != defender.tokenKey && Distance(pair.Value, hex) == 0)
-                        || snapshot.tokens.Any(t => t != null && t.isPlaying && !t.isSentOff && t.currentHex != null
-                            && !positions.ContainsKey(t.tokenKey) && Distance(t.currentHex, hex) == 0)) continue;
+                    if (hex == null || taken.Contains((hex.x, hex.z))) continue;
                     positions[defender.tokenKey] = hex;
                     float actualGain = baseline - TeamDanger();
                     float gain = actualGain;
@@ -834,27 +850,48 @@ public static class RoomAITacticalSafety
     {
         if (snapshot?.ball == null) return 0f;
         int sign = (snapshot.expectedTeam == "Home" ? snapshot.homeTeamDirection : snapshot.awayTeamDirection) == "LeftToRight" ? -1 : 1;
-        var own = snapshot.tokens.Where(t => t != null && t.isPlaying && !t.isSentOff && !t.isGoalKeeper && t.currentHex != null && t.teamSide == snapshot.expectedTeam).ToList();
-        RoomHexCoordinates At(RoomAITokenSnapshot token) => token.tokenKey == movedKey && destination != null ? destination
-            : token.tokenKey == secondMovedKey && secondDestination != null ? secondDestination : token.currentHex;
-        float result = 0f;
-        foreach (var foe in snapshot.tokens.Where(t => t != null && t.isPlaying && !t.isSentOff && !t.isGoalKeeper && t.currentHex != null && t.teamSide != snapshot.expectedTeam))
+        // Planning asks this for every destination of every player, so it avoids LINQ and lists.
+        int count = 0, first = int.MinValue, second = int.MinValue, centreBackCount = 0, centreBackSum = 0;
+        if (exposureHexes.Length < snapshot.tokens.Count)
         {
-            float recover = own.Select(t => Math.Max(0, Distance(At(t), foe.currentHex) - 1) / (float)Math.Max(1, t.pace)
-                + Math.Max(0, sign * (foe.currentHex.x - At(t).x)) * .12f).DefaultIfEmpty(2f).Min();
+            exposureHexes = new RoomHexCoordinates[snapshot.tokens.Count];
+            exposurePaces = new float[snapshot.tokens.Count];
+        }
+        foreach (var t in snapshot.tokens)
+        {
+            if (!IsOutfielderInPlay(t) || t.teamSide != snapshot.expectedTeam) continue;
+            var at = t.tokenKey == movedKey && destination != null ? destination
+                : t.tokenKey == secondMovedKey && secondDestination != null ? secondDestination : t.currentHex;
+            exposureHexes[count] = at;
+            exposurePaces[count++] = Math.Max(1, t.pace);
+            int depth = sign * at.x;
+            if (depth > first) { second = first; first = depth; }
+            else if (depth > second) second = depth;
+            if (t.FormationSlot is 4 or 5) centreBackSum += centreBackCount++ == 0 ? at.x : -at.x;
+        }
+        float result = 0f;
+        foreach (var foe in snapshot.tokens)
+        {
+            if (!IsOutfielderInPlay(foe) || foe.teamSide == snapshot.expectedTeam) continue;
+            float recover = count == 0 ? 2f : float.PositiveInfinity;
+            for (int i = 0; i < count; i++)
+            {
+                float cover = Math.Max(0, Distance(exposureHexes[i], foe.currentHex) - 1) / exposurePaces[i]
+                    + Math.Max(0, sign * (foe.currentHex.x - exposureHexes[i].x)) * .12f;
+                if (cover < recover) recover = cover;
+            }
             float horizon = Math.Max(0, 12 - sign * foe.currentHex.x) / (float)Math.Max(1, foe.pace);
             result += (foe.shooting * foe.shooting + foe.heading * 2) / 48f / (1f + horizon * horizon) * recover;
         }
-        var line = own.Select(t => sign * At(t).x).OrderByDescending(x => x).ToList();
-        if (line.Count >= 2) result += (line[0] - line[1]) * .035f;
-        var centreBacks = own.Where(t => t.FormationSlot is 4 or 5).ToList();
-        if (centreBacks.Count == 2)
-        {
-            int gap = Math.Abs(At(centreBacks[0]).x - At(centreBacks[1]).x);
-            result += gap * gap * .012f;
-        }
+        if (count >= 2) result += (first - second) * .035f;
+        if (centreBackCount == 2) result += centreBackSum * centreBackSum * .012f;
         return result;
     }
+
+    private static RoomHexCoordinates[] exposureHexes = Array.Empty<RoomHexCoordinates>();
+    private static float[] exposurePaces = Array.Empty<float>();
+    private static bool IsOutfielderInPlay(RoomAITokenSnapshot t) =>
+        t != null && t.isPlaying && !t.isSentOff && !t.isGoalKeeper && t.currentHex != null;
 
     public static int CompareGoalkeeperSafety(RoomAITacticalEvaluation a, RoomAITacticalEvaluation b)
     {

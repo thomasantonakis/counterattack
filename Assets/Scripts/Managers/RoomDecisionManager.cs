@@ -14,13 +14,78 @@ public class RoomDecisionManager : MonoBehaviour
     [SerializeField] private float longestDecisionBatchMilliseconds;
     private Coroutine automatedAnalysis;
     private string automatedAnalysisStateKey;
+    private string automatedAnalysisStageKey;
     private GameplayInstructionSnapshot executionInstruction;
     public bool IsThinking => automatedAnalysis != null;
+    /// <summary>Raised just before a CPU decision is submitted: team, action, analysis milliseconds, the choice itself.</summary>
+    public static event System.Action<string, string, double, RoomActionCandidate> AutomatedDecisionExecuting;
 
     public void SuspendThinking()
     {
         if (thinkingPanel != null) thinkingPanel.SetActive(false);
         DisarmAutomatedExecution();
+    }
+
+    /// <summary>
+    /// Unattended matches can give a team ("Home" or "Away") a manager that answers at once instead of searching.
+    /// Empty in normal play.
+    /// </summary>
+    public readonly Dictionary<string, QuickManager> quickManagers = new();
+
+    private void AnswerAtOnce(QuickManager manager, string team, GameplayInstructionSnapshot snapshot, RoomDecisionContext context)
+    {
+        MatchManager match = MatchManager.Instance;
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        List<RoomActionCandidate> listed;
+        if (!string.IsNullOrEmpty(activeKickoffAutomationTeam) && match.kickoffManager != null
+            && snapshot.manager == nameof(KickoffManager))
+            listed = match.kickoffManager.BuildAutomatedSetupCandidates(activeKickoffAutomationTeam, confirmOnly: true);
+        else
+        {
+            listed = BuildTacticalExecutableCandidatesCore(snapshot, context, preferCuratedCandidates: true);
+            AddTacticalCandidates(listed, BuildExecutableForfeitCandidates(context));
+            FilterKickoffCandidatesForAutomatedTeam(listed);
+            if (match.groundBallManager?.isActivated == true)
+                listed.RemoveAll(action => action.actionType == RoomActionType.GroundPass
+                    && action.step == RoomDecisionStep.ChooseActionType);
+        }
+
+        RoomActionCandidate chosen = manager.Choose(match, team == "Home", listed, DescribeSituation(match, snapshot, listed.Count));
+        if (chosen == null || !CanDispatchAutomatedCandidate(chosen)) return;
+        lastAutomatedSelectedAction = FormatActionCandidate(chosen);
+        string told = lastAutomatedSelectedAction;
+        // A key without a label says nothing in a report: add what it does.
+        if (told.EndsWith("[D]") && chosen.manager == nameof(FinalThirdManager)) told += " to drop the ball";
+        else if (told.EndsWith("]")) told += " to " + System.Text.RegularExpressions.Regex.Replace(chosen.actionType.ToString(), "(?<!^)([A-Z])", " $1").ToLowerInvariant();
+        if (manager.Reason != null) told += $" ({manager.Reason})";
+        AutomatedDecisionExecuting?.Invoke(team, told, watch.Elapsed.TotalMilliseconds, chosen);
+        ExecuteCandidate(chosen);
+    }
+
+    /// <summary>Changes with the stage, the listed actions and the board, but not with the input log.</summary>
+    private static long DescribeSituation(MatchManager match, GameplayInstructionSnapshot snapshot, int listed)
+    {
+        unchecked
+        {
+            long hash = 17;
+            void Add(long value) => hash = hash * 1000003 + value;
+            Add(System.StringComparer.Ordinal.GetHashCode(snapshot.manager ?? string.Empty));
+            Add(System.StringComparer.Ordinal.GetHashCode(snapshot.expectedTeam ?? string.Empty));
+            Add(System.StringComparer.Ordinal.GetHashCode(snapshot.expectedInput ?? string.Empty));
+            Add(System.StringComparer.Ordinal.GetHashCode(snapshot.actorTokenKey ?? string.Empty));
+            Add(snapshot.currentTargetHex == null ? -1 : snapshot.currentTargetHex.x * 1000 + snapshot.currentTargetHex.z);
+            Add(listed);
+            Add((int)match.currentState);
+            Add(match.totalCompletedActions);
+            Vector3Int ballAt = match.ball.GetCurrentHex() != null ? match.ball.GetCurrentHex().coordinates : default;
+            Add(ballAt.x * 1000 + ballAt.z);
+            foreach (PlayerToken token in match.playerTokenManager.allTokens)
+            {
+                HexCell hex = token != null ? token.GetCurrentHex() : null;
+                Add(hex == null ? -1 : hex.coordinates.x * 1000 + hex.coordinates.z);
+            }
+            return hash;
+        }
     }
 
     private bool CanDispatchAutomatedCandidate(RoomActionCandidate candidate)
@@ -230,6 +295,20 @@ public class RoomDecisionManager : MonoBehaviour
         InvalidateDecisionEvaluationCache();
     }
 
+    /// <summary>
+    /// True while the running CPU analysis still matches the match state. Listing every legal
+    /// action again cannot change that analysis, and it costs far more than the frame's share
+    /// of thinking. The full state is checked again before a decision is used.
+    /// </summary>
+    public bool IsStillThinkingAbout(GameplayInstructionSnapshot snapshot) =>
+        automatedAnalysis != null
+        && MatchManager.Instance?.IsGameplayInputBlocked != true
+        && !IsBoardMovementResolving(snapshot)
+        && string.Equals(automatedAnalysisStageKey, BuildDecisionStageKey(snapshot), System.StringComparison.Ordinal);
+
+    private string BuildDecisionStageKey(GameplayInstructionSnapshot snapshot) => BuildDecisionStateKeyCore(
+        snapshot, null, default, default, includePassSelection: true);
+
     private static bool IsBoardMovementResolving(GameplayInstructionSnapshot snapshot)
     {
         MatchManager match = MatchManager.Instance;
@@ -313,6 +392,11 @@ public class RoomDecisionManager : MonoBehaviour
             CancelAutomatedAnalysis();
             DisarmAutomatedExecution();
             if (decisionText != null) decisionText.text = "Your turn";
+            return;
+        }
+        if (quickManagers.TryGetValue(personaTeam ?? string.Empty, out QuickManager quickManager))
+        {
+            AnswerAtOnce(quickManager, personaTeam, snapshot, context);
             return;
         }
         AIManager.CodexTacticianDifficulty codexTacticianDifficulty =
@@ -978,6 +1062,7 @@ public class RoomDecisionManager : MonoBehaviour
             if (automatedAnalysis == null)
             {
                 automatedAnalysisStateKey = evaluatingDecisionStateKey;
+                automatedAnalysisStageKey = BuildDecisionStageKey(snapshot);
                 automatedAnalysis = StartCoroutine(AnalyzeAutomatedDecision(snapshot, context, candidates,
                     difficulty, evaluatingDecisionStateKey, candidateTimer.Elapsed.TotalMilliseconds));
             }
@@ -1055,6 +1140,9 @@ public class RoomDecisionManager : MonoBehaviour
                 + $"candidateEnumerationSkips={codexCandidateEnumerationSkips}, "
                 + $"candidates={decision.candidateCount}, action={lastAutomatedSelectedAction}, "
                 + $"plan={decision.plan?.planType}, reason={decision.reasonSummary}");
+            AutomatedDecisionExecuting?.Invoke(
+                string.IsNullOrEmpty(activeKickoffAutomationTeam) ? snapshot.expectedTeam : activeKickoffAutomationTeam,
+                lastAutomatedSelectedAction, codexDecisionWall.Elapsed.TotalMilliseconds, decision.selectedCandidate);
             ExecuteCandidate(decision.selectedCandidate);
             if (appliedSuccessfulTackleContinuation
                 && (pendingSuccessfulTackleAction != RoomActionType.GroundPass
@@ -1111,8 +1199,13 @@ public class RoomDecisionManager : MonoBehaviour
                     }
                     if (thinkingPanel != null) thinkingPanel.SetActive(true);
                     double start = watch.Elapsed.TotalMilliseconds;
-                    do { if (!work.MoveNext()) { done = true; break; } }
-                    while (watch.Elapsed.TotalMilliseconds - start < decisionFrameBudgetMilliseconds);
+                    if (GameClock.IsStepped)
+                        done = !GameClock.ThinkAhead(work.MoveNext, decisionFrameBudgetMilliseconds, 100f);
+                    else
+                    {
+                        do { if (!work.MoveNext()) { done = true; break; } }
+                        while (watch.Elapsed.TotalMilliseconds - start < decisionFrameBudgetMilliseconds);
+                    }
                     longestDecisionBatchMilliseconds = Mathf.Max(longestDecisionBatchMilliseconds,
                         (float)(watch.Elapsed.TotalMilliseconds - start));
                     longestBatch = Mathf.Max(longestBatch, (float)(watch.Elapsed.TotalMilliseconds - start));
@@ -2234,6 +2327,13 @@ public class RoomDecisionManager : MonoBehaviour
             ClearExecutionLock();
             return interruption;
         }
+        var snapshotChoices = BuildRunningSnapshotCandidates(context);
+        if (snapshotChoices.Count > 0)
+        {
+            ClearCommittedBranch();
+            ClearExecutionLock();
+            return snapshotChoices;
+        }
         List<RoomActionCandidate> committedBranchCandidates = BuildCommittedBranchCandidates(context);
         if (committedBranchCandidates.Count > 0)
         {
@@ -2656,6 +2756,13 @@ public class RoomDecisionManager : MonoBehaviour
             ClearCommittedBranch();
             ClearExecutionLock();
             return interruption;
+        }
+        var snapshotChoices = BuildRunningSnapshotCandidates(context);
+        if (snapshotChoices.Count > 0)
+        {
+            ClearCommittedBranch();
+            ClearExecutionLock();
+            return snapshotChoices;
         }
         List<RoomActionCandidate> committedBranchCandidates = BuildCommittedBranchCandidates(context);
         if (committedBranchCandidates.Count > 0)
@@ -3103,6 +3210,21 @@ public class RoomDecisionManager : MonoBehaviour
         return context?.actions.Where(action => action != null && action.isExecutableNow
             && action.manager == nameof(MovementPhaseManager) && action.key == "V"
             && action.actionType == RoomActionType.StartMovement).ToList() ?? moves;
+    }
+
+    /// <summary>
+    /// A snapshot during a run is a new choice, not a part of the run that was chosen before. Shooting, ending the run and
+    /// the next steps are all open, as they are for a person.
+    /// </summary>
+    private static List<RoomActionCandidate> BuildRunningSnapshotCandidates(RoomDecisionContext context)
+    {
+        var choices = context?.actions.Where(action => action != null && action.isExecutableNow
+            && action.manager == nameof(MovementPhaseManager)
+            && ((action.step == RoomDecisionStep.InterruptionChoice
+                    && action.actionType is RoomActionType.Shot or RoomActionType.ContinueWithoutShot)
+                || (action.actionType == RoomActionType.StartMovement && action.step == RoomDecisionStep.ChooseTarget
+                    && action.targetHex != null))).ToList() ?? new List<RoomActionCandidate>();
+        return choices.Exists(action => action.actionType == RoomActionType.Shot) ? choices : new List<RoomActionCandidate>();
     }
 
     private static List<RoomActionCandidate> BuildMovementPhaseExecutableCandidates(RoomDecisionContext context)
