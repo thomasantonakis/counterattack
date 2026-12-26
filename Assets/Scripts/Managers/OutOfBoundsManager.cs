@@ -143,6 +143,8 @@ public class OutOfBoundsManager : MonoBehaviour
             yield break;
         }
 
+        if (TryEndTheHalfAfterItsLastShot()) yield break;
+
         MatchManager.TeamInAttack awardedTeam = DetermineThrowInAwardedTeam(source, lastTouchToken);
         if (source == "inaccuracy") GameplayAudioEvents.PublishIncident(MatchManager.Instance,
             GameplayAudioEvents.IncidentKind.OpponentError, awardedTeam == MatchManager.TeamInAttack.Home);
@@ -305,6 +307,8 @@ public class OutOfBoundsManager : MonoBehaviour
 
     private IEnumerator PrepareCornerRestart(HexCell spot)
     {
+        if (TryEndTheHalfAfterItsLastShot()) yield break;
+
         MatchManager.Instance?.BeginCornerKickRestart();
         MatchManager.Instance?.SetSubstitutionsAvailable(true, "Corner Kick awarded");
         yield return StartCoroutine(ResolveOutOfBoundsPush(spot));
@@ -457,6 +461,15 @@ public class OutOfBoundsManager : MonoBehaviour
         }
 
         yield return StartCoroutine(manager.ResolveOutOfBoundsPush(reentryHex));
+    }
+
+    /// <summary>The last shot of the half went out. The whistle goes, so there is no corner or throw-in to set up.</summary>
+    private static bool TryEndTheHalfAfterItsLastShot()
+    {
+        ShotManager shotManager = MatchManager.Instance != null ? MatchManager.Instance.shotManager : null;
+        if (shotManager == null || !shotManager.DeferredShotEndsTheHalf) return false;
+        shotManager.CompleteDeferredShotActionResolution(() => { });
+        return true;
     }
 
     private IEnumerator CompleteDeferredShotResolutionBeforeRestart()

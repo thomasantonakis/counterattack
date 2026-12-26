@@ -1253,6 +1253,11 @@ public partial class ShotManager : MonoBehaviour
 
     public bool HasDeferredShotActionResolution => deferShotActionResolutionUntilExternalRestart;
 
+    /// <summary>The shot was the last added action. It is counted when the ball is settled, so the whistle is still to come.</summary>
+    public bool DeferredShotEndsTheHalf => deferShotActionResolutionUntilExternalRestart && shotActionResolutionPending
+        && MatchManager.Instance is { isHalfExpired: true, extraActionsDetermined: true } match
+        && match.extraActionsRemaining <= 1;
+
     public bool CompleteDeferredShotActionResolution(Action continuation = null)
     {
         if (!deferShotActionResolutionUntilExternalRestart)
