@@ -61,6 +61,8 @@ public sealed partial class GoalkeeperBoxEntryFixture : IDisposable
             match.gameData = new MatchManager.GameData();
             match.gameData.gameSettings.homeTeamName = "Fixture Home";
             match.gameData.gameSettings.awayTeamName = "Fixture Away";
+            match.gameData.gameSettings.homeKit = "Liverpool";
+            match.gameData.gameSettings.awayKit = "Everton";
             match.difficulty_level = 2;
             match.teamInAttack = MatchManager.TeamInAttack.Home;
             match.currentState = MatchManager.GameState.AnyOtherScenario;

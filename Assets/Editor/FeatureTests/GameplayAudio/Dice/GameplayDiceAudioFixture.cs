@@ -10,6 +10,8 @@ public sealed partial class GoalkeeperBoxEntryFixture
     public IEnumerator RunDiceWiggleWait(bool resolveRoll)
     {
         Board(1);
+        using var level = new LocalAudioLevelScope(GameplayAudioCategory.Game);
+        GameplayAudioPreferences.Local.SetEnabled(GameplayAudioCategory.Game, true);
         var library = ScriptableObject.CreateInstance<GameplayAudioLibrary>();
         try
         {
