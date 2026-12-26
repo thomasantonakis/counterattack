@@ -162,6 +162,7 @@ public sealed class OnlineSaveResumeEditorTests
     [TestCase("frontend-rules-v26")]
     [TestCase("frontend-rules-v27")]
     [TestCase("frontend-rules-v28")]
+    [TestCase("frontend-rules-v29")]
     public void SavesFromOlderRulesAreRefusedButKept(string priorRules)
     {
         var compatibility = OnlineFrontendSessionPolicy.CheckpointCompatibility();
