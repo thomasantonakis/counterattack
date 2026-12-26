@@ -158,16 +158,41 @@ public sealed class OnlineSaveResumeEditorTests
 
     [TestCase("frontend-rules-v18")]
     [TestCase("frontend-rules-v19")]
+    [TestCase("frontend-rules-v20")]
     [TestCase("frontend-rules-v21", Category = "UnchallengedHeaderShotCompatibility")]
     [TestCase("frontend-rules-v22", Category = "DefensiveHeaderShotCompatibility")]
     [TestCase("frontend-rules-v23", Category = "GoalkeeperTrajectoryWallCompatibility")]
     [TestCase("frontend-rules-v24", Category = "CornerTakerCompatibility")]
+    [TestCase("frontend-rules-v25")]
+    [TestCase("frontend-rules-v9999")]
+    [Category("KitPerceptualClashes")]
+    public void UnsupportedRulesExplainWhyCheckpointCannotLoad(string rules)
+    {
+        var current = new OnlineCheckpointStore(directory, OnlineFrontendSessionPolicy.CheckpointCompatibility());
+        var (slot, _) = SaveWithRules(rules);
+        var error = Assert.Throws<InvalidDataException>(() => current.Load(slot));
+        Assert.That(error.Message, Does.Contain("different game version or player catalog"));
+    }
+
+    [Test]
+    public void CurrentRulesCheckpointRoundTrips()
+    {
+        StableRulesUpdatesKeepExistingCheckpointsReadable(OnlineFrontendSessionPolicy.CheckpointCompatibility().Rules);
+    }
+
     [TestCase("frontend-rules-v26", Category = "MatchFreezeCompatibility")]
     [TestCase("frontend-rules-v27", Category = "MatchFreezeCompatibility")]
     [TestCase("frontend-rules-v28", Category = "MatchFreezeCompatibility")]
     [TestCase("frontend-rules-v29", Category = "MatchFreezeCompatibility")]
     [Category("KitPerceptualClashes")]
     public void StableRulesUpdatesKeepExistingCheckpointsReadable(string priorRules)
+    {
+        var current = new OnlineCheckpointStore(directory, OnlineFrontendSessionPolicy.CheckpointCompatibility());
+        var (slot, matchId) = SaveWithRules(priorRules);
+        Assert.That(current.Load(slot).matchId, Is.EqualTo(matchId));
+    }
+
+    private (Guid slot, Guid matchId) SaveWithRules(string priorRules)
     {
         var compatibility = OnlineFrontendSessionPolicy.CheckpointCompatibility();
         var checkpoint = Checkpoint();
@@ -176,10 +201,7 @@ public sealed class OnlineSaveResumeEditorTests
         checkpoint.catalog = compatibility.Catalog;
         var previous = new OnlineCheckpointStore(directory,
             new OnlineCompatibility(checkpoint.protocol, checkpoint.rules, checkpoint.catalog));
-        var slot = previous.Save(checkpoint);
-
-        var current = new OnlineCheckpointStore(directory, compatibility);
-        Assert.That(current.Load(slot).matchId, Is.EqualTo(checkpoint.matchId));
+        return (previous.Save(checkpoint), checkpoint.matchId);
     }
 
     [Test]

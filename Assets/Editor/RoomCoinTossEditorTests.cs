@@ -221,7 +221,7 @@ public sealed class RoomCoinTossEditorTests
             live.currentState = MatchManager.GameState.MovementPhase; live.isClockRunning = true;
             Assert.That(Invoke(live, "CanAdvanceMatchClock"), Is.False);
             var input = root.AddComponent<GameInputManager>();
-            Assert.That(Invoke(input, "DispatchSyntheticClick", null, null, "test"), Is.False);
+            Assert.That(Invoke(input, "DispatchSyntheticClick", null, null, "test", false), Is.False);
             var homeRoll = new KeyPressData(KeyCode.Alpha2, true, true, false);
             Assert.That(CoinTossPanelController.ConsumeRoomKey(homeRoll), Is.True);
             Assert.That(homeRoll.consumedByHomeTeam, Is.True);

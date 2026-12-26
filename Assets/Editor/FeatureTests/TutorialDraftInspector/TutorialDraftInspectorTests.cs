@@ -30,12 +30,16 @@ public sealed class TutorialDraftInspectorTests
         var picks = scenario.rounds[0].picks;
         var first = picks[0];
         var second = picks[1];
+        var firstPosition = first.displayPosition;
+        var secondPosition = second.displayPosition;
+        Assert.AreNotEqual(firstPosition, secondPosition);
         TutorialDraftScenarioEditor.SwapDisplay(first, second);
+        Assert.AreEqual(secondPosition, first.displayPosition);
         Assert.AreSame(first, picks[0]);
-        Assert.AreEqual(1, second.displayPosition);
+        Assert.AreEqual(firstPosition, second.displayPosition);
         TutorialDraftScenarioEditor.MovePick(picks, 1, 2);
         Assert.AreSame(second, picks[2]);
-        Assert.AreEqual(1, second.displayPosition);
+        Assert.AreEqual(firstPosition, second.displayPosition);
         scenario.ValidateScenario();
     }
 
