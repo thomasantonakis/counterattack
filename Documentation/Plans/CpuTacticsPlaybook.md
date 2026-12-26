@@ -89,6 +89,14 @@ How the owner plays, from interviews that started on 26 December 2026. It is the
   and ground-pass paths.
 - Today: the odds are weighed against the position after the duel, but no move prepares that position.
 
+### Before any tackle: a way out for the ball (added after round 3)
+- This holds for every tackle, not only for those against the odds.
+- The likely winner of the ball must always have at least one way out:
+  - give it to a good dribbler;
+  - free it to a dribbler who can stay away from tackles;
+  - play a high pass forward.
+- What follows the tackle depends on the time and the score: counter-attack at once, or win the ball first and then see.
+
 ### Defending corners and high passes into the box
 - Man to man, on the next hex: the best headers on their best headers.
 - There are at most four header targets, so the attack also prepares a short pass for a snapshot. Mark that snapshot, not the
@@ -102,7 +110,8 @@ the best shooting angle and the two-hex block.
 Next, by expected effect:
 1. Movement Phase in the build-up: the best dribblers wait for the 2f2 moves, headers come within 15 hexes, wingers go wide.
 2. Defence: close passes to good dribblers first, foresee long balls to fast forwards, leave them offside, goalkeeper up.
-3. Prepare the counter-attack before a tackle against the odds.
+3. Before any tackle, give the likely winner a way out: a good dribbler, a dribbler away from tackles, or a high pass
+   forward. The time and the score decide between an immediate counter-attack and keeping the ball.
 4. Man-marking of headers at corners, and a tackler for the short pass that sets up a snapshot.
 5. A plan from the eleven before kick-off.
 6. Injuries against bookings, stalling in the corner, dribbling past the goalkeeper, the last attack in the extra actions.
