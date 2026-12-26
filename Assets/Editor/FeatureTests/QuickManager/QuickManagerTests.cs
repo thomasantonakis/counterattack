@@ -807,6 +807,228 @@ public sealed class QuickManagerTests
         Assert.That(board.ball.GetCurrentHex().isInPenaltyBox, Is.Not.Zero);
     }
 
+    // ---- The best angle, and the defence's answer ----
+
+    /// <summary>A dribbler in the box, a goalkeeper and one defender, with the real shot lines.</summary>
+    private void InTheBox(int side, HexCell spot, HexCell keeper, HexCell defender)
+    {
+        board.Board(side);
+        GoalkeeperBoxEntryFixture.Invoke(board.grid, "LoadPrecomputedShootingPaths");
+        // Everybody leaves the box first: a player who leaves a hex later would free it for the one who just came.
+        board.Place(board.attacker, board.Hex(0));
+        board.Place(board.awayGK, board.Hex(0, -8));
+        board.Place(board.awayGK, keeper);
+        board.Place(board.defender, defender);
+        board.Place(board.attacker, spot);
+        board.ball.PlaceAtCell(spot);
+        board.match.attackHasPossession = true;
+        board.match.SetLastToken(board.attacker);
+        board.attacker.shooting = 5; board.attacker.dribbling = 5; board.attacker.pace = 5;
+        board.defender.pace = 5; board.defender.tackling = 4; board.awayGK.saving = 4;
+    }
+
+    /// <summary>The game's own chance to score, once the defence has made the move that hurts the shooter most.</summary>
+    private float AfterTheBestAnswer(HexCell from, bool answers = true)
+    {
+        var places = board.match.playerTokenManager.allTokens.Where(t => t != null && t.isPlaying && t.GetCurrentHex() != null)
+            .ToDictionary(t => t, t => t == board.attacker ? from : t.GetCurrentHex());
+        float Chance(PlayerToken moved) => board.match.shotManager.TryCalculateBestFutureExpectedGoalsPreview(board.attacker, from, "snapshot", places,
+            out float chance, out _, out _, out _, moved) ? chance : 0f;
+        float least = Chance(null);
+        if (!answers) return least;
+        foreach (var mover in places.Keys.Where(t => t.isHomeTeam != board.attacker.isHomeTeam).ToList())
+        {
+            var at = places[mover];
+            foreach (var to in board.match.shotManager.GetValidSnapshotBlockerDestinationsForDecisionPreview(mover).Where(hex => hex != from))
+            {
+                places[mover] = to;
+                least = System.Math.Min(least, Chance(mover));
+            }
+            places[mover] = at;
+        }
+        return least;
+    }
+
+    [Test]
+    public void ASnapshotIsWorthWhatTheGameGivesAfterTheBestAnswer([Values(1, -1)] int side, [Values(1, 2, 3, 4)] int seed)
+    {
+        var random = new System.Random(seed);
+        HexCell Free(int fromX, int toX) => board.Hex(random.Next(fromX, toX + 1) * side, random.Next(-6, 7));
+        for (int turn = 0; turn < 12; turn++)
+        {
+            HexCell spot = Free(12, 17), keeper, defender;
+            do keeper = board.Hex(random.Next(15, 19) * side, random.Next(-3, 4)); while (keeper == spot);
+            do defender = Free(11, 17); while (defender == spot || defender == keeper);
+            InTheBox(side, spot, keeper, defender);
+            board.attacker.shooting = random.Next(1, 7); board.defender.tackling = random.Next(1, 7); board.awayGK.saving = random.Next(1, 7);
+            if (spot.isInPenaltyBox == 0) continue;
+            Assert.That(Read().Snapshot(board.attacker, spot), Is.EqualTo(AfterTheBestAnswer(spot)).Within(.0005f),
+                $"{turn}: from {spot.coordinates}, keeper {keeper.coordinates}, defender {defender.coordinates}");
+        }
+    }
+
+    /// <summary>A defender two hexes from the line can still step into it. One who is further away cannot.</summary>
+    [Test]
+    public void ADefenderWithinTwoHexesOfTheLineMakesTheSnapshotWorse([Values(1, -1)] int side)
+    {
+        var spot = board.Hex(13 * side);
+        InTheBox(side, spot, board.Hex(18 * side, 2), board.Hex(15 * side, 3));
+        float near = Read().Snapshot(board.attacker, spot), standing = AfterTheBestAnswer(spot, answers: false);
+        board.Place(board.defender, board.Hex(-12 * side, 5));
+        float far = Read().Snapshot(board.attacker, spot);
+        Assert.That(near, Is.LessThan(far));
+        Assert.That(near, Is.LessThan(standing), "the move into the way counts, not only where everybody stands");
+    }
+
+    /// <summary>A defender who lost a tackle may not make the move that answers a snapshot.</summary>
+    [Test]
+    public void AStunnedDefenderDoesNotAnswerTheSnapshot([Values(1, -1)] int side, [Values(true, false)] bool thisPhase)
+    {
+        var spot = board.Hex(13 * side);
+        InTheBox(side, spot, board.Hex(18 * side, 2), board.Hex(15 * side, 3));
+        float ready = Read().Snapshot(board.attacker, spot);
+        var stunned = thisPhase ? board.movement.stunnedTokens : board.movement.stunnedforNext;
+        stunned.Add(board.defender);
+        float beaten = Read().Snapshot(board.attacker, spot);
+        stunned.Remove(board.defender);
+        Assert.That(beaten, Is.GreaterThan(ready));
+    }
+
+    /// <summary>The run goes on until no hex within the pace left gives a better chance, and then the snapshot is taken.</summary>
+    [Test]
+    public void ADribblerRunsToTheBestAngleAndShootsFromThere([Values(1, -1)] int side, [Values(-5, 5)] int wide, [Values(2, 4)] int pace)
+    {
+        InTheBox(side, board.Hex(16 * side, wide), board.Hex(18 * side), board.Hex(-12 * side, 5));
+        board.movement.isActivated = board.movement.isMovementPhaseAttack = true;
+        board.movement.isDribblerRunning = board.movement.isWaitingForSnapshotDecision = true;
+        board.movement.selectedToken = board.attacker;
+        float first = AfterTheBestAnswer(board.ball.GetCurrentHex());
+        // Nobody is near the run, so the best hex in reach is simply the one with the best chance.
+        float best = HexGridUtils.GetReachableHexes(board.grid, board.ball.GetCurrentHex(), pace).reachableHexes
+            .Where(hex => hex.isInPenaltyBox != 0 && !hex.isDefenseOccupied && TacticalBoard.Distance(hex, board.awayGK.GetCurrentHex()) > 1).Max(hex => AfterTheBestAnswer(hex));
+        Assume.That(best, Is.GreaterThan(first + .01f));
+        var manager = new QuickManager(null, 1);
+        for (int left = pace; left >= 0; left--)
+        {
+            board.movement.remainingDribblerPace = left;
+            var shoot = Key("S", RoomActionType.Shot);
+            var end = Key("X", RoomActionType.ContinueWithoutShot);
+            shoot.step = end.step = RoomDecisionStep.InterruptionChoice;
+            end.isForfeit = true;
+            var steps = left == 0 ? Enumerable.Empty<RoomActionCandidate>() : board.ball.GetCurrentHex().GetNeighbors(board.grid)
+                .Where(hex => hex != null && !hex.isOutOfBounds && hex.GetOccupyingToken() == null)
+                .Select(hex => new RoomActionCandidate { manager = nameof(MovementPhaseManager), actionType = RoomActionType.StartMovement,
+                    step = RoomDecisionStep.ChooseTarget, actor = board.attacker, targetHex = hex, isExecutableNow = true });
+            var chosen = manager.Choose(board.match, board.attacker.isHomeTeam, steps.Append(shoot).Append(end).ToList(), pace - left + 1);
+            if (chosen == shoot)
+            {
+                Assert.That(AfterTheBestAnswer(board.ball.GetCurrentHex()), Is.GreaterThanOrEqualTo(best - .0005f), manager.Reason);
+                return;
+            }
+            Assert.That(chosen.targetHex, Is.Not.Null, $"stopped without a shot, {left} left: {manager.Reason}");
+            board.Place(board.attacker, chosen.targetHex);
+            board.ball.PlaceAtCell(chosen.targetHex);
+        }
+        Assert.Fail("no shot");
+    }
+
+    /// <summary>The defending CPU makes the move that costs the shooter most, with a defender or with the goalkeeper.</summary>
+    [Test]
+    public void TheDefenceAnswersASnapshotWithTheMoveThatCostsMost([Values(1, -1)] int side, [Values(3, -5)] int z)
+    {
+        var spot = board.Hex(13 * side, 1);
+        InTheBox(side, spot, board.Hex(18 * side, 2), board.Hex(15 * side, z));
+        float least = AfterTheBestAnswer(spot);
+        var shots = board.match.shotManager;
+        var manager = new QuickManager(null, 1);
+        // As the game lists them: first the players, then the hexes of the chosen one together with the other players.
+        RoomActionCandidate Player(PlayerToken token) => new() { manager = nameof(ShotManager), actionType = RoomActionType.Block,
+            step = RoomDecisionStep.ChooseActor, actor = token, targetToken = token, isExecutableNow = true };
+        var players = new List<RoomActionCandidate> { Player(board.defender), Player(board.awayGK) };
+        var mover = manager.Choose(board.match, board.defender.isHomeTeam, players, 1).actor;
+        shots.tokenMoveforDeflection = mover;
+        var listed = shots.GetValidSnapshotBlockerDestinationsForDecisionPreview(mover).Select(hex => new RoomActionCandidate { manager = nameof(ShotManager),
+            actionType = RoomActionType.Block, step = RoomDecisionStep.ChooseTarget, targetHex = hex, isExecutableNow = true })
+            .Concat(players.Where(player => player.actor != mover)).ToList();
+        var chosen = manager.Choose(board.match, board.defender.isHomeTeam, listed, 2);
+        shots.tokenMoveforDeflection = null;
+        Assert.That(chosen.targetHex, Is.Not.Null);
+        var read = Read();
+        Assert.That(read.SnapshotAfter(board.attacker, read.Find(mover), chosen.targetHex), Is.EqualTo(least).Within(.0005f));
+    }
+
+    // ---- Care in the build-up, courage near the goal ----
+
+    /// <summary>
+    /// The ball between two team-mates on the same line: one on each wing. Everybody else is out of the way, except one
+    /// defender near each of them.
+    /// </summary>
+    private (PlayerToken passer, PlayerToken left, PlayerToken right, PlayerToken markLeft, PlayerToken markRight) TwoWays(int side, int x)
+    {
+        var teams = Formation(side);
+        foreach (var other in teams[true].Concat(teams[false]))
+            other.dribbling = other.tackling = other.shooting = other.pace = 4;
+        int corner = 0;
+        foreach (var other in teams[true].Skip(3).Concat(teams[false].Skip(2)))
+        {
+            board.Place(other, board.Hex((-17 + corner / 5) * side, -10 + corner % 5));
+            corner++;
+        }
+        PlayerToken passer = teams[true][0], left = teams[true][1], right = teams[true][2], markLeft = teams[false][0], markRight = teams[false][1];
+        board.Place(passer, board.Hex(x * side));
+        board.Place(left, board.Hex(x * side, -6));
+        board.Place(right, board.Hex(x * side, 6));
+        board.Place(markLeft, board.Hex((x + 2) * side, -9));
+        board.Place(markRight, board.Hex((x + 2) * side, 9));
+        markLeft.pace = markRight.pace = 4;
+        board.ball.PlaceAtCell(passer.GetCurrentHex());
+        board.match.SetLastToken(passer);
+        board.match.attackHasPossession = true;
+        return (passer, left, right, markLeft, markRight);
+    }
+
+    private PlayerToken PassedTo(PlayerToken passer, params PlayerToken[] receivers) => PlayedTo(RoomActionType.GroundPass, passer, receivers);
+
+    private PlayerToken PlayedTo(RoomActionType kind, PlayerToken passer, params PlayerToken[] receivers)
+        => new QuickManager(null, 1).Choose(board.match, passer.isHomeTeam, receivers.Select(p => new RoomActionCandidate { manager = nameof(GroundBallManager),
+            actionType = kind, step = RoomDecisionStep.ChooseTarget, targetHex = p.GetCurrentHex(), targetToken = p, isExecutableNow = true }).ToList(), 1).targetToken;
+
+    [Test]
+    public void NearTheGoalTheBallGoesToTheBetterDribbler([Values(1, -1)] int side, [Values(true, false)] bool onTheLeft)
+    {
+        var (passer, left, right, _, _) = TwoWays(side, 10);
+        (onTheLeft ? left : right).dribbling = 6;
+        (onTheLeft ? right : left).dribbling = 2;
+        Assert.That(PassedTo(passer, left, right), Is.SameAs(onTheLeft ? left : right));
+    }
+
+    [Test]
+    public void NearTheGoalTheBallGoesAwayFromTheBetterTackler([Values(1, -1)] int side, [Values(true, false)] bool onTheLeft)
+    {
+        var (passer, left, right, markLeft, markRight) = TwoWays(side, 10);
+        (onTheLeft ? markLeft : markRight).tackling = 6;
+        (onTheLeft ? markRight : markLeft).tackling = 1;
+        Assert.That(PassedTo(passer, left, right), Is.SameAs(onTheLeft ? right : left));
+    }
+
+    /// <summary>
+    /// The same choice in both halves: a free team-mate further back, or the best dribbler further forward with a defender
+    /// in reach. In the own half the ball is kept. Near the goal the dribbler gets it.
+    /// </summary>
+    [Test]
+    public void TheTeamKeepsTheBallInItsHalfAndTakesRisksNearTheGoal([Values(1, -1)] int side, [Values(true, false)] bool high,
+        [Values(RoomActionType.GroundPass, RoomActionType.ThrowIn)] RoomActionType kind)
+    {
+        int x = high ? 8 : -10;
+        var (passer, back, dribbler, markLeft, _) = TwoWays(side, x);
+        board.Place(back, board.Hex((x - 2) * side, -6));
+        board.Place(dribbler, board.Hex((x + 1) * side, 5));
+        board.Place(markLeft, board.Hex(17 * side, -9));
+        markLeft.pace = 1;
+        dribbler.dribbling = 6;
+        Assert.That(PlayedTo(kind, passer, back, dribbler), Is.SameAs(high ? dribbler : back));
+    }
+
     private static RoomActionCandidate Key(string key, RoomActionType type) => new()
     {
         manager = nameof(MatchManager), key = key, actionType = type, step = RoomDecisionStep.ChooseActionType, isExecutableNow = true

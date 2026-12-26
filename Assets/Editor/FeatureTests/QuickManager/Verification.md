@@ -75,5 +75,26 @@ Measured in the `Human` league, 48 matches between managers per season. Season 1
 Play has become more careful than people play. The change to the price of losing the ball halved the duels, and the league goes on in that
 direction: the average `LossFear` rose from 1.02 to 1.53.
 
+## Care in the build-up, courage near the goal, and the best angle, 26 December
+
+From the owner's remarks after season 3:
+
+- The price of being tackled (`RiskOf`) and of losing the ball (`LossPrice`) falls from the halfway line to the opposing box.
+  How much of its care a team gives up there is bred as `Tactic.Boldness`.
+- Near the opposing goal a player is worth what the player can do with the ball (`TakeOn`): more for a good dribbler, less with
+  strong tacklers in reach. It counts for passes, throw-ins, dribbles and the choice between them.
+- A dribbler in the box looks at every hex within the pace left (`SnapshotInRun`), goes to the best angle and shoots from
+  there. Each step next to a defender can lose the ball, and that counts.
+- A snapshot is worth what is left after the defence's best answer: one defender or the goalkeeper moves two hexes
+  (`ShotAfterAnswer`). A stunned defender may not. The defending CPU now makes exactly that move; before, it went to the hex closest to the middle of
+  the goal.
+
+- [ ] Compiles in the Editor
+- [ ] `ASnapshotIsWorthWhatTheGameGivesAfterTheBestAnswer`: same numbers as `ShotManager` for every possible answer
+- [ ] The other new tests, and all tests of `QuickManagerTests`
+- [ ] `ADribblerWhoDoesNotShootYetGoesOn` in the middle: it expects a shot at once with 4 pace left. If another hex in reach is
+      now worth more, going there first is the wanted behaviour, so compare the numbers before changing code or test
+- [ ] A new league season: goals, duels, shots and time per match against season 3
+
 Known weaknesses: moves are chosen one by one, so
 combinations of two moves are not seen.

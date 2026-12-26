@@ -422,9 +422,204 @@ public sealed class TacticalBoard
 
     private static readonly Dictionary<int, float> Duels = new();
 
-    /// <summary>Scoring chance of a snapshot from this hex, which costs one point of shooting and is only offered in the box.</summary>
+    // ---- Snapshots ----
+
+    /// <summary>
+    /// Scoring chance of a snapshot from this hex, which costs one point of shooting and is only offered in the box.
+    /// </summary>
     public float Snapshot(PlayerToken shooter, HexCell hex)
-        => hex.isInPenaltyBox == 0 ? 0f : OpenShot(shooter, hex, 1) * ShotLane(hex);
+        => hex.isInPenaltyBox == 0 ? 0f : ShotAfterAnswer(shooter, hex, 1);
+
+    /// <summary>
+    /// Scoring chance once the defence has answered: one defender or the goalkeeper may move two hexes into the way, and
+    /// only then does the shooter pick the target. These are the rules of <see cref="ShotManager"/>, without its lists.
+    /// </summary>
+    public float ShotAfterAnswer(PlayerToken shooter, HexCell hex, int handicap)
+    {
+        float open = OpenShot(shooter, hex, handicap);
+        if (open <= 0f) return 0f;
+        if (hex.ShootingPaths == null || hex.ShootingPaths.Count == 0) return open * ShotLane(hex);
+        if (answered.TryGetValue((shooter, hex, handicap), out float least)) return least;
+        ReadShot(shooter, hex, handicap);
+        least = BestTarget(-1, null);
+        for (int d = 0; d < defenders.Count; d++)
+        {
+            if (IsStunned(defenders[d]) || !defenders[d].keeper && !CanReachALine(defenders[d].hex)) continue;
+            foreach (var to in Answers(defenders[d]))
+                if (to != hex) least = Mathf.Min(least, BestTarget(d, to, least));
+        }
+        return answered[(shooter, hex, handicap)] = least;
+    }
+
+    /// <summary>What a snapshot from the ball is worth after this defender's move.</summary>
+    public float SnapshotAfter(PlayerToken shooter, Piece defender, HexCell to)
+    {
+        if (ballHex.ShootingPaths == null) return 0f;
+        ReadShot(shooter, ballHex, 1);
+        return BestTarget(defenders.IndexOf(defender), to);
+    }
+
+    private readonly Dictionary<(PlayerToken, HexCell, int), float> answered = new();
+    private readonly Dictionary<Piece, List<HexCell>> answers = new();
+    // The shot being judged: its lines, and what every defender leaves of each of them.
+    private readonly List<List<HexCell>> lines = new();
+    private readonly List<float[]> lineLeft = new();
+    private readonly HashSet<HexCell> ownHexes = new();
+    private PlayerToken shotBy;
+    private int shotPenalty;
+
+    private void ReadShot(PlayerToken shooter, HexCell from, int handicap)
+    {
+        shotBy = shooter;
+        shotPenalty = Mathf.Min(2, handicap + (from.isInPenaltyBox == 0 ? 1 : 0) + (from.isDifficultShotPosition ? 1 : 0));
+        ownHexes.Clear();
+        ownHexes.Add(from);
+        foreach (var piece in attackers) if (piece.token != shooter) ownHexes.Add(piece.hex);
+        lines.Clear();
+        lineLeft.Clear();
+        foreach (var line in from.ShootingPaths)
+        {
+            if (line.Key == null || line.Value == null || line.Key.isInGoal != direction) continue;
+            lines.Add(line.Value);
+            var left = new float[defenders.Count];
+            for (int d = 0; d < left.Length; d++) left[d] = LineLeft(defenders[d], defenders[d].hex, line.Value, false);
+            lineLeft.Add(left);
+        }
+    }
+
+    /// <summary>The best target if this defender stood there. Stops as soon as the answer is no better than a known one.</summary>
+    private float BestTarget(int moved, HexCell to, float enough = float.MaxValue)
+    {
+        float best = 0f;
+        for (int i = 0; i < lines.Count; i++)
+        {
+            float chance = defendingKeeper == null ? Goal(-1, 0) : 1f;
+            for (int d = 0; d < defenders.Count; d++) if (d != moved) chance *= lineLeft[i][d];
+            if (chance <= best) continue;
+            if (moved >= 0) chance *= LineLeft(defenders[moved], to, lines[i], true);
+            if (chance > best) best = chance;
+            if (best >= enough) return best;
+        }
+        return best;
+    }
+
+    /// <summary>What an outfield player leaves of a shot along this line. For the goalkeeper: the chance to score.</summary>
+    private float LineLeft(Piece defender, HexCell at, List<HexCell> line, bool moved)
+    {
+        if (!defender.keeper) return 1f - Block(defender.token.tackling, Contact(at, line));
+        int wall = int.MaxValue;
+        foreach (var hex in line)
+            if (hex != null && !hex.isOutOfBounds && hex.isInPenaltyBox == direction && hex.coordinates.x == at.coordinates.x)
+                wall = Mathf.Min(wall, Mathf.Abs(hex.coordinates.z - at.coordinates.z));
+        int saving = defender.token.saving;
+        if (wall <= 3) return Goal(saving, moved ? Mathf.Min(0, 1 - wall) : wall == 3 ? -1 : 0);
+        // Beside the line the goalkeeper blocks like the others, and has no hands outside the box.
+        bool hands = at.isInPenaltyBox == direction;
+        return Goal(-1, 0) * (1f - (Contact(at, line) == 0 ? 0f : Block(hands ? saving : 0, hands ? 6 : 7)));
+    }
+
+    /// <summary>The roll that blocks a shot along this line: 5 on it, 6 next to it, 0 if it is out of reach.</summary>
+    private int Contact(HexCell at, List<HexCell> line)
+    {
+        bool near = false;
+        foreach (var hex in line)
+        {
+            if (hex == null) continue;
+            if (hex == at) return 5;
+            near = near || Distance(hex, at) == 1 && !ownHexes.Contains(hex);
+        }
+        return near ? 6 : 0;
+    }
+
+    /// <summary>Who lost a tackle still stands in the way, but may not move to answer a snapshot.</summary>
+    private static bool IsStunned(Piece defender)
+    {
+        if (defender.beaten) return true;
+        var movement = MatchManager.Instance.movementPhaseManager;
+        return movement != null && (movement.stunnedTokens.Contains(defender.token) || movement.stunnedforNext.Contains(defender.token));
+    }
+
+    private bool CanReachALine(HexCell from)
+    {
+        foreach (var line in lines)
+            foreach (var hex in line)
+                if (hex != null && Distance(from, hex) <= ShotManager.SnapshotDefenderMovementRange + 1) return true;
+        return false;
+    }
+
+    private List<HexCell> Answers(Piece defender)
+    {
+        if (answers.TryGetValue(defender, out var known)) return known;
+        var free = HexGridUtils.GetReachableHexes(MatchManager.Instance.hexGrid, defender.hex, ShotManager.SnapshotDefenderMovementRange).reachableHexes;
+        free.RemoveAll(hex => hex == null || hex.isOutOfBounds || hex.isAttackOccupied || hex.isDefenseOccupied);
+        return answers[defender] = free;
+    }
+
+    private float Block(int tackling, int roll)
+    {
+        if (roll == 0) return 0f;
+        int key = tackling * 10 + roll;
+        // The calculator asks for a player, but only reads the tackling that is passed along.
+        return Blocks.TryGetValue(key, out float chance) ? chance
+            : Blocks[key] = ExpectedStatsCalculator.CalculateShotBlockProbability(defenders[0].token, roll, tackling);
+    }
+
+    /// <summary>Chance that this shot beats a goalkeeper with this saving, or goes in past nobody when it is negative.</summary>
+    private float Goal(int saving, int savingPenalty)
+    {
+        int key = ((shotBy.shooting * 4 + shotPenalty) * 32 + saving + 1) * 4 - savingPenalty;
+        if (Goals.TryGetValue(key, out float chance)) return chance;
+        return Goals[key] = ExpectedStatsCalculator.CalculateShotGoalProbability(shotBy, shotPenalty, null,
+            saving < 0 ? null : defendingKeeper.token, savingPenalty);
+    }
+
+    private static readonly Dictionary<int, float> Blocks = new(), Goals = new();
+
+    /// <summary>
+    /// The best snapshot a dribbler can still run to from this hex, over every hex within the pace left. Each step next to
+    /// a defender can lose the ball, so a good place behind two defenders counts for less.
+    /// </summary>
+    public float SnapshotInRun(PlayerToken player, HexCell from, int pace, HexGrid grid)
+    {
+        safest.Clear();
+        edge.Clear();
+        safest[from] = 1f;
+        edge.Add((from, 1f));
+        for (int step = 0; step < pace && edge.Count > 0; step++)
+        {
+            nextEdge.Clear();
+            foreach (var (hex, soFar) in edge)
+                foreach (var next in hex.GetNeighbors(grid))
+                {
+                    if (next.isOutOfBounds || next.isInGoal != 0 || next.isAttackOccupied || next.isDefenseOccupied) continue;
+                    if (!dangers.TryGetValue(next, out float danger)) danger = dangers[next] = DribbleDanger(next);
+                    float safe = soFar * (1f - danger);
+                    if (safest.TryGetValue(next, out float known) && known >= safe) continue;
+                    safest[next] = safe;
+                    nextEdge.Add((next, safe));
+                }
+            (edge, nextEdge) = (nextEdge, edge);
+        }
+        // Without the defence's answer a shot is worth more, so the search ends once that is not enough either.
+        places.Clear();
+        foreach (var place in safest)
+        {
+            float open = place.Key.isInPenaltyBox == 0 ? 0f : OpenShot(player, place.Key, 1);
+            if (open > 0f) places.Add((open * place.Value, place.Value, place.Key));
+        }
+        places.Sort((a, b) => b.most.CompareTo(a.most));
+        float best = 0f;
+        foreach (var (most, safe, hex) in places)
+        {
+            if (most <= best) break;
+            best = Mathf.Max(best, safe * Snapshot(player, hex));
+        }
+        return best;
+    }
+
+    private readonly Dictionary<HexCell, float> safest = new(), dangers = new();
+    private readonly List<(float most, float safe, HexCell hex)> places = new();
+    private List<(HexCell hex, float safe)> edge = new(), nextEdge = new();
 
     public Piece Find(PlayerToken token)
     {

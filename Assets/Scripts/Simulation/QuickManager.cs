@@ -208,7 +208,11 @@ public sealed class QuickManager
         if (carryOn?.actionType == RoomActionType.ContinueWithoutShot)
         {
             var shoot = Key(open, "S");
-            if (shoot != null && WantsSnapshot(match, board)) return shoot;
+            HexCell better = null;
+            if (shoot != null && WantsSnapshot(match, board, out better)) return shoot;
+            if (better != null)
+                foreach (var action in open)
+                    if (action.actionType == RoomActionType.StartMovement && action.step == RoomDecisionStep.ChooseTarget && action.targetHex == better) return action;
             // [X] ends the run. While there is pace left, another step may lead to a better place.
             return Has(open, RoomActionType.StartMovement, RoomDecisionStep.ChooseTarget) ? TeamMove(match, board, open, attacking) ?? carryOn : carryOn;
         }
@@ -224,58 +228,96 @@ public sealed class QuickManager
             return best != null && (Leave(open) == null || Gain(board, piece, best.targetHex, now) > 0f) ? best : Leave(open);
         }
         if (Has(open, RoomActionType.Block, RoomDecisionStep.ChooseTarget) || Has(open, RoomActionType.Block, RoomDecisionStep.ChooseActor))
-            return Best(open, a => a.targetHex != null ? 10f - AwayFromShot(board, a.targetHex)
-                : a.actor != null && !Has(open, RoomActionType.Block, RoomDecisionStep.ChooseTarget) ? -AwayFromShot(board, a.actor.GetCurrentHex()) : null);
+            return Block(match, board, open);
         return null;
     }
 
     /// <summary>
-    /// A snapshot costs one point of shooting. Carrying on can lead to a better place or to a full shot, but the ball can
-    /// be lost first: to a defender next to the path, or to a tackle before the team may shoot.
+    /// A snapshot costs one point of shooting, and one defender may step into its way. Carrying on can lead to a better
+    /// angle or to a full shot, but the ball can be lost first: to a defender next to the path, or to a tackle before the
+    /// team may shoot. While there is pace left the dribbler looks at every hex in reach and shoots from the best one.
     /// </summary>
-    private bool WantsSnapshot(MatchManager match, TacticalBoard board)
+    private bool WantsSnapshot(MatchManager match, TacticalBoard board, out HexCell better)
     {
-        const float worthTrying = .07f, spaceClosed = .8f;
-        float now = ShotChance(match, board, "snapshot") * tactics[Tactic.SnapshotWill];
-        Reason = $"scores {now / tactics[Tactic.SnapshotWill] * 100f:0}% now";
-        if (now < worthTrying || board.holder == null) return false;
+        const float worthTrying = .05f, spaceClosed = .8f;
+        better = null;
+        if (board.holder == null) return false;
         var player = board.holder.token;
-        float later = (1f - board.TackleRisk(player, board.ballHex)) * spaceClosed * ShotChance(match, board, "fullPower");
+        float now = board.Snapshot(player, board.ballHex), ahead = 0f;
         var movement = match.movementPhaseManager;
         if (movement.isDribblerRunning && movement.remainingDribblerPace > 0)
             foreach (var hex in board.ballHex.GetNeighbors(match.hexGrid))
             {
-                if (hex == null || hex.isOutOfBounds || hex.isInPenaltyBox == 0 || hex.isInGoal != 0 || hex.GetOccupyingToken() != null) continue;
-                if (match.shotManager.TryCalculateBestExpectedGoalsPreview(player, hex, "snapshot", out float there, out _, out _, out _))
-                    later = Mathf.Max(later, there * (1f - board.DribbleDanger(hex)));
+                if (hex.isOutOfBounds || hex.isInGoal != 0 || hex.GetOccupyingToken() != null) continue;
+                float there = RunSnapshot(match, board, hex, movement.remainingDribblerPace - 1);
+                if (there > ahead) { ahead = there; better = hex; }
             }
-        Reason = $"scores {now / tactics[Tactic.SnapshotWill] * 100f:0}% now, {later * 100f:0}% by carrying on";
-        return now >= later;
+        Reason = $"scores {now * 100f:0}% now, {ahead * 100f:0}% from a better angle";
+        // The same player and the same kind of shot, so only the chance decides.
+        if (ahead > now) return false;
+        better = null;
+        float later = (1f - board.TackleRisk(player, board.ballHex)) * spaceClosed * board.ShotAfterAnswer(player, board.ballHex, 0);
+        Reason = $"scores {now * 100f:0}% now, {later * 100f:0}% with a full shot later";
+        now *= tactics[Tactic.SnapshotWill];
+        return now >= worthTrying && now >= later;
     }
 
     /// <summary>What the best snapshot is worth that the player on the ball can still dribble to over this hex.</summary>
+    private static float RunSnapshot(MatchManager match, TacticalBoard board, HexCell over, int paceLeft)
+        => over.coordinates.x * board.direction + paceLeft < 12 ? 0f // The box starts at 12 or further.
+            : board.SnapshotInRun(board.holder.token, over, paceLeft, match.hexGrid) * (1f - board.DribbleDanger(over));
+
     private float SnapshotAhead(MatchManager match, TacticalBoard board, HexCell over, int paceLeft)
+        => RunSnapshot(match, board, over, paceLeft) * tactics[Tactic.SnapshotWill];
+
+    /// <summary>The defence answers a snapshot with the move that leaves the shooter least.</summary>
+    private RoomActionCandidate Block(MatchManager match, TacticalBoard board, List<RoomActionCandidate> open)
     {
-        float best = 0f;
-        var player = board.holder.token;
-        int side = board.direction;
-        if ((over.coordinates.x * side) + paceLeft < 12) return 0f; // The box starts at 12 or further.
-        foreach (var hex in HexGridUtils.GetReachableHexes(match.hexGrid, over, paceLeft).reachableHexes)
+        var shooter = board.holder?.token != null ? board.holder.token : match.LastTokenToTouchTheBallOnPurpose;
+        bool places = Has(open, RoomActionType.Block, RoomDecisionStep.ChooseTarget);
+        float? Left(RoomActionCandidate action)
         {
-            float chance = board.Snapshot(player, hex);
-            if (chance <= best) continue;
-            best = Mathf.Max(best, chance * (1f - board.DribbleDanger(hex)));
+            if (action.actionType != RoomActionType.Block) return null;
+            // The hexes are listed without the player who was chosen for them.
+            var mover = action.actor != null ? action.actor : action.targetHex != null ? match.shotManager.tokenMoveforDeflection : null;
+            if (mover == null || board.Find(mover) is not { attacks: false } piece) return null;
+            float least = float.MaxValue;
+            if (action.targetHex != null) least = board.SnapshotAfter(shooter, piece, action.targetHex);
+            else if (places) return null;
+            else
+                foreach (var hex in match.shotManager.GetValidSnapshotBlockerDestinationsForDecisionPreview(mover))
+                    least = Mathf.Min(least, board.SnapshotAfter(shooter, piece, hex));
+            // Between equal moves, the one closest to the line.
+            return -least - .0001f * AwayFromShot(board, action.targetHex ?? piece.hex);
         }
-        return Mathf.Max(best, board.Snapshot(player, over)) * (1f - board.DribbleDanger(over)) * tactics[Tactic.SnapshotWill];
+        return shooter == null ? null : Best(open, Left);
     }
 
+    // ---- Care and courage ----
+
+    /// <summary>0 while the team builds up, 1 from the edge of the opposing box on.</summary>
+    private static float Forward(TacticalBoard board, HexCell hex) => Mathf.Clamp01((hex.coordinates.x * board.direction - 2f) / 8f);
+
     /// <summary>
-    /// What having the ball here loses to the tackles that may follow before the team acts again. Who has a good snapshot
-    /// from here does not have to wait for them.
+    /// What having the ball here loses to the tackles that may follow before the team acts again. The team keeps the ball
+    /// while it builds up and takes more risks near the opposing goal. Who has a good snapshot from here does not have to
+    /// wait for the tackles.
     /// </summary>
     private float RiskOf(TacticalBoard board, PlayerToken player, HexCell hex)
-        => .5f * tactics[Tactic.BallSafety] * (1f - Mathf.Clamp01(board.Snapshot(player, hex) * tactics[Tactic.SnapshotWill] / .15f))
+        => .5f * tactics[Tactic.BallSafety] * Mathf.Max(.15f, 1.2f - .9f * tactics[Tactic.Boldness] * Forward(board, hex))
+            * (1f - Mathf.Clamp01(board.Snapshot(player, hex) * tactics[Tactic.SnapshotWill] / .12f))
             * board.TackleRisk(player, hex) * (board.Worth(player, hex) + tactics[Tactic.LossFear] * LossPrice(board, hex));
+
+    /// <summary>
+    /// What this player can make of the ball near the opposing goal: a good dribbler gets past defenders, and more easily
+    /// past weak tacklers. So the ball goes to the best dribbler, on the side where the best tacklers are not.
+    /// </summary>
+    private float TakeOn(TacticalBoard board, PlayerToken player, HexCell hex)
+    {
+        float forward = Forward(board, hex);
+        return forward <= 0f || player.IsGoalKeeper ? 0f
+            : .05f * tactics[Tactic.Boldness] * forward * (1f - board.TackleRisk(player, hex)) * (.4f + .1f * player.dribbling);
+    }
 
     private bool WantsTackle(MatchManager match, TacticalBoard board, PlayerToken tackler)
     {
@@ -483,7 +525,7 @@ public sealed class QuickManager
         var player = board.holder.token;
         float stay = board.Worth(player, board.ballHex) * board.RoomAround(board.ballHex);
         if (player.IsGoalKeeper) return stay;
-        stay -= RiskOf(board, player, board.ballHex);
+        stay += TakeOn(board, player, board.ballHex) - RiskOf(board, player, board.ballHex);
         float best = stay;
         foreach (var hex in Reach(board, player, player.pace))
         {
@@ -491,7 +533,7 @@ public sealed class QuickManager
             if (steps == 0) continue;
             // Defenders answer afterwards, and every step near one can lose the ball.
             float value = board.Worth(player, hex) * board.RoomAround(hex) * (1f - .5f * board.DribbleDanger(hex)) * tactics[Tactic.DribbleUrge]
-                - RiskOf(board, player, hex);
+                + TakeOn(board, player, hex) - RiskOf(board, player, hex);
             if (value > best) best = value;
         }
         // A dribble into the box can end with a snapshot before anybody tackles.
@@ -523,6 +565,7 @@ public sealed class QuickManager
             worth = board.Worth(runner.token, target) * board.RoomAround(target) * .85f;
             gets = runner.token;
         }
+        worth += TakeOn(board, gets, target);
         // Who can shoot at once does not wait for the tackle. Everybody else has to get through a Movement Phase first.
         // After a kick-off nothing is won yet, so the ball goes to somebody out of reach and the team builds up from there.
         if (board.OpenShot(gets, target) < .1f)
@@ -530,9 +573,12 @@ public sealed class QuickManager
         return through * worth - (1f - through) * tactics[Tactic.LossFear] * LossPrice(board, target);
     }
 
-    /// <summary>Losing the ball deep in the own half hurts more than losing it near the opposing goal.</summary>
+    /// <summary>Losing the ball deep in the own half hurts most. Near the opposing goal it hardly costs more than the attack.</summary>
     private static float LossPrice(TacticalBoard board, HexCell where)
-        => .03f + .05f * Mathf.Clamp01(.5f - where.coordinates.x * board.direction / 36f);
+    {
+        int forward = where.coordinates.x * board.direction;
+        return forward <= 0 ? .055f - .05f * Mathf.Max(-18, forward) / 36f : Mathf.Lerp(.055f, .012f, forward / 12f);
+    }
 
     private float BestPass(TacticalBoard board, int range, float scale)
     {
@@ -605,7 +651,8 @@ public sealed class QuickManager
             {
                 RoomActionType.HighPass or RoomActionType.GoalkeeperKick => CrossValue(board, target, receiver, 8),
                 RoomActionType.LongBall => LongBallValue(board, target),
-                RoomActionType.ThrowIn => receiver == null ? -1f : board.Worth(receiver, target) * board.RoomAround(target),
+                RoomActionType.ThrowIn => receiver == null ? -1f : board.Worth(receiver, target) * board.RoomAround(target)
+                    + TakeOn(board, receiver, target) - RiskOf(board, receiver, target),
                 _ => PassValue(board, target, receiver)
             };
         });
@@ -953,7 +1000,8 @@ public sealed class QuickManager
             // The step itself can lose the ball, and it only helps when it leads somewhere better.
             float danger = board.DribbleDanger(to);
             gain = gain * tactics[Tactic.DribbleUrge] - danger * tactics[Tactic.LossFear] * (LossPrice(board, to) + board.holder.worth * .5f)
-                + RiskOf(board, piece.token, piece.hex) - RiskOf(board, piece.token, to);
+                + RiskOf(board, piece.token, piece.hex) - RiskOf(board, piece.token, to)
+                + TakeOn(board, piece.token, to) - TakeOn(board, piece.token, piece.hex);
             var movement = MatchManager.Instance.movementPhaseManager;
             if (!movement.isMovementPhaseAttack && !movement.isMovementPhase2f2) return gain;
             int pace = movement.isDribblerRunning ? movement.remainingDribblerPace : movement.isMovementPhase2f2 ? 2 : piece.token.pace;
