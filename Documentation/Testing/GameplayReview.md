@@ -449,7 +449,7 @@ defender can be nutmegged. Test: `QuickManagerTests.APlayerWalledInAtTheTouchlin
 ## Online saves from older rules (2026-12-25, confirmed)
 
 Only the latest rules are played. An online save made under older rules is refused. The file is kept, not changed or deleted.
-Tests: `OnlineSaveResumeEditorTests.SavesFromOlderRulesAreRefusedButKept`.
+Tests: `OnlineSaveResumeEditorTests.SavesFromOtherRulesAreRefusedButKept`.
 
 ## CPU goalkeeper and a dribbler in reach (2026-12-25)
 

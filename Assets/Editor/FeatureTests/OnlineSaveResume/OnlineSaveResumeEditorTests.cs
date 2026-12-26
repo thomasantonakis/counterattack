@@ -156,15 +156,35 @@ public sealed class OnlineSaveResumeEditorTests
         Assert.That(OnlineFrontendSessionPolicy.Compatibility().Catalog, Is.Not.EqualTo(previousCatalog));
     }
 
+    [Test]
+    public void CurrentRulesCheckpointRoundTrips()
+    {
+        var compatibility = OnlineFrontendSessionPolicy.CheckpointCompatibility();
+        var checkpoint = Checkpoint();
+        checkpoint.rules = compatibility.Rules;
+        checkpoint.protocol = compatibility.Protocol;
+        checkpoint.catalog = compatibility.Catalog;
+        var store = new OnlineCheckpointStore(directory, compatibility);
+        Assert.That(store.Load(store.Save(checkpoint)).matchId, Is.EqualTo(checkpoint.matchId));
+    }
+
     /// <summary>The owner decided on 25 December 2026 that only the latest rules are played.</summary>
     [TestCase("frontend-rules-v11")]
+    [TestCase("frontend-rules-v18")]
+    [TestCase("frontend-rules-v19")]
+    [TestCase("frontend-rules-v20")]
+    [TestCase("frontend-rules-v21")]
+    [TestCase("frontend-rules-v22")]
+    [TestCase("frontend-rules-v23")]
     [TestCase("frontend-rules-v24")]
+    [TestCase("frontend-rules-v25")]
     [TestCase("frontend-rules-v26")]
     [TestCase("frontend-rules-v27")]
     [TestCase("frontend-rules-v28")]
     [TestCase("frontend-rules-v29")]
     [TestCase("frontend-rules-v30")]
-    public void SavesFromOlderRulesAreRefusedButKept(string priorRules)
+    [TestCase("frontend-rules-v9999")]
+    public void SavesFromOtherRulesAreRefusedButKept(string priorRules)
     {
         var compatibility = OnlineFrontendSessionPolicy.CheckpointCompatibility();
         var checkpoint = Checkpoint();
@@ -177,7 +197,8 @@ public sealed class OnlineSaveResumeEditorTests
         var original = File.ReadAllBytes(path);
 
         var current = new OnlineCheckpointStore(directory, compatibility);
-        Assert.Throws<InvalidDataException>(() => current.Load(slot));
+        var error = Assert.Throws<InvalidDataException>(() => current.Load(slot));
+        Assert.That(error.Message, Does.Contain("different game version or player catalog"));
         Assert.That(current.Browse(out int skipped), Is.Empty);
         Assert.That(skipped, Is.EqualTo(1));
         Assert.That(File.ReadAllBytes(path), Is.EqualTo(original));
