@@ -33,4 +33,8 @@ public sealed class RestartStallsPlayModeTests
     [UnityTest]
     public IEnumerator AHighPassGoesOnAfterTheAddedTimeRoll([Values(1, -1)] int side, [Values(false, true)] bool outOfBounds)
         => (IEnumerator)Bridge.GetMethod("RunHighPassAtTheEndOfRegulation").Invoke(fixture, new object[] { side, outOfBounds });
+
+    [UnityTest]
+    public IEnumerator ABlockedSnapshotThatReachesATeammateOutsideTheBoxGoesOn([Values(1, -1)] int side, [Values(false, true)] bool twoForTwo)
+        => (IEnumerator)Bridge.GetMethod("RunBlockedSnapshotReachesTeammateOutsideTheBox").Invoke(fixture, new object[] { side, twoForTwo });
 }

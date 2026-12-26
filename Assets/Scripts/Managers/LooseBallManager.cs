@@ -1367,6 +1367,11 @@ public partial class LooseBallManager : MonoBehaviour
                             shotManager.isWaitingForSnapshotDecisionFromLoose = true;
                             // Shot Manager takes responsibility from here on
                         }
+                        else
+                        {
+                            // A team-mate has the ball where no snapshot is offered, so the side goes on with its next player.
+                            movementPhaseManager.AdvanceMovementPhase();
+                        }
                     }
                 }
                 else
