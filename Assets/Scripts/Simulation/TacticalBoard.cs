@@ -7,7 +7,7 @@ using UnityEngine;
 /// position for the team in attack? Attackers move to raise that number and defenders move to lower it, so
 /// every move is judged by what it does for the whole team.
 /// </summary>
-public sealed class TacticalBoard
+public sealed partial class TacticalBoard
 {
     public const int GroundRange = 11, FirstTimeRange = 6, HighRange = 15;
     private const float BlockedWidth = .55f, StealWidth = 1.5f;
@@ -36,6 +36,7 @@ public sealed class TacticalBoard
     public readonly HexCell ballHex;
     public readonly Piece holder, attackingKeeper, defendingKeeper;
     private readonly float ballX, ballZ, offsideLine;
+    private readonly int holderAt;
     // Per defender and attacker: what that defender leaves of the pass to, and of the room around, that attacker.
     private readonly float[,] laneLeft, roomLeft;
     private readonly float[] options;
@@ -59,6 +60,7 @@ public sealed class TacticalBoard
             if (piece.attacks && piece.hex == ballHex) holder = piece;
         }
         possession = holder != null && attackHasPossession;
+        holderAt = attackers.IndexOf(holder);
 
         float last = float.MinValue, secondLast = float.MinValue;
         foreach (var defender in defenders)
@@ -168,6 +170,11 @@ public sealed class TacticalBoard
     {
         if (!hex.CanShootFrom || hex.coordinates.x * direction <= 0 || shooter.IsGoalKeeper) return 0f;
         int penalty = Mathf.Min(3, handicap + (hex.isInPenaltyBox == 0 ? 1 : 0) + (hex.isDifficultShotPosition ? 1 : 0));
+        return ShotAgainstTheKeeper(shooter, penalty);
+    }
+
+    private float ShotAgainstTheKeeper(PlayerToken shooter, int penalty)
+    {
         int saving = defendingKeeper?.token.saving ?? 0;
         int key = Mathf.Clamp(shooter.shooting, 0, 15) * 100 + Mathf.Clamp(saving, 0, 15) * 4 + penalty;
         if (Shots.TryGetValue(key, out float chance)) return chance;
@@ -295,7 +302,8 @@ public sealed class TacticalBoard
             covering += Side(toX, 1) - Side(defenders[movedDefender].px, 1);
         return held * 1.2f + first + tactics[Tactic.Support] * (.4f * second + .2f * third + .1f * every)
             + tactics[Tactic.RestDefence] * .004f * Mathf.Min(4, behind)
-            - tactics[Tactic.GoalSide] * .006f * Mathf.Min(7, covering);
+            - tactics[Tactic.GoalSide] * .006f * Mathf.Min(7, covering)
+            + tactics[Tactic.Planning] * Beyond(holderAt, movedAttacker, movedDefender, to);
     }
 
     // ---- The team as a whole ----
@@ -506,7 +514,7 @@ public sealed class TacticalBoard
     private void ReadShot(PlayerToken shooter, HexCell from, int handicap)
     {
         shotBy = shooter;
-        shotPenalty = Mathf.Min(2, handicap + (from.isInPenaltyBox == 0 ? 1 : 0) + (from.isDifficultShotPosition ? 1 : 0));
+        shotPenalty = SnapshotPenalty(from, handicap);
         ownHexes.Clear();
         ownHexes.Add(from);
         foreach (var piece in attackers) if (piece.token != shooter) ownHexes.Add(piece.hex);
@@ -521,6 +529,9 @@ public sealed class TacticalBoard
             lineLeft.Add(left);
         }
     }
+
+    private static int SnapshotPenalty(HexCell from, int handicap)
+        => Mathf.Min(2, handicap + (from.isInPenaltyBox == 0 ? 1 : 0) + (from.isDifficultShotPosition ? 1 : 0));
 
     /// <summary>The best target if this defender stood there. Stops as soon as the answer is no better than a known one.</summary>
     private float BestTarget(int moved, HexCell to, float enough = float.MaxValue)
@@ -635,11 +646,15 @@ public sealed class TacticalBoard
                 }
             (edge, nextEdge) = (nextEdge, edge);
         }
-        // Without the defence's answer a shot is worth more, so the search ends once that is not enough either.
+        // No shot is worth more than one past nobody, so the search ends once that is not enough either. The chance against
+        // the goalkeeper is no such limit: from beside the goal the ball may not come near the goalkeeper at all.
         places.Clear();
         foreach (var place in safest)
         {
-            float open = place.Key.isInPenaltyBox == 0 ? 0f : OpenShot(player, place.Key, 1);
+            if (place.Key.isInPenaltyBox == 0 || OpenShot(player, place.Key, 1) <= 0f) continue;
+            shotBy = player;
+            shotPenalty = SnapshotPenalty(place.Key, 1);
+            float open = Goal(-1, 0);
             if (open > 0f) places.Add(((open + CornerHope) * place.Value, place.Value, place.Key));
         }
         places.Sort((a, b) => b.most.CompareTo(a.most));

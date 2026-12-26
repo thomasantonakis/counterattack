@@ -25,6 +25,8 @@ public sealed class QuickManager
     /// <summary>Behind with little time left: everybody tackles.</summary>
     private bool chasing;
     private readonly System.Random random;
+    /// <summary>Who should finish the attack that is going on. Null while the opponents attack.</summary>
+    public PlayerToken Finisher { get; private set; }
     private Move planned;
     // Movement Phases in a row that this team started without another action between them.
     private int movesInARow;
@@ -118,6 +120,29 @@ public sealed class QuickManager
         AdaptToTheScore(match, home);
         var board = new TacticalBoard(match, tactics);
         bool attacking = home == (match.teamInAttack == MatchManager.TeamInAttack.Home);
+        string plan = PlanTheAttack(board, attacking);
+        var choice = Answer(match, board, open, attacking);
+        if (choice.step == RoomDecisionStep.ChooseActionType || choice.step == RoomDecisionStep.ChooseTarget && Ball(choice.actionType)) Reason ??= plan;
+        return choice;
+    }
+
+    /// <summary>
+    /// Every attack has a plan: a way to a player who can finish. It is looked for again at each choice, because the defence
+    /// has moved, and it only changes when another way is clearly better.
+    /// </summary>
+    private string PlanTheAttack(TacticalBoard board, bool attacking)
+    {
+        if (!attacking) { Finisher = null; return null; }
+        if (!board.possession) return null;
+        board.Favour(Finisher);
+        var route = board.Route(out float chance);
+        Finisher = chance > 0f ? route[^1] : null;
+        board.Favour(Finisher);
+        return Finisher == null ? "no way to a finish yet" : $"plan: {string.Join(" to ", route.ConvertAll(player => player.playerName))} to finish, {chance * 100f:0.0}%";
+    }
+
+    private RoomActionCandidate Answer(MatchManager match, TacticalBoard board, List<RoomActionCandidate> open, bool attacking)
+    {
         return Interruption(match, board, open, attacking)
             ?? Header(match, board, open, attacking)
             ?? HighPassMove(match, open, attacking)
@@ -574,7 +599,7 @@ public sealed class QuickManager
         var player = board.holder.token;
         float stay = board.Worth(player, board.ballHex) * board.RoomAround(board.ballHex);
         if (player.IsGoalKeeper) return stay;
-        stay += TakeOn(board, player, board.ballHex) - RiskOf(board, player, board.ballHex);
+        stay += TakeOn(board, player, board.ballHex) + Next(board, player, board.ballHex) - RiskOf(board, player, board.ballHex);
         float best = stay;
         foreach (var hex in Reach(board, player, player.pace))
         {
@@ -582,12 +607,15 @@ public sealed class QuickManager
             if (steps == 0) continue;
             // Defenders answer afterwards, and every step near one can lose the ball.
             float value = board.Worth(player, hex) * board.RoomAround(hex) * (1f - .5f * board.DribbleDanger(hex)) * tactics[Tactic.DribbleUrge]
-                + TakeOn(board, player, hex) - RiskOf(board, player, hex);
+                + TakeOn(board, player, hex) + Next(board, player, hex) - RiskOf(board, player, hex);
             if (value > best) best = value;
         }
         // A dribble into the box can end with a snapshot before anybody tackles.
         return Mathf.Max(.5f * (stay + best) + .01f, .7f * SnapshotAhead(MatchManager.Instance, board, board.ballHex, player.pace));
     }
+
+    /// <summary>What the team can do next once this player has the ball here.</summary>
+    private float Next(TacticalBoard board, PlayerToken player, HexCell hex) => tactics[Tactic.Planning] * board.PlanFrom(player, hex);
 
     private float PassValue(TacticalBoard board, HexCell target, PlayerToken receiver)
     {
@@ -614,7 +642,7 @@ public sealed class QuickManager
             worth = board.Worth(runner.token, target) * board.RoomAround(target) * .85f;
             gets = runner.token;
         }
-        worth += TakeOn(board, gets, target);
+        worth += TakeOn(board, gets, target) + Next(board, gets, target);
         // Who can shoot at once does not wait for the tackle. Everybody else has to get through a Movement Phase first.
         // After a kick-off nothing is won yet, so the ball goes to somebody out of reach and the team builds up from there.
         if (board.OpenShot(gets, target) < .1f)
@@ -664,7 +692,7 @@ public sealed class QuickManager
             win *= 1f - Mathf.Clamp(strength, .15f, .85f) * (distance <= 2 ? 1f : .6f);
         }
         win = Mathf.Max(.15f, win);
-        float worth = board.Worth(winner.token, target);
+        float worth = board.Worth(winner.token, target) + Next(board, winner.token, target);
         if (target.CanHeadFrom && target.coordinates.x * board.direction > 0) worth += .12f * tactics[Tactic.ShotThreat] * winner.token.heading / 5f;
         return accurate * win * worth - (1f - accurate * win) * tactics[Tactic.LossFear] * .5f * LossPrice(board, target);
     }
@@ -701,7 +729,7 @@ public sealed class QuickManager
                 RoomActionType.HighPass or RoomActionType.GoalkeeperKick => CrossValue(board, target, receiver, 8),
                 RoomActionType.LongBall => LongBallValue(board, target),
                 RoomActionType.ThrowIn => receiver == null ? -1f : board.Worth(receiver, target) * board.RoomAround(target)
-                    + TakeOn(board, receiver, target) - RiskOf(board, receiver, target),
+                    + TakeOn(board, receiver, target) + Next(board, receiver, target) - RiskOf(board, receiver, target),
                 _ => PassValue(board, target, receiver)
             };
         });
@@ -725,7 +753,7 @@ public sealed class QuickManager
         foreach (var piece in board.defenders) chase = Mathf.Min(chase, TacticalBoard.Distance(piece.hex, target));
         if (runner == null) return -1f;
         float first = Mathf.Clamp01(.5f + .12f * (chase - run)) * (run <= runner.pace ? 1f : .4f);
-        return first * board.Worth(runner, target) - (1f - first) * tactics[Tactic.LossFear] * LossPrice(board, target);
+        return first * (board.Worth(runner, target) + Next(board, runner, target)) - (1f - first) * tactics[Tactic.LossFear] * LossPrice(board, target);
     }
 
     /// <summary>The rules ask for six hexes to every team-mate, so there may be nowhere to play it.</summary>
@@ -813,13 +841,13 @@ public sealed class QuickManager
     /// <summary>
     /// Who should get a headed pass: a good dribbler, or a player who can shoot from there or run into the box and shoot.
     /// </summary>
-    private static float AfterTheHeader(TacticalBoard board, PlayerToken receiver, HexCell target, bool attacking)
+    private float AfterTheHeader(TacticalBoard board, PlayerToken receiver, HexCell target, bool attacking)
     {
         const int box = 12;
         float value = .15f * receiver.dribbling;
         if (!attacking) return value;
         bool reachesTheBox = box - target.coordinates.x * board.direction <= receiver.pace;
-        return value + (reachesTheBox ? .12f * receiver.shooting : 0f) + 3f * board.Snapshot(receiver, target);
+        return value + (reachesTheBox ? .12f * receiver.shooting : 0f) + 3f * (board.Snapshot(receiver, target) + Next(board, receiver, target));
     }
 
     private static RoomActionCandidate HighPassMove(MatchManager match, List<RoomActionCandidate> open, bool attacking)

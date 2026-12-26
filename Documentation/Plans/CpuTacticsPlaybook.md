@@ -102,10 +102,19 @@ How the owner plays, from interviews that started on 26 December 2026. It is the
 - There are at most four header targets, so the attack also prepares a short pass for a snapshot. Mark that snapshot, not the
   pass: a good tackler within two hexes of its line. Heading does not matter for that player.
 
+### Every attack has a plan (added after round 3)
+- Each attack, of either team, always has a plan. The options are explored again as the defence reacts. Never just go forward
+  blindly.
+- Now: `TacticalBoard.Plan.cs` looks for the best chain of up to three passes, on the ground or in the air, to a player who can
+  finish with a run into the box or a header. It does so again for every choice. A pass or a dribble is worth what can follow
+  from there. The plan only changes for one that is clearly better, and the replay shows it.
+- Not yet: the plan sees the defenders where they stand, and only guesses that their answer costs a part of it.
+
 ## Order of work
 
-Written, not tested yet: the score and the clock, corners from spilled saves, headers to the right player, courage near the goal,
-the best shooting angle and the two-hex block.
+Written: the score and the clock, corners from spilled saves, headers to the right player, courage near the goal,
+the best shooting angle, the two-hex block, and a plan for every attack. The verification list is in
+`Assets/Editor/FeatureTests/QuickManager/Verification.md`.
 
 Next, by expected effect:
 1. Movement Phase in the build-up: the best dribblers wait for the 2f2 moves, headers come within 15 hexes, wingers go wide.

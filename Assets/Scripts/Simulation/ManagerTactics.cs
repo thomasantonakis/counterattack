@@ -47,7 +47,9 @@ public enum Tactic
     /// <summary>How much the team avoids leaving the ball where an opponent can run up and tackle.</summary>
     BallSafety,
     /// <summary>How much of that care the team gives up near the opposing goal, to take on defenders there.</summary>
-    Boldness
+    Boldness,
+    /// <summary>Worth of a way to a finish over the next passes, next to what the player on the ball has now.</summary>
+    Planning
 }
 
 /// <summary>One manager: a name and one number per tactic. This is what the league keeps, breeds and drops.</summary>
