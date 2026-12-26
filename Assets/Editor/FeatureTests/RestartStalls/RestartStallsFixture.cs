@@ -37,6 +37,54 @@ public sealed partial class GoalkeeperBoxEntryFixture
     /// <summary>The goalkeeper holds the shot that was the last added action, so the whistle goes.</summary>
     public IEnumerator RunKeeperHoldsTheLastShotOfTheHalf(int side, bool snapshot)
     {
+        yield return KeeperSavesTheLastShotOfTheHalf(side, snapshot);
+        var shot = match.shotManager;
+        shot.StartCoroutine(shot.ResolveHandlingTest(2));
+        yield return PastResults(() => shot.isWaitingForSaveandHoldScenario || match.currentState == MatchManager.GameState.MatchEnded, "the goalkeeper holds the ball");
+        Assert.That(shot.isWaitingForSaveandHoldScenario, Is.False, "nobody chooses anything after the whistle");
+        yield return NothingIsLeftOpenAfterTheWhistle();
+    }
+
+    /// <summary>The goalkeeper spills the shot that was the last added action, so the whistle goes wherever the ball ends.</summary>
+    public IEnumerator RunKeeperSpillsTheLastShotOfTheHalf(int side, string end)
+    {
+        yield return KeeperSavesTheLastShotOfTheHalf(side, false);
+        var shot = match.shotManager;
+        var throwIn = CreateLegacyThrowInManager();
+        var oob = Add<OutOfBoundsManager>();
+        oob.hexGrid = grid; oob.ball = ball; oob.finalThirdManager = match.finalThirdManager; oob.freeKickManager = match.freeKickManager;
+        oob.throwInManager = throwIn; oob.outOfBoundsPushManager = throwIn.outOfBoundsPushManager; oob.playerTokenManager = match.playerTokenManager;
+        loose.outOfBoundsManager = shot.outOfBoundsManager = oob;
+        shot.StartCoroutine(shot.ResolveHandlingTest(6));
+        yield return PastResults(() => loose.isWaitingForDirectionRoll, "the goalkeeper spills the ball");
+        bool corner = end == "corner";
+        int direction = corner == (side == 1) ? 4 : 1; // Towards the goal it is a corner, the other way it stays in play.
+        loose.PerformDirectionRoll(direction + 1);
+        if (!corner)
+        {
+            yield return PastResults(() => loose.isWaitingForDistanceRoll, "the distance roll");
+            var landing = oob.CalculateInaccurateTarget(awayGK.currentHex, direction, 2);
+            Assert.That(landing.isOutOfBounds, Is.False);
+            if (end == "attacker") Place(Token("Team-mate", true, false, 9), landing);
+            if (end == "defender") Place(defender, landing);
+            loose.PerformDistanceRoll(2);
+        }
+        yield return PastResults(() => match.currentState == MatchManager.GameState.MatchEnded, "the whistle goes");
+        yield return NothingIsLeftOpenAfterTheWhistle();
+    }
+
+    private IEnumerator NothingIsLeftOpenAfterTheWhistle()
+    {
+        for (int frame = 0; frame < 30; frame++) yield return null;
+        Assert.That(match.currentState, Is.EqualTo(MatchManager.GameState.MatchEnded));
+        Assert.That(match.extraActionsRemaining, Is.Zero);
+        Assert.That(match.shotManager.isActivated || match.shotManager.isWaitingForSaveandHoldScenario, Is.False, "no choice is left open");
+        Assert.That(loose.isActivated || movement.isActivated || match.finalThirdManager.isActivated, Is.False, "nobody moves any more");
+        Assert.That(match.freeKickManager.isWaitingForKickerSelection || match.freeKickManager.isCornerKick, Is.False, "no corner is set up");
+    }
+
+    private IEnumerator KeeperSavesTheLastShotOfTheHalf(int side, bool snapshot)
+    {
         Board(side);
         Place(attacker, Hex(12 * side));
         Place(defender, Hex(-10 * side, 8));
@@ -77,13 +125,6 @@ public sealed partial class GoalkeeperBoxEntryFixture
         shot.StartCoroutine(InvokeLegacyShotRoll("ResolveGKSavingAttempt", 6, CurrentLegacyShotInteraction()));
         yield return PastResults(() => shot.isWaitingforHandlingTest, "the handling roll");
         UnityEngine.TestTools.LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("EndGamePanel")); // Not in this board.
-        shot.StartCoroutine(shot.ResolveHandlingTest(2));
-        yield return PastResults(() => shot.isWaitingForSaveandHoldScenario || match.currentState == MatchManager.GameState.MatchEnded, "the goalkeeper holds the ball");
-        Assert.That(shot.isWaitingForSaveandHoldScenario, Is.False, "nobody chooses anything after the whistle");
-        for (int frame = 0; frame < 5; frame++) yield return null;
-        Assert.That(match.currentState, Is.EqualTo(MatchManager.GameState.MatchEnded));
-        Assert.That(match.extraActionsRemaining, Is.Zero);
-        Assert.That(shot.isActivated || shot.isWaitingForSaveandHoldScenario || match.finalThirdManager.isActivated, Is.False, "nothing is left open");
     }
 
     /// <summary>Regulation time runs out during a high pass, so the added-time roll comes before what happens to the ball.</summary>
