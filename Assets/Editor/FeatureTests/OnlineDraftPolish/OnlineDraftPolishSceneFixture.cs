@@ -97,7 +97,8 @@ public sealed class OnlineDraftPolishSceneFixture
     {
         var link = new OnlineDraftReturnTransport(inDraft ? OnlineSetupAgreementEditorTests.Valid() : OnlineModeMenu.HostDefaults(),
             startDraft: inDraft);
-        yield return Load(inDraft ? "Draft" : "CreateNewGameScene", hostLeaves ? link.Guest : link.Host);
+        OnlineSessionChannel remaining = hostLeaves ? link.Guest : link.Host;
+        yield return Load(inDraft ? "Draft" : "CreateNewGameScene", remaining);
         if (!inDraft)
         {
             var setup = Object.FindAnyObjectByType<OnlineSetupNetworkPanel>();
@@ -113,6 +114,8 @@ public sealed class OnlineDraftPolishSceneFixture
         }
         var panel = Object.FindAnyObjectByType<OnlineConnectionPanel>();
         var rect = (RectTransform)panel.transform;
+        var originalAnchorMin = rect.anchorMin;
+        var originalAnchorMax = rect.anchorMax;
         var originalScale = rect.localScale;
         var originalSize = rect.rect.size;
         var label = panel.GetComponentInChildren<TMP_Text>();
@@ -122,11 +125,19 @@ public sealed class OnlineDraftPolishSceneFixture
         link.Flush();
         (hostLeaves ? (OnlineSessionChannel)link.Host : link.Guest).Leave();
         link.Flush();
-        for (int frame = 0; frame < 4; frame++)
-        {
+        Assert.That(remaining.PeerLeft, Is.True, "The remaining peer received the leave packet");
+        double deadline = Time.realtimeSinceStartupAsDouble + 3;
+        while (label.text?.StartsWith("Connection closed", StringComparison.Ordinal) != true
+            && Time.realtimeSinceStartupAsDouble < deadline)
             yield return null;
-            if (frame == 0) rect.anchoredPosition = new Vector2(0, -340);
-        }
+        Assert.That(OnlineFrontendSession.Current, Is.SameAs(session));
+        Assert.That(label.text, Does.StartWith("Connection closed"), $"Panel active: {panel.isActiveAndEnabled}, status: {session.Status}");
+        // Reproduce a display safe-area refresh during the departure notice.
+        rect.anchorMin = originalAnchorMin;
+        rect.anchorMax = originalAnchorMax;
+        rect.anchoredPosition = new Vector2(0, -340);
+        yield return null;
+        yield return null;
         Canvas.ForceUpdateCanvases();
         label.ForceMeshUpdate();
         Assert.That(rect.anchorMin, Is.EqualTo(new Vector2(.5f, .5f)));

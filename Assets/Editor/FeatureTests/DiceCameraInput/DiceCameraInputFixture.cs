@@ -80,7 +80,7 @@ public sealed partial class GoalkeeperBoxEntryFixture
         controller.ZoomBy(2);
         Assert.That(controller.transform.position, Is.Not.EqualTo(before));
         var preset = new KeyPressData(KeyCode.Alpha2, false, false, false);
-        Assert.That((bool)Invoke(input, "DispatchSyntheticKeyPress", preset, "Dice camera test"), Is.True);
+        Assert.That((bool)Invoke(input, "DispatchSyntheticKeyPress", preset, "Dice camera test", false), Is.True);
         Assert.That(preset.consumedBy, Is.EqualTo(nameof(CameraController)));
         Assert.That(duelPanel.IsAwaitingRoll, Is.True);
 
@@ -104,7 +104,7 @@ public sealed partial class GoalkeeperBoxEntryFixture
         yield return Until(() => duelPanel.IsAwaitingRoll, "attacker roll prompt");
         UnityEngine.Random.InitState(2468);
         var roll = new KeyPressData(KeyCode.R, false, false, false);
-        Assert.That((bool)Invoke(input, "DispatchSyntheticKeyPress", roll, "Dice camera test"), Is.True);
+        Assert.That((bool)Invoke(input, "DispatchSyntheticKeyPress", roll, "Dice camera test", false), Is.True);
         Assert.That(roll.consumedBy, Is.EqualTo(nameof(MovementPhaseManager)));
         Assert.That(movement.isWaitingForTackleRoll, Is.False);
         yield return Until(() => duelPanel.IsComplete, "R resolves into the visible duel result");

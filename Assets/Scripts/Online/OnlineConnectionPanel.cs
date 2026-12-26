@@ -154,6 +154,10 @@ namespace CounterAttack.Online
         private void LateUpdate()
         {
             if (!showingDeparture || rect.parent is not RectTransform parent) return;
+            // DisplayResolutionBootstrap periodically restores the authored edge anchors.
+            var middle = new Vector2(.5f, .5f);
+            if (rect.anchorMin != middle) rect.anchorMin = middle;
+            if (rect.anchorMax != middle) rect.anchorMax = middle;
             Vector2 center = parent.rect.center;
             if (roomPauseCard == null)
             {
