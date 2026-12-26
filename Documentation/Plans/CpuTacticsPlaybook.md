@@ -66,3 +66,30 @@ How the owner plays, from interviews that started on 26 December 2026. It is the
     long ball.
 - The goalkeeper stands a little to the side of the target, and a little outside the box.
 - Today: the offside line is only read, never used on purpose. Long-ball targets are not foreseen in defence.
+
+## Round 3
+
+### Attacking moves of a Movement Phase in the build-up
+- All of them, and deception: dangerous wingers go wide to draw a defender; the best headers come within 15 hexes of the ball;
+  players move to pull their markers out of the passing lanes.
+- The best dribblers usually wait for the 2f2 moves. The defence has closed its lanes by then, and the dribblers free
+  themselves afterwards. The player on the ball may wait too, if nobody can reach them.
+- Condition: the player on the ball must be safe from tackles. A tackle that succeeds ends the phase before the 2f2 moves.
+- Today: moves are chosen one by one for the best position now. Nobody is kept for the 2f2 moves on purpose.
+
+### Snapshots against poor handling
+- With three good headers (heading 5 or more) in the eleven: snapshot on sight, even with shooting 3 or less. Handling 2 usually
+  comes with saving 5. The owner's estimate is about 16% for a goal and at least two in three for a corner, which is worth it.
+
+### A duel in midfield
+- With the attack ready for a counter: tackle even with tackling two or three below their dribbling.
+- Ready means that one or two defensive moves were spent first: two attackers within ground-pass range of the place where the
+  tackler would have the ball, and another within first-time-pass range if needed, so that the box can be reached for a snapshot.
+- If the dribbler has good options ahead and there is no hurry (score, time): stand in front and close high-pass, long-ball
+  and ground-pass paths.
+- Today: the odds are weighed against the position after the duel, but no move prepares that position.
+
+### Defending corners and high passes into the box
+- Man to man, on the next hex: the best headers on their best headers.
+- There are at most four header targets, so the attack also prepares a short pass for a snapshot. Mark that snapshot, not the
+  pass: a good tackler within two hexes of its line. Heading does not matter for that player.
