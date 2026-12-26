@@ -29,7 +29,7 @@ def artifact(path, limit, tail=False):
 def collect(home, now=None):
     home = Path(home)
     now = time.time() if now is None else now
-    sessions = home / "Library/Application Support/Webstar Games/Counter Attack/OnlineSessions"
+    sessions = home / "Library/Application Support/Webstar Games Ltd/Counter Attack/OnlineSessions"
     folders = [path for path in sessions.iterdir() if path.is_dir()] if sessions.is_dir() else []
     # A Room launch identifies a normal-game match; do not pick an unrelated
     # one-use Editor/login probe just because it wrote a later report.
@@ -45,7 +45,7 @@ def collect(home, now=None):
             path = selected / name
             if path.is_file():
                 report["artifacts"].append(artifact(path, 2*1024*1024))
-    for relative in ("Library/Logs/Webstar Games/Counter Attack/Player.log", "Library/Logs/Unity/Player.log"):
+    for relative in ("Library/Logs/Webstar Games Ltd/Counter Attack/Player.log", "Library/Logs/Unity/Player.log"):
         path = home / relative
         if path.is_file():
             report["artifacts"].append(artifact(path, 256*1024, tail=True))
