@@ -26,6 +26,14 @@ public sealed class CpuInputAcceptancePlayModeTests
     public IEnumerator DribbleEndsOnlyAfterItsStep([Values(1, -1)] int side)
         => Call("RunDribbleEndsOnlyAfterItsStep", side);
 
+    [UnityTest]
+    public IEnumerator CpuUnderPressureTakesTheSnapshot([Values(1, -1)] int side, [Values(3, 0)] int paceLeft)
+        => Call("RunCpuDecidesOnTheSnapshot", side, true, paceLeft);
+
+    [UnityTest]
+    public IEnumerator CpuAtAPoorAngleKeepsRunning([Values(1, -1)] int side)
+        => Call("RunCpuDecidesOnTheSnapshot", side, false, 3);
+
     private IEnumerator Call(string method, params object[] arguments)
         => (IEnumerator)Bridge.GetMethod(method).Invoke(fixture, arguments);
 }
