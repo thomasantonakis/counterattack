@@ -26,7 +26,8 @@ opened Final Third moves and a Movement Phase, or a corner. Those ran together w
 froze. A blocked last shot takes the same way. It happens to people too. Found in a CPU league match (Human, season 2, match 40,
 half-time). Now the ball still ends where it rolls, and then the whistle goes with nothing left open.
 
-- [ ] 8 cases: both attacking directions, and the ball reaching nobody, a team-mate, an opponent or the goal line (corner).
+- [x] 8 cases passed: both attacking directions, and the ball reaching nobody, a team-mate, an opponent or the goal line (corner). All 8
+  failed without the change.
 
 ## A high pass when regulation time runs out
 
