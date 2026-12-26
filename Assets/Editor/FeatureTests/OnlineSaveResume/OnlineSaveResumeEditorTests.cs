@@ -164,6 +164,7 @@ public sealed class OnlineSaveResumeEditorTests
     [TestCase("frontend-rules-v24", Category = "CornerTakerCompatibility")]
     [TestCase("frontend-rules-v26", Category = "MatchFreezeCompatibility")]
     [TestCase("frontend-rules-v27", Category = "MatchFreezeCompatibility")]
+    [TestCase("frontend-rules-v28", Category = "MatchFreezeCompatibility")]
     [Category("KitPerceptualClashes")]
     public void StableRulesUpdatesKeepExistingCheckpointsReadable(string priorRules)
     {

@@ -19,6 +19,16 @@ is offered anything.
 
 - [x] 4 cases passed: both attacking directions, shot and snapshot. All 4 failed without the change.
 
+## The goalkeeper spills the last shot of the half
+
+When the last added action was a shot that the goalkeeper could not hold, the whistle went only after the loose ball had already
+opened Final Third moves and a Movement Phase, or a corner. Those ran together with the kick-off set-up of the next half and the match
+froze. A blocked last shot takes the same way. It happens to people too. Found in a CPU league match (Human, season 2, match 40,
+half-time). Now the ball still ends where it rolls, and then the whistle goes with nothing left open.
+
+- [x] 8 cases passed: both attacking directions, and the ball reaching nobody, a team-mate, an opponent or the goal line (corner). All 8
+  failed without the change.
+
 ## A high pass when regulation time runs out
 
 The added-time roll comes before what happens to the ball, but by then the high pass had cleared its own target. Out of bounds
@@ -27,6 +37,6 @@ Found in a CPU league match (Human, season 2, match 2, end of the first half). T
 
 - [x] 4 cases passed: both attacking directions, inside the pitch and out of bounds. All 4 failed without the change.
 
-All parts: PlayMode category `RestartStalls`, 12 passed.
+All parts: PlayMode category `RestartStalls`, 20 passed.
 
 The other freeze found that day, a penalty taker who already stood on the spot, has its own folder: `PenaltyTakerOnSpot`.

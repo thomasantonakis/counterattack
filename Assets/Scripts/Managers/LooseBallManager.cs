@@ -473,6 +473,9 @@ public partial class LooseBallManager : MonoBehaviour
         return false;
     }
 
+    /// <summary>After the last shot of the half nobody moves or chooses any more. Ending this phase brings the whistle.</summary>
+    private bool LooseBallEndsTheHalf => (shotManager != null ? shotManager : MatchManager.Instance?.shotManager)?.DeferredShotEndsTheHalf == true;
+
     private void ResolveDefensiveLooseBallRecovery(PlayerToken recoveringToken, HexCell recoveryHex)
     {
         if (recoveringToken == null || recoveryHex == null)
@@ -495,7 +498,7 @@ public partial class LooseBallManager : MonoBehaviour
         {
             movementPhaseManager.EndMovementPhase(false);
         }
-        MatchManager.Instance.BroadcastDefensiveRecoveryOutcome(recoveringToken, recoveryHex);
+        if (!LooseBallEndsTheHalf) MatchManager.Instance.BroadcastDefensiveRecoveryOutcome(recoveringToken, recoveryHex);
     }
 
     private IEnumerator OfferDefendingGKMoveAndRecoveryAfterInterceptions(
@@ -1243,7 +1246,7 @@ public partial class LooseBallManager : MonoBehaviour
                         yield return StartCoroutine(MoveToSuccessfulLooseBallInterceptor(potentialInterceptor, neighbor));
                         if(!IsLoosePhaseCurrent(version))yield break;
                         movementPhaseManager.EndMovementPhase(false);
-                        MatchManager.Instance.BroadcastDefensiveRecoveryOutcome(potentialInterceptor, neighbor);
+                        if (!LooseBallEndsTheHalf) MatchManager.Instance.BroadcastDefensiveRecoveryOutcome(potentialInterceptor, neighbor);
                         LogTiedSave();
                         EndLooseBallPhase();
                         yield break; // End ball movement
@@ -1319,7 +1322,8 @@ public partial class LooseBallManager : MonoBehaviour
                     );
                 }
                 AssignLooseBallReceiver(closestToken, sourceType);
-                if (IsHeaderLooseBall(sourceType))
+                if (LooseBallEndsTheHalf) Debug.Log("The last shot of the half is over.");
+                else if (IsHeaderLooseBall(sourceType))
                 {
                     // TODO: ignore offside
                     finalThirdManager.TriggerFinalThirdPhase();
@@ -1389,7 +1393,7 @@ public partial class LooseBallManager : MonoBehaviour
                 MatchManager.Instance.ChangePossession();  
                 MatchManager.Instance.UpdatePossessionAfterPass(looseBallRestingHex);
                 movementPhaseManager.EndMovementPhase(false);
-                MatchManager.Instance.BroadcastDefensiveRecoveryOutcome(closestToken, looseBallRestingHex);
+                if (!LooseBallEndsTheHalf) MatchManager.Instance.BroadcastDefensiveRecoveryOutcome(closestToken, looseBallRestingHex);
              }
         }
         else // ball hit no token and reached an empty Hex
@@ -1413,7 +1417,8 @@ public partial class LooseBallManager : MonoBehaviour
                     MatchManager.Instance.ClearPendingLooseBallCollectionReset();
                 }
 
-                if (IsHeaderLooseBall(sourceType))
+                if (LooseBallEndsTheHalf) Debug.Log("The last shot of the half is over.");
+                else if (IsHeaderLooseBall(sourceType))
                 {
                     MatchManager.Instance.currentState = MatchManager.GameState.HeaderCompleted;
                     finalThirdManager.TriggerFinalThirdPhase();
