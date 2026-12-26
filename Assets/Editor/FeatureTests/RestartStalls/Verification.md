@@ -46,6 +46,16 @@ Found in a CPU league match (Human, season 2, match 2, end of the first half). T
 
 - [x] 4 cases passed: both attacking directions, inside the pitch and out of bounds. All 4 failed without the change.
 
-All parts: PlayMode category `RestartStalls`, 22 passed.
+## A blocked snapshot that reaches a team-mate outside the box
+
+During the attacking side's own moves (the first four or the two after the defence) a loose ball could reach a team-mate of the dribbler.
+Inside the box that team-mate was offered a snapshot. Outside the box nobody was asked for anything, and the match froze. It happens to
+people too, after a blocked snapshot, a tied nutmeg or a tied goalkeeper dive. Found in a CPU league match (Full, season 2, match 21,
+58:31). Now the dribbler's move is spent and the side goes on with its next player, as it does when the team-mate refuses the snapshot.
+
+- [x] 4 cases passed: both attacking directions, in the first moves and in the two after the defence. All 4 failed without the change.
+  They play the blocked snapshot. The tied nutmeg and goalkeeper dive use the same line of code and have no case of their own.
+
+All parts: PlayMode category `RestartStalls`, 26 passed.
 
 The other freeze found that day, a penalty taker who already stood on the spot, has its own folder: `PenaltyTakerOnSpot`.

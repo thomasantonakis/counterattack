@@ -83,6 +83,70 @@ public sealed partial class GoalkeeperBoxEntryFixture
         yield return NothingIsLeftOpenAfterTheWhistle();
     }
 
+    /// <summary>
+    /// A dribbler's snapshot is blocked and the loose ball reaches a team-mate outside the penalty area. That dribbler's move is
+    /// spent and the side goes on with its next player.
+    /// </summary>
+    public IEnumerator RunBlockedSnapshotReachesTeammateOutsideTheBox(int side, bool twoForTwo)
+    {
+        Board(side);
+        Invoke(grid, "LoadPrecomputedShootingPaths");
+        AttachAuthoredPanels();
+        PrepareForBallsThatGoOut();
+        var shot = match.shotManager;
+        EnableForAuthoredPresentation(shot);
+        Subscribe(movement);
+        Subscribe(match.finalThirdManager);
+        var teammate = Token("Team-mate", true, false, 10);
+        var blocker = Token("Blocker", false, false, 4);
+        blocker.tackling = 5;
+        Place(attacker, Hex(13 * side, 8));
+        Place(teammate, Hex(11 * side, 7));
+        Place(defender, Hex(-10 * side, 8));
+        Place(blocker, Hex(-10 * side, -8));
+        Place(awayGK, Hex(17 * side, 1));
+        Assert.That(teammate.currentHex.isInPenaltyBox, Is.Zero);
+        ball.PlaceAtCell(attacker.currentHex);
+
+        movement.ActivateMovementPhase();
+        movement.CommitToAction();
+        movement.isMovementPhaseAttack = !twoForTwo;
+        movement.isMovementPhase2f2 = twoForTwo;
+        movement.isAwaitingTokenSelection = false;
+        movement.selectedToken = attacker;
+        movement.isDribblerRunning = true;
+        movement.remainingDribblerPace = 2;
+        movement.StartCoroutine(movement.MoveTokenToHex(Hex(13 * side, 7), attacker));
+        yield return PastResults(() => movement.isWaitingForSnapshotDecision, "the snapshot is offered");
+        Place(blocker, Hex(13 * side, 6));
+        Invoke(movement, "OnKeyReceived", new KeyPressData(KeyCode.S, false, false, false));
+
+        yield return Until(() => shot.isWaitingforBlockerSelection, "the defence may move one player");
+        input.TryExecuteSyntheticHexClick(defender.currentHex, "A player far from the ball", out _);
+        yield return Until(() => shot.isWaitingforBlockerMovement, "that player is chosen");
+        input.TryExecuteSyntheticHexClick(Hex(-9 * side, 8), "Move that player", out _);
+        yield return Until(() => shot.isWaitingForTargetSelection, "the shooter aims");
+        input.TryExecuteSyntheticHexClick(Hex(19 * side, -1), "Aim", out _);
+        yield return PastResults(() => shot.isWaitingForBlockDiceRoll, "the block roll");
+        shot.StartCoroutine(InvokeLegacyShotRoll("StartShotBlockRoll", 6));
+        yield return PastResults(() => loose.isWaitingForDirectionRoll, "the shot is blocked");
+        int direction = 0;
+        while (direction < 6 && loose.outOfBoundsManager.CalculateInaccurateTarget(blocker.currentHex, direction, 2) != teammate.currentHex) direction++;
+        Assert.That(direction, Is.LessThan(6), "the team-mate stands in one of the six directions");
+        loose.PerformDirectionRoll(direction + 1);
+        yield return PastResults(() => loose.isWaitingForDistanceRoll, "the distance roll");
+        loose.PerformDistanceRoll(4);
+        yield return PastResults(() => !loose.isActivated && !shot.isActivated, "the loose ball is settled");
+
+        Assert.That(ball.GetCurrentHex(), Is.SameAs(teammate.currentHex));
+        Assert.That(movement.isActivated && movement.isAwaitingTokenSelection, Is.True, "the side chooses its next player: " + movement.GetDebugStatus());
+        Assert.That(twoForTwo ? movement.attackersMovedIn2f2 : movement.attackersMoved, Is.EqualTo(1), "the shot cost one move");
+        input.TryExecuteSyntheticHexClick(attacker.currentHex, "The shooter has moved already", out _);
+        Assert.That(movement.selectedToken, Is.Not.SameAs(attacker));
+        input.TryExecuteSyntheticHexClick(teammate.currentHex, "The team-mate goes on", out _);
+        Assert.That(movement.selectedToken, Is.SameAs(teammate));
+    }
+
     private void PrepareForBallsThatGoOut()
     {
         var throwIn = CreateLegacyThrowInManager();
