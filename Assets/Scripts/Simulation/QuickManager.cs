@@ -187,7 +187,7 @@ public sealed class QuickManager
         }
         else
         {
-            Change(Tactic.BallSafety, 1.5f);
+            Change(Tactic.BallSafety, 1.2f);
             Change(Tactic.LossFear, 1.3f);
             Change(Tactic.RestDefence, 1.3f);
         }
@@ -376,7 +376,8 @@ public sealed class QuickManager
     /// wait for the tackles.
     /// </summary>
     private float RiskOf(TacticalBoard board, PlayerToken player, HexCell hex)
-        => .5f * tactics[Tactic.BallSafety] * Mathf.Max(.15f, 1.2f - .9f * tactics[Tactic.Boldness] * Forward(board, hex))
+        => tactics[Tactic.BallSafety] * Mathf.Lerp(2.5f, .5f, tactics[Tactic.Boldness] * Forward(board, hex))
+            * Mathf.Max(.15f, 1.2f - .9f * tactics[Tactic.Boldness] * Forward(board, hex))
             * (1f - Mathf.Clamp01(board.Snapshot(player, hex) * tactics[Tactic.SnapshotWill] / .12f))
             * board.TackleRisk(player, hex) * (board.Worth(player, hex) + tactics[Tactic.LossFear] * LossPrice(board, hex));
 

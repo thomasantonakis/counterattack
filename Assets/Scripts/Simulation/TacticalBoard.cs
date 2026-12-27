@@ -316,6 +316,14 @@ public sealed partial class TacticalBoard
             const float free = 2.5f, steep = .0005f, far = 6f;
             float away = Mathf.Max(0f, Mathf.Sqrt((x - slot.x) * (x - slot.x) + (z - slot.y) * (z - slot.y)) - free);
             cost += tactics[Tactic.Shape] * steep * (away <= far ? away * away : far * (2f * away - far));
+            if (!piece.attacks && possession && Number(piece) is >= 2 and <= 5)
+            {
+                // Holding the line is a duty of each of the four. One of them who stays behind plays everybody onside, so
+                // stepping up alone never looks worth it. It ends when the ball comes close to the line.
+                const float loose = .5f, eachColumn = .015f;
+                float held = Mathf.Clamp01((ballX * -direction / .8660254f - HeldLine - 1f) / 2.5f);
+                cost += tactics[Tactic.HoldLine] * held * eachColumn * Mathf.Max(0f, (x - slot.x) * direction / .8660254f - loose);
+            }
         }
         int apart = piece.attacks ? 4 : 3, toBall = Distance(hex, ballHex);
         float each = piece.attacks ? .006f : .003f;
@@ -359,7 +367,8 @@ public sealed partial class TacticalBoard
         {
             depth = number switch
             {
-                2 or 3 or 4 or 5 => Mathf.Clamp(ball - 6f, -15f, Mathf.Max(-15f, -deeper)),
+                2 or 3 or 4 or 5 => Mathf.Lerp(Mathf.Clamp(ball - 6f, -15f, Mathf.Max(-15f, -deeper)), Mathf.Clamp(ball - 2.5f, -15f, HeldLine),
+                    Mathf.Clamp01(tactics[Tactic.HoldLine])),
                 6 or 8 => Mathf.Clamp(ball - 1f, -12f, 3f),
                 7 or 11 => Mathf.Clamp(ball + 1f, -10f, 5f),
                 _ => Mathf.Clamp(ball + 5f, -5f, 9f)
@@ -368,6 +377,24 @@ public sealed partial class TacticalBoard
         }
         return new Vector2(depth * forward * .8660254f, Mathf.Clamp(side, -11f, 11f) * forward);
     }
+
+    /// <summary>
+    /// How high the back four holds the offside line: so far in front of the box that the opponents' main shooter does not
+    /// get there in one run, even from the line itself.
+    /// </summary>
+    private float HeldLine
+    {
+        get
+        {
+            if (heldLine < 0f) return heldLine;
+            PlayerToken main = null;
+            foreach (var piece in attackers)
+                if (!piece.keeper && (main == null || piece.token.shooting > main.shooting
+                    || piece.token.shooting == main.shooting && piece.token.pace > main.pace)) main = piece.token;
+            return heldLine = -(12f - ((main == null ? 5 : main.pace) + 1f));
+        }
+    }
+    private float heldLine;
 
     /// <summary>A substitute takes over the place of a player who left.</summary>
     private int Number(Piece piece)

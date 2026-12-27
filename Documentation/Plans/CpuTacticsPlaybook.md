@@ -114,6 +114,21 @@ How the owner plays, from interviews that started on 26 December 2026. It is the
   from there. The plan only changes for one that is clearly better, and the replay shows it.
 - Not yet: the plan sees the defenders where they stand, and only guesses that their answer costs a part of it.
 
+### A forward who can reach the box in one run (answered 27 December 2026)
+- The question itself is wrong: if nobody can get in front of the forward in time, the line was already too deep.
+- The defence must hold the offside line high enough that the striker does not reach the box in one run: the pace of their main
+  shooter + 1 hexes in front of the box.
+- Read as: box edge on column 12, so the line is on column 7 against pace 4, 6 against pace 5 and 5 against pace 6. The owner
+  has not confirmed this reading yet.
+- Before: the back four stayed on column 9.5. In `Care2` the line kept the rule at 68 of 664 passes that were played before the
+  ball came near the box, kick-offs left out, and stood about 2 hexes in front of it.
+- Now: `Tactic.HoldLine`. The line holds and only drops when the ball is within 2.5 columns of it. A place in the formation
+  alone did not hold it (`Hold1`): one defender who steps up leaves nobody offside while another one is deep, so nobody did.
+  Each of the four now pays for every column behind the line.
+
+### Still to ask
+- What does "strange positioning" look like? One example from any match. The owner asked to be reminded later.
+
 ## Mistakes the owner should not have to find (27 December 2026)
 
 The league only shows which CPU beats another CPU. A mistake that all of them make is never punished. So the recordings are
@@ -138,9 +153,27 @@ What the comparisons showed so far. Every match is a full one; "chances" is expe
 - Long balls went from 7.3 a match in `Line2` to 4.3 in `Line3`. Two things changed in between: a pass that may miss its target
   is worth less (`LongBallArrives`), and three of the four managers had a deeper line. How much each did is not known.
 - 1350 ground passes in `Line2`: in midfield, with an opponent within 6 hexes, the receiver's side lost the ball in 45 to 81%
-  of the cases by the end of the next Movement Phase. With nobody within 6 hexes it was 3% for dribbling 3 and better. - `Care1`, 80 matches, 32 for each manager: `BallSafety` 5 took 1.75 points a match and +0.16 ± 0.19 chances, the values of the
+  of the cases by the end of the next Movement Phase. With nobody within 6 hexes it was 3% for dribbling 3 and better.
+- `Care1`, 80 matches, 32 for each manager: `BallSafety` 5 took 1.75 points a match and +0.16 ± 0.19 chances, the values of the
   best manager of the league `Full` 1.53 and +0.24 ± 0.18, the normal values 1.12 and -0.11 ± 0.16. Too close to choose, so
   they play each other again before the normal values change.
+- `Care2`, 72 matches, 36 for each manager, the same question again. `BallSafety` 5: 1.72 points and +0.39 ± 0.17 chances.
+  `BallSafety` 5 with the other values: 1.64 and +0.27 ± 0.16. The normal values: 1.14 and -0.18 ± 0.18. The other values
+  alone: 0.81 and -0.48 ± 0.16, so what they showed in `Care1` was luck. `Tactic.BallSafety` 1 is now what 5 was. A manager
+  saved before 27 December plays more carefully than it did when it won.
+- Care everywhere broke the owner's rule about risks near the goal, so the extra care now fades towards the opposing box.
+  `Care3`, 72 matches, 36 for each manager: this version 1.50 points, almost no extra care (`BallSafety` .2) 1.56, care nearly
+  everywhere 1.11, bolder near the goal 1.22. The chances were equal for all four.
+- Care against no care directly, by pairs of matches with the same dice: -0.02 ± 0.10 (`Care1`, 4 pairs), +0.49 ± 0.14 (`Care2`,
+  24 pairs), +0.06 ± 0.15 (`Care3`, 12 pairs). So it is not proven that care wins more. It stays because it does not cost
+  anything and the owner's complaint became rarer in `Care3`: 0.06 risky passes a match against 0.17, few cases.
+- `Hold2`, 60 matches, 40 for each manager, the owner's back line against the deep one: 1.43 points with the rule, 1.35 with the
+  rule held more firmly, 1.32 deep. Chances -0.09 ± 0.21, -0.01 ± 0.16 and +0.10 ± 0.19, free shooters 0.80, 0.85 and 0.80 a
+  match. No difference that can be seen. With the rule the line was high enough at 147 of 191 passes, deep at 11 of 220. It
+  stays because it is how the owner defends, not because it won. 2.18 goals a match.
+- Where free shooters come from, 202 cases in `Line3` and `Care1`: in 112 no defender moved between the reception and the shot,
+  and in 99 nobody was goal-side at the reception. About half began with a loose ball or a long ball behind the defence. The
+  space has to be covered before that ball is played. Chasing the shooter comes too late.
 
 ## Order of work
 

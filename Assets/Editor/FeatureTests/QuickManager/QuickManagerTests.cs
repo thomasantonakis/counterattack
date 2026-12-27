@@ -1134,6 +1134,23 @@ public sealed class QuickManagerTests
         Assert.That(PlayedTo(kind, passer, back, dribbler), Is.SameAs(high ? dribbler : back));
     }
 
+    /// <summary>
+    /// A team-mate a few hexes further forward, whom a defender can run up to and tackle at once, or a free one a little
+    /// further back. In midfield the ball goes to the free one, unless the other is out of the defender's reach as well.
+    /// </summary>
+    [Test]
+    public void InMidfieldTheBallGoesToTheFreePlayerInsteadOfOneWhoIsTackledAtOnce([Values(1, -1)] int side, [Values(true, false)] bool inReach,
+        [Values(-4, 0)] int x, [Values(RoomActionType.GroundPass, RoomActionType.ThrowIn)] RoomActionType kind)
+    {
+        var (passer, free, forward, defender, _) = TwoWays(side, x);
+        foreach (var aside in board.match.playerTokenManager.allTokens.Where(t => t.isHomeTeam != passer.isHomeTeam && t != defender && t.GetCurrentHex() != null
+            && t.GetCurrentHex().coordinates.x * side <= -14)) aside.pace = 1;
+        board.Place(free, board.Hex((x - 2) * side, -2));
+        board.Place(forward, board.Hex((x + 4) * side, 4));
+        board.Place(defender, board.Hex((x + 4 + (inReach ? 4 : 10)) * side, 4));
+        Assert.That(PlayedTo(kind, passer, free, forward), Is.SameAs(inReach ? free : forward));
+    }
+
     // ---- The plan of an attack ----
 
     /// <summary>Two equal receivers on halfway, and a third man near the box on one side or on both.</summary>
@@ -1307,7 +1324,7 @@ public sealed class QuickManagerTests
         Assert.That(offside - Read(only).Value(null, null), Is.LessThan(.5f * open));
     }
 
-    /// <summary>With the ball far away the back four keeps half of its own half behind it at most, and it drops with the ball.</summary>
+    /// <summary>A manager who does not hold the line keeps half of the own half behind the back four at most, and it drops with the ball.</summary>
     [Test]
     public void TheBackFourLeavesLittleRoomBehindIt([Values(1, -1)] int side, [Values(2, 3, 4, 5)] int number)
     {
@@ -1319,12 +1336,60 @@ public sealed class QuickManagerTests
             board.ball.PlaceAtCell(passer.GetCurrentHex());
             var tactics = new ManagerTactics();
             tactics[Tactic.LineDepth] = line;
+            tactics[Tactic.HoldLine] = ManagerTactics.Lowest;
             var read = Read(tactics);
             return read.SlotOf(read.Find(defender)).Value.x * side / .8660254f;
         }
         Assert.That(Depth(-9, 1f), Is.InRange(8f, 11f));
         Assert.That(Depth(-9, .5f), Is.LessThan(Depth(-9, 1f)), "a manager may still play a high line");
         Assert.That(Depth(6, 1f), Is.GreaterThan(Depth(-9, 1f)), "drops with the ball");
+    }
+
+    /// <summary>
+    /// The owner's rule: the back four holds the offside line the pace of the main shooter + 1 hexes in front of the box, so
+    /// that this player does not reach the box in one run. A faster player who shoots worse does not change it. The line
+    /// only drops when the ball comes close to it.
+    /// </summary>
+    [Test]
+    public void TheBackFourHoldsTheLineWhereTheMainShooterCannotReachTheBoxInOneRun([Values(1, -1)] int side,
+        [Values(2, 3, 4, 5)] int number, [Values(3, 4, 5, 6)] int pace)
+    {
+        var (passer, shooter, defender, _, _) = Line(side);
+        defender.jerseyNumber = number;
+        shooter.shooting = 6;
+        shooter.pace = pace;
+        passer.pace = 6;
+        float InFrontOfTheBox(int ballAt)
+        {
+            board.Place(passer, board.Hex(ballAt * side));
+            board.ball.PlaceAtCell(passer.GetCurrentHex());
+            var read = Read();
+            return 12f - read.SlotOf(read.Find(defender)).Value.x * side / .8660254f;
+        }
+        Assert.That(InFrontOfTheBox(-9), Is.EqualTo(pace + 1f).Within(.01f));
+        Assert.That(InFrontOfTheBox(0), Is.EqualTo(pace + 1f).Within(.01f), "holds while the ball is in front of it");
+        Assert.That(InFrontOfTheBox(10), Is.LessThan(pace + 1f), "drops when the ball gets there");
+    }
+
+    /// <summary>
+    /// Two defenders stand too deep. A step up by one of them leaves nobody offside yet, and still each of them takes it.
+    /// With the ball near the box the same defender gets between it and the goal instead.
+    /// </summary>
+    [Test]
+    public void EachDefenderGoesUpToTheLineWhileTheOthersAreStillDeep([Values(1, -1)] int side, [Values(2, 3, 4, 5)] int number)
+    {
+        var (passer, shooter, deep, _, last) = Line(side);
+        shooter.shooting = 6;
+        last.jerseyNumber = number;
+        board.Place(deep, board.Hex(10 * side, -6));
+        HexCell line = board.Hex(6 * side, -1), between = board.Hex(12 * side, 0), stay = board.Hex(9 * side, -2);
+        Assert.That(MovedTo(last, null, between, stay, line), Is.SameAs(line));
+        var before = new ManagerTactics();
+        before[Tactic.HoldLine] = ManagerTactics.Lowest;
+        Assert.That(MovedTo(last, before, between, stay, line), Is.Not.SameAs(line), "nothing else sends the defender there");
+        board.Place(passer, board.Hex(8 * side));
+        board.ball.PlaceAtCell(passer.GetCurrentHex());
+        Assert.That(MovedTo(last, null, between, line), Is.SameAs(between), "the ball is at the line");
     }
 
     /// <summary>The same long ball is worth less from a player whose long balls rarely arrive.</summary>

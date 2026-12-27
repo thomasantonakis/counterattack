@@ -126,9 +126,18 @@ Defending, from the search for bad moves in the recordings (27 December, `Tactic
 - [x] Compiles in the Editor
 - [x] `QuickManagerTests`: 220 passed, 27 December. The run did not write its result file, because the Editor stopped behind
   the lock screen after the last test. The cases are in its `progress.jsonl`
-- [ ] `CpuMatchPlayerEditorTests` again: 16 passed before the deeper line, not run since
+- [x] `CpuMatchPlayerEditorTests` again with the deeper line: 16 passed
 - [x] Full matches against the CPU without it: numbers in `Documentation/Plans/CpuTacticsPlaybook.md`
 - [ ] Free shooters in the box did not become fewer. Not solved
+
+Care and the height of the line (27 December, later):
+
+- Much more care with the ball in the build-up, which fades towards the opposing box (`RiskOf`).
+- The back four holds the line the pace of the main shooter + 1 hexes in front of the box (`Tactic.HoldLine`), the owner's rule.
+
+- [x] `QuickManagerTests`: 276 passed. `CpuMatchPlayerEditorTests`: 16 passed
+- [x] 204 full matches (`Care2`, `Care3`, `Hold2`): no freeze. Numbers in the playbook
+- [x] The line is where the rule wants it at 147 of 191 passes, measured in the recordings
 
 Known weaknesses: moves are chosen one by one, so
 combinations of two moves are not seen.

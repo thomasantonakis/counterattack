@@ -57,7 +57,9 @@ public enum Tactic
     /// <summary>How far the goalkeeper comes out while the ball is far away, to reach long balls first.</summary>
     KeeperSweeps,
     /// <summary>How far the back four stays from halfway while the ball is in the other half. Higher leaves less room behind it.</summary>
-    LineDepth
+    LineDepth,
+    /// <summary>How firmly the back four holds the line so far in front of the box that the main shooter cannot reach it in one run.</summary>
+    HoldLine
 }
 
 /// <summary>One manager: a name and one number per tactic. This is what the league keeps, breeds and drops.</summary>
