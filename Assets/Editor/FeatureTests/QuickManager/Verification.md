@@ -138,6 +138,9 @@ Care and the height of the line (27 December, later):
 - [x] `QuickManagerTests`: 276 passed. `CpuMatchPlayerEditorTests`: 16 passed
 - [x] 204 full matches (`Care2`, `Care3`, `Hold2`): no freeze. Numbers in the playbook
 - [x] The line is where the rule wants it at 147 of 191 passes, measured in the recordings
+- [x] `TheGoalkeeperPlaysTheBallBeforeAForwardCanTackle`: failed before the fix, 6 passed after it
+- [x] With the goalkeeper fix `QuickManagerTests`: 282 passed, `CpuMatchPlayerEditorTests`: 16 passed, 24 full matches: no freeze
+- [ ] Stronger than the CPU of 26 December: not shown. It took fewer points in 24 matches (`Now1`)
 
 Known weaknesses: moves are chosen one by one, so
 combinations of two moves are not seen.

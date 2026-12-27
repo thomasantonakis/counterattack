@@ -599,7 +599,8 @@ public sealed class QuickManager
         if (!board.possession) return 5f;
         var player = board.holder.token;
         float stay = board.Worth(player, board.ballHex) * board.RoomAround(board.ballHex);
-        if (player.IsGoalKeeper) return stay;
+        // The goalkeeper does not run with the ball, but can be tackled like everybody else, and in front of the goal.
+        if (player.IsGoalKeeper) return stay - RiskOf(board, player, board.ballHex);
         stay += TakeOn(board, player, board.ballHex) + Next(board, player, board.ballHex) - RiskOf(board, player, board.ballHex);
         float best = stay;
         foreach (var hex in Reach(board, player, player.pace))

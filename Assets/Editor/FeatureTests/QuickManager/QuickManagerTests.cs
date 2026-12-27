@@ -1392,6 +1392,34 @@ public sealed class QuickManagerTests
         Assert.That(MovedTo(last, null, between, line), Is.SameAs(between), "the ball is at the line");
     }
 
+    /// <summary>
+    /// The goalkeeper has the ball at the feet, a forward close by and only marked team-mates. Whoever starts a Movement Phase
+    /// there is tackled in front of the goal, so the ball is played all the same.
+    /// </summary>
+    [Test]
+    public void TheGoalkeeperPlaysTheBallBeforeAForwardCanTackle([Values(1, -1)] int side, [Values(2, 3, 5)] int away)
+    {
+        var teams = Formation(side);
+        foreach (var other in teams[true].Concat(teams[false])) other.pace = other.dribbling = other.tackling = other.highPass = 4;
+        PlayerToken keeper = board.Token("Keeper", teams[true][0].isHomeTeam, true, 1), forward = teams[false][9];
+        keeper.dribbling = 1;
+        keeper.highPass = 4;
+        board.Place(keeper, board.Hex(-15 * side));
+        board.Place(forward, board.Hex((-15 + away) * side));
+        // Every team-mate is marked, so no pass is easy.
+        for (int i = 0; i < 9; i++)
+        {
+            var beside = teams[true][i].GetCurrentHex().coordinates;
+            board.Place(teams[false][i], board.Hex(beside.x, beside.z + (beside.z > 0 ? -2 : 2)));
+        }
+        board.ball.PlaceAtCell(keeper.GetCurrentHex());
+        board.match.SetLastToken(keeper);
+        board.match.attackHasPossession = true;
+        var listed = new List<RoomActionCandidate> { Key("P", RoomActionType.GroundPass), Key("C", RoomActionType.HighPass),
+            Key("L", RoomActionType.LongBall), Key("M", RoomActionType.StartMovement) };
+        Assert.That(new QuickManager(null, 1).Choose(board.match, keeper.isHomeTeam, listed, 1).key, Is.Not.EqualTo("M"));
+    }
+
     /// <summary>The same long ball is worth less from a player whose long balls rarely arrive.</summary>
     [Test]
     public void ALongBallIsLeftToAnAccuratePasser([Values(1, -1)] int side)

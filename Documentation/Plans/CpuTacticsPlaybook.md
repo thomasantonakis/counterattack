@@ -171,6 +171,12 @@ What the comparisons showed so far. Every match is a full one; "chances" is expe
   rule held more firmly, 1.32 deep. Chances -0.09 ± 0.21, -0.01 ± 0.16 and +0.10 ± 0.19, free shooters 0.80, 0.85 and 0.80 a
   match. No difference that can be seen. With the rule the line was high enough at 147 of 191 passes, deep at 11 of 220. It
   stays because it is how the owner defends, not because it won. 2.18 goals a match.
+- The goalkeeper dropped the ball and started a Movement Phase with a forward in reach 14 times in 132 matches (`Care3`, `Hold2`),
+  was tackled 11 times and 4 goals followed. The danger of a tackle was not counted for the goalkeeper (`MoveValue`). Now it is:
+  11 drops in `Now1`, no tackle.
+- `Now1`, 24 matches, everything above against the CPU without the held line and the care: 6 won, 7 drawn, 11 lost, 1.04 points
+  to 1.67, -0.22 ± 0.25 by pairs of matches. Too few to call it weaker, and no sign that it is stronger. Risky passes 0 against
+  0.04 a match, runs into a tackle 0 against 0.17. 1.92 goals a match.
 - Where free shooters come from, 202 cases in `Line3` and `Care1`: in 112 no defender moved between the reception and the shot,
   and in 99 nobody was goal-side at the reception. About half began with a loose ball or a long ball behind the defence. The
   space has to be covered before that ball is played. Chasing the shooter comes too late.
