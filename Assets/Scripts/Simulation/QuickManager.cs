@@ -752,7 +752,13 @@ public sealed class QuickManager
         }
         foreach (var piece in board.defenders) chase = Mathf.Min(chase, TacticalBoard.Distance(piece.hex, target));
         if (runner == null) return -1f;
+        // The goalkeeper answers a long ball with one run, and claims every ball in reach.
+        if (board.KeeperReaches(null, target)) return -tactics[Tactic.LossFear] * LossPrice(board, target);
         float first = Mathf.Clamp01(.5f + .12f * (chase - run)) * (run <= runner.pace ? 1f : .4f);
+        // A ball that misses its target still falls somewhere near, where the race is open.
+        const float nearlyThere = .4f;
+        float arrives = board.holder == null ? .5f : TacticalBoard.LongBallArrives(board.holder.token.highPass);
+        first *= arrives + nearlyThere * (1f - arrives);
         return first * (board.Worth(runner, target) + Next(board, runner, target)) - (1f - first) * tactics[Tactic.LossFear] * LossPrice(board, target);
     }
 
@@ -905,7 +911,10 @@ public sealed class QuickManager
         if (keeper == null) return null;
         foreach (var action in open) if (action.targetHex != null && action.actor != keeper.token) return null;
         int side = keeper.attacks ? -board.direction : board.direction;
-        float Away(HexCell hex) => KeeperError(board, hex, side);
+        // A long ball in the air: the goalkeeper keeps close enough to run to it.
+        bool claims = match.longBallManager != null && match.longBallManager.isActivated && board.ballHex.GetOccupyingToken() == null
+            && !keeper.attacks && board.KeeperReaches(null, board.ballHex);
+        float Away(HexCell hex) => claims ? TacticalBoard.Distance(hex, board.ballHex) : KeeperError(board, hex, side);
         var best = Best(open, a => a.targetHex == null ? null : -Away(a.targetHex));
         return best != null && (!stay || Away(best.targetHex) < Away(keeper.hex) - .3f) ? best : Key(open, "X") ?? Leave(open) ?? best;
     }
@@ -917,7 +926,11 @@ public sealed class QuickManager
         var (bx, bz) = TacticalBoard.Plane(board.ballHex);
         float gx = 18.6f * .8660254f * side, dx = bx - gx, dz = bz;
         float length = Mathf.Max(.1f, Mathf.Sqrt(dx * dx + dz * dz));
-        float depth = Mathf.Min(length - 1f, 1.2f * tactics[Tactic.KeeperDepth] + .04f * length);
+        // While the ball is too far away for a shot, the goalkeeper comes out to reach long balls first.
+        const float shotRange = 11f, farAway = 17f, sweeping = 4.2f;
+        float depth = 1.2f * tactics[Tactic.KeeperDepth] + .04f * length;
+        depth = Mathf.Lerp(depth, Mathf.Max(depth, sweeping * tactics[Tactic.KeeperSweeps]), (length - shotRange) / (farAway - shotRange));
+        depth = Mathf.Min(length - 1f, depth);
         float ax = x - (gx + dx / length * depth), az = z - dz / length * depth;
         return Mathf.Sqrt(ax * ax + az * az);
     }
@@ -944,9 +957,11 @@ public sealed class QuickManager
                     return action;
                 }
             float current = mover.attacks ? now : -now;
-            var best = Best(open, a => a.targetHex == null ? null : Gain(board, mover, a.targetHex, current));
+            bool places = mover.keeper && mover != board.holder && (board.possession || TacticalBoard.Distance(mover.hex, board.ballHex) > mover.token.pace);
+            float Better(HexCell hex) => places ? KeeperGain(board, mover, hex, now) : Gain(board, mover, hex, current);
+            var best = Best(open, a => a.targetHex == null ? null : Better(a.targetHex));
             if (best == null) return null;
-            float gain = Gain(board, mover, best.targetHex, current);
+            float gain = Better(best.targetHex);
             if (Leave(open) != null && gain <= Price(match)) return Leave(open);
             placed.Add(mover.token);
             return best;
@@ -957,6 +972,19 @@ public sealed class QuickManager
         if (move.token == null || Leave(open) != null && move.gain <= Price(match)) return Leave(open);
         foreach (var action in open) if (Player(action) == move.token) return action;
         return null;
+    }
+
+    /// <summary>
+    /// What a better place is worth to a goalkeeper: near the line of the shot when the ball is close, and out of the goal
+    /// when it is far away, so that long balls into the box can be claimed.
+    /// </summary>
+    private float KeeperGain(TacticalBoard board, TacticalBoard.Piece keeper, HexCell to, float now)
+    {
+        // One player fewer moves elsewhere, so this is for a real step towards the right place.
+        float eachHex = .006f * Mathf.Clamp01(tactics[Tactic.KeeperSweeps]);
+        int side = keeper.attacks ? -board.direction : board.direction;
+        float gain = eachHex * (KeeperError(board, keeper.hex, side) - KeeperError(board, to, side));
+        return keeper.attacks ? gain : gain + now - board.Value(keeper, to);
     }
 
     private float Price(MatchManager match) => .0002f * tactics[Tactic.Patience];
@@ -978,8 +1006,18 @@ public sealed class QuickManager
                 : piece == board.holder ? 1 : player.pace;
             if (piece.keeper)
             {
-                // The goalkeeper only leaves the goal for a loose ball that nobody else reaches first.
-                if (board.possession || TacticalBoard.Distance(piece.hex, board.ballHex) > range) continue;
+                // The goalkeeper goes for a loose ball that nobody else reaches first, and otherwise only to a better place in goal.
+                if (board.possession || TacticalBoard.Distance(piece.hex, board.ballHex) > range)
+                {
+                    if (settingUp || piece == board.holder) continue;
+                    foreach (var hex in Reach(board, player, range))
+                    {
+                        if (hex == piece.hex || hex.isInGoal != 0 || hex == board.ballHex) continue;
+                        float better = KeeperGain(board, piece, hex, now);
+                        if (better > best.gain) best = new Move(player, hex, better);
+                    }
+                    continue;
+                }
             }
             float current = piece.attacks ? now : -now;
             if (settingUp && !piece.keeper)

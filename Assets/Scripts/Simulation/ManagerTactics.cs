@@ -49,7 +49,15 @@ public enum Tactic
     /// <summary>How much of that care the team gives up near the opposing goal, to take on defenders there.</summary>
     Boldness,
     /// <summary>Worth of a way to a finish over the next passes, next to what the player on the ball has now.</summary>
-    Planning
+    Planning,
+    /// <summary>How much the defence trusts the offside line when a player steps up or stays behind.</summary>
+    OffsideTrap,
+    /// <summary>Worth of a free place in the box that somebody can run to for a snapshot. Attackers look for it, defenders close it.</summary>
+    BoxRuns,
+    /// <summary>How far the goalkeeper comes out while the ball is far away, to reach long balls first.</summary>
+    KeeperSweeps,
+    /// <summary>How far the back four stays from halfway while the ball is in the other half. Higher leaves less room behind it.</summary>
+    LineDepth
 }
 
 /// <summary>One manager: a name and one number per tactic. This is what the league keeps, breeds and drops.</summary>

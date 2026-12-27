@@ -65,7 +65,11 @@ How the owner plays, from interviews that started on 26 December 2026. It is the
   - target with pace 5: within two times their own pace, because that forward needs two Movement Phases to reach an accurate
     long ball.
 - The goalkeeper stands a little to the side of the target, and a little outside the box.
-- Today: the offside line is only read, never used on purpose. Long-ball targets are not foreseen in defence.
+- Now: a defender's step is judged with the offside line it makes, so the last defender steps up when that leaves a forward
+  offside and nobody drops behind the line. Free places in the box that a forward can reach in one run are a danger that
+  defenders close. The goalkeeper comes out to about column 14 or 15 while the ball is far away and goes back when it is near.
+- Not yet: the goalkeeper stands in the middle and not to the side of the target, and pace 5 and pace 6 forwards are treated
+  almost alike.
 
 ## Round 3
 
@@ -109,6 +113,34 @@ How the owner plays, from interviews that started on 26 December 2026. It is the
   finish with a run into the box or a header. It does so again for every choice. A pass or a dribble is worth what can follow
   from there. The plan only changes for one that is clearly better, and the replay shows it.
 - Not yet: the plan sees the defenders where they stand, and only guesses that their answer costs a part of it.
+
+## Mistakes the owner should not have to find (27 December 2026)
+
+The league only shows which CPU beats another CPU. A mistake that all of them make is never punished. So the recordings are
+searched for bad play, and every change is played against the CPU without it. Counts per match come from 201 matches of the
+league `Full`, before the changes above:
+- a shooter left free while defenders close by mark nobody: 1.5;
+- one defender 1 to 3 hexes behind the line who keeps forwards onside, and the ball or a shot follows: 0.55;
+- the ball given to a weak dribbler who is soon tackled, with a safer player free: 0.15;
+- a weak dribbler who runs into a strong tackler: 0.09.
+
+About 40% of the goals followed a long ball. Of 209 long balls that landed in reach of the goalkeeper none became a goal. Of
+898 others 108 did. The goalkeeper stood on column 16 nearly all the time.
+
+What the comparisons showed so far. Every match is a full one; "chances" is expected goals for minus against, per match.
+- `Line2`, 96 matches, 48 for each manager: the new defending has +0.21 ± 0.16 chances and 1.48 points a match, the CPU
+  without it -0.30 ± 0.15 and 1.15. Against each other they won 8 and 6 of 16, so this is a sign and not a proof.
+- Free shooters did not become fewer: 0.71 a match with the new defending, 0.65 without. In 25 of 27 looked at, where the
+  shooter had the ball and nobody was goal-side, no defender could have got in between any more. The mistake is made earlier,
+  with a line that is too high.
+- `Line3`, 72 matches: a deeper line had the best chances (+0.19 ± 0.17 against -0.17 ± 0.18 for the high one). The
+  difference is about one and a half times its error. The back four now stays deeper (`Tactic.LineDepth`).
+- Long balls went from 7.3 a match in `Line2` to 4.3 in `Line3`. Two things changed in between: a pass that may miss its target
+  is worth less (`LongBallArrives`), and three of the four managers had a deeper line. How much each did is not known.
+- 1350 ground passes in `Line2`: in midfield, with an opponent within 6 hexes, the receiver's side lost the ball in 45 to 81%
+  of the cases by the end of the next Movement Phase. With nobody within 6 hexes it was 3% for dribbling 3 and better. - `Care1`, 80 matches, 32 for each manager: `BallSafety` 5 took 1.75 points a match and +0.16 ± 0.19 chances, the values of the
+  best manager of the league `Full` 1.53 and +0.24 ± 0.18, the normal values 1.12 and -0.11 ± 0.16. Too close to choose, so
+  they play each other again before the normal values change.
 
 ## Order of work
 

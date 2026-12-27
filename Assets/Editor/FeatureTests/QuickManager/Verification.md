@@ -114,5 +114,21 @@ A plan for every attack (`TacticalBoard.Plan.cs`, bred as `Tactic.Planning`):
 
 The tests found that the search for a snapshot skipped places beside the goalkeeper, where the shot is worth most. Fixed.
 
+Defending, from the search for bad moves in the recordings (27 December, `TacticalBoard.Runs.cs`):
+
+- A defender's step is judged with the offside line it makes (`Tactic.OffsideTrap`).
+- Free places in the box that a forward reaches in one run are a danger that defenders close (`Tactic.BoxRuns`). A defender
+  between the ball and the goal makes a run with the ball worth less, one who runs behind does not.
+- The goalkeeper comes out while the ball is far away (`Tactic.KeeperSweeps`) and stays in reach of a long ball in the air.
+- The back four stays deeper (`Tactic.LineDepth`).
+- A long ball is worth less from a player whose long balls rarely arrive, and nothing in reach of the goalkeeper.
+
+- [x] Compiles in the Editor
+- [x] `QuickManagerTests`: 220 passed, 27 December. The run did not write its result file, because the Editor stopped behind
+  the lock screen after the last test. The cases are in its `progress.jsonl`
+- [ ] `CpuMatchPlayerEditorTests` again: 16 passed before the deeper line, not run since
+- [x] Full matches against the CPU without it: numbers in `Documentation/Plans/CpuTacticsPlaybook.md`
+- [ ] Free shooters in the box did not become fewer. Not solved
+
 Known weaknesses: moves are chosen one by one, so
 combinations of two moves are not seen.

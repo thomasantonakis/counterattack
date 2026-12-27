@@ -62,14 +62,8 @@ public sealed partial class TacticalBoard
         possession = holder != null && attackHasPossession;
         holderAt = attackers.IndexOf(holder);
 
-        float last = float.MinValue, secondLast = float.MinValue;
-        foreach (var defender in defenders)
-        {
-            float depth = defender.px * direction;
-            if (depth > last) { secondLast = last; last = depth; }
-            else if (depth > secondLast) secondLast = depth;
-        }
-        offsideLine = Math.Max(0f, Math.Max(ballX * direction, secondLast));
+        ReadLine();
+        offsideLine = LineAt(secondLast);
 
         laneLeft = new float[defenders.Count, attackers.Count];
         roomLeft = new float[defenders.Count, attackers.Count];
@@ -152,7 +146,7 @@ public sealed partial class TacticalBoard
     private void Judge(Piece attacker)
     {
         attacker.worth = Worth(attacker.token, attacker.hex);
-        attacker.offside = attacker.hex != ballHex && attacker.px * direction > offsideLine + .1f;
+        attacker.offside = attacker.hex != ballHex && IsBeyond(attacker.px, offsideLine);
     }
 
     /// <summary>How much the ball is worth at this hex: progress plus the chance of scoring from there.</summary>
@@ -249,6 +243,7 @@ public sealed partial class TacticalBoard
     {
         float toX = 0f, toZ = 0f;
         if (to != null) (toX, toZ) = Plane(to);
+        ReadOnside(movedAttacker, movedDefender, toX);
         float first = 0f, second = 0f, third = 0f, every = 0f, held = 0f;
         for (int a = 0; a < attackers.Count; a++)
         {
@@ -256,15 +251,13 @@ public sealed partial class TacticalBoard
             if (attacker.keeper) continue;
             bool isHolder = attacker == holder;
             float worth = attacker.worth, ax = attacker.px, az = attacker.pz;
-            bool offside = attacker.offside;
             var hex = attacker.hex;
             if (a == movedAttacker)
             {
                 hex = to; ax = toX; az = toZ;
                 worth = Worth(attacker.token, to);
-                offside = !isHolder && ax * direction > offsideLine + .1f;
             }
-            if (!isHolder && offside) continue;
+            if (onside[a] <= 0f) continue;
             int distance = isHolder ? 0 : Distance(ballHex, hex);
             if (distance > HighRange) continue;
             float lane = 1f, room = 1f;
@@ -289,7 +282,7 @@ public sealed partial class TacticalBoard
             if (isHolder) { held = worth * room; continue; }
             // A blocked or distant player can still be reached through the air, at a price.
             float reach = Mathf.Max(distance <= GroundRange ? lane : 0f, .3f);
-            float option = worth * room * reach;
+            float option = worth * room * reach * onside[a];
             every += option;
             if (option > first) { third = second; second = first; first = option; }
             else if (option > second) { third = second; second = option; }
@@ -303,7 +296,8 @@ public sealed partial class TacticalBoard
         return held * 1.2f + first + tactics[Tactic.Support] * (.4f * second + .2f * third + .1f * every)
             + tactics[Tactic.RestDefence] * .004f * Mathf.Min(4, behind)
             - tactics[Tactic.GoalSide] * .006f * Mathf.Min(7, covering)
-            + tactics[Tactic.Planning] * Beyond(holderAt, movedAttacker, movedDefender, to);
+            + tactics[Tactic.Planning] * Beyond(holderAt, movedAttacker, movedDefender, to)
+            + tactics[Tactic.BoxRuns] * Runs(movedAttacker, movedDefender, to, toX, toZ);
     }
 
     // ---- The team as a whole ----
@@ -347,13 +341,14 @@ public sealed partial class TacticalBoard
         int forward = piece.attacks ? direction : -direction;
         float ball = ballHex.coordinates.x * forward, ballSide = ballHex.coordinates.z * forward;
         float side = number switch { 2 => -8f, 3 => 8f, 4 => 3f, 5 => -3f, 6 => -3f, 7 => -9f, 8 => 3f, 9 => 3f, 10 => -3f, _ => 9f };
-        float depth;
+        // A high line leaves room for a ball over the top, and nobody gets back in front of the forward in time.
+        float depth, deeper = 9.5f * tactics[Tactic.LineDepth];
         if (piece.attacks)
         {
             depth = number switch
             {
                 2 or 3 => Mathf.Clamp(ball - 6f, -11f, 5f),
-                4 or 5 => Mathf.Clamp(ball - 9f, -13f, 2f),
+                4 or 5 => Mathf.Clamp(ball - 9f, -13f, Mathf.Max(-13f, 6f - deeper)),
                 6 or 8 => Mathf.Clamp(ball - 2f, -7f, 10f),
                 7 or 11 => Mathf.Clamp(ball + 3f, -4f, 13f),
                 _ => Mathf.Clamp(ball + 7f, 0f, 14f)
@@ -364,7 +359,7 @@ public sealed partial class TacticalBoard
         {
             depth = number switch
             {
-                2 or 3 or 4 or 5 => Mathf.Clamp(ball - 6f, -15f, -4f),
+                2 or 3 or 4 or 5 => Mathf.Clamp(ball - 6f, -15f, Mathf.Max(-15f, -deeper)),
                 6 or 8 => Mathf.Clamp(ball - 1f, -12f, 3f),
                 7 or 11 => Mathf.Clamp(ball + 1f, -10f, 5f),
                 _ => Mathf.Clamp(ball + 5f, -5f, 9f)

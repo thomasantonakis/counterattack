@@ -123,6 +123,19 @@ public sealed partial class TacticalBoard
         return arrives * (blocked * shot + CornerHope);
     }
 
+    /// <summary>The same with the defenders between this player and the goal, once the box is within one run.</summary>
+    private float Finish(int attacker, int movedAttacker, int movedDefender, HexCell to, float toX, float toZ)
+    {
+        const float inTime = .9f;
+        bool moved = attacker == movedAttacker;
+        var player = attackers[attacker].token;
+        var hex = moved ? to : attackers[attacker].hex;
+        float alone = moved ? Finish(player, to) : finishes[attacker];
+        if (alone <= 0f || hex.coordinates.x * direction + player.pace < 12) return alone;
+        float past = inTime * (Carry(attacker, movedAttacker, movedDefender, to, toX, toZ) + CornerHope);
+        return Mathf.Lerp(alone, past, tactics[Tactic.BoxRuns]);
+    }
+
     private static float HighPassArrives(int highPass)
     {
         if (HighPasses.TryGetValue(highPass, out float chance)) return chance;
@@ -137,23 +150,22 @@ public sealed partial class TacticalBoard
         int count = attackers.Count;
         float toX = 0f, toZ = 0f;
         if (to != null) (toX, toZ) = Plane(to);
+        ReadOnside(movedAttacker, movedDefender, toX);
         for (int a = 0; a < count; a++)
         {
             var attacker = attackers[a];
             var player = attacker.token;
             var hex = attacker.hex;
             float room = openness[a];
-            ends[a] = finishes[a];
-            unavailable[a] = attacker.keeper || attacker.offside;
+            unavailable[a] = attacker.keeper || onside[a] < .5f;
             if (a == movedAttacker)
             {
                 hex = to;
                 room = 1f;
                 foreach (var defender in defenders) room *= Room(defender, to);
-                ends[a] = Finish(player, to);
-                unavailable[a] = attacker.keeper || attacker != holder && toX * direction > offsideLine + .1f;
             }
             else if (movedDefender >= 0) room = room / roomLeft[movedDefender, a] * Room(to, hex);
+            ends[a] = Finish(a, movedAttacker, movedDefender, to, toX, toZ);
             if (player == favourite) ends[a] *= Loyalty;
             // A good dribbler does more with little room.
             keeps[a] = attacker.keeper ? 1f : 1f - (1f - room) * Mathf.Clamp(1.1f - .1f * player.dribbling, .3f, 1f);
