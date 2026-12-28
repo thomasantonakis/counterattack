@@ -257,6 +257,8 @@ public sealed class CpuMatchPlayerFixture
         var missed = new List<string>();
         void AsIfClicked(string team, string told, double milliseconds, RoomActionCandidate choice)
         {
+            // Before a kick-off a CPU puts a player in place in one step. A person clicks the player and then the hex.
+            if (choice.actionType == RoomActionType.SetupMove) return;
             if (team != "Home" || !string.IsNullOrEmpty(choice.key) || choice.targetHex == null && choice.targetToken == null && choice.actor == null) return;
             asked++;
             var watch = System.Diagnostics.Stopwatch.StartNew();

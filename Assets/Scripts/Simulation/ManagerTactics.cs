@@ -59,7 +59,9 @@ public enum Tactic
     /// <summary>How far the back four stays from halfway while the ball is in the other half. Higher leaves less room behind it.</summary>
     LineDepth,
     /// <summary>How firmly the back four holds the line so far in front of the box that the main shooter cannot reach it in one run.</summary>
-    HoldLine
+    HoldLine,
+    /// <summary>What having the ball is worth when a long ball may give it away. Losing it that way costs as much as losing it to a tackle.</summary>
+    KeepBall
 }
 
 /// <summary>One manager: a name and one number per tactic. This is what the league keeps, breeds and drops.</summary>

@@ -142,5 +142,25 @@ Care and the height of the line (27 December, later):
 - [x] With the goalkeeper fix `QuickManagerTests`: 282 passed, `CpuMatchPlayerEditorTests`: 16 passed, 24 full matches: no freeze
 - [ ] Stronger than the CPU of 26 December: not shown. It took fewer points in 24 matches (`Now1`)
 
+The Gaffer after the owner's first match against it (28 December, from 50 comments; category `LiveMatch`):
+
+- Keeps the ball. A pass, a run and a long ball each count what losing the ball there leads to, measured in the matches.
+- A pass counts for the whole attack: it arrives, the receiver keeps the ball, and what follows, multiplied.
+- Trapped in front of the own goal, the ball is cleared. A pass or a movement phase that costs more than it brings now counts
+  with its cost. Before, neither could count less than nothing, so a clearance never won.
+- Tackles count as they went in the matches: in the own half as the duel says, in the other half less, and less again from further away.
+- Whoever wins a tackle uses the free step for safety, a pass or a better place.
+- A free header goes to a hex that a team-mate, or the player who heads it, surely reaches first.
+- The goalkeeper, the back line and the forwards: loose balls, long balls, free kicks and offside, one test per comment.
+
+- [x] Compiles in the Editor
+- [x] `QuickManagerTests` 424 passed, `TheGafferTests` 11, `CpuMatchPlayerEditorTests` 16, `ActionSequenceEditorTests` 14, PlayMode
+  `StealAfterTacklePlayModeTests` 6, `RestartStallsPlayModeTests` 34, `AgainstTheGaffer(1)` and `WholeMatchWithTheGaffer(1)`: none failed
+- [x] 16 full matches of this version against the one of that morning (ef88abf0), league `NewVOld11`: 9 won, 4 drawn, 3 lost, no freeze.
+  1.62 goals against 0.75, 1.3 long balls a match against 3.5, 48 minutes on the ball against 34. Two rounds with other seeds just before
+  the last fixes: 10 won, 3 drawn, 3 lost and 10 won, 2 drawn, 4 lost
+- [ ] All 8 balls it lost near its own goal in those 16 matches became a shot against it
+- [ ] It is still tackled more often than the version before (3.6 a match against 2.3), mostly in the other half
+
 Known weaknesses: moves are chosen one by one, so
 combinations of two moves are not seen.

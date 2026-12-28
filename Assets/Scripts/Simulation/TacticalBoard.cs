@@ -32,11 +32,14 @@ public sealed partial class TacticalBoard
     public readonly List<Piece> attackers = new(), defenders = new();
     public readonly ManagerTactics tactics;
     public readonly int direction;
-    public readonly bool possession;
+    public bool possession { get; private set; }
+    /// <summary>Who waits next to the ball to take a set piece.</summary>
+    public Piece taker { get; private set; }
     public readonly HexCell ballHex;
-    public readonly Piece holder, attackingKeeper, defendingKeeper;
+    public Piece holder { get; private set; }
+    public readonly Piece attackingKeeper, defendingKeeper;
     private readonly float ballX, ballZ, offsideLine;
-    private readonly int holderAt;
+    private int holderAt;
     // Per defender and attacker: what that defender leaves of the pass to, and of the room around, that attacker.
     private readonly float[,] laneLeft, roomLeft;
     private readonly float[] options;
@@ -114,6 +117,17 @@ public sealed partial class TacticalBoard
         foreach (var piece in attackers) Copy(piece);
         foreach (var piece in defenders) Copy(piece);
         return new TacticalBoard(tactics, won ? -direction : direction, won ? from : ballHex, pieces, true);
+    }
+
+    /// <summary>The board once the player on the ball has taken a free step with it.</summary>
+    public TacticalBoard AfterFreeStep(HexCell to)
+    {
+        var pieces = new List<Piece>(attackers.Count + defenders.Count);
+        void Copy(Piece piece) => pieces.Add(new Piece { token = piece.token, hex = piece == holder ? to : piece.hex, attacks = piece.attacks,
+            keeper = piece.keeper, beaten = piece.beaten, steal = piece.steal });
+        foreach (var piece in attackers) Copy(piece);
+        foreach (var piece in defenders) Copy(piece);
+        return new TacticalBoard(tactics, direction, to, pieces, true);
     }
 
     /// <summary>The value of this position once the winner of a duel has taken the free step around the loser.</summary>
@@ -201,6 +215,37 @@ public sealed partial class TacticalBoard
         return distance >= Pressure.Length ? 1f : 1f - Mathf.Min(.9f, tactics[Tactic.Openness] * Pressure[distance]);
     }
 
+    /// <summary>
+    /// Before a set piece the ball lies there and nobody may go for it. For everybody else its taker already has it: the
+    /// others are who it can go to, and the defence holds its line.
+    /// </summary>
+    public void WaitsToTakeIt(Piece piece)
+    {
+        if (piece == null) return;
+        taker = holder = piece;
+        holderAt = attackers.IndexOf(piece);
+        possession = true;
+    }
+
+    /// <summary>Whether an attacker on this hex would stand offside for a pass from the ball.</summary>
+    public bool IsOffside(HexCell hex) => hex != ballHex && IsBeyond(Plane(hex).x, offsideLine);
+
+    /// <summary>What the two best ground passes from this hex are worth: a player who is shut in has none.</summary>
+    public float Openings(HexCell from)
+    {
+        var (fromX, fromZ) = Plane(from);
+        float first = 0f, second = 0f;
+        foreach (var mate in attackers)
+        {
+            if (mate.keeper || mate.offside || mate == holder || Distance(from, mate.hex) > GroundRange) continue;
+            float worth = mate.worth * RoomAround(mate.hex);
+            foreach (var defender in defenders) worth *= Lane(defender.steal, defender.px, defender.pz, fromX, fromZ, mate.px, mate.pz);
+            if (worth > first) { second = first; first = worth; }
+            else if (worth > second) second = worth;
+        }
+        return first + .5f * second;
+    }
+
     /// <summary>Chance that a ground pass from the ball gets through to this hex.</summary>
     public float PassChance(HexCell target)
     {
@@ -208,6 +253,20 @@ public sealed partial class TacticalBoard
         float left = 1f;
         foreach (var defender in defenders) left *= Lane(defender, defender.px, defender.pz, x, z);
         return left;
+    }
+
+    /// <summary>Where a pass to this hex is most likely cut out: at the opponent who leaves the least of it.</summary>
+    public HexCell CutOutAt(HexCell target)
+    {
+        var (x, z) = Plane(target);
+        float least = 1f;
+        var at = target;
+        foreach (var defender in defenders)
+        {
+            float left = Lane(defender, defender.px, defender.pz, x, z);
+            if (left < least) (least, at) = (left, defender.hex);
+        }
+        return at;
     }
 
     public float RoomAround(HexCell target)
@@ -313,6 +372,13 @@ public sealed partial class TacticalBoard
         float cost = 0f;
         if (SlotOf(piece) is { } slot)
         {
+            if (piece.attacks && possession)
+            {
+                // Nobody can be played to offside, and the defence does not follow. So the place ends at the line.
+                const float eachBeyond = .012f;
+                if (slot.x * direction > offsideLine) slot.x = offsideLine * direction;
+                if (IsBeyond(x, offsideLine)) cost += eachBeyond * Mathf.Min(4f, (x * direction - offsideLine) / .8660254f);
+            }
             const float free = 2.5f, steep = .0005f, far = 6f;
             float away = Mathf.Max(0f, Mathf.Sqrt((x - slot.x) * (x - slot.x) + (z - slot.y) * (z - slot.y)) - free);
             cost += tactics[Tactic.Shape] * steep * (away <= far ? away * away : far * (2f * away - far));
@@ -323,6 +389,12 @@ public sealed partial class TacticalBoard
                 const float loose = .5f, eachColumn = .015f;
                 float held = Mathf.Clamp01((ballX * -direction / .8660254f - HeldLine - 1f) / 2.5f);
                 cost += tactics[Tactic.HoldLine] * held * eachColumn * Mathf.Max(0f, (x - slot.x) * direction / .8660254f - loose);
+                // The line may stand higher than planned. It is still only as high as the last of the four, so they end level.
+                float deepest = float.MinValue;
+                foreach (var other in defenders)
+                    if (other != piece && Number(other) is >= 2 and <= 5) deepest = Mathf.Max(deepest, other.px * direction);
+                if (deepest > float.MinValue)
+                    cost += tactics[Tactic.HoldLine] * held * eachColumn * Mathf.Clamp((x * direction - deepest) / .8660254f - .1f, 0f, 2f);
             }
         }
         int apart = piece.attacks ? 4 : 3, toBall = Distance(hex, ballHex);
@@ -355,7 +427,8 @@ public sealed partial class TacticalBoard
         {
             depth = number switch
             {
-                2 or 3 => Mathf.Clamp(ball - 6f, -11f, 5f),
+                // Behind the ball the goalkeeper is the way out. A full back stays up, so that somebody has to follow.
+                2 or 3 => Mathf.Clamp(ball - 6f, -7f, 5f),
                 4 or 5 => Mathf.Clamp(ball - 9f, -13f, Mathf.Max(-13f, 6f - deeper)),
                 6 or 8 => Mathf.Clamp(ball - 2f, -7f, 10f),
                 7 or 11 => Mathf.Clamp(ball + 3f, -4f, 13f),
@@ -397,7 +470,7 @@ public sealed partial class TacticalBoard
     private float heldLine;
 
     /// <summary>A substitute takes over the place of a player who left.</summary>
-    private int Number(Piece piece)
+    public int Number(Piece piece)
     {
         int number = piece.token.jerseyNumber;
         if (number <= 11) return number;
@@ -429,17 +502,44 @@ public sealed partial class TacticalBoard
     /// Chance that a player who has the ball on this hex loses it before the own team acts again: the two best tacklers
     /// who can run up to it each get their duel.
     /// </summary>
-    public float TackleRisk(PlayerToken player, HexCell hex)
+    public float TackleRisk(PlayerToken player, HexCell hex) => TackleRisk(player, hex, 1f, 1f, -1, null);
+
+    private float TackleRisk(PlayerToken player, HexCell hex, float close, float further, int movedDefender, HexCell to)
     {
+        const int near = 2;
         float first = 0f, second = 0f;
-        foreach (var defender in defenders)
+        for (int d = 0; d < defenders.Count; d++)
         {
-            if (defender.beaten || defender.keeper || Distance(defender.hex, hex) - 1 > defender.token.pace) continue;
-            float wins = DuelLost(player, defender.token);
+            var defender = defenders[d];
+            if (defender.beaten || defender.keeper) continue;
+            int distance = Distance(d == movedDefender ? to : defender.hex, hex);
+            if (distance - 1 > defender.token.pace) continue;
+            float wins = DuelLost(player, defender.token) * (distance <= near ? close : further);
             if (wins > first) { second = first; first = wins; }
             else if (wins > second) second = wins;
         }
         return 1f - (1f - first) * (1f - second);
+    }
+
+    /// <summary>
+    /// How often the ball is really lost to those tackles. In 112 matches the duels were right in the own half, where everybody in
+    /// reach goes for the ball. In the opposing half the defence holds its places and the player on the ball has somewhere to run:
+    /// there a tackler within two hexes took the ball four to seven times in ten of what the duel says, depending on who had it,
+    /// and one further away a quarter as often. A person tackles more than these teams did, so the close one is not taken lightly.
+    /// </summary>
+    public float Tackled(PlayerToken player, HexCell hex) => Tackled(player, hex, -1, null);
+
+    /// <summary>The same for a player who has run as far as possible: then a tackler who can still get there counts as a close one.</summary>
+    public float TackledWhereTheyStand(PlayerToken player, HexCell hex)
+    {
+        float duels = Mathf.Lerp(1f, .6f, Mathf.InverseLerp(-3f, 4f, hex.coordinates.x * direction));
+        return TackleRisk(player, hex, duels, duels, -1, null);
+    }
+
+    private float Tackled(PlayerToken player, HexCell hex, int movedDefender, HexCell to)
+    {
+        float opposing = Mathf.InverseLerp(-3f, 4f, hex.coordinates.x * direction);
+        return TackleRisk(player, hex, Mathf.Lerp(1f, .6f, opposing), Mathf.Lerp(1f, .25f, opposing), movedDefender, to);
     }
 
     private static float DuelLost(PlayerToken player, PlayerToken tackler)

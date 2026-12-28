@@ -290,7 +290,7 @@ public sealed class QuickManagerTests
             var listed = from.GetNeighbors(board.match.hexGrid).Where(hex => hex != null && !hex.isOutOfBounds)
                 .Select(hex => new RoomActionCandidate { manager = nameof(GoalKeeperManager), actionType = RoomActionType.GoalkeeperSave,
                     step = RoomDecisionStep.ChooseTarget, actor = board.awayGK, targetHex = hex, isExecutableNow = true }).ToList();
-            var stay = Key("X", RoomActionType.Decline);
+            var stay = Stop();
             stay.manager = nameof(GoalKeeperManager);
             stay.actor = board.awayGK;
             stay.isForfeit = true;
@@ -330,7 +330,7 @@ public sealed class QuickManagerTests
         board.movement.isActivated = true;
         board.movement.isMovementPhaseAttack = attacking;
         board.movement.isMovementPhaseDef = !attacking;
-        var stop = Key("X", RoomActionType.Decline);
+        var stop = Stop();
         stop.isForfeit = true;
         stop.step = RoomDecisionStep.InterruptionChoice;
         var listed = board.match.playerTokenManager.allTokens.Where(token => token.isAttacker == attacking && !token.IsGoalKeeper)
@@ -422,6 +422,7 @@ public sealed class QuickManagerTests
         eager[Tactic.LongBallUrge] = ManagerTactics.Highest;
         eager[Tactic.LossFear] = ManagerTactics.Lowest;
         eager[Tactic.Progress] = ManagerTactics.Highest;
+        eager[Tactic.KeepBall] = ManagerTactics.Lowest;
         var runner = board.Token("Runner", board.attacker.isHomeTeam, false, 7);
         runner.pace = 9;
         board.Place(runner, board.Hex(-side, 3));
@@ -489,8 +490,7 @@ public sealed class QuickManagerTests
             actor = player, targetToken = hex == null ? player : null, isExecutableNow = true };
         RoomActionCandidate End()
         {
-            var end = Key("X", RoomActionType.Decline);
-            end.step = RoomDecisionStep.InterruptionChoice;
+            var end = Stop();
             end.isForfeit = true;
             return end;
         }
@@ -804,7 +804,7 @@ public sealed class QuickManagerTests
         for (int pace = 5; pace > 0 && board.ball.GetCurrentHex().isInPenaltyBox == 0; pace--)
         {
             board.movement.remainingDribblerPace = pace;
-            var stop = Key("X", RoomActionType.Decline);
+            var stop = Stop();
             stop.step = RoomDecisionStep.InterruptionChoice;
             stop.isForfeit = true;
             var steps = board.ball.GetCurrentHex().GetNeighbors(board.grid).Where(hex => hex != null && !hex.isOutOfBounds && hex.GetOccupyingToken() == null)
@@ -1115,7 +1115,8 @@ public sealed class QuickManagerTests
 
     /// <summary>
     /// The same choice in both halves: a free team-mate further back, or the best dribbler further forward with a defender
-    /// in reach. In the own half the ball is kept. Near the goal the dribbler gets it.
+    /// in reach. In the own half the ball is kept. Near the goal the dribbler gets it. In the own half the
+    /// dribbler is too slow to run away first.
     /// </summary>
     [Test]
     public void TheTeamKeepsTheBallInItsHalfAndTakesRisksNearTheGoal([Values(1, -1)] int side, [Values(true, false)] bool high,
@@ -1131,16 +1132,18 @@ public sealed class QuickManagerTests
         board.Place(markLeft, board.Hex(17 * side, -9));
         markLeft.pace = 1;
         dribbler.dribbling = 6;
+        if (!high) dribbler.pace = 1;
         Assert.That(PlayedTo(kind, passer, back, dribbler), Is.SameAs(high ? dribbler : back));
     }
 
     /// <summary>
     /// A team-mate a few hexes further forward, whom a defender can run up to and tackle at once, or a free one a little
-    /// further back. In midfield the ball goes to the free one, unless the other is out of the defender's reach as well.
+    /// further back. In midfield the ball goes to the free one, unless the other is out of the defender's reach as well, or
+    /// (the owner's rule of 28 December) can run away before the defence moves.
     /// </summary>
     [Test]
     public void InMidfieldTheBallGoesToTheFreePlayerInsteadOfOneWhoIsTackledAtOnce([Values(1, -1)] int side, [Values(true, false)] bool inReach,
-        [Values(-4, 0)] int x, [Values(RoomActionType.GroundPass, RoomActionType.ThrowIn)] RoomActionType kind)
+        [Values(-4, 0)] int x, [Values(RoomActionType.GroundPass, RoomActionType.ThrowIn)] RoomActionType kind, [Values(true, false)] bool slow)
     {
         var (passer, free, forward, defender, _) = TwoWays(side, x);
         foreach (var aside in board.match.playerTokenManager.allTokens.Where(t => t.isHomeTeam != passer.isHomeTeam && t != defender && t.GetCurrentHex() != null
@@ -1148,7 +1151,8 @@ public sealed class QuickManagerTests
         board.Place(free, board.Hex((x - 2) * side, -2));
         board.Place(forward, board.Hex((x + 4) * side, 4));
         board.Place(defender, board.Hex((x + 4 + (inReach ? 4 : 10)) * side, 4));
-        Assert.That(PlayedTo(kind, passer, free, forward), Is.SameAs(inReach ? free : forward));
+        forward.pace = slow ? 1 : 5;
+        Assert.That(PlayedTo(kind, passer, free, forward), Is.SameAs(inReach && slow ? free : forward));
     }
 
     // ---- The plan of an attack ----
@@ -1527,6 +1531,901 @@ public sealed class QuickManagerTests
         var chosen = new QuickManager(null, 1).Choose(board.match, passer.isHomeTeam, new[] { claimed, free }.Select(hex => new RoomActionCandidate {
             manager = nameof(LongBallManager), actionType = RoomActionType.LongBall, step = RoomDecisionStep.ChooseTarget, targetHex = hex, isExecutableNow = true }).ToList(), 1);
         Assert.That(chosen.targetHex, Is.SameAs(free));
+    }
+
+    // ---- From the notes on the matches of 27 December ----
+
+    /// <summary>Before a kick-off the players go anywhere for free, so none of that is left for the first movement phase.</summary>
+    [Test, Category("LiveMatch")]
+    public void BothTeamsStandWhereTheyAreNeededBeforeAKickOff([Values(1, -1)] int side, [Values(true, false)] bool afterAGoal)
+    {
+        var (passer, _, _, _, _) = Line(side);
+        board.match.currentState = afterAGoal ? MatchManager.GameState.PostGoalKickOffSetup : MatchManager.GameState.KickOffSetup;
+        var teams = board.match.playerTokenManager.allTokens.Where(t => t.isPlaying && !t.IsGoalKeeper && t.GetCurrentHex() != null)
+            .GroupBy(t => t.isHomeTeam).ToDictionary(team => team.Key, team => team.Take(10).ToList());
+        foreach (var team in teams.Values) for (int i = 0; i < team.Count; i++) team[i].jerseyNumber = i + 2;
+        foreach (var (home, team) in teams.Select(team => (team.Key, team.Value)))
+        {
+            bool kicks = home == passer.isHomeTeam;
+            int forward = kicks ? side : -side;
+            var places = new QuickManager(null, 1).KickoffPlaces(board.match, home);
+            Assert.That(places.Values, Is.Unique.And.No.Null);
+            foreach (var token in team)
+            {
+                var hex = places[token];
+                int depth = hex.coordinates.x * forward;
+                Assert.That(depth, Is.LessThanOrEqualTo(0), "own half");
+                if (!kicks) Assert.That(hex.isInCircle, Is.Not.EqualTo(5), "the circle is for the team that kicks off");
+                if (QuickManager.IsForwardNumber(token.jerseyNumber)) Assert.That(depth, Is.GreaterThanOrEqualTo(-1), $"number {token.jerseyNumber} is on the halfway line");
+                else Assert.That(depth, Is.GreaterThanOrEqualTo(-8), $"number {token.jerseyNumber} is not too deep");
+            }
+            if (!kicks) continue;
+            var taker = places.Values.OrderBy(hex => TacticalBoard.Distance(hex, board.Hex(0))).First();
+            Assert.That(TacticalBoard.Distance(taker, board.Hex(0)), Is.EqualTo(afterAGoal ? 1 : 0), "somebody waits at the ball");
+        }
+    }
+
+    /// <summary>
+    /// From the match of 28 December: the first pass went back to an empty hex and the best dribbler used a move to fetch it.
+    /// </summary>
+    [Test, Category("LiveMatch")]
+    public void TheBestDribblerWaitsBehindTheBallAtTheKickOff([Values(1, -1)] int side, [Values(6, 8, 10)] int best)
+    {
+        var (passer, _, _, _, _) = Line(side);
+        board.match.currentState = MatchManager.GameState.PostGoalKickOffSetup;
+        var team = board.match.playerTokenManager.allTokens.Where(t => t.isHomeTeam == passer.isHomeTeam && t.isPlaying && !t.IsGoalKeeper
+            && t.GetCurrentHex() != null).Take(10).ToList();
+        Assert.That(team.Count, Is.EqualTo(10), "a full team");
+        for (int i = 0; i < team.Count; i++) (team[i].jerseyNumber, team[i].dribbling) = (i + 2, i + 2 == best ? 5 : 2);
+        var places = new QuickManager(null, 1).KickoffPlaces(board.match, passer.isHomeTeam);
+        Assert.That(places[team[best - 2]], Is.SameAs(board.Hex(-4 * side, 0)));
+        Assert.That(places.Values, Is.Unique.And.No.Null);
+        Assert.That(places.Values.Min(hex => TacticalBoard.Distance(hex, board.Hex(0))), Is.EqualTo(1), "somebody waits at the ball");
+    }
+
+    /// <summary>One step away and one back leaves the player where the run began, with less pace.</summary>
+    [Test, Category("LiveMatch")]
+    public void ARunWithTheBallDoesNotComeBackToWhereItWas([Values(1, -1)] int side)
+    {
+        var (runner, _, _, _, _) = Line(side);
+        HexCell start = runner.GetCurrentHex(), away = board.Hex(start.coordinates.x - side, start.coordinates.z);
+        board.movement.isActivated = board.movement.isMovementPhaseAttack = true;
+        var manager = new QuickManager(null, 1);
+        RoomActionCandidate Step(HexCell hex) => new() { manager = nameof(MovementPhaseManager), actionType = RoomActionType.StartMovement,
+            step = RoomDecisionStep.ChooseTarget, actor = runner, targetHex = hex, isExecutableNow = true };
+        var stop = Stop();
+        stop.isForfeit = true;
+        Assert.That(manager.Choose(board.match, runner.isHomeTeam, new[] { Step(away), Step(board.Hex(start.coordinates.x - 2 * side, start.coordinates.z)) }, 1).targetHex, Is.Not.Null);
+        board.Place(runner, away);
+        board.ball.PlaceAtCell(away);
+        board.movement.isDribblerRunning = true;
+        var back = new[] { Step(start), stop };
+        Assert.That(new QuickManager(null, 1).Choose(board.match, runner.isHomeTeam, back, 2).targetHex, Is.SameAs(start), "a run that starts here would go there");
+        Assert.That(manager.Choose(board.match, runner.isHomeTeam, back, 2), Is.SameAs(stop));
+    }
+
+    /// <summary>A team that attacks has four moves. The goalkeeper takes none of them for a slightly better place.</summary>
+    [Test, Category("LiveMatch")]
+    public void TheGoalkeeperTakesNoMoveFromTheAttack([Values(1, -1)] int side)
+    {
+        var (passer, _, _, _, _) = Line(side);
+        var keeper = board.match.playerTokenManager.allTokens.First(t => t.IsGoalKeeper && t.isHomeTeam == passer.isHomeTeam && t.GetCurrentHex() != null);
+        board.Place(keeper, board.Hex(-18 * side, 2));
+        board.movement.isActivated = board.movement.isMovementPhaseAttack = true;
+        var stop = Stop();
+        stop.isForfeit = true;
+        var move = new RoomActionCandidate { manager = nameof(MovementPhaseManager), actionType = RoomActionType.StartMovement,
+            step = RoomDecisionStep.ChooseActor, actor = keeper, targetToken = keeper, isExecutableNow = true };
+        Assert.That(new QuickManager(null, 1).Choose(board.match, passer.isHomeTeam, new[] { move, stop }, 1), Is.SameAs(stop));
+    }
+
+    /// <summary>
+    /// From the match of 28 December: a ball six hexes from a goalkeeper of pace 5. Next to it the goalkeeper has a roll of
+    /// 50%. Selected for that run, the goalkeeper makes it and does not go back to the goal line.
+    /// </summary>
+    [Test, Category("LiveMatch")]
+    public void TheGoalkeeperRunsNextToALooseBallAndDoesNotTurnBack([Values(1, -1)] int side)
+    {
+        board.Board(side);
+        var keeper = board.match.playerTokenManager.allTokens.First(t => t.IsGoalKeeper && t.isHomeTeam == board.defender.isHomeTeam);
+        (keeper.pace, keeper.saving) = (5, 6);
+        board.Place(keeper, board.Hex(15 * side, side > 0 ? -4 : 3));
+        board.Place(board.attacker, board.Hex(11 * side, side > 0 ? -9 : 9));
+        board.Place(board.defender, board.Hex(0));
+        board.ball.PlaceAtCell(board.Hex(13 * side, side > 0 ? -9 : 8));
+        board.movement.isActivated = board.movement.isMovementPhaseDef = true;
+        board.movement.isMovementPhaseAttack = false;
+        Assert.That(TacticalBoard.Distance(keeper.GetCurrentHex(), board.ball.GetCurrentHex()), Is.EqualTo(6), "one hex too far to pick it up");
+        MovementPhase(new QuickManager(null, 1), keeper);
+        Assert.That(TacticalBoard.Distance(keeper.GetCurrentHex(), board.ball.GetCurrentHex()), Is.EqualTo(1));
+    }
+
+    /// <summary>
+    /// From the match of 28 December: a loose ball thirteen hexes from the goalkeeper, who already stands well. The move
+    /// belongs to somebody who can help to win the ball.
+    /// </summary>
+    [Test, Category("LiveMatch")]
+    public void TheGoalkeeperStaysWhileALooseBallFarAwayIsContested([Values(1, -1)] int side)
+    {
+        HexCell At(int x, int z) => side < 0 ? board.Hex(x, z) : board.Hex(-x, x % 2 == 0 ? -z : -z - 1);
+        var (_, forward, near, _, _) = Line(side);
+        var keeper = board.match.playerTokenManager.allTokens.First(t => t.IsGoalKeeper && t.isHomeTeam == near.isHomeTeam && t.GetCurrentHex() != null);
+        (keeper.pace, near.pace) = (5, 5);
+        board.Place(keeper, At(-16, 0));
+        board.Place(forward, At(-2, -6));
+        board.Place(near, At(3, -8));
+        board.ball.PlaceAtCell(At(-3, -7));
+        board.movement.isActivated = board.movement.isMovementPhaseDef = true;
+        board.movement.isMovementPhaseAttack = false;
+        var stop = Stop();
+        stop.isForfeit = true;
+        RoomActionCandidate Move(PlayerToken player) => new() { manager = nameof(MovementPhaseManager), actionType = RoomActionType.StartMovement,
+            step = RoomDecisionStep.ChooseActor, actor = player, targetToken = player, isExecutableNow = true };
+        Assert.That(new QuickManager(null, 1).Choose(board.match, near.isHomeTeam, new[] { Move(keeper), stop }, 1), Is.SameAs(stop));
+        Assert.That(new QuickManager(null, 1).Choose(board.match, near.isHomeTeam, new[] { Move(keeper), Move(near), stop }, 2).actor, Is.SameAs(near));
+    }
+
+    /// <summary>
+    /// From the match of 28 December: one defender next to a loose ball has already rolled in vain. Another one can get next to
+    /// it with a full run of five hexes, and rolls too. One hex short of it that run would bring nothing.
+    /// </summary>
+    [Test, Category("LiveMatch")]
+    public void ASecondDefenderAlsoRunsNextToALooseBall([Values(1, -1)] int side)
+    {
+        HexCell At(int x, int z) => side < 0 ? board.Hex(x, z) : board.Hex(-x, x % 2 == 0 ? -z : -z - 1);
+        var (passer, forward, first, second, last) = Line(side);
+        (first.tackling, second.tackling, second.pace) = (3, 3, 5);
+        board.Place(passer, At(5, -3));
+        board.Place(forward, At(-2, -6));
+        board.Place(first, At(-4, -6));
+        board.Place(second, At(3, -8));
+        board.Place(last, At(-8, 2));
+        board.ball.PlaceAtCell(At(-3, -7));
+        board.movement.isActivated = board.movement.isMovementPhaseDef = true;
+        board.movement.isMovementPhaseAttack = false;
+        Assert.That(TacticalBoard.Distance(second.GetCurrentHex(), board.ball.GetCurrentHex()), Is.EqualTo(6), "one hex too far to pick it up");
+        MovementPhase(new QuickManager(null, 1), second);
+        Assert.That(TacticalBoard.Distance(second.GetCurrentHex(), board.ball.GetCurrentHex()), Is.EqualTo(1));
+    }
+
+    /// <summary>
+    /// From the match of 28 December: a pass into space, six hexes from a goalkeeper of pace 5 who has one free step. If the
+    /// runner cannot reach the ball, that step is enough to pick it up. Against a faster runner the goalkeeper stays.
+    /// </summary>
+    [Test, Category("LiveMatch")]
+    public void TheFreeStepOfTheGoalkeeperCountsWhoReachesThePassFirst([Values(1, -1)] int side, [Values(6, 7)] int pace)
+    {
+        HexCell At(int x, int z) => side < 0 ? board.Hex(x, z) : board.Hex(-x, x % 2 == 0 ? -z : -z - 1);
+        board.Board(side);
+        var keeper = board.match.playerTokenManager.allTokens.First(t => t.IsGoalKeeper && t.isHomeTeam == board.defender.isHomeTeam);
+        (keeper.pace, keeper.saving, board.attacker.pace) = (5, 6, pace);
+        var target = At(-13, -8);
+        board.Place(keeper, At(-15, -3));
+        board.Place(board.attacker, At(-6, -10));
+        board.Place(board.defender, board.Hex(0));
+        board.ball.PlaceAtCell(At(-4, -9));
+        (board.ground.isActivated, board.ground.currentTargetHex, board.keeper.isActivated) = (true, target, true);
+        var stay = Stop();
+        stay.actor = keeper;
+        stay.manager = nameof(GoalKeeperManager);
+        var steps = HexGridUtils.GetReachableHexes(board.grid, keeper.GetCurrentHex(), 1).reachableHexes.Where(hex => hex != keeper.GetCurrentHex())
+            .Select(hex => new RoomActionCandidate { manager = nameof(GoalKeeperManager), actionType = RoomActionType.GoalkeeperSave,
+                step = RoomDecisionStep.ChooseTarget, actor = keeper, targetHex = hex, isExecutableNow = true });
+        var chosen = new QuickManager(null, 1).Choose(board.match, keeper.isHomeTeam, steps.Append(stay).ToList(), 1);
+        if (pace == 7) Assert.That(chosen, Is.SameAs(stay));
+        else Assert.That(TacticalBoard.Distance(chosen.targetHex, target), Is.EqualTo(5));
+    }
+
+    /// <summary>
+    /// From the match of 28 December: the runner needs two movement phases to a long ball. The goalkeeper gets a free run first
+    /// and is there after one, so the place that is closer to the runner is the wrong one.
+    /// </summary>
+    [Test, Category("LiveMatch")]
+    public void ALongBallIsNotGivenToAGoalkeeperWhoRunsTwice([Values(1, -1)] int side)
+    {
+        HexCell At(int x, int z) => side > 0 ? board.Hex(x, z) : board.Hex(-x, x % 2 == 0 ? -z : -z - 1);
+        var (passer, runner, left, right, last) = Line(side);
+        var keeper = Read().defendingKeeper.token;
+        (keeper.pace, runner.pace) = (6, 4);
+        board.Place(passer, At(-12, 0));
+        board.ball.PlaceAtCell(passer.GetCurrentHex());
+        board.Place(keeper, At(13, 5));
+        board.Place(runner, At(-2, 3));
+        board.Place(left, At(16, -4));
+        board.Place(right, At(16, -9));
+        board.Place(last, At(16, -7));
+        HexCell swept = At(6, 8), open = At(6, -6);
+        int To(PlayerToken token, HexCell hex) => TacticalBoard.Distance(token.GetCurrentHex(), hex);
+        Assert.That(To(keeper, swept), Is.InRange(7, 12), "out of reach in one run, but not in two");
+        Assert.That(To(keeper, open), Is.GreaterThan(12));
+        Assert.That(To(runner, swept), Is.GreaterThan(runner.pace).And.LessThan(To(runner, open)));
+        var chosen = new QuickManager(null, 1).Choose(board.match, passer.isHomeTeam, new[] { swept, open }.Select(hex => new RoomActionCandidate {
+            manager = nameof(LongBallManager), actionType = RoomActionType.LongBall, step = RoomDecisionStep.ChooseTarget, targetHex = hex, isExecutableNow = true }).ToList(), 1);
+        Assert.That(chosen.targetHex, Is.SameAs(open));
+    }
+
+    /// <summary>
+    /// From the match of 28 December: the line was planned at 7 and the others had stepped up to 6. The full back who moves
+    /// inside goes level with them, and not to the planned hex, where one player alone keeps the forward onside.
+    /// </summary>
+    [Test, Category("LiveMatch")]
+    public void TheLastOfTheFourGoesLevelWithTheOthers([Values(1, -1)] int side, [Values(2, 3)] int number)
+    {
+        var (_, forward, left, right, last) = Line(side);
+        foreach (var token in board.match.playerTokenManager.allTokens.Where(t => t.isHomeTeam == forward.isHomeTeam && !t.IsGoalKeeper)) token.pace = 4;
+        (left.jerseyNumber, right.jerseyNumber, last.jerseyNumber) = (4, 5, number);
+        board.Place(forward, board.Hex(4 * side, 1));
+        board.Place(left, board.Hex(6 * side, 2));
+        board.Place(right, board.Hex(6 * side, -2));
+        int wing = (number == 2 ? 6 : -6) * side;
+        board.Place(last, board.Hex(8 * side, wing));
+        Assert.That(MovedTo(last, null, board.Hex(7 * side, wing), board.Hex(6 * side, wing)), Is.SameAs(board.Hex(6 * side, wing)));
+        var read = Read();
+        var piece = read.Find(last);
+        Assert.That(read.ShapeCost(piece, board.Hex(7 * side, wing)), Is.GreaterThan(read.ShapeCost(piece, board.Hex(6 * side, wing))));
+    }
+
+    /// <summary>
+    /// From the match of 28 December: a long ball lands nine hexes from the goalkeeper, who may run five of them at once. If a
+    /// forward gets there first, the goalkeeper goes between the ball and the goal. If nobody does, the goalkeeper goes for it.
+    /// </summary>
+    [Test, Category("LiveMatch")]
+    public void TheGoalkeeperUsesTheRunAtALongBall([Values(1, -1)] int side, [Values(true, false)] bool forwardIsThereFirst)
+    {
+        HexCell At(int x, int z) => side < 0 ? board.Hex(x, z) : board.Hex(-x, x % 2 == 0 ? -z : -z - 1);
+        board.Board(side);
+        var keeper = Read().defendingKeeper.token;
+        (keeper.pace, board.attacker.pace) = (5, 6);
+        var landing = At(-13, -7);
+        board.Place(keeper, At(-15, 1));
+        board.Place(board.attacker, forwardIsThereFirst ? At(-7, -6) : At(-3, -6));
+        board.Place(board.defender, board.Hex(0));
+        board.match.attackHasPossession = false;
+        board.ball.PlaceAtCell(landing);
+        (board.longBall.isActivated, board.longBall.isWaitingForDefLBMove) = (true, true);
+        var stay = Stop();
+        (stay.manager, stay.isForfeit) = (nameof(LongBallManager), true);
+        // As the game lists them: the hexes do not say who runs.
+        var listed = HexGridUtils.GetReachableHexes(board.grid, keeper.GetCurrentHex(), keeper.pace).reachableHexes
+            .Where(hex => !hex.isAttackOccupied && !hex.isDefenseOccupied && !hex.isOutOfBounds)
+            .Select(hex => new RoomActionCandidate { manager = nameof(LongBallManager), actionType = RoomActionType.SetupMove,
+                step = RoomDecisionStep.ChooseTarget, targetHex = hex, isExecutableNow = true }).Prepend(stay).ToList();
+        var chosen = new QuickManager(null, 1).Choose(board.match, keeper.isHomeTeam, listed, 1);
+        Assert.That(chosen.targetHex, Is.Not.Null, "the run is used");
+        int before = TacticalBoard.Distance(keeper.GetCurrentHex(), landing), after = TacticalBoard.Distance(chosen.targetHex, landing);
+        Assert.That(after, Is.LessThan(before));
+        if (!forwardIsThereFirst) Assert.That(after, Is.EqualTo(before - keeper.pace));
+        else Assert.That(TacticalBoard.Distance(chosen.targetHex, At(-18, 0)), Is.LessThan(TacticalBoard.Distance(landing, At(-18, 0))), "goal side of the ball");
+    }
+
+    /// <summary>
+    /// From the match of 28 December: with the ball at a centre back, the full back ran next to the goalkeeper. The goalkeeper
+    /// is already the way back. The full back stays up and wide and takes a forward along.
+    /// </summary>
+    [Test, Category("LiveMatch")]
+    public void TheFullBackStaysUpWhenTheBallIsDeep([Values(1, -1)] int side, [Values(2, 3)] int number)
+    {
+        var (passer, forward, _, _, _) = Line(side);
+        int wing = (number == 2 ? -1 : 1) * side;
+        board.Place(passer, board.Hex(-10 * side, 0));
+        board.ball.PlaceAtCell(passer.GetCurrentHex());
+        forward.jerseyNumber = number;
+        board.Place(forward, board.Hex(-10 * side, 8 * wing));
+        var read = Read();
+        var piece = read.Find(forward);
+        float stays = read.ShapeCost(piece, board.Hex(-10 * side, 8 * wing));
+        // The run back was worth .006 to the team.
+        Assert.That(read.ShapeCost(piece, board.Hex(-14 * side, 5 * wing)), Is.GreaterThan(stays + .006f));
+        Assert.That(read.ShapeCost(piece, board.Hex(-6 * side, 9 * wing)), Is.LessThanOrEqualTo(stays));
+    }
+
+    /// <summary>The defence does not follow a player who stands offside, and nobody can pass to one.</summary>
+    [Test, Category("LiveMatch")]
+    public void AForwardDoesNotWaitOffside([Values(1, -1)] int side, [Values(9, 11)] int number)
+    {
+        var (_, forward, _, _, last) = Line(side);
+        board.Place(last, board.Hex(8 * side, -3));
+        forward.jerseyNumber = number;
+        board.Place(forward, board.Hex(6 * side, 1));
+        var read = Read();
+        var piece = read.Find(forward);
+        Assert.That(piece.offside, Is.False);
+        Assert.That(read.ShapeCost(piece, board.Hex(12 * side, 1)), Is.GreaterThan(read.ShapeCost(piece, board.Hex(8 * side, 1)) + .02f));
+        Assert.That(MovedTo(forward, null, board.Hex(11 * side, 1), board.Hex(8 * side, 1)), Is.SameAs(board.Hex(8 * side, 1)));
+    }
+
+    // ---- Positions from the match of 28 December, with all 22 players ----
+
+    // Shirt: pace, dribbling, tackling, heading, high pass, shooting, saving. H is the person's team, A The Gaffer's.
+    private const string Squads = "H1:6,2,5,0,6,4,5 H2:6,4,2,1,5,4,0 H3:6,4,4,3,6,4,0 H4:4,2,6,4,5,2,0 H5:5,2,4,4,5,2,0 H6:4,2,3,5,4,4,0 "
+        + "H7:4,6,1,3,5,4,0 H8:5,3,2,3,4,4,0 H9:4,2,1,4,4,6,0 H10:4,3,1,6,4,5,0 H11:6,2,2,2,4,5,0 A1:5,1,6,0,4,4,6 A2:6,1,3,5,4,1,0 "
+        + "A3:6,2,4,4,4,3,0 A4:4,1,5,6,4,2,0 A5:4,2,6,6,3,2,0 A6:4,3,4,5,6,1,0 A7:5,4,3,3,5,4,0 A8:4,4,1,6,5,4,0 A9:4,3,1,5,5,5,0 "
+        + "A10:4,5,2,4,5,5,0 A11:5,3,1,2,6,4,0";
+
+    /// <summary>The whole board as it was. The Gaffer's team attacks to the right, or to the left with side -1.</summary>
+    private Dictionary<string, PlayerToken> Match(int side, bool gafferAttacks, (int x, int z) ball, string places)
+    {
+        HexCell At(int x, int z) => side > 0 ? board.Hex(x, z) : board.Hex(-x, x % 2 == 0 ? -z : -z - 1);
+        board.Board(-side);
+        board.match.playerTokenManager.allTokens.Clear();
+        foreach (var hex in board.grid.cells) { hex.occupyingToken = null; hex.isAttackOccupied = hex.isDefenseOccupied = false; }
+        board.match.teamInAttack = gafferAttacks ? MatchManager.TeamInAttack.Away : MatchManager.TeamInAttack.Home;
+        var players = new Dictionary<string, PlayerToken>();
+        foreach (var entry in Squads.Split(' '))
+        {
+            var (shirt, numbers) = (entry.Split(':')[0], entry.Split(':')[1].Split(',').Select(int.Parse).ToArray());
+            int number = int.Parse(shirt.Substring(1));
+            var token = players[shirt] = board.Token(shirt, shirt[0] == 'H', number == 1, number);
+            token.isAttacker = shirt[0] == 'A' == gafferAttacks;
+            (token.pace, token.dribbling, token.tackling, token.heading) = (numbers[0], numbers[1], numbers[2], numbers[3]);
+            (token.highPass, token.shooting, token.saving) = (numbers[4], numbers[5], numbers[6]);
+        }
+        foreach (var entry in places.Split(' '))
+        {
+            var at = entry.Split(':')[1].Split(',').Select(int.Parse).ToArray();
+            board.Place(players[entry.Split(':')[0]], At(at[0], at[1]));
+        }
+        var ballHex = At(ball.x, ball.z);
+        board.ball.PlaceAtCell(ballHex);
+        board.match.attackHasPossession = ballHex.GetOccupyingToken() is { } holder && holder.isAttacker;
+        if (board.match.attackHasPossession) board.match.SetLastToken(ballHex.GetOccupyingToken());
+        return players;
+    }
+
+    /// <summary>[X] as the game offers it while players move: an answer to a question, and not a kind of action.</summary>
+    private static RoomActionCandidate Stop()
+    {
+        var stop = Key("X", RoomActionType.Decline);
+        stop.step = RoomDecisionStep.InterruptionChoice;
+        return stop;
+    }
+
+    private RoomActionCandidate MoveOf(PlayerToken player) => new() { manager = nameof(MovementPhaseManager), actionType = RoomActionType.StartMovement,
+        step = RoomDecisionStep.ChooseActor, actor = player, targetToken = player, isExecutableNow = true };
+
+    /// <summary>The best dribbler has the ball in midfield after a won header. A long ball only gives it away.</summary>
+    [Test, Category("LiveMatch")]
+    public void TheBestDribblerKeepsTheBallInMidfield([Values(1, -1)] int side)
+    {
+        Match(side, true, (-4, 0), "H1:14,0 H2:4,7 H3:6,-8 H4:6,-1 H5:6,3 H6:-1,0 H7:-4,7 H8:2,2 H9:-9,5 H10:-9,1 H11:-9,-1 A1:-16,0 A2:-8,-2 "
+            + "A3:-4,6 A4:-8,2 A5:-6,-2 A6:-1,-3 A7:-2,-10 A8:-3,3 A9:5,5 A10:-4,0 A11:-2,11");
+        var offered = new[] { Key("L", RoomActionType.LongBall), Key("M", RoomActionType.StartMovement), Key("F", RoomActionType.FirstTimePass) };
+        Assert.That(new QuickManager(null, 1).Choose(board.match, false, offered, 1).key, Is.Not.EqualTo("L"));
+        // This is what decided it in the match.
+        var careless = new ManagerTactics { [Tactic.KeepBall] = ManagerTactics.Lowest };
+        TestContext.WriteLine("without a value for the ball: " + new QuickManager(careless, 1).Choose(board.match, false, offered, 1).key);
+    }
+
+    /// <summary>From the notes on 28 December: a pass two hexes back that the passer then had to fetch.</summary>
+    [Test, Category("LiveMatch")]
+    public void NobodyPassesToAHexThatOnlyThePasserReachesFirst([Values(1, -1)] int side)
+    {
+        HexCell At(int x, int z) => side > 0 ? board.Hex(x, z) : board.Hex(-x, x % 2 == 0 ? -z : -z - 1);
+        Match(side, true, (-4, 0), "H1:14,0 H2:4,7 H3:6,-8 H4:6,-1 H5:6,3 H6:4,0 H7:4,5 H8:2,-6 H9:-9,5 H10:9,1 H11:9,-1 A1:-16,0 A2:-8,-2 "
+            + "A3:-4,6 A4:-8,2 A5:-9,-2 A6:-1,-9 A7:-2,-10 A8:-3,7 A9:5,5 A10:-4,0 A11:-2,11");
+        RoomActionCandidate Pass(HexCell hex) => new() { manager = nameof(GroundBallManager), actionType = RoomActionType.GroundPass,
+            step = RoomDecisionStep.ChooseTarget, targetHex = hex, targetToken = hex.GetOccupyingToken(), isExecutableNow = true };
+        var fetched = At(-5, 0);
+        var toFeet = board.match.playerTokenManager.allTokens.First(t => t.playerName == "A4").GetCurrentHex();
+        Assert.That(new QuickManager(null, 1).Choose(board.match, false, new[] { Pass(fetched), Pass(toFeet) }, 1).targetHex, Is.SameAs(toFeet));
+    }
+
+    /// <summary>From the notes on 28 December: a fast forward on the halfway line ran five hexes back while the team attacked.</summary>
+    [Test, Category("LiveMatch")]
+    public void AForwardDoesNotRunBackWhileTheTeamAttacks([Values(1, -1)] int side)
+    {
+        // The match had the attack going to the left, so everything is turned round here.
+        (int, int) Turned(int x, int z) => (-x, x % 2 == 0 ? -z : -z - 1);
+        string Place(string shirt, int x, int z) => $"{shirt}:{Turned(x, z).Item1},{Turned(x, z).Item2}";
+        var players = Match(side, true, Turned(6, 11), string.Join(" ", Place("A1", 15, 1), Place("A2", 10, 8), Place("A3", 10, -8), Place("A4", 10, -4),
+            Place("A5", 10, 4), Place("A6", 6, 3), Place("A7", 6, 11), Place("A8", 0, 0), Place("A9", -8, 2), Place("A10", 2, 3), Place("A11", 4, -8),
+            Place("H1", -16, 0), Place("H2", -10, -8), Place("H3", -10, 8), Place("H4", -10, 4), Place("H5", -10, -4), Place("H6", -3, -1),
+            Place("H7", 1, -6), Place("H8", -4, 4), Place("H9", 3, 5), Place("H10", 3, -1), Place("H11", 0, 9)));
+        players["A8"].pace = 6;
+        board.movement.isActivated = board.movement.isMovementPhaseAttack = true;
+        int before = players["A8"].GetCurrentHex().coordinates.x * side;
+        MovementPhase(new QuickManager(null, 1), players["A8"]);
+        Assert.That(players["A8"].GetCurrentHex().coordinates.x * side, Is.GreaterThanOrEqualTo(before - 1));
+    }
+
+    private RoomActionCandidate StepTo(HexCell hex, PlayerToken player) => new() { manager = nameof(MovementPhaseManager),
+        actionType = RoomActionType.SetupMove, step = RoomDecisionStep.ChooseTarget, actor = player, targetHex = hex, isExecutableNow = true };
+
+    /// <summary>
+    /// From the notes on 28 December: a midfielder won the tackle, declined the free step and stayed shut in between two
+    /// opponents. The step goes where a pass forward is open.
+    /// </summary>
+    [Test, Category("LiveMatch")]
+    public void TheFreeStepAfterATackleOpensAPass([Values(1, -1)] int side)
+    {
+        var players = Match(side, true, (-7, 5), "H1:14,1 H2:4,8 H3:5,-12 H4:3,-3 H5:6,1 H6:1,7 H7:-2,9 H8:-1,0 H9:-7,4 H10:-6,5 H11:4,-8 A1:-17,0 "
+            + "A2:-10,-8 A3:-10,8 A4:-9,3 A5:-10,-4 A6:-3,-1 A7:1,-6 A8:-7,5 A9:7,7 A10:3,0 A11:0,11");
+        var holder = players["A8"];
+        board.movement.isActivated = board.movement.isWaitingForReposition = true;
+        var steps = holder.GetCurrentHex().GetNeighbors(board.grid).Where(hex => hex != null && hex.GetOccupyingToken() == null)
+            .Select(hex => StepTo(hex, holder)).Append(Stop()).ToList();
+        steps[^1].isForfeit = true;
+        var chosen = new QuickManager(null, 1).Choose(board.match, false, steps, 1).targetHex;
+        Assert.That(chosen, Is.Not.Null);
+        var read = Read();
+        Assert.That(read.Openings(chosen), Is.GreaterThan(read.Openings(holder.GetCurrentHex())));
+    }
+
+    /// <summary>A long ball needs nine or more, and ten from one final third into the other. The Gaffer has to know its odds.</summary>
+    [Test, Category("LiveMatch")]
+    public void ALongBallFromOneFinalThirdIntoTheOtherIsHarder([Values(1, -1)] int side, [Values(3, 5, 6)] int highPass)
+    {
+        board.Board(side);
+        HexCell deep = board.Hex(-14 * side), middle = board.Hex(0), high = board.Hex(12 * side);
+        Assert.That(deep.isInFinalThird * high.isInFinalThird, Is.EqualTo(-1));
+        // Every face is one in six. Half of the sixes are a star, which always arrives.
+        float Chance(int needed) => Enumerable.Range(1, 5).Count(roll => roll + highPass >= needed) / 6f + (6 + highPass >= needed ? 1f / 6f : 1f / 12f);
+        Assert.That(TacticalBoard.LongBallArrives(highPass, deep, high), Is.EqualTo(Chance(10)).Within(.001f));
+        Assert.That(TacticalBoard.LongBallArrives(highPass, middle, high), Is.EqualTo(Chance(9)).Within(.001f));
+    }
+
+    private const string MurphyWonIt = "H1:15,-3 H2:8,7 H3:7,-8 H4:6,-2 H5:8,2 H6:4,4 H7:-1,8 H8:-4,-5 H9:-4,1 H10:-5,-3 H11:-1,-10 A1:-14,-2 A2:-5,-6 A3:-5,4 "
+        + "A4:-5,-1 A5:-4,-4 A6:4,-8 A7:5,6 A8:1,-6 A9:1,0 A10:2,-3 A11:3,8";
+    private const string AbrahamWonIt = "H1:14,0 H2:10,8 H3:4,-7 H4:2,-2 H5:3,1 H6:4,7 H7:-2,10 H8:-6,0 H9:-7,-5 H10:-9,5 H11:-7,-9 A1:-16,-2 A2:-7,-8 A3:-2,8 "
+        + "A4:-5,4 A5:-5,1 A6:0,-2 A7:4,-8 A8:1,5 A9:10,3 A10:10,-2 A11:10,9";
+    private const string YanevaWonIt = "H1:15,1 H2:-1,6 H3:3,-7 H4:6,-3 H5:10,4 H6:-3,2 H7:-8,10 H8:0,-4 H9:-8,1 H10:-8,5 H11:-3,-7 A1:-15,2 A2:-4,-6 A3:-1,8 "
+        + "A4:-2,8 A5:-4,1 A6:0,1 A7:2,-9 A8:-8,9 A9:7,4 A10:9,0 A11:-3,6";
+
+    /// <summary>
+    /// The owner on 28 December: after a tackle nobody steps to a more advanced or safer hex. Three moments from matches where the
+    /// winner stayed next to the beaten player, although a free hex was further forward and further from the next opponent.
+    /// </summary>
+    [Test, Category("LiveMatch")]
+    public void TheWinnerOfATackleTakesTheFreeStep([Values(1, -1)] int side, [Values(MurphyWonIt, AbrahamWonIt, YanevaWonIt)] string places)
+    {
+        var (winner, beaten, x, z) = places == MurphyWonIt ? ("A5", "H8", -4, -4) : places == AbrahamWonIt ? ("A2", "H11", -7, -8) : ("A8", "H7", -8, 9);
+        var players = Match(side, true, (x, z), places);
+        PlayerToken won = players[winner], lost = players[beaten];
+        board.movement.isActivated = board.movement.isWaitingForReposition = true;
+        (board.movement.repositionWinner, board.movement.repositionLoser) = (won, lost);
+        typeof(MovementPhaseManager).GetField("isSuccessfulTackleRepositionPending", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+            .SetValue(board.movement, true);
+        var steps = lost.GetCurrentHex().GetNeighbors(board.grid).Where(hex => hex != null && !hex.isOutOfBounds && hex.GetOccupyingToken() == null)
+            .Select(hex => StepTo(hex, won)).Append(Stop()).ToList();
+        steps[^1].isForfeit = true;
+        int Clear(HexCell hex) => players.Values.Where(t => t.isHomeTeam && t != lost).Min(t => TacticalBoard.Distance(t.GetCurrentHex(), hex));
+        var from = won.GetCurrentHex();
+        var chosen = new QuickManager(null, 1).Choose(board.match, false, steps, 1).targetHex;
+        Assert.That(chosen, Is.Not.Null, "the winner takes the free step");
+        Assert.That(chosen.coordinates.x * side > x || Clear(chosen) > Clear(from), Is.True, $"further forward or safer: {from.coordinates} to {chosen.coordinates}");
+        Assert.That(Clear(chosen), Is.GreaterThan(1), "nobody gets a steal");
+    }
+
+    /// <summary>
+    /// Rule confirmed on 28 December: whoever stays after a won tackle keeps the ball, and a step next to another opponent
+    /// gives that opponent a steal. The same step is right when that opponent is not there.
+    /// </summary>
+    [Test, Category("LiveMatch")]
+    public void TheFreeStepStaysAwayFromAStrongTackler([Values(1, -1)] int side, [Values(true, false)] bool guarded)
+    {
+        HexCell At(int x, int z) => side > 0 ? board.Hex(x, z) : board.Hex(-x, x % 2 == 0 ? -z : -z - 1);
+        var players = Match(side, true, (-7, 5), "H1:14,1 H2:4,8 H3:5,-12 H4:3,-3 H5:6,1 H6:1,7 H7:-2,9 H8:-1,0 H9:-7,4 H10:-6,5 H11:" + (guarded ? "-9,4" : "4,-8")
+            + " A1:-17,0 A2:-10,-8 A3:-10,8 A4:-10,1 A5:-10,-4 A6:-3,-1 A7:1,-6 A8:-7,5 A9:7,7 A10:3,0 A11:0,11");
+        players["H11"].tackling = 6;
+        board.movement.isActivated = board.movement.isWaitingForReposition = true;
+        (board.movement.repositionWinner, board.movement.repositionLoser) = (players["A8"], players["H9"]);
+        var step = At(-8, 4);
+        Assert.That(TacticalBoard.Distance(step, players["H11"].GetCurrentHex()) == 1, Is.EqualTo(guarded));
+        var stay = Stop();
+        stay.isForfeit = true;
+        var chosen = new QuickManager(null, 1).Choose(board.match, false, new[] { StepTo(step, players["A8"]), stay }, 1);
+        Assert.That(chosen.targetHex, guarded ? Is.Null : (NUnit.Framework.Constraints.IResolveConstraint)Is.SameAs(step));
+    }
+
+    /// <summary>
+    /// From the notes on 28 December: a foul in the opposing half, one weak tackler in reach and a team-mate near the box. In
+    /// the own half between tacklers the free kick is right.
+    /// </summary>
+    [Test, Category("LiveMatch")]
+    public void TheAttackPlaysOnAfterAFoulWhenNobodyCanTackle([Values(1, -1)] int side, [Values(true, false)] bool free)
+    {
+        var players = Match(side, true, free ? (5, 4) : (-7, 5), "H1:14,1 H2:4,8 H3:5,-12 H4:3,-3 H5:" + (free ? "5,3" : "-8,4") + " H6:1,7 H7:-2,9 H8:-1,0 H9:-7,4 "
+            + "H10:-6,5 H11:-1,-6 A1:-17,0 A2:-10,-8 A3:-10,8 A4:-9,3 A5:-10,-4 A6:-3,-2 A7:6,-6 A8:-1,4 A9:6,6 A10:" + (free ? "5,4" : "-7,5") + " A11:0,11");
+        // The one who made the foul is out of it.
+        foreach (var token in players.Values.Where(t => t.isHomeTeam)) token.tackling = free ? 1 : 6;
+        var foul = Key("F", RoomActionType.Foul);
+        var advantage = Key("A", RoomActionType.FoulAdvantage);
+        Assert.That(new QuickManager(null, 1).Choose(board.match, false, new[] { foul, advantage }, 1).key, Is.EqualTo(free ? "A" : "F"));
+    }
+
+    /// <summary>From the notes on 28 December: a high pass to a good header with nobody near him brings nothing, even if he wins it.</summary>
+    [Test, Category("LiveMatch")]
+    public void AHighPassNeedsSomebodyForTheNextBall([Values(1, -1)] int side)
+    {
+        HexCell At(int x, int z) => side > 0 ? board.Hex(x, z) : board.Hex(-x, x % 2 == 0 ? -z : -z - 1);
+        var players = Match(side, true, (-6, 0), "H1:16,0 H2:12,-10 H3:12,-9 H4:12,9 H5:12,10 H6:-9,-9 H7:-9,-8 H8:-9,8 H9:-9,9 H10:-12,9 H11:-12,-9 A1:-16,0 "
+            + "A2:-14,-9 A3:-14,9 A4:-14,3 A5:-14,-3 A6:-6,0 A7:-14,6 A8:5,-8 A9:5,8 A10:2,5 A11:-14,-6");
+        (players["A8"].heading, players["A9"].heading) = (5, 5);
+        RoomActionCandidate High(string shirt) => new() { manager = nameof(HighPassManager), actionType = RoomActionType.HighPass,
+            step = RoomDecisionStep.ChooseTarget, targetHex = players[shirt].GetCurrentHex(), targetToken = players[shirt], isExecutableNow = true };
+        Assert.That(new QuickManager(null, 1).Choose(board.match, false, new[] { High("A8"), High("A9") }, 1).targetToken, Is.SameAs(players["A9"]));
+    }
+
+    /// <summary>
+    /// From the matches on 28 December: half the high passes were lost to a defender who ran three hexes while the ball was in
+    /// the air and then jumped. Five hexes away is near enough for that.
+    /// </summary>
+    [Test, Category("LiveMatch")]
+    public void AHighPassGoesWhereNoDefenderCanRunAndJump([Values(1, -1)] int side)
+    {
+        // Both have somebody free for the next ball. The one further forward has a defender five hexes away.
+        var players = Match(side, true, (-6, 0), "H1:16,0 H2:10,8 H3:12,-8 H4:14,3 H5:14,-3 H6:-9,-9 H7:-9,-8 H8:-9,8 H9:-9,9 H10:-12,9 H11:-12,-9 A1:-16,0 "
+            + "A2:-14,-9 A3:-14,9 A4:5,5 A5:2,-5 A6:-6,0 A7:-14,6 A8:5,8 A9:2,-8 A10:-14,3 A11:-14,-6");
+        foreach (var token in players.Values) token.heading = 4;
+        int Away(string rival, string shirt) => TacticalBoard.Distance(players[rival].GetCurrentHex(), players[shirt].GetCurrentHex());
+        Assert.That(Away("H2", "A8"), Is.EqualTo(5));
+        Assert.That(players.Where(p => p.Key[0] == 'H').Min(p => Away(p.Key, "A9")), Is.GreaterThan(5));
+        RoomActionCandidate High(string shirt) => new() { manager = nameof(HighPassManager), actionType = RoomActionType.HighPass,
+            step = RoomDecisionStep.ChooseTarget, targetHex = players[shirt].GetCurrentHex(), targetToken = players[shirt], isExecutableNow = true };
+        Assert.That(new QuickManager(null, 1).Choose(board.match, false, new[] { High("A8"), High("A9") }, 1).targetToken, Is.SameAs(players["A9"]));
+    }
+
+    /// <summary>
+    /// From the notes on 28 December: shut in at the corner of the own half, with a defender free five hexes away, the ball went
+    /// long to nobody. "To what end?"
+    /// </summary>
+    [Test, Category("LiveMatch")]
+    public void WhoIsShutInFindsTheFreeDefenderAndNotALongBall([Values(1, -1)] int side)
+    {
+        Match(side, true, (-13, 12), "A1:-17,2 A2:-6,-6 A3:-11,8 A4:-5,1 A5:-10,1 A6:4,3 A7:0,-1 A8:-13,12 A9:4,11 A10:2,6 A11:-5,11 "
+            + "H1:14,2 H2:5,12 H3:6,-4 H4:6,0 H5:6,8 H6:1,3 H7:-8,12 H8:0,0 H9:-13,3 H10:-13,7 H11:1,-6");
+        var offered = new[] { Key("M", RoomActionType.StartMovement), Key("P", RoomActionType.GroundPass), Key("C", RoomActionType.HighPass),
+            Key("L", RoomActionType.LongBall) };
+        Assert.That(new QuickManager(null, 1).Choose(board.match, false, offered, 1).actionType,
+            Is.EqualTo(RoomActionType.StartMovement).Or.EqualTo(RoomActionType.GroundPass));
+    }
+
+    /// <summary>
+    /// From the matches on 28 December: three times the same pass after the kick-off went next to a tackler, who won the ball.
+    /// Somebody nobody can reach is the better receiver.
+    /// </summary>
+    [Test, Category("LiveMatch")]
+    public void APassGoesToWhoeverKeepsTheBall([Values(1, -1)] int side)
+    {
+        HexCell At(int x, int z) => side > 0 ? board.Hex(x, z) : board.Hex(-x, x % 2 == 0 ? -z : -z - 1);
+        var players = Match(side, true, (-4, -2), "A1:-16,0 A2:-8,-8 A3:-5,8 A4:-8,3 A5:-8,-3 A6:0,-4 A7:2,-10 A8:-1,1 A9:5,2 A10:-4,-2 A11:-1,7 "
+            + "H1:16,0 H2:6,6 H3:6,-6 H4:5,-2 H5:5,1 H6:4,4 H7:4,8 H8:4,-4 H9:2,3 H10:-2,-1 H11:4,-8");
+        RoomActionCandidate Pass(HexCell hex) => new() { manager = nameof(GroundBallManager), actionType = RoomActionType.GroundPass,
+            step = RoomDecisionStep.ChooseTarget, targetHex = hex, targetToken = hex.GetOccupyingToken(), isExecutableNow = true };
+        // Good things could follow from there: a good shot against a weak goalkeeper.
+        (players["A7"].shooting, players["H1"].saving) = (6, 1);
+        var nextToTheTackler = At(7, -8);
+        var safe = players["A5"].GetCurrentHex();
+        Assert.That(Read().TackleRisk(players["A7"], nextToTheTackler), Is.GreaterThan(.5f));
+        Assert.That(new QuickManager(null, 1).Choose(board.match, false, new[] { Pass(nextToTheTackler), Pass(safe) }, 1).targetHex, Is.SameAs(safe));
+    }
+
+    private static RoomActionCandidate PassTo(HexCell hex) => new() { manager = nameof(GroundBallManager), actionType = RoomActionType.GroundPass,
+        step = RoomDecisionStep.ChooseTarget, targetHex = hex, targetToken = hex.GetOccupyingToken(), isExecutableNow = true };
+
+    /// <summary>
+    /// The owner's rule of 28 December: a pass counts for the whole attack, so the chance that it arrives, times the chance to
+    /// keep the ball, times the chance to score. The same risky pass is right with an open shot behind it and wrong without.
+    /// </summary>
+    [Test, Category("LiveMatch")]
+    public void ARiskyPassIsRightWhenAGreatChanceIsBehindIt([Values(1, -1)] int side, [Values(true, false)] bool chance)
+    {
+        var players = Match(side, true, chance ? (6, -2) : (-4, -2), "A1:-16,0 A2:-8,-8 A3:-5,8 A4:-8,3 A5:" + (chance ? "2,-3" : "-8,-3") + " A6:-9,-4 A7:" + (chance ? "15,-2" : "5,-8")
+            + " A8:-10,1 A9:-9,2 A10:" + (chance ? "6,-2" : "-4,-2") + " A11:-10,7 H1:17,0 H2:12,6 H3:" + (chance ? "15,-4" : "4,-6") + " H4:" + (chance ? "10,-1" : "5,-2")
+            + " H5:16,3 H6:4,4 H7:4,8 H8:" + (chance ? "10,-6" : "4,-4") + (chance ? " H9:-12,3 H10:-12,-1" : " H9:3,4 H10:4,0") + " H11:" + (chance ? "4,-8" : "2,-8"));
+        AllowShots();
+        // Without the chance: far from goal, a poor finisher and dribbler, and a good goalkeeper.
+        (players["A7"].shooting, players["H1"].saving) = chance ? (6, 1) : (1, 6);
+        if (!chance) players["A7"].dribbling = 1;
+        var risky = players["A7"].GetCurrentHex();
+        var safe = players["A5"].GetCurrentHex();
+        var read = Read();
+        Assert.That(read.IsOffside(risky), Is.False);
+        Assert.That(read.PassChance(risky), Is.InRange(.5f, .95f), "a defender may cut it out");
+        Assert.That(read.TackleRisk(players["A7"], risky), Is.GreaterThan(.5f), "and tacklers are near");
+        // Who has an open shot takes it before the tackle. Everybody else has to keep the ball first.
+        float Whole(PlayerToken player, HexCell hex) => read.PassChance(hex)
+            * System.Math.Max(read.OpenShot(player, hex), (1f - read.Tackled(player, hex)) * read.PlanFrom(player, hex));
+        float whole = Whole(players["A7"], risky), sure = Whole(players["A5"], safe);
+        if (!chance) Assert.That(read.Tackled(players["A5"], safe), Is.LessThan(.05f), "the other pass is safe");
+        Assert.That(whole, chance ? Is.GreaterThan(sure) : Is.LessThan(sure), "the pass, keeping the ball and what follows, multiplied");
+        Assert.That(new QuickManager(null, 1).Choose(board.match, false, new[] { PassTo(risky), PassTo(safe) }, 1).targetHex, Is.SameAs(chance ? risky : safe));
+    }
+
+    /// <summary>
+    /// The attack moves before the defence. Two receivers have the same two tacklers in reach, but one of them can run away
+    /// from both and the other has one on each side.
+    /// </summary>
+    [Test, Category("LiveMatch")]
+    public void TheBetterReceiverIsTheOneWhoCanRunAwayFromTheTackle([Values(1, -1)] int side)
+    {
+        var players = Match(side, true, (-6, 0), "A1:-16,0 A2:-14,-9 A3:-14,9 A4:-14,3 A5:-14,-3 A6:-6,0 A7:-15,6 A8:-2,8 A9:-2,-8 A10:-15,3 A11:-15,-6 "
+            + "H1:17,0 H2:2,8 H3:2,7 H4:2,-8 H5:-6,-8 H6:14,3 H7:14,-3 H8:14,6 H9:14,-6 H10:13,0 H11:14,1");
+        foreach (var token in players.Values) (token.pace, token.dribbling, token.tackling, token.shooting) = (token.isHomeTeam ? 6 : 4, 3, 4, 3);
+        var (free, shutIn) = (players["A8"], players["A9"]);
+        var read = Read();
+        Assert.That(read.TackleRisk(free, free.GetCurrentHex()), Is.EqualTo(read.TackleRisk(shutIn, shutIn.GetCurrentHex())).Within(.001f).And.GreaterThan(.3f));
+        Assert.That(new QuickManager(null, 1).Choose(board.match, false, new[] { PassTo(shutIn.GetCurrentHex()), PassTo(free.GetCurrentHex()) }, 1).targetHex,
+            Is.SameAs(free.GetCurrentHex()));
+    }
+
+    /// <summary>From the notes on 28 December: a forward waited offside for a free kick.</summary>
+    [Test, Category("LiveMatch")]
+    public void NobodyWaitsOffsideForAFreeKick([Values(1, -1)] int side)
+    {
+        HexCell At(int x, int z) => side > 0 ? board.Hex(x, z) : board.Hex(-x, x % 2 == 0 ? -z : -z - 1);
+        var players = Match(side, true, (3, 0), "H1:17,0 H2:8,-8 H3:8,8 H4:8,4 H5:8,-4 H6:6,2 H7:6,-2 H8:6,6 H9:2,5 H10:2,-5 H11:0,0 A1:-16,0 "
+            + "A2:-6,-8 A3:-6,8 A4:-9,3 A5:-9,-3 A6:-2,0 A7:3,-8 A8:3,0 A9:12,2 A10:7,1 A11:3,8");
+        board.match.freeKickManager.isActivated = true;
+        board.match.currentState = MatchManager.GameState.FreeKickAtt1;
+        Assert.That(Read().IsOffside(players["A9"].GetCurrentHex()), Is.True);
+        Assert.That(MovedTo(players["A9"], null, At(13, 1), At(11, 1), At(7, 3)), Is.SameAs(At(7, 3)));
+    }
+
+    private static string TurnedSquads(string places) => string.Join(" ", places.Split(' ').Select(place =>
+    {
+        var parts = place.Split(':');
+        var at = parts[1].Split(',').Select(int.Parse).ToArray();
+        return $"{parts[0]}:{-at[0]},{(at[0] % 2 == 0 ? -at[1] : -at[1] - 1)}";
+    }));
+
+    /// <summary>
+    /// From the notes on 28 December: the taker of a free kick waits next to the ball. The taker cannot be played to, so a
+    /// defender on the far side of the ball marks nobody. A team-mate a few hexes away is free.
+    /// </summary>
+    [Test, Category("LiveMatch")]
+    public void NobodyMarksTheTakerOfAFreeKick([Values(1, -1)] int side)
+    {
+        var players = Match(side, true, (9, 8), TurnedSquads("A1:14,-1 A2:4,8 A3:2,-7 A4:3,-3 A5:7,3 A6:2,1 A7:-2,9 A8:-9,-5 A9:-8,-8 A10:-2,3 A11:-13,-5 "
+            + "H1:-17,-2 H2:-9,-12 H3:2,10 H4:-9,3 H5:-8,-6 H6:-2,-1 H7:0,-7 H8:-1,4 H9:9,-1 H10:5,4 H11:6,7"));
+        board.match.freeKickManager.isActivated = true;
+        board.match.currentState = MatchManager.GameState.FreeKickDef1;
+        Assert.That(TacticalBoard.Distance(players["A9"].GetCurrentHex(), board.ball.GetCurrentHex()), Is.EqualTo(1), "the taker");
+        // Every hex that the game offers: anywhere on the pitch, but not within two hexes of the ball.
+        var ballHex = board.ball.GetCurrentHex();
+        var offered = board.grid.cells.Cast<HexCell>().Where(hex => hex != null && !hex.isOutOfBounds && hex.isInGoal == 0 && hex.GetOccupyingToken() == null
+            && TacticalBoard.Distance(hex, ballHex) is > 2 and <= 15).ToArray();
+        var chosen = MovedTo(players["H10"], null, offered);
+        TestContext.WriteLine($"chosen {chosen.coordinates}");
+        Assert.That(chosen.coordinates.x * side >= ballHex.coordinates.x * side || TacticalBoard.Distance(chosen, ballHex) > 4, Is.True, $"chosen {chosen.coordinates}");
+    }
+
+    /// <summary>From the notes on 28 December: a winger who got to a free ball ran two hexes with it and ended level with where it lay.</summary>
+    [Test, Category("LiveMatch")]
+    public void ARunWithTheBallGoesForwardWhenTheWayIsFree([Values(1, -1)] int side)
+    {
+        var players = Match(side, true, (9, 9), TurnedSquads("A1:14,-1 A2:4,8 A3:2,-7 A4:3,-3 A5:13,6 A6:2,1 A7:-2,9 A8:-4,-3 A9:-2,1 A10:2,5 A11:-9,-10 "
+            + "H1:-17,-2 H2:-5,-5 H3:2,10 H4:-9,3 H5:1,-2 H6:-2,-1 H7:0,-7 H8:-1,4 H9:15,-1 H10:5,4 H11:12,7"));
+        var runner = players["A11"];
+        (runner.dribbling, runner.shooting, runner.tackling) = (3, 5, 2);
+        board.movement.isActivated = board.movement.isMovementPhaseAttack = board.movement.isDribblerRunning = true;
+        var manager = new QuickManager(null, 1);
+        int before = runner.GetCurrentHex().coordinates.x * side;
+        for (int pace = 2; pace > 0; pace--)
+        {
+            board.movement.remainingDribblerPace = pace;
+            var stop = Stop();
+            stop.isForfeit = true;
+            var steps = runner.GetCurrentHex().GetNeighbors(board.grid).Where(hex => hex != null && !hex.isOutOfBounds && hex.GetOccupyingToken() == null)
+                .Select(hex => new RoomActionCandidate { manager = nameof(MovementPhaseManager), actionType = RoomActionType.StartMovement,
+                    step = RoomDecisionStep.ChooseTarget, actor = runner, targetHex = hex, isExecutableNow = true }).Append(stop).ToList();
+            var to = manager.Choose(board.match, false, steps, pace).targetHex;
+            TestContext.WriteLine($"{runner.GetCurrentHex().coordinates} to {(to == null ? "stop" : to.coordinates.ToString())}");
+            if (to == null) break;
+            board.Place(runner, to);
+            board.ball.PlaceAtCell(to);
+        }
+        Assert.That(runner.GetCurrentHex().coordinates.x * side, Is.GreaterThanOrEqualTo(before + 2));
+    }
+
+    private const string FreeKickOnTheWing = "A1:14,2 A2:-6,9 A3:-2,-4 A4:3,-3 A5:5,4 A6:-8,5 A7:-12,10 A8:-1,0 A9:-12,-3 A10:-12,7 A11:-8,-1 "
+        + "H1:-16,2 H2:-12,-5 H3:-12,3 H4:-9,3 H5:-8,-6 H6:-11,-3 H7:0,-7 H8:-7,8 H9:-7,0 H10:-7,6 H11:-9,9";
+
+    /// <summary>From the notes on 28 December: before a free kick a centre back dropped onto the goal line and played everybody onside.</summary>
+    [Test, Category("LiveMatch")]
+    public void NobodyDropsBehindTheLineBeforeAFreeKick([Values(1, -1)] int side)
+    {
+        var players = Match(side, true, (6, -9), TurnedSquads(FreeKickOnTheWing));
+        board.match.freeKickManager.isActivated = true;
+        board.match.currentState = MatchManager.GameState.FreeKickDef2;
+        board.match.attackHasPossession = false;
+        var ballHex = board.ball.GetCurrentHex();
+        var offered = board.grid.cells.Cast<HexCell>().Where(hex => hex != null && !hex.isOutOfBounds && hex.isInGoal == 0 && hex.GetOccupyingToken() == null
+            && TacticalBoard.Distance(hex, ballHex) is > 2 and <= 15).ToArray();
+        var chosen = MovedTo(players["H5"], null, offered);
+        TestContext.WriteLine($"chosen {chosen.coordinates}");
+        Assert.That(chosen.coordinates.x * side, Is.LessThanOrEqualTo(12), "the deepest of the others stands at 12");
+    }
+
+    /// <summary>From the notes on 28 December: a free kick was passed into the box, to a hex the goalkeeper stood next to after a free step.</summary>
+    [Test, Category("LiveMatch")]
+    public void APassIntoTheBoxStaysAwayFromTheGoalkeeper([Values(1, -1)] int side)
+    {
+        HexCell At(int x, int z) => side > 0 ? board.Hex(-x, x % 2 == 0 ? -z : -z - 1) : board.Hex(x, z);
+        var players = Match(side, true, (6, -9), TurnedSquads("A1:14,2 A2:-6,9 A3:-2,-4 A4:3,-3 A5:5,4 A6:-4,3 A7:-9,12 A8:-1,0 A9:-12,-3 A10:-16,7 A11:-8,-1 "
+            + "H1:-16,2 H2:-12,-5 H3:-15,6 H4:-9,3 H5:-17,-1 H6:-11,-3 H7:0,-7 H8:-9,8 H9:-7,0 H10:-7,6 H11:-9,9"));
+        players["A10"].pace = 5;
+        RoomActionCandidate Pass(HexCell hex) => new() { manager = nameof(GroundBallManager), actionType = RoomActionType.GroundPass,
+            step = RoomDecisionStep.ChooseTarget, targetHex = hex, targetToken = hex.GetOccupyingToken(), isExecutableNow = true };
+        var winger = players["A7"].GetCurrentHex();
+        Assert.That(new QuickManager(null, 1).Choose(board.match, false, new[] { Pass(At(-17, 3)), Pass(winger) }, 1).targetHex, Is.SameAs(winger));
+    }
+
+    /// <summary>
+    /// From the notes on 28 December: a forward won the ball in the air with nobody near, tried to bring it down and lost it.
+    /// The best dribbler stood free three hexes away. With nobody there the forward heads it to a hex where only they can get to it:
+    /// the owner's rule for headers counts the winner too, and bringing the ball down needs a roll.
+    /// </summary>
+    [Test, Category("LiveMatch")]
+    public void AFreeHeaderIsHeadedOnInsteadOfBroughtDown([Values(1, -1)] int side, [Values(true, false)] bool free)
+    {
+        var players = Match(side, true, (1, -3), "H1:16,-1 H2:9,8 H3:8,-9 H4:15,-11 H5:9,4 H6:-4,7 H7:-4,7 H8:6,-8 H9:-11,1 H10:-5,4 H11:-6,-4 A1:-14,-1 A2:-9,-4 "
+            + "A3:-10,6 A4:-7,1 A5:-10,-1 A6:-8,-5 A7:10,-9 A8:-7,3 A9:1,-3 A10:" + (free ? "4,-3" : "12,6") + " A11:-9,8");
+        var headers = board.match.shotManager.headerManager;
+        headers.isActivated = headers.isWaitingForControlOrHeaderDecision = true;
+        var down = Key("B", RoomActionType.Header);
+        var head = Key("H", RoomActionType.Header);
+        Assert.That(new QuickManager(null, 1).Choose(board.match, false, new[] { down, head }, 1), Is.SameAs(head));
+    }
+
+    private const string TrappedOnTheGoalLine = "A1:-16,-2 A2:-2,-2 A3:-7,8 A4:-14,3 A5:-17,-2 A6:-9,-3 A7:-6,-5 A8:-6,5 A9:6,4 A10:3,-3 A11:-2,8 "
+        + "H1:14,0 H2:-7,12 H3:2,-7 H4:6,3 H5:NEAR H6:-5,4 H7:-9,5 H8:-4,-1 H9:NEAR H10:NEAR H11:NEAR";
+
+    /// <summary>
+    /// Two moments from a match: the goalkeeper, then the defender the ball went to, with four opponents around. There a short pass or a movement phase
+    /// was followed by a shot of the opponents in one of four and two of five moments, a long or high ball in one of fifteen. With
+    /// nobody near the team builds up.
+    /// </summary>
+    [Test, Category("LiveMatch")]
+    public void TrappedAtTheOwnBoxTheBallIsCleared([Values(1, -1)] int side, [Values(true, false)] bool keeper, [Values(true, false)] bool trapped)
+    {
+        string places = TrappedOnTheGoalLine;
+        var near = new Queue<string>(trapped ? new[] { "-12,9", "-15,-1", "-12,1", "-13,-3" } : new[] { "8,9", "8,-9", "9,0", "10,5" });
+        for (int at = places.IndexOf("NEAR"); at >= 0; at = places.IndexOf("NEAR")) places = places.Remove(at, 4).Insert(at, near.Dequeue());
+        Match(side, true, keeper ? (-16, -2) : (-17, -2), places);
+        var manager = new QuickManager(null, 1) { explains = true };
+        var chosen = manager.Choose(board.match, false, new List<RoomActionCandidate> { Key("P", RoomActionType.GroundPass),
+            Key("C", RoomActionType.HighPass), Key("L", RoomActionType.LongBall), Key("M", RoomActionType.StartMovement) }, 1);
+        Assert.That(chosen.key, trapped ? Is.EqualTo("L").Or.EqualTo("C") : Is.EqualTo("P").Or.EqualTo("M"), $"{manager.Reason} {manager.Weighed}");
+    }
+
+    private const string PassedPastJansen = "A1:-14,2 A2:-4,-5 A3:-5,12 A4:-8,7 A5:-5,0 A6:-1,-3 A7:0,-9 A8:-2,5 A9:3,8 A10:3,1 A11:-1,8 "
+        + "H1:14,1 H2:3,7 H3:6,-6 H4:5,-2 H5:-1,3 H6:-6,7 H7:-8,9 H8:-8,-4 H9:-8,1 H10:-5,1 H11:-3,-5";
+    private const string PassedPastSoares = "A1:-17,-1 A2:-8,-12 A3:-6,8 A4:-15,-1 A5:-8,-5 A6:-9,-9 A7:-3,-12 A8:-9,5 A9:-4,3 A10:3,-7 A11:2,9 "
+        + "H1:14,0 H2:1,8 H3:3,-11 H4:4,-6 H5:4,1 H6:-8,-3 H7:-9,4 H8:-7,-6 H9:-11,-6 H10:-11,-1 H11:-5,-8";
+
+    /// <summary>
+    /// Two moments from matches: a pass out of the own third went next to an opponent, was cut out and became a shot, although the
+    /// goalkeeper was free. In 599 lost balls that happened to two of three in the own third and to almost none beyond halfway.
+    /// </summary>
+    [Test, Category("LiveMatch")]
+    public void InTheOwnThirdNoPassGoesNextToAnOpponent([Values(1, -1)] int side, [Values(PassedPastJansen, PassedPastSoares)] string places)
+    {
+        bool jansen = places == PassedPastJansen;
+        HexCell At(int x, int z) => side > 0 ? board.Hex(x, z) : board.Hex(-x, x % 2 == 0 ? -z : -z - 1);
+        var players = Match(side, true, jansen ? (-8, 7) : (-15, -1), places);
+        RoomActionCandidate Pass(HexCell hex) => new() { manager = nameof(GroundBallManager), actionType = RoomActionType.GroundPass,
+            step = RoomDecisionStep.ChooseTarget, targetHex = hex, targetToken = hex.GetOccupyingToken(), isExecutableNow = true };
+        var passes = players.Values.Where(token => !token.isHomeTeam && token != players["A4"]
+                && TacticalBoard.Distance(token.GetCurrentHex(), players["A4"].GetCurrentHex()) <= 11)
+            .Select(token => Pass(token.GetCurrentHex())).Append(Pass(jansen ? At(-1, 11) : At(-4, 3))).ToList();
+        var seen = new TacticalBoard(board.match, new ManagerTactics());
+        Assert.That(passes.Any(pass => seen.PassChance(pass.targetHex) > .99f), Is.True, "there is a safe pass");
+        var chosen = new QuickManager(null, 1).Choose(board.match, false, passes, 1).targetHex;
+        Assert.That(seen.PassChance(chosen), Is.GreaterThan(.99f), $"passed to {chosen.coordinates}");
+    }
+
+    private const string HeadedNextToAnOpponent = "A1:-16,0 A2:-8,-9 A3:-10,8 A4:-10,0 A5:-11,-4 A6:-4,-4 A7:2,-10 A8:-6,1 A9:-3,-1 A10:2,-4 A11:-4,8 "
+        + "H1:16,0 H2:6,4 H3:4,-9 H4:1,-5 H5:4,1 H6:1,0 H7:4,8 H8:-8,-4 H9:-6,-7 H10:-6,0 H11:-6,-10";
+    private const string HeadedBackToNobody = "A1:-16,0 A2:-15,-12 A3:-10,8 A4:-10,4 A5:-13,-7 A6:-10,-9 A7:-2,-12 A8:-12,-4 A9:3,-4 A10:-1,-6 A11:0,6 "
+        + "H1:16,0 H2:5,5 H3:3,-10 H4:1,-7 H5:4,-3 H6:-1,0 H7:-2,7 H8:-15,-7 H9:-15,-3 H10:-15,-2 H11:-15,-13";
+    private const string HeadedWideToNobody = "A1:-16,0 A2:-4,-8 A3:-5,4 A4:-4,1 A5:-7,-2 A6:-6,-5 A7:-6,-11 A8:2,-4 A9:9,-4 A10:-2,-3 A11:-4,8 "
+        + "H1:16,0 H2:7,4 H3:10,-8 H4:9,-3 H5:5,1 H6:4,4 H7:-1,5 H8:4,-4 H9:-5,-10 H10:-7,-3 H11:-4,-11";
+    private const string NobodyElseInReach = "A1:-16,0 A2:-15,-12 A3:-14,8 A4:-14,4 A5:-13,-7 A6:-14,-9 A7:-15,-10 A8:-13,-4 A9:0,-6 A10:-15,2 A11:-15,6 "
+        + "H1:16,0 H2:9,5 H3:9,-10 H4:0,-7 H5:9,-3 H6:-9,10 H7:-9,7 H8:-15,-7 H9:-15,-3 H10:-15,-2 H11:-15,-13";
+
+    /// <summary>
+    /// The owner on 28 December: a header that has to be a pass goes where a team-mate, or the one who won it, surely has the ball
+    /// first. Three moments from matches in which it went to nobody or next to an opponent, and one with no team-mate near.
+    /// </summary>
+    [Test, Category("LiveMatch")]
+    public void AHeadedPassGoesWhereTheTeamIsSurelyFirst([Values(1, -1)] int side,
+        [Values(HeadedNextToAnOpponent, HeadedBackToNobody, HeadedWideToNobody, NobodyElseInReach)] string places)
+    {
+        var (winner, beaten, x, z) = places == HeadedNextToAnOpponent ? ("A7", "H3", 2, -10) : places == HeadedBackToNobody ? ("A10", "H4", -1, -6)
+            : places == HeadedWideToNobody ? ("A9", "H4", 9, -4) : ("A9", "H4", 0, -6);
+        var players = Match(side, true, (x, z), places);
+        var headers = board.match.shotManager.headerManager;
+        headers.isActivated = headers.isWaitingForHeaderTargetSelection = true;
+        headers.challengeWinner = players[winner];
+        headers.attackerWillJump.Add(players[winner]);
+        headers.defenderWillJump.Add(players[beaten]);
+        var mine = players.Values.Where(token => !token.isHomeTeam).ToList();
+        var theirs = players.Values.Where(token => token.isHomeTeam && token != players[beaten]).ToList();
+        var ball = board.ball.GetCurrentHex();
+        var targets = HexGrid.GetHexesInRange(board.grid, ball, 6).Where(hex => hex != null && hex != ball && !hex.isOutOfBounds && hex.isInGoal == 0
+                && hex.GetOccupyingToken()?.isHomeTeam != true)
+            .Select(hex => new RoomActionCandidate { manager = nameof(HeaderManager), actionType = RoomActionType.Header, step = RoomDecisionStep.ChooseTarget,
+                targetHex = hex, isExecutableNow = true }).ToList();
+        try
+        {
+            var chosen = new QuickManager(null, 1).Choose(board.match, false, targets, 1).targetHex;
+            bool atFeet = chosen.GetOccupyingToken() != null;
+            bool reached = mine.Any(token => !token.IsGoalKeeper
+                && HexGridUtils.GetReachableHexes(board.grid, token.GetCurrentHex(), token.pace).reachableHexes.Contains(chosen));
+            bool cutOut = theirs.Any(token => TacticalBoard.Distance(token.GetCurrentHex(), chosen) == 1);
+            Assert.That(atFeet || reached && !cutOut, Is.True, $"headed to {chosen.coordinates}, reached {reached}, next to an opponent {cutOut}");
+        }
+        finally
+        {
+            headers.isActivated = headers.isWaitingForHeaderTargetSelection = false;
+            headers.challengeWinner = null;
+            headers.attackerWillJump.Clear();
+            headers.defenderWillJump.Clear();
+        }
+    }
+
+    /// <summary>
+    /// From the notes on 28 December: after a long free kick the forward, seven hexes from the ball, came one hex closer, and
+    /// the taker, who may not touch it, ran there instead.
+    /// </summary>
+    [Test, Category("LiveMatch")]
+    public void TheForwardRunsAllTheWayToALooseBall([Values(1, -1)] int side)
+    {
+        var players = Match(side, true, (13, -13), TurnedSquads("A1:14,2 A2:5,12 A3:6,-4 A4:6,0 A5:10,4 A6:1,3 A7:2,9 A8:0,0 A9:-6,-2 A10:-6,10 A11:1,-6 "
+            + "H1:-14,2 H2:-6,-6 H3:-6,6 H4:-5,1 H5:-5,-2 H6:4,3 H7:0,-1 H8:-1,6 H9:4,11 H10:2,6 H11:-1,9"));
+        var forward = players["A10"];
+        forward.pace = 5;
+        Assert.That(TacticalBoard.Distance(forward.GetCurrentHex(), board.ball.GetCurrentHex()), Is.EqualTo(7));
+        board.movement.isActivated = board.movement.isMovementPhaseAttack = true;
+        var reach = HexGridUtils.GetReachableHexes(board.grid, forward.GetCurrentHex(), 5).reachableHexes
+            .Where(hex => hex.GetOccupyingToken() == null && hex.isInGoal == 0 && !hex.isOutOfBounds).ToArray();
+        Assert.That(TacticalBoard.Distance(MovedTo(forward, null, reach), board.ball.GetCurrentHex()), Is.EqualTo(2));
+        // The taker of the free kick is as close as anybody could be, and still has nothing to do there.
+        board.match.setPieceTakerExcludedFromNextTouch = forward;
+        Assert.That(TacticalBoard.Distance(MovedTo(forward, null, reach), board.ball.GetCurrentHex()), Is.GreaterThan(2));
+    }
+
+    /// <summary>A centre back has the ball. The full back stays up, because the goalkeeper is already the way back.</summary>
+    [Test, Category("LiveMatch")]
+    public void TheFullBackDoesNotJoinTheGoalkeeper([Values(1, -1)] int side)
+    {
+        var players = Match(side, true, (-10, 4), "H1:16,0 H2:6,7 H3:6,-8 H4:6,-1 H5:6,3 H6:3,0 H7:-4,7 H8:4,-2 H9:-4,3 H10:-4,-3 H11:-6,-8 A1:-16,0 "
+            + "A2:-10,-8 A3:-10,8 A4:-10,4 A5:-10,-4 A6:-1,-3 A7:-2,-10 A8:-2,5 A9:6,2 A10:-4,0 A11:-2,11");
+        board.movement.isActivated = board.movement.isMovementPhaseAttack = true;
+        var back = players["A2"];
+        int before = back.GetCurrentHex().coordinates.x * side;
+        MovementPhase(new QuickManager(null, 1), back);
+        Assert.That(back.GetCurrentHex().coordinates.x * side, Is.GreaterThanOrEqualTo(before - 1));
+    }
+
+    /// <summary>After a quick throw the defence stands deep and uneven. The first moves bring the back four out together.</summary>
+    [Test, Category("LiveMatch")]
+    public void TheBackFourStepsOutAfterAQuickThrow([Values(1, -1)] int side)
+    {
+        var players = Match(side, false, (6, 7), "H1:16,4 H2:6,7 H3:6,-8 H4:6,-1 H5:6,3 H6:-1,0 H7:-4,7 H8:2,2 H9:-8,4 H10:-6,0 H11:-9,-1 A1:-16,0 "
+            + "A2:-14,-5 A3:-10,8 A4:-12,3 A5:-10,-4 A6:-1,-3 A7:-2,-10 A8:-3,3 A9:6,2 A10:-4,0 A11:-2,11");
+        board.movement.isActivated = board.movement.isMovementPhaseDef = true;
+        board.movement.isMovementPhaseAttack = false;
+        var four = new[] { "A2", "A3", "A4", "A5" }.Select(shirt => players[shirt]).ToArray();
+        MovementPhase(new QuickManager(null, 1), four);
+        var depths = four.Select(player => player.GetCurrentHex().coordinates.x * side).ToArray();
+        TestContext.WriteLine(string.Join(", ", depths));
+        Assert.That(depths.Min(), Is.GreaterThanOrEqualTo(-8), "nobody keeps the forward at -9 onside");
+    }
+
+    /// <summary>A tackle at 30% is right when standing off lets the winger run on towards the box.</summary>
+    [Test, Category("LiveMatch")]
+    public void TheFullBackRunsBackToTackleTheWinger([Values(1, -1)] int side)
+    {
+        var players = Match(side, false, (-8, -9), "H1:15,6 H2:4,7 H3:-8,-9 H4:5,-3 H5:4,3 H6:2,-2 H7:-4,7 H8:2,2 H9:-9,1 H10:-8,-3 H11:-5,-6 A1:-15,-2 "
+            + "A2:-4,-6 A3:-4,6 A4:-8,2 A5:-4,-5 A6:1,-5 A7:-2,-5 A8:-3,3 A9:5,2 A10:0,0 A11:2,8");
+        board.movement.isActivated = board.movement.isMovementPhaseDef = true;
+        board.movement.isMovementPhaseAttack = false;
+        var chosen = new QuickManager(null, 1).Choose(board.match, false, players.Where(p => p.Key[0] == 'A').Select(p => MoveOf(p.Value)).ToList(), 1).actor;
+        Assert.That(chosen, Is.SameAs(players["A2"]).Or.SameAs(players["A5"]), "one of the two who reach the winger");
+        MovementPhase(new QuickManager(null, 1), players["A2"]);
+        Assert.That(TacticalBoard.Distance(players["A2"].GetCurrentHex(), board.ball.GetCurrentHex()), Is.EqualTo(1));
     }
 
     private static RoomActionCandidate Key(string key, RoomActionType type) => new()

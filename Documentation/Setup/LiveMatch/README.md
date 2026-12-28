@@ -12,3 +12,12 @@ The page follows the newest match. Type a comment to attach it to the action on 
 Comments are saved in `comments.json` next to the match. Only this computer can open the page.
 
 `serve.py [port] [folder]` reads matches from another folder, for example those of `AgainstTheGaffer` in `TestResults/CpuMatches`.
+
+## All recorded matches on one page
+
+```bash
+python3 Documentation/Setup/LiveMatch/serve_review.py 48791 TestResults/CpuMatches
+```
+
+Open http://127.0.0.1:48791/ and choose the league at the top. A comment is saved next to the league, in `marks.json`, and the page
+stays on the same match and action. The page refreshes itself when `Assets/Resources/CpuLeague/viewer.html` changes.

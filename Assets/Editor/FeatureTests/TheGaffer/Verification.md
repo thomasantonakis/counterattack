@@ -11,3 +11,7 @@ single-player match. Its matches write a live record (`LiveMatchFeed`) for the p
 
 Run on 28 December 2026: `TheGafferTests` 11 of 11, `AgainstTheGaffer(1)` passed (one half of 15 minutes, 90 s).
 `WholeMatchWithTheGaffer(1)` (two halves of 45 minutes) has its own case.
+
+Later on 28 December 2026, with the version that answers the owner's 50 comments: `TheGafferTests` 11 of 11, `AgainstTheGaffer(1)` and
+`WholeMatchWithTheGaffer(1)` passed without an error. They had found two: the ball is not on a hex yet in the first frame, and a choice
+without a target could not be written down. Free moves before a kick-off are no longer counted as clicks of a person.

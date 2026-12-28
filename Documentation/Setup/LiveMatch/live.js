@@ -48,13 +48,15 @@ async function save0() {
 function list0() {
   said.replaceChildren(...comments.slice().reverse().map(c => {
     const li = make('li'); li.append(make('small', `${mmss(c.clock)}: ${c.action}`), make('p', c.text)); if (c.answer) li.append(make('p', c.answer, 'answer'));
-    li.onclick = () => { follow(false); go(false); seek(start0[beatOf(c.step)]); }; return li;
+    li.onclick = () => { follow(false); go(false); seek(start0[beatOf(c.step)]); choose(); }; return li;
   }));
 }
+// The match does not take a started comment to another action, but a click does. The page moves there first.
+const choose = () => setTimeout(() => { pinned = say.value && game && beats.length ? beats[beat] : null; draw(); });
 // Looking back stops the following. The match goes on meanwhile.
-['feed', 'marks'].forEach(id => $(id).addEventListener('click', e => { if (e.target.closest('li,button')) { follow(false); go(false); } }, true));
-['back', 'next'].forEach(id => $(id).addEventListener('click', () => follow(false), true));
-$('at').addEventListener('input', () => { follow(false); go(false); }, true);
+['feed', 'marks'].forEach(id => $(id).addEventListener('click', e => { if (e.target.closest('li,button')) { follow(false); go(false); choose(); } }, true));
+['back', 'next'].forEach(id => $(id).addEventListener('click', () => { follow(false); choose(); }, true));
+$('at').addEventListener('input', () => { follow(false); go(false); choose(); }, true);
 goLive.onclick = () => { follow(true); if (game && beats.length) { now = start0[lastBeat()]; go(true); } };
 // The end of what is known is not the end of the match.
 start = function () { now = beats.length ? start0[lastBeat()] : 0; draw(); };

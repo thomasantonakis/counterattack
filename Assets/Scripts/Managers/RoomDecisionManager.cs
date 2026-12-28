@@ -63,11 +63,13 @@ public class RoomDecisionManager : MonoBehaviour
     private void AnswerAtOnce(QuickManager manager, string team, GameplayInstructionSnapshot snapshot, RoomDecisionContext context)
     {
         MatchManager match = MatchManager.Instance;
+        // In the first frame the ball is not on its spot yet. The next one asks again.
+        if (match.ball == null || match.ball.GetCurrentHex() == null) return;
         var watch = System.Diagnostics.Stopwatch.StartNew();
         List<RoomActionCandidate> listed;
         if (!string.IsNullOrEmpty(activeKickoffAutomationTeam) && match.kickoffManager != null
             && snapshot.manager == nameof(KickoffManager))
-            listed = match.kickoffManager.BuildAutomatedSetupCandidates(activeKickoffAutomationTeam, confirmOnly: true);
+            listed = match.kickoffManager.BuildAutomatedSetupCandidates(activeKickoffAutomationTeam, places: manager.KickoffPlaces(match, team == "Home"));
         else
         {
             listed = BuildTacticalExecutableCandidatesCore(snapshot, context, preferCuratedCandidates: true);
@@ -87,7 +89,8 @@ public class RoomDecisionManager : MonoBehaviour
         else if (told.EndsWith("]")) told += " to " + System.Text.RegularExpressions.Regex.Replace(chosen.actionType.ToString(), "(?<!^)([A-Z])", " $1").ToLowerInvariant();
         if (manager.Reason != null) told += $" ({manager.Reason})";
         AutomatedDecisionExecuting?.Invoke(team, told, watch.Elapsed.TotalMilliseconds, chosen);
-        if (manager.explains) gafferWaitsUntil = GameClock.Now + GafferPause;
+        // Nobody has to follow the players to their places before a kick-off one by one.
+        if (manager.explains && chosen.actionType != RoomActionType.SetupMove) gafferWaitsUntil = GameClock.Now + GafferPause;
         ExecuteCandidate(chosen);
     }
 

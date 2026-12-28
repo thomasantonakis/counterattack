@@ -783,7 +783,9 @@ public partial class KickoffManager : MonoBehaviour
         return isActivated && (isMovingSetupToken || isMovingKickoffTaker);
     }
 
-    public List<RoomActionCandidate> BuildAutomatedSetupCandidates(string team, bool confirmOnly = false)
+    /// <summary>With places, only those moves are listed and not every free hex of each player.</summary>
+    public List<RoomActionCandidate> BuildAutomatedSetupCandidates(string team, bool confirmOnly = false,
+        IReadOnlyDictionary<PlayerToken, HexCell> places = null)
     {
         List<RoomActionCandidate> candidates = new();
         team = NormalizeTeam(team);
@@ -807,7 +809,9 @@ public partial class KickoffManager : MonoBehaviour
                     continue;
                 }
 
-                foreach (HexCell destination in GetAllGridHexes())
+                HexCell place = null;
+                if (places != null && (!places.TryGetValue(actor, out place) || place == null)) continue;
+                foreach (HexCell destination in places != null ? new[] { place } : GetAllGridHexes())
                 {
                     if (destination == actor.GetCurrentHex())
                     {

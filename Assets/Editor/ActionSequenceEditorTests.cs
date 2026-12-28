@@ -259,11 +259,15 @@ public sealed class ReboundRecoveryEditorTests
         var board = replay.tokens.Values.Where(t => t.isPlaying && t.GetCurrentHex() != null).ToDictionary(t => t, t => t.GetCurrentHex());
         var loser = replay.tokens["Home:10"]; var winner = replay.tokens["Away:2"]; var support = replay.tokens["Home:9"];
         board[winner] = replay.Hex(new RoomHexCoordinates { x = 9, z = 0 });
-        board[support] = board[winner].GetNeighbors(replay.match.hexGrid).First(h => h != null && !h.isOutOfBounds && !board.Values.Contains(h));
+        // Next to the winner, and next to a hex the winner may step to.
+        var steps = board[loser].GetNeighbors(replay.match.hexGrid).Where(h => h != null && !h.isOutOfBounds && h.isInGoal == 0 && !board.Values.Contains(h)).ToList();
+        board[support] = board[winner].GetNeighbors(replay.match.hexGrid).First(h => h != null && !h.isOutOfBounds && !board.Values.Contains(h)
+            && steps.Any(step => step != h && step.GetNeighbors(replay.match.hexGrid).Contains(h)));
         replay.match.movementPhaseManager.movedTokens.Add(support);
         var available = RoomAISecondaryOutcomes.PreviewPostTackleRecovery(replay.match, loser, winner, board);
-        Assert.That(available.tackleExits.First(e => RoomAITacticalSafety.Distance(e.hex, RoomHexCoordinates.FromHex(board[winner])) == 0)
-            .eligibleStealers, Does.Contain("Home:9"));
+        bool Stays(RoomAITackleExit e) => RoomAITacticalSafety.Distance(e.hex, RoomHexCoordinates.FromHex(board[winner])) == 0;
+        Assert.That(available.tackleExits.Where(e => !Stays(e)).SelectMany(e => e.eligibleStealers), Does.Contain("Home:9"));
+        Assert.That(available.tackleExits.Single(Stays).eligibleStealers, Is.Empty, "Nobody steals from a winner who stays.");
         replay.match.movementPhaseManager.stunnedforNext.Add(support);
         var stunned = RoomAISecondaryOutcomes.PreviewPostTackleRecovery(replay.match, loser, winner, board);
         Assert.That(stunned.tackleExits.SelectMany(e => e.eligibleStealers), Does.Not.Contain("Home:9"));

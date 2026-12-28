@@ -18,7 +18,8 @@ public sealed partial class TacticalBoard
     // Per pair of attackers: what the defenders leave of a ground pass, without those who block it completely.
     private float[,] clear;
     private int[,] blockers, apart;
-    private float[] openness, finishes, accuracy;
+    private float[] openness, finishes, accuracy, survives;
+    private float[] playsOn;
     // The position being judged.
     private float[,] through;
     private float[] keeps, ends, air, heads, worthNow, worthNext;
@@ -79,6 +80,8 @@ public sealed partial class TacticalBoard
         openness = new float[count];
         finishes = new float[count];
         accuracy = new float[count];
+        survives = new float[count];
+        playsOn = new float[count];
         keeps = new float[count];
         ends = new float[count];
         air = new float[count];
@@ -93,6 +96,7 @@ public sealed partial class TacticalBoard
             for (int d = 0; d < defenders.Count; d++) openness[a] *= roomLeft[d, a];
             finishes[a] = Finish(one.token, one.hex);
             accuracy[a] = HighPassArrives(one.token.highPass);
+            survives[a] = 1f - Tackled(one.token, one.hex);
             for (int b = 0; b < a; b++)
             {
                 var other = attackers[b];
@@ -169,6 +173,9 @@ public sealed partial class TacticalBoard
             if (player == favourite) ends[a] *= Loyalty;
             // A good dribbler does more with little room.
             keeps[a] = attacker.keeper ? 1f : 1f - (1f - room) * Mathf.Clamp(1.1f - .1f * player.dribbling, .3f, 1f);
+            // Whoever gets the ball can run and shoot at once. For another pass the defence has moved and tackled in between.
+            playsOn[a] = a == start ? 1f : a == movedAttacker ? 1f - Tackled(player, to)
+                : movedDefender >= 0 ? 1f - Tackled(player, hex, movedDefender, to) : survives[a];
             air[a] = Mathf.Clamp01(.35f + .07f * player.heading) * room;
             heads[a] = hex.CanHeadFrom && hex.coordinates.x * direction > 0 ? .024f * player.heading : 0f;
         }
@@ -191,7 +198,7 @@ public sealed partial class TacticalBoard
                         b == movedAttacker ? to : attackers[b].hex) : apart[a, b];
                     if (distance is >= 4 and <= HighRange)
                         value = Mathf.Max(value, accuracy[a] * air[b] * Mathf.Max(AfterTheAnswer * worthNow[b], heads[b]));
-                    value *= AfterTheAnswer;
+                    value *= AfterTheAnswer * playsOn[a];
                     if (value <= best) continue;
                     best = value;
                     next = b;

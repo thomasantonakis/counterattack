@@ -18,6 +18,8 @@ public sealed class CpuMatchRecording
         public bool home, keeper;
         /// <summary>For the totals of a duel: tackling, dribbling, heading, shooting, and saving for a goalkeeper.</summary>
         public int tk, dr, hd, sh, sv;
+        /// <summary>Pace, to see how much of it a run used.</summary>
+        public int pa;
     }
 
     /// <summary>One change. The names are short because a full match has thousands of them.</summary>
@@ -98,7 +100,7 @@ public sealed class CpuMatchRecording
             known.Add(token);
             places.Add((Off, Off));
             players.Add(new Player { name = token.playerName, number = token.jerseyNumber, home = token.isHomeTeam, keeper = token.IsGoalKeeper,
-                tk = token.tackling, dr = token.dribbling, hd = token.IsGoalKeeper ? token.aerial : token.heading, sh = token.shooting, sv = token.saving });
+                tk = token.tackling, dr = token.dribbling, hd = token.IsGoalKeeper ? token.aerial : token.heading, sh = token.shooting, sv = token.saving, pa = token.pace });
         }
         for (int i = 0; i < known.Count; i++)
         {

@@ -155,10 +155,12 @@ public sealed partial class TacticalBoard
     public bool KeeperReaches(HexCell stands, HexCell landing)
         => defendingKeeper != null && Distance(stands != null ? stands : defendingKeeper.hex, landing) <= defendingKeeper.token.pace;
 
-    public static float LongBallArrives(int highPass)
+    /// <summary>Nine or more is needed, and ten from one final third into the other.</summary>
+    public static float LongBallArrives(int highPass, HexCell from = null, HexCell to = null)
     {
-        if (LongBalls.TryGetValue(highPass, out float chance)) return chance;
-        return LongBalls[highPass] = ExpectedStatsCalculator.CalculateAttributeCheckSuccessProbability(highPass, 0, 9);
+        int needed = LongBallManager.AccuracyThresholdFor(from, to), key = highPass * 100 + needed;
+        if (LongBalls.TryGetValue(key, out float chance)) return chance;
+        return LongBalls[key] = ExpectedStatsCalculator.CalculateAttributeCheckSuccessProbability(highPass, 0, needed);
     }
 
     private static readonly Dictionary<int, float> LongBalls = new();

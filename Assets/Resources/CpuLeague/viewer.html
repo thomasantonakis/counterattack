@@ -49,6 +49,8 @@ canvas{width:100%;display:block;max-height:max(300px,calc(100vh - 432px));object
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}.seg button{border:0;border-radius:0;padding:6px 10px}.seg button+button{border-left:1px solid var(--line)}
 #flagbox{padding:10px 14px;border-left:5px solid var(--c);background:color-mix(in srgb,var(--c) 11%,transparent);display:grid;gap:8px}
 #flagbox input{flex:1 1 180px}
+#saved{padding:8px 14px;border-left:5px solid var(--good,#2e9e5b)}
+#savedtext{flex:1 1 220px}
 .time{padding:4px 14px 0}
 #marks{position:relative;height:16px;margin:0 8px}
 #marks button{position:absolute;bottom:0;width:8px;height:14px;padding:0;margin-left:-4px;border:0;border-radius:2px;background:var(--c)}
@@ -82,6 +84,7 @@ dialog textarea{width:100%;height:300px;font:13px ui-monospace,monospace;backgro
 <body>
 <header>
   <h1>CPU league</h1>
+  <select id="league" aria-label="League" hidden></select>
   <nav id="tabs"><button data-tab="watch" aria-pressed="true">Watch</button><button data-tab="matches" aria-pressed="false">All matches</button><button data-tab="table" aria-pressed="false">Table</button></nav>
   <button id="frozen"></button>
   <span class="soft" id="summary"></span>
@@ -91,7 +94,7 @@ dialog textarea{width:100%;height:300px;font:13px ui-monospace,monospace;backgro
   <div class="panel" id="left">
     <div class="top">
       <div class="row"><span class="seg" id="lists"><button data-list="matches" aria-pressed="true">Matches</button><button data-list="moments" aria-pressed="false">To check</button></span><button id="sample">Random</button></div>
-      <div id="checks" hidden><div class="row"><button class="main" id="nextflag">Next moment <kbd>N</kbd></button><span class="soft" id="progress"></span></div>
+      <div id="checks" hidden><div class="row"><button class="main" id="nextflag">Next moment</button><span class="soft" id="progress"></span></div>
       <div class="row"><select id="kind" aria-label="Kind of moment"></select><label><input type="checkbox" id="unseen" checked> Hide checked</label></div></div>
     </div>
     <ul id="queue" class="scroll"></ul>
@@ -104,8 +107,9 @@ dialog textarea{width:100%;height:300px;font:13px ui-monospace,monospace;backgro
       <div class="board"><div id="home"></div><div id="score"></div><div id="away"></div></div>
       <div id="flagbox" hidden>
         <div id="flagtext"></div>
-        <div class="row"><button id="fine">Looks fine <kbd>F</kbd></button><button id="problem">Problem <kbd>P</kbd></button><input type="text" id="note" placeholder="What is wrong? (optional)" aria-label="Note"><button id="again">Play again <kbd>R</kbd></button></div>
+        <div class="row" id="answers"><button id="fine">Looks fine <kbd>F</kbd></button><button id="problem">Problem <kbd>P</kbd></button><input type="text" id="note" placeholder="What is wrong? (optional)" aria-label="Note"><button id="again">Play again <kbd>R</kbd></button></div>
       </div>
+      <div id="saved" class="row" hidden><span id="savedtext" role="status"></span><button id="backto">Change it</button><button id="another">Another moment</button></div>
       <canvas id="pitch" width="1500" height="1130" aria-label="Replay of the match"></canvas>
       <div id="caption" aria-live="off"></div>
       <div class="time"><div id="marks"></div><input type="range" id="at" min="0" max="1000" value="0" aria-label="Position in the match"></div>
@@ -113,7 +117,7 @@ dialog textarea{width:100%;height:300px;font:13px ui-monospace,monospace;backgro
         <button id="back" title="Previous action (left arrow)">◀ Back</button><button class="main big" id="play" title="Play or pause (space bar)">Play</button><button id="next" title="Next action (right arrow)">Next ▶</button>
         <span class="row" style="gap:6px"><span class="soft">Speed</span><span class="seg" id="speeds"><button>½</button><button>1</button><button>2</button><button>4</button><button>8</button></span></span>
         <span class="row" style="gap:6px"><span class="soft">Show</span><span class="seg" id="modes"><button data-mode="all">Full match</button><button data-mode="chances">Highlights</button><button data-mode="goals">Goals</button></span></span>
-        <label title="When a match ends, the next one starts"><input type="checkbox" id="keep" checked> Next match by itself</label>
+        <label title="When a match ends, the next one starts"><input type="checkbox" id="keep"> Next match by itself</label>
         <button id="report" title="Mark what you see now, with a note for Claude">Flag this moment</button>
       </div>
       <div class="soft" id="keys"><kbd>space</kbd> play or pause, <kbd>←</kbd> <kbd>→</kbd> one action, <kbd>↑</kbd> <kbd>↓</kbd> speed, <kbd>G</kbd> next goal</div>
@@ -166,9 +170,40 @@ async function send() {
   } catch { $('notes').textContent = 'My notes, ready to copy'; }
 }
 
+/** Notes that this browser does not have yet, such as those made on another copy of the page. */
+async function fetched() {
+  if (location.protocol === 'file:') return;
+  try {
+    const kept = await (await fetch('marks.json')).json(); let more = false;
+    for (const [k, { saved, ...v }] of Object.entries(kept)) if (!marked[k]) { marked[k] = v; sent[k] = JSON.stringify(v); more = true; }
+    if (more) { save(); kinds(); queue(); if (moment) flagbox(); }
+  } catch { }
+}
+// ---- One page for every league, which refreshes itself and stays where the person is ----
+async function onePage() {
+  if (location.protocol === 'file:') return;
+  try {
+    const here = location.pathname.split('/')[1], every = await (await fetch('/leagues.json')).json();
+    $('league').replaceChildren(...every.map(l => new Option(`${l.name}: ${l.matches} matches${l.froze ? `, ${l.froze} froze` : ''}`, l.name)));
+    if (!every.some(l => l.name === here)) $('league').prepend(new Option(here, here));
+    $('league').value = here; $('league').hidden = false; $('league').onchange = () => location.assign(`/${$('league').value}/index.html`);
+    let version = await (await fetch('/version')).text();
+    setInterval(async () => {
+      try {
+        const latest = await (await fetch('/version')).text(); if (latest === version || $('copybox').open || document.activeElement === $('note')) return;
+        sessionStorage.setItem('place', JSON.stringify({ at: location.pathname, season: current && current.season, number: current && current.number, now })); location.reload();
+      } catch { } // The server is off for a moment.
+    }, 3000);
+  } catch { }
+}
+/** After a refresh the match waits at the same action. */
+function backInPlace() {
+  let place = null; try { place = JSON.parse(sessionStorage.getItem('place')); sessionStorage.removeItem('place'); } catch { }
+  if (place && place.at === location.pathname && current && place.season === current.season && place.number === current.number) { go(false); seek(place.now); }
+}
 // ---- The league ----
 function showLeague(data) {
-  league = data; store = 'cpu-league:' + data.folder; recall();
+  league = data; store = 'cpu-league:' + data.folder; recall(); fetched();
   all = data.seasons.flatMap(s => s.matches);
   const done = all.filter(m => m.state !== 'running').length, froze = all.filter(stuck).length;
   const full = all.filter(m => m.state === 'played'), minutes = data.rules.halves * data.rules.halfMinutes, goals = full.reduce((n, m) => n + m.homeGoals + m.awayGoals, 0);
@@ -276,7 +311,8 @@ const kicks = [[/^(?:Confirm )?ground pass to (.*)/i, 'passes'], [/^(?:Confirm )
 const words = { run: 'runs', high: 'moves in for the high pass', ftp: 'moves in for the first-time pass', f3: 'moves up', block: 'steps in to block', repo: 'takes the free step', setup: 'takes position', back: 'goes back' };
 function direct(d) {
   const P = d.players, pos = P.map(() => null), out = [], raw = [], before = [];
-  let ball = null, score = [0, 0], how = 'run', phase = '', cur = null, kick = null, i = 0;
+  let ball = null, score = [0, 0], how = 'setup', // Everybody is placed before the first kick-off.
+    phase = '', cur = null, kick = null, i = 0;
   const name = k => k >= 0 ? P[k].name : 'Nobody', at = h => h ? pos.findIndex(p => p && p[0] === h[0] && p[1] === h[1]) : -1;
   const find = (n, home) => { const k = P.findIndex(p => p.name === n && (home == null || p.home === home)); return k >= 0 ? k : P.findIndex(p => p.name === n); };
   const side = k => k >= 0 ? P[k].home ? 'H' : 'A' : '';
@@ -291,7 +327,7 @@ function direct(d) {
   const heading = (key, who, text) => { if (phase !== key) { phase = key; add('phase', who, text); } };
   const team = h => (h ? d.homeManager : d.awayManager) || (h ? 'Home' : 'Away');
   // The ball leaves only after others have moved in, so its flight can be an action of its own.
-  const flight = () => { if (kick && cur !== kick.now) { const k = kick; kick.now = add(k.shot ? 'shot' : 'flight', k.p >= 0 ? k.p : '', k.saved ? 'The goalkeeper holds the shot' : k.shot ? k.p >= 0 ? `${name(k.p)}'s shot` : 'The shot' : k.high ? `The ${k.long ? 'long ball' : 'high pass'} comes in` : `${name(k.p)}'s pass arrives`); } return kick ? kick.now : cur; };
+  const flight = () => { if (kick && cur !== kick.now) { const k = kick; kick.now = add(k.shot ? 'shot' : 'flight', k.p >= 0 ? k.p : '', k.saved ? `The goalkeeper holds the ${k.shot ? 'shot' : k.high ? 'ball' : 'pass'}` : k.shot ? k.p >= 0 ? `${name(k.p)}'s shot` : 'The shot' : k.high ? `The ${k.long ? 'long ball' : 'high pass'} comes in` : `${name(k.p)}'s pass arrives`); } return kick ? kick.now : cur; };
   const rolled = (b, k, v) => { if (k >= 0) { b.dice.push([k, die(v)]); if (!b.people.includes(k)) b.people.push(k); } };
   const choice = (home, text, why) => {
     let m; const who = home ? 'H' : 'A'; raw.push({ i, side: who, text });
@@ -299,8 +335,25 @@ function direct(d) {
     if (m = / \(((?:plan: |no way to ).*)\)$/.exec(text)) { text = text.slice(0, m.index); if (d.live) weighed[who].push(cap(m[1])); }
     else if (d.live && (m = /\((worth .*|.* against standing off)\)$/.exec(text))) weighed[who].push(cap(m[1]));
     if (why) weighed[who].push(why);
+    if (/^Press \[F\] \(MovementPhaseManager\)|^Press \[F\].*(?:foul|free kick)/i.test(text)) how = 'setup'; // From here the players are placed for the free kick.
     if (/^Press \[M\]/.test(text)) { phase = 'mp'; kick = null; how = 'run'; add('phase', who, `Movement Phase, ${team(home)} attacks`); return; }
-    if (/for the High Pass$/.test(text)) how = 'high'; else if (/FTP move$/.test(text)) how = 'ftp'; else if (/for Final Third/.test(text)) { how = 'f3'; heading('f3', '', 'Final Third moves'); }
+    if (/^Press \[X\] (?:to end Movement Phase selection|\(MovementPhaseManager\))/.test(text)) { forfeit(home); return; }
+    if (/^Press \[(?:Enter|Return)\] (?:to forfeit .* F3 move|\(FinalThirdManager\))/.test(text)) { heading('f3', '', 'Final Third moves'); forfeit(home, true); return; }
+    if (/^Move .+ to hex /.test(text) && cur) cur.closed = true; // The goalkeeper's free step and run are two moves.
+    // What the goalkeeper does with a free run or a free step.
+    if (m = /^Press \[([XVG])\] (?:to decline the GK rush|to claim the Long Ball|to keep (.*) in place|\((?:LongBall|GoalKeeper)Manager\)|to rush .*)/.exec(text)) {
+      const keeper = P.findIndex((p, k) => p.home === home && p.keeper && pos[k]), step = m[2] || /GoalKeeperManager/.test(text);
+      add('choice', keeper >= 0 ? keeper : who, `${name(keeper)} ${m[1] === 'V' ? 'claims the long ball [V]' : m[1] === 'G' ? 'rushes out [G]' : step ? 'stays, no free step [X]' : 'stays, no run at the ball [X]'}`); return;
+    }
+    // What the goalkeeper does with the ball in the hands.
+    if (m = /^Press \[([QKD])\] (?:(for a Quick Throw)|(to activate Final Thirds)|(to take a Goalkeeper Kick)|(to drop the ball)|to unknown|\((?:Shot|FinalThird|GoalKeeper|Header|HighPass|LongBall)Manager\))/.exec(text)) {
+      const keeper = P.findIndex((p, k) => p.home === home && p.keeper && pos[k]);
+      const done = m[2] || !(m[3] || m[4] || m[5]) && m[1] === 'Q' ? 'plays a quick throw [Q]' : m[3] ? 'waits for the Final Thirds [K], no quick throw' : m[4] ? 'takes a goalkeeper kick [K]' : m[1] === 'D' ? 'drops the ball to play on [D]'
+        : cur && /The goalkeeper holds|gathers|goes for/.test(cur.text) ? 'waits for the Final Thirds [K], no quick throw' : 'takes a goalkeeper kick [K]';
+      phase = ''; add('choice', keeper >= 0 ? keeper : who, `${name(keeper)} ${done}`);
+    }
+    if (/^(Select|Click) /.test(text)) { if (cur) cur.closed = true; if (phase === 'f3' && !/Final ?Third/.test(text)) phase = ''; }
+    if (/for the High Pass$/.test(text)) how = 'high'; else if (/FTP move$/.test(text)) how = 'ftp'; else if (/^(Select|Click) .*Final ?Third/.test(text)) { how = 'f3'; heading('f3', '', 'Final Third moves'); }
     else if (/setup mover|set-piece taker|penalty setup/.test(text)) { how = 'setup'; heading('setup', '', 'Set piece: players take position, the clock stands still'); }
     else if (/^Select .* to block/.test(text)) how = 'block'; else if (/^Reposition/.test(text)) how = 'repo'; else if (/^Select .* to move$/.test(text)) how = 'run';
     if (m = /^Press \[T\] to tackle \((.*) on (.*), wins (\d+)%/.exec(text)) { const p = find(m[1], home), q = find(m[2], !home); add('tackle', p, '', { by: p, on: q, chance: m[3] }).people.push(q); }
@@ -311,10 +364,22 @@ function direct(d) {
     for (const [test, verb] of kicks) if (m = test.exec(text)) {
       const h = /\((-?\d+), 0, (-?\d+)\)/.exec(m[1]), to = h ? [+h[1], +h[2]] : pos[find(m[1].replace(/^hex /, ''), home)] || null, shot = /shoots|at goal/.test(verb);
       if (kick && kick.now === cur && !cur.ball) { if (to) kick.to = to; return; } // The same kick, confirmed.
-      const p = at(ball), k = to && !shot ? at(to) : -1;
+      let p = at(ball); const k = to && !shot ? at(to) : -1;
+      if (/^Head/.test(text)) { // The one who stands on the ball may have lost the header.
+        const duel = out.findLast(b => b.kind === 'header'), power = ([k, v]) => (+v || 6) + (P[k].hd || 0);
+        const own = (duel ? duel.dice : []).filter(([k]) => P[k].home === home).sort((a, b) => power(b) - power(a));
+        if (own.length) p = own[0][0];
+        else if (p < 0 || P[p].home !== home) p = P.map((q, k) => k).filter(k => P[k].home === home && pos[k] && ball).sort((a, b) => hexes(pos[a], ball) - hexes(pos[b], ball))[0] ?? -1;
+      }
       phase = ''; how = 'run'; const b = add(shot ? 'shot' : 'pass', p >= 0 ? p : who, `${p >= 0 ? name(p) : team(home)} ${verb}${shot ? '' : k >= 0 && k !== p ? ' to ' + name(k) : ' into space'}`);
       kick = { now: b, first: b, p, to, shot, high: /high|long/.test(verb), long: /long/.test(verb) }; return;
     }
+  };
+  // The team that ends its moves early. Its moves go back to the last thing that was not one of them.
+  const forfeit = (home, f3) => {
+    const who = home ? 'H' : 'A', moved = new Set();
+    for (let k = out.length - 1; k >= 0 && out[k].side === who && (f3 ? out[k].how === 'f3' : /^(run|dribble|tackle|stand|steal|foul|step|nutmeg)$/.test(out[k].kind) && !(out[k].how && out[k].how !== 'run')); k--) if (/run|dribble|tackle/.test(out[k].kind)) moved.add(out[k].people[0]);
+    add('forfeit', who, `${team(home)} gives up the rest of the ${f3 ? 'Final Third ' : ''}moves (${moved.size === 1 ? 'one player' : moved.size ? moved.size + ' players' : 'nobody'} moved)`);
   };
   const roll = text => {
     const m = /^(.*?): (\w+)( while dribbling)?(?: \((.*)\))?$/.exec(text); if (!m) return;
@@ -359,7 +424,12 @@ function direct(d) {
         if (cur && cur.kind === 'dribble' && cur.people[0] === k) { cur.moves[0].path.push(to); cur.text = `${name(k)} dribbles ${plural(cur.moves[0].path.length - 1, 'hex')}`; }
         else add(how === 'repo' ? 'step' : 'dribble', k, `${name(k)} ${how === 'repo' ? 'takes the free step with the ball' : 'dribbles ' + plural(ran, 'hex')}`, { moves: [{ p: k, path: [pos[k], to] }], carries: true });
         cur.end = to;
-      } else add(how === 'repo' ? 'step' : how === 'setup' ? 'setup' : 'run', k, `${name(k)} ${words[how]}${how === 'run' ? ' ' + plural(ran, 'hex') : ''}`, { moves: [{ p: k, path: [pos[k], to] }], carries });
+      } else if (/^(run|f3|high|ftp|block)$/.test(how)) {
+        // The hexes of one run are one action, with all of its length. Only the ball can be lost on the way.
+        const same = cur && cur.kind === 'run' && cur.how === how && !cur.closed && cur.people[0] === k;
+        const b = same ? cur : add('run', k, '', { how, length: 0, moves: [{ p: k, path: [pos[k]] }], carries });
+        b.moves[0].path.push(to); b.length += ran; b.text = `${name(k)} ${words[how]}${how === 'run' || how === 'f3' ? ' ' : ', '}${plural(b.length, 'hex')}${P[k].pa && how === 'run' ? `, pace ${P[k].pa}` : ''}`;
+      } else add(how === 'repo' ? 'step' : how === 'setup' ? 'setup' : 'run', k, `${name(k)} ${words[how]}`, { how, moves: [{ p: k, path: [pos[k], to] }], carries });
       if (how === 'repo') how = 'run';
       moved.forEach(([k, to]) => pos[k] = to); if (carries) { ball = b; return true; } return false;
     }
@@ -398,7 +468,7 @@ function direct(d) {
     else if (b.kind === 'loose' && b.ball) b.notes.push(b.got >= 0 ? `${name(b.got)} gets it` : 'nobody gets it');
     b.note = cap(b.notes.filter(Boolean).join(', '));
     const far = b.ball ? hexes(b.ball[0], b.ball[b.ball.length - 1]) : 0, ran = b.moves.length ? Math.max(...b.moves.map(m => m.path.slice(1).reduce((n, h, x) => n + hexes(m.path[x], h), 0))) : 0;
-    b.time = { phase: .8, tackle: 2.4, steal: 1.6, foul: 2.4, goal: 3, header: 2, shot: 1.8, loose: 1.4, stand: 1, event: 1.4, penalty: 2, end: 2, froze: 4, dive: 1.2, nutmeg: 1.2 }[b.kind] || (b.moves.length ? .35 + .12 * Math.min(12, ran) : .7);
+    b.time = { phase: .8, tackle: 2.4, steal: 1.6, foul: 2.4, goal: 3, header: 2, shot: 1.8, loose: 1.4, stand: 1, event: 1.4, penalty: 2, end: 2, froze: 4, dive: 1.2, nutmeg: 1.2, forfeit: 1, choice: 1 }[b.kind] || (b.moves.length ? .35 + .12 * Math.min(12, ran) : .7);
     if (far) b.time = Math.max(b.time, .7 + .05 * far); if (b.dice.length > 1 && b.kind === 'pass') b.time += .5;
     b.before = before[n]; b.after = before[n + 1];
   });
@@ -438,9 +508,10 @@ function showMatch(data) {
   const strip = document.createDocumentFragment(), put = (k, cls, title, go) => { const b = make('button', null, cls); b.style.left = 100 * start0[k] / total() + '%'; b.title = title; b.tabIndex = -1; b.onclick = go; strip.append(b); };
   beats.forEach((b, k) => { if (b.kind === 'goal') put(k, 'goal', `${b.text}, ${mmss(b.clock)}`, () => { moment = null; flagbox(); seek(start0[lead(k, 10)]); go(true); }); });
   (data.flags || []).forEach(f => put(beatOf(f.step), 'l' + f.level, `${cap(f.kind)}: ${quiet(f.text)}`, () => { moment = moments().find(x => x.season === current.season && x.number === current.number && x.step === f.step && x.kind === f.kind); start(); }));
-  $('marks').replaceChildren(strip); show(mode); feed(); start();
+  $('marks').replaceChildren(strip); show(mode); feed(); start(); backInPlace();
 }
 function start() {
+  $('saved').hidden = true;
   if (!game) { queue(); return; }
   if (league) { try { history.replaceState(null, '', `#s${current.season}m${current.number}${moment ? '@' + moment.step : ''}`); } catch { } list(); }
   if (moment) { show('all'); now = start0[lead(beatOf(moment.step), 8)]; } else now = 0;
@@ -456,10 +527,18 @@ function verdict(v) {
   if (!moment) return; const done = moment; marked[id(done)] = { ...marked[id(done)], verdict: v, note: $('note').value.trim(), about: `${cap(done.kind)}: ${quiet(done.text)}`, season: done.season, number: done.number, half: done.half, clock: done.clock };
   save(); flagbox(); if (v === 'problem' && !$('note').value) { go(false); queue(); $('note').focus(); } else carryOn();
 }
-/** A verdict does not move the person: the match goes on with the action after the one on screen. */
+/** A comment does not take the person anywhere: same match, same action, and the match waits. */
+let done = null, quietUntil = 0;
 function carryOn() {
-  moment = null; $('note').blur(); flagbox(); queue(); seek(start0[Math.min(beat + 1, beats.length - 1)]); go(true);
+  done = { moment, match: current, at: now }; quietUntil = performance.now() + 4000;
+  $('savedtext').textContent = `Saved: match ${current.number}, ${mmss(moment.clock)}${marked[id(moment)].note ? ', “' + marked[id(moment)].note.slice(0, 60) + '”' : ''}. Press Play to go on.`
+    + (location.protocol === 'file:' ? ' It is only in this browser: use My notes and Copy to give it to Claude.' : '');
+  moment = null; $('note').blur(); flagbox(); queue(); go(false); $('saved').hidden = false;
 }
+$('backto').onclick = () => { if (!done || done.match !== current) return; moment = done.moment; $('saved').hidden = true; flagbox(); queue(); go(false); seek(done.at); $('note').focus(); };
+$('another').onclick = () => { $('saved').hidden = true; nextMoment(); };
+/** The match waits while a comment is written. */
+$('note').addEventListener('focus', () => { if (game) go(false); });
 function nextMoment() {
   const left = waiting(); if (!left.length) { moment = null; flagbox(); queue(); return; }
   const every = moments().map(id), from = moment ? every.indexOf(id(moment)) : -1, f = left.find(f => every.indexOf(id(f)) > from) || left[0]; open(f.match, f);
@@ -570,14 +649,16 @@ $('copy').onclick = () => { $('copytext').select(); try { navigator.clipboard.wr
 $('shut').onclick = () => $('copybox').close();
 addEventListener('keydown', e => {
   if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox' || e.metaKey || e.ctrlKey || e.altKey || $('copybox').open || $('watch').hidden) return;
-  const act = { ' ': () => go(!playing), ArrowRight: () => jump(1), ArrowLeft: () => jump(-1), ArrowUp: () => pace(1), ArrowDown: () => pace(-1), g: nextGoal, n: nextMoment, f: () => verdict('fine'), p: () => verdict('problem'), r: () => moment && start() }[e.key.length > 1 ? e.key : e.key.toLowerCase()];
+  // Whoever goes on typing after a comment was saved must not be taken elsewhere by a letter.
+  if (e.key.length === 1 && performance.now() < quietUntil) { if (e.key !== ' ') quietUntil = performance.now() + 4000; e.preventDefault(); return; }
+  const act = { ' ': () => go(!playing), ArrowRight: () => jump(1), ArrowLeft: () => jump(-1), ArrowUp: () => pace(1), ArrowDown: () => pace(-1), g: nextGoal, f: () => verdict('fine'), p: () => verdict('problem'), r: () => moment && start() }[e.key.length > 1 ? e.key : e.key.toLowerCase()];
   if (act && !(e.key === ' ' && e.target.tagName === 'BUTTON')) { e.preventDefault(); act(); }
 });
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change', draw);
 
 // A league folder has matches.js. The folder of a single match has replay.js.
 const load = (src, failed) => { const s = document.createElement('script'); s.src = location.protocol === 'file:' ? src : src + '?' + Date.now(); s.onerror = failed; document.head.append(s); };
-load('matches.js', () => load('replay.js', () => { $('blank').textContent = 'No matches have been played here yet.'; queue(); }));
+onePage(); load('matches.js', () => load('replay.js', () => { $('blank').textContent = 'No matches have been played here yet.'; queue(); }));
 </script>
 </body>
 </html>

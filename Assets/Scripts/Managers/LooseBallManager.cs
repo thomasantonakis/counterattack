@@ -1353,7 +1353,9 @@ public partial class LooseBallManager : MonoBehaviour
                     }
                     else
                     {
-                        bool isSnapshotAvailable = movementPhaseManager.IsDribblerinOpponentPenaltyBox(closestToken);
+                        // In the last added action no snapshot may be taken, so there is nothing to ask.
+                        bool isSnapshotAvailable = movementPhaseManager.IsDribblerinOpponentPenaltyBox(closestToken)
+                            && !MatchManager.Instance.IsFinalExtraMovementPhaseSnapshotSuppressed();
                         if (ShouldContinueMovementAfterLooseBallReturnsToDribbler(closestToken, lastPurposefulTouchBeforeLooseBall))
                         {
                             Debug.Log($"{closestToken.name} recovered their own nutmeg tie loose ball. Continuing as if their dribbler pace was exhausted.");
