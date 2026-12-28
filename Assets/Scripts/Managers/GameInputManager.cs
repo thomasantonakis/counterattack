@@ -248,6 +248,8 @@ public class GameInputManager : MonoBehaviour
     /// does not raise these events, which lets Human Shadow mode observe the
     /// player's choice without mistaking an automated action for a human one.
     /// </summary>
+    /// <summary>Raised before the game sees the click, while the choices it can answer are still open.</summary>
+    public static event Action OnPhysicalClickStarting;
     public static event Action<ClickInputData> OnPhysicalClickCompleted;
     public static event Action<KeyPressData> OnPhysicalKeyPressCompleted;
 
@@ -764,6 +766,7 @@ public class GameInputManager : MonoBehaviour
             try
             {
                 clickData.expectedByHomeTeam = inputTeam;
+                OnPhysicalClickStarting?.Invoke();
                 OnClick?.Invoke(clickedToken, clickedHex);  // 📣 Broadcast the click event
             }
             finally

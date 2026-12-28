@@ -1,5 +1,7 @@
 using System;
 using System.Collections;
+using Newtonsoft.Json;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
@@ -242,7 +244,57 @@ public sealed class CpuMatchPlayerFixture
     public IEnumerator RunHumanPacedMatch(int seed)
         => RunMatch(45, 2, seed, new ManagerTactics { name = "Home" }, new ManagerTactics { name = "Away" }, 1f);
 
+    /// <summary>
+    /// A match as a person plays it: the home team counts as a person's and The Gaffer was chosen as its opponent. Another
+    /// manager answers for the person, through the same input as a click. The live record has to have all of it.
+    /// </summary>
+    public IEnumerator RunAgainstTheGaffer(int halfMinutes, int halves, int seed)
+    {
+        string root = Path.GetFullPath(Path.Combine("TestResults", "CpuMatches", $"{DateTime.UtcNow:yyyyMMddTHHmmssZ}-gaffer-seed{seed}"));
+        LiveMatchFeed.Root = root;
+        int asked = 0, found = 0;
+        double slowest = 0;
+        var missed = new List<string>();
+        void AsIfClicked(string team, string told, double milliseconds, RoomActionCandidate choice)
+        {
+            if (team != "Home" || !string.IsNullOrEmpty(choice.key) || choice.targetHex == null && choice.targetToken == null && choice.actor == null) return;
+            asked++;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            var listed = GameDebugMonitor.Instance.ListForPerson();
+            slowest = Math.Max(slowest, watch.Elapsed.TotalMilliseconds);
+            var token = choice.targetToken != null ? choice.targetToken : choice.targetHex != null ? choice.targetHex.GetOccupyingToken() : choice.actor;
+            var match = RoomDecisionManager.MatchClick(listed, token, choice.targetHex != null ? choice.targetHex : token.GetCurrentHex());
+            if (match != null && RoomDecisionManager.FormatActionCandidate(match) == RoomDecisionManager.FormatActionCandidate(choice)) found++;
+            else if (missed.Count < 12) missed.Add($"{RoomDecisionManager.FormatActionCandidate(choice)} -> {(match == null ? "nothing" : RoomDecisionManager.FormatActionCandidate(match))}");
+        }
+        RoomDecisionManager.AutomatedDecisionExecuting += AsIfClicked;
+        againstTheGaffer = true;
+        try { yield return RunMatch(halfMinutes, halves, seed, new ManagerTactics { name = "Person" }, null, 1f); }
+        finally
+        {
+            RoomDecisionManager.AutomatedDecisionExecuting -= AsIfClicked;
+            againstTheGaffer = false;
+        }
+        yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/MainMenu.unity", new LoadSceneParameters(LoadSceneMode.Single));
+        LiveMatchFeed.Root = null;
+        TestContext.WriteLine($"Clicks recognised: {found} of {asked}, slowest {slowest:0.0} ms\n" + string.Join("\n", missed));
+        var folders = Directory.GetDirectories(root);
+        Assert.That(folders.Length, Is.EqualTo(1), "one record per match");
+        var steps = File.ReadAllLines(Path.Combine(folders[0], "steps.jsonl")).Select(JsonConvert.DeserializeObject<CpuMatchRecording.Step>).ToList();
+        var notes = steps.Where(step => step.e != null).SelectMany(step => step.e).ToList();
+        TestContext.WriteLine(string.Join(", ", notes.GroupBy(note => note[0]).Select(group => $"{group.Key} {group.Count()}")));
+        TestContext.WriteLine(string.Join("\n", notes.Where(note => note[0] is 'W' or 'X').Take(25)));
+        Assert.That(notes.Count(note => note[0] == 'A'), Is.EqualTo(player.Report.awayDecisions), "every choice of The Gaffer");
+        Assert.That(notes.Count(note => note[0] == 'H'), Is.EqualTo(player.Report.homeDecisions), "every choice of the person");
+        Assert.That(notes.Count(note => note[0] == 'W'), Is.GreaterThan(player.Report.awayDecisions / 10), "what The Gaffer weighed");
+        Assert.That(File.ReadAllText(Path.Combine(folders[0], "match.json")), Does.Contain("\"awayManager\":\"The Gaffer\"").And.Contain("\"homeManager\":\"Human\""));
+        Assert.That(File.ReadAllText(Path.Combine(folders[0], "now.json")), Does.Contain("\"finished\":true"));
+        Assert.That(found, Is.GreaterThan(asked * 9 / 10), "a person's clicks are written in the same words as a CPU's");
+    }
+
     public IEnumerator RunMatch(int halfMinutes, int halves, int seed) => RunMatch(halfMinutes, halves, seed, null, null);
+
+    private bool againstTheGaffer;
 
     private IEnumerator RunMatch(int halfMinutes, int halves, int seed, ManagerTactics home, ManagerTactics away, float humanPace = 0f)
     {
@@ -262,7 +314,7 @@ public sealed class CpuMatchPlayerFixture
             outputDirectory = Path.GetFullPath(Path.Combine("TestResults", "CpuMatches",
                 $"{DateTime.UtcNow:yyyyMMddTHHmmssZ}-{halves}x{halfMinutes}-seed{seed}")),
             halfMinutes = halfMinutes, halves = halves, seed = seed, homeManager = home, awayManager = away, humanPace = humanPace,
-            recordEvents = home == null
+            recordEvents = home == null, againstTheGaffer = againstTheGaffer
         });
         while (!player.IsDone) yield return null;
         TestContext.WriteLine(player.Report.Summary);

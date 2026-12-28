@@ -27,10 +27,38 @@ public class RoomDecisionManager : MonoBehaviour
     }
 
     /// <summary>
-    /// Unattended matches can give a team ("Home" or "Away") a manager that answers at once instead of searching.
-    /// Empty in normal play.
+    /// The teams ("Home" or "Away") whose manager answers at once instead of searching: The Gaffer, and both teams of an
+    /// unattended match.
     /// </summary>
     public readonly Dictionary<string, QuickManager> quickManagers = new();
+    /// <summary>A person has to be able to follow The Gaffer: who was selected first, and then what that player does.</summary>
+    private const float GafferPause = .6f;
+    private float gafferWaitsUntil;
+    private bool gafferLookedFor;
+
+    /// <summary>Puts The Gaffer in charge of the teams that were given to it, and starts the live page's record of the match.</summary>
+    public void PrepareGaffer(MatchManager.GameSettings settings)
+    {
+        MatchManager match = MatchManager.Instance;
+        if (gafferLookedFor || settings == null || match == null || !match.RoomInitializationFinished) return;
+        gafferLookedFor = true;
+        bool plays = false;
+        foreach (string team in new[] { "Home", "Away" })
+        {
+            if (!AIManager.IsGaffer(settings, team) || quickManagers.ContainsKey(team)) continue;
+            quickManagers[team] = new QuickManager(new ManagerTactics { name = AIManager.GafferPersona }, System.Environment.TickCount) { explains = true };
+            plays = true;
+        }
+        if (plays) LiveMatchFeed.Begin(match, this);
+    }
+
+    /// <summary>Everything a person could do now, with the labels a CPU's choices have. Changes nothing.</summary>
+    public static List<RoomActionCandidate> ListForPerson(GameplayInstructionSnapshot snapshot, RoomDecisionContext context)
+    {
+        var listed = BuildMovementInterruptionCandidates(context);
+        AddTacticalCandidates(listed, BuildAllExecutableCandidates(snapshot, context));
+        return listed;
+    }
 
     private void AnswerAtOnce(QuickManager manager, string team, GameplayInstructionSnapshot snapshot, RoomDecisionContext context)
     {
@@ -59,6 +87,7 @@ public class RoomDecisionManager : MonoBehaviour
         else if (told.EndsWith("]")) told += " to " + System.Text.RegularExpressions.Regex.Replace(chosen.actionType.ToString(), "(?<!^)([A-Z])", " $1").ToLowerInvariant();
         if (manager.Reason != null) told += $" ({manager.Reason})";
         AutomatedDecisionExecuting?.Invoke(team, told, watch.Elapsed.TotalMilliseconds, chosen);
+        if (manager.explains) gafferWaitsUntil = GameClock.Now + GafferPause;
         ExecuteCandidate(chosen);
     }
 
@@ -101,7 +130,8 @@ public class RoomDecisionManager : MonoBehaviour
             || live.expectedTeam != executionInstruction.expectedTeam || live.manager != executionInstruction.manager) return false;
         if (!string.IsNullOrEmpty(activeKickoffAutomationTeam)) return candidate.manager == nameof(KickoffManager);
         return IsAskedManager(live.manager, candidate.manager, match.freeKickManager?.isWaitingForExecution == true)
-            && AIManager.ResolveRoomPersona(match.gameData?.gameSettings, live.expectedTeam) != AIManager.RoomPersona.AskHuman;
+            && (quickManagers.ContainsKey(live.expectedTeam ?? string.Empty)
+                || AIManager.ResolveRoomPersona(match.gameData?.gameSettings, live.expectedTeam) != AIManager.RoomPersona.AskHuman);
     }
 
     /// <summary>
@@ -383,20 +413,29 @@ public class RoomDecisionManager : MonoBehaviour
         }
 
         activeKickoffAutomationTeam = ResolveKickoffAutomationTeam(settings, snapshot);
+        // A quick manager can also answer for a team that counts as a person's.
+        if (activeKickoffAutomationTeam.Length == 0 && snapshot.manager == nameof(KickoffManager) && snapshot.expectedTeam == "Neutral")
+            foreach (string team in quickManagers.Keys)
+                if (MatchManager.Instance.kickoffManager?.IsSetupConfirmedForTeam(team) == false) activeKickoffAutomationTeam = team;
         string personaTeam = !string.IsNullOrWhiteSpace(activeKickoffAutomationTeam)
             ? activeKickoffAutomationTeam
             : snapshot.expectedTeam;
         AIManager.RoomPersona persona = AIManager.ResolveRoomPersona(settings, personaTeam);
+        if (quickManagers.TryGetValue(personaTeam ?? string.Empty, out QuickManager quickManager))
+        {
+            if (quickManager.explains)
+            {
+                decisionText.text = AIManager.GafferPersona;
+                if (GameClock.Now < gafferWaitsUntil) return;
+            }
+            AnswerAtOnce(quickManager, personaTeam, snapshot, context);
+            return;
+        }
         if (persona == AIManager.RoomPersona.AskHuman && !ShouldEvaluateHumanShadow(settings))
         {
             CancelAutomatedAnalysis();
             DisarmAutomatedExecution();
             if (decisionText != null) decisionText.text = "Your turn";
-            return;
-        }
-        if (quickManagers.TryGetValue(personaTeam ?? string.Empty, out QuickManager quickManager))
-        {
-            AnswerAtOnce(quickManager, personaTeam, snapshot, context);
             return;
         }
         AIManager.CodexTacticianDifficulty codexTacticianDifficulty =
@@ -942,15 +981,18 @@ public class RoomDecisionManager : MonoBehaviour
     }
 
     private RoomActionCandidate MatchHumanClickCandidate(PlayerToken token, HexCell hex)
+        => MatchClick(pendingHumanShadowSnapshot?.legalActions, token, hex);
+
+    public static RoomActionCandidate MatchClick(IEnumerable<RoomActionCandidate> listed, PlayerToken token, HexCell hex)
     {
-        if (pendingHumanShadowSnapshot == null)
+        if (listed == null)
         {
             return null;
         }
 
         RoomActionCandidate bestMatch = null;
         int bestQuality = 0;
-        foreach (RoomActionCandidate candidate in pendingHumanShadowSnapshot.legalActions)
+        foreach (RoomActionCandidate candidate in listed)
         {
             if (candidate == null)
             {
@@ -4428,7 +4470,7 @@ public class RoomDecisionManager : MonoBehaviour
             or RoomActionType.GoalkeeperSave;
     }
 
-    private static string FormatActionCandidate(RoomActionCandidate action)
+    public static string FormatActionCandidate(RoomActionCandidate action)
     {
         if (action == null)
         {

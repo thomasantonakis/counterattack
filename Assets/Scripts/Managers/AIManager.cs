@@ -12,6 +12,16 @@ public class AIManager : MonoBehaviour
         Sophisticated
     }
 
+    /// <summary>
+    /// The CPU that learns in the league (<see cref="QuickManager"/>). It answers at once instead of searching.
+    /// </summary>
+    public const string GafferPersona = "The Gaffer";
+
+    public static bool IsGaffer(string personaName) => string.Equals(personaName?.Trim(), GafferPersona, System.StringComparison.OrdinalIgnoreCase);
+
+    public static bool IsGaffer(MatchManager.GameSettings settings, string team)
+        => ResolveRoomPersona(settings, team) == RoomPersona.CodexTactician && IsGaffer(ResolveRoomPersonaName(settings, team));
+
     public enum RoomPersona
     {
         AskHuman,
@@ -200,7 +210,8 @@ public class AIManager : MonoBehaviour
         }
 
         string normalized = personaName.Trim();
-        return normalized.StartsWith("Codex Tactician", System.StringComparison.OrdinalIgnoreCase)
+        return IsGaffer(normalized)
+            || normalized.StartsWith("Codex Tactician", System.StringComparison.OrdinalIgnoreCase)
             || normalized.StartsWith("CPU-Codex Tactician", System.StringComparison.OrdinalIgnoreCase);
     }
 

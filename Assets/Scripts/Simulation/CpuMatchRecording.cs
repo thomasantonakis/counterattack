@@ -35,7 +35,8 @@ public sealed class CpuMatchRecording
         public int[] s;
         /// <summary>
         /// What happened. The first letter says what it is: H or A a choice of the home or away manager, D a die,
-        /// G a goal and E any other event.
+        /// G a goal and E any other event. A match that is followed live also has W, the reasons for the H or A after it,
+        /// and X, an error of the game.
         /// </summary>
         public List<string> e;
     }
@@ -57,6 +58,32 @@ public sealed class CpuMatchRecording
     [JsonIgnore] private (int home, int away) score = (-1, -1);
     [JsonIgnore] private Step open;
 
+    /// <summary>Notes the dice, the goals and the announcements from now on, until <see cref="StopListening"/>.</summary>
+    public void Listen()
+    {
+        MatchEventAnnouncements.Published += OnAnnouncement;
+        GameplayAudioEvents.GoalConfirmed += OnGoal;
+        MatchManager.DiceRolled += OnDice;
+    }
+
+    public void StopListening()
+    {
+        MatchEventAnnouncements.Published -= OnAnnouncement;
+        GameplayAudioEvents.GoalConfirmed -= OnGoal;
+        MatchManager.DiceRolled -= OnDice;
+    }
+
+    private void OnAnnouncement(MatchBannerEvent kind, string detail)
+        => Note('E', MatchEventAnnouncements.Caption(kind) + (string.IsNullOrEmpty(detail) ? string.Empty : ": " + detail));
+
+    private void OnGoal(GameplayAudioEvents.GoalCue goal) => Note('G', goal.HomeScored ? homeTeam : awayTeam);
+
+    private void OnDice(GameplayDiceRollResult dice, PlayerToken roller, IReadOnlyDictionary<string, string> details)
+        => Note('D', $"{dice.context.Replace('_', ' ')}: {(dice.isJackpot ? "star" : dice.roll.ToString())}"
+            // Only a steal from a running dribbler can be a foul.
+            + (details != null && details.TryGetValue("isDribblerRunning", out string running) && running == "True" ? " while dribbling" : string.Empty)
+            + (roller != null ? $" ({roller.playerName})" : string.Empty));
+
     /// <summary>Adds an event to the change that is being recorded.</summary>
     public void Note(char kind, string text) => (Open.e ??= new List<string>()).Add(kind + text);
 
@@ -76,6 +103,8 @@ public sealed class CpuMatchRecording
         for (int i = 0; i < known.Count; i++)
         {
             var token = known[i];
+            // A substitute takes over the token of the player who went off, and is a new player from the next look on.
+            if (token != null && token.playerName != players[i].name) known[i] = token = null;
             var place = token != null && token.isPlaying && !token.isSentOff ? Place(token.GetCurrentHex()) : (Off, Off);
             if (place == places[i]) continue;
             places[i] = place;

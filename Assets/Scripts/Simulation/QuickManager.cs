@@ -71,7 +71,8 @@ public sealed class QuickManager
     /// <param name="situation">Changes whenever the board, the stage or the listed actions change.</param>
     public RoomActionCandidate Choose(MatchManager match, bool home, IReadOnlyList<RoomActionCandidate> listed, long situation)
     {
-        Reason = null;
+        Reason = Weighed = null;
+        considered.Clear();
         if (listed == null || listed.Count == 0) return null;
         if (!SettingUp(match)) placed.Clear();
         long boardNow = Board(match);
@@ -99,6 +100,7 @@ public sealed class QuickManager
         else if (Ball(chosen.actionType) || chosen.actionType == RoomActionType.Shot) movesInARow = 0;
         tried.Add(new RoomActionCandidateKey(chosen));
         looksSinceChoice = 0;
+        if (explains) Weighed = Compare(match, home, chosen);
         return chosen;
     }
 
@@ -221,14 +223,17 @@ public sealed class QuickManager
 
     private static PlayerToken Player(RoomActionCandidate action) => action.targetToken != null ? action.targetToken : action.actor;
 
-    private static RoomActionCandidate Best(List<RoomActionCandidate> open, Func<RoomActionCandidate, float?> score)
+    private RoomActionCandidate Best(List<RoomActionCandidate> open, Func<RoomActionCandidate, float?> score)
     {
+        considered.Clear();
         RoomActionCandidate best = null;
         float highest = float.MinValue;
         foreach (var action in open)
         {
             float? value = score(action);
-            if (value == null || value <= highest) continue;
+            if (value == null) continue;
+            if (explains) Consider(action, default, value.Value);
+            if (value <= highest) continue;
             highest = value.Value;
             best = action;
         }
@@ -401,6 +406,65 @@ public sealed class QuickManager
 
     /// <summary>Why the last choice was made, for the replay. Null when there is nothing to explain.</summary>
     public string Reason { get; private set; }
+
+    // ---- What else was considered, for a person who follows the match ----
+
+    /// <summary>Keep what else was looked at for <see cref="Weighed"/>. It costs time, so league matches do without it.</summary>
+    public bool explains;
+    /// <summary>
+    /// The last choice next to the best ones that were not taken, each with the CPU's own score. Null when the choice was
+    /// not made by comparing.
+    /// </summary>
+    public string Weighed { get; private set; }
+
+    private readonly List<(RoomActionCandidate action, Move move, float value)> considered = new();
+
+    private void Consider(RoomActionCandidate action, Move move, float value) => considered.Add((action, move, value));
+
+    private string Compare(MatchManager match, bool home, RoomActionCandidate chosen)
+    {
+        const int shown = 4;
+        if (chosen.isForfeit && considered.Count > 0)
+        {
+            var top = considered[0];
+            foreach (var other in considered) if (other.value > top.value) top = other;
+            return $"nothing else gains enough. The best was {Describe(match, top.action, top.move, Forward())} {Score(top.value)}";
+        }
+        int taken = considered.FindIndex(x => x.action != null ? ReferenceEquals(x.action, chosen) : x.move.token == Player(chosen));
+        if (taken < 0 || considered.Count < 2) return null;
+        var first = considered[taken];
+        considered.RemoveAt(taken);
+        int count = considered.Count + 1;
+        considered.Sort((a, b) => b.value.CompareTo(a.value));
+        int forward = Forward();
+        int Forward() => (home ? match.homeTeamDirection : match.awayTeamDirection) == MatchManager.TeamAttackingDirection.LeftToRight ? 1 : -1;
+        string Score(float value) => (value * 100f).ToString("+0.0;-0.0", System.Globalization.CultureInfo.InvariantCulture);
+        var others = new List<string>();
+        foreach (var other in considered)
+        {
+            string line = $"{Describe(match, other.action, other.move, forward)} {Score(other.value)}";
+            if (!others.Contains(line)) others.Add(line);
+            if (others.Count == shown - 1) break;
+        }
+        return $"{Describe(match, first.action, first.move, forward)} {Score(first.value)}, best of {count}. Then: {string.Join("; ", others)}";
+    }
+
+    private static string Describe(MatchManager match, RoomActionCandidate action, Move move, int forward)
+    {
+        string Way(HexCell from, HexCell to)
+        {
+            int along = (to.coordinates.x - from.coordinates.x) * forward, far = TacticalBoard.Distance(from, to);
+            return $"{far} {(far == 1 ? "hex" : "hexes")} {(Mathf.Abs(along) * 2 < far ? "across" : along > 0 ? "forward" : "back")}";
+        }
+        if (action == null) return move.target == null ? $"{move.token.playerName} to the duel" : $"{move.token.playerName} {Way(move.token.GetCurrentHex(), move.target)}";
+        if (action.step == RoomDecisionStep.ChooseActionType || action.targetHex == null && Player(action) == null)
+            return System.Text.RegularExpressions.Regex.Replace(action.actionType.ToString(), "(?<!^)([A-Z])", " $1").ToLowerInvariant();
+        var target = Target(action);
+        var there = target != null ? target.GetOccupyingToken() : null;
+        if (Ball(action.actionType)) return there != null ? "to " + there.playerName : "into space, " + Way(match.ball.GetCurrentHex(), target);
+        if (action.targetHex != null && action.actor != null) return $"{action.actor.playerName} {Way(action.actor.GetCurrentHex(), action.targetHex)}";
+        return Player(action) != null ? Player(action).playerName : $"hex {action.targetHex.coordinates.x}, {action.targetHex.coordinates.z}";
+    }
 
     /// <summary>A dive can hold the ball, but a foul there is a penalty. If the keeper waits, the next step asks again.</summary>
     private bool WantsDive(MatchManager match, TacticalBoard board)
@@ -858,7 +922,7 @@ public sealed class QuickManager
         return value + (reachesTheBox ? .12f * receiver.shooting : 0f) + 3f * (board.Snapshot(receiver, target) + Next(board, receiver, target));
     }
 
-    private static RoomActionCandidate HighPassMove(MatchManager match, List<RoomActionCandidate> open, bool attacking)
+    private RoomActionCandidate HighPassMove(MatchManager match, List<RoomActionCandidate> open, bool attacking)
     {
         var high = match.highPassManager;
         if (high == null || !high.isActivated) return null;
@@ -997,67 +1061,78 @@ public sealed class QuickManager
         bool phase = movement.isActivated && !match.finalThirdManager.isActivated;
         bool settingUp = SettingUp(match), fresh = false;
         if (settingUp) foreach (var action in open) fresh |= Player(action) is { IsGoalKeeper: false } other && !placed.Contains(other);
+        considered.Clear();
         Move best = new(null, null, float.MinValue);
         foreach (var action in open)
         {
-            var player = Player(action);
-            if (player == null || action.step != RoomDecisionStep.ChooseActor) continue;
-            var piece = board.Find(player);
-            if (piece == null) continue;
-            int range = !phase ? FinalThirdManager.StandardMovementRange : movement.isMovementPhase2f2 ? 2
-                : piece == board.holder ? 1 : player.pace;
-            if (piece.keeper)
+            var move = BestMoveOf(match, board, action, now, phase, settingUp, fresh);
+            if (explains && move.token != null) Consider(null, move, move.gain);
+            if (move.gain > best.gain) best = move;
+        }
+        return best;
+    }
+
+    private Move BestMoveOf(MatchManager match, TacticalBoard board, RoomActionCandidate action, float now, bool phase, bool settingUp, bool fresh)
+    {
+        var movement = match.movementPhaseManager;
+        Move best = new(null, null, float.MinValue);
+        var player = Player(action);
+        if (player == null || action.step != RoomDecisionStep.ChooseActor) return best;
+        var piece = board.Find(player);
+        if (piece == null) return best;
+        int range = !phase ? FinalThirdManager.StandardMovementRange : movement.isMovementPhase2f2 ? 2
+            : piece == board.holder ? 1 : player.pace;
+        if (piece.keeper)
+        {
+            // The goalkeeper goes for a loose ball that nobody else reaches first, and otherwise only to a better place in goal.
+            if (board.possession || TacticalBoard.Distance(piece.hex, board.ballHex) > range)
             {
-                // The goalkeeper goes for a loose ball that nobody else reaches first, and otherwise only to a better place in goal.
-                if (board.possession || TacticalBoard.Distance(piece.hex, board.ballHex) > range)
+                if (settingUp || piece == board.holder) return best;
+                foreach (var hex in Reach(board, player, range))
                 {
-                    if (settingUp || piece == board.holder) continue;
-                    foreach (var hex in Reach(board, player, range))
-                    {
-                        if (hex == piece.hex || hex.isInGoal != 0 || hex == board.ballHex) continue;
-                        float better = KeeperGain(board, piece, hex, now);
-                        if (better > best.gain) best = new Move(player, hex, better);
-                    }
-                    continue;
+                    if (hex == piece.hex || hex.isInGoal != 0 || hex == board.ballHex) continue;
+                    float better = KeeperGain(board, piece, hex, now);
+                    if (better > best.gain) best = new Move(player, hex, better);
                 }
+                return best;
             }
-            float current = piece.attacks ? now : -now;
-            if (settingUp && !piece.keeper)
+        }
+        float current = piece.attacks ? now : -now;
+        if (settingUp && !piece.keeper)
+        {
+            if (fresh && placed.Contains(player)) return best;
+            var place = SetUpPlace(match, board, piece, current);
+            if (place.gain > best.gain) best = place;
+            return best;
+        }
+        if (phase && board.possession && !board.holder.keeper)
+        {
+            // A defender next to the ball is asked for a tackle when selected, and an enclosed player for a nutmeg.
+            bool nextToBall = !piece.attacks && !piece.keeper && TacticalBoard.Distance(piece.hex, board.ballHex) == 1
+                && !movement.IsThrowInTackleWithoutMovingBlocked(player);
+            if (nextToBall)
             {
-                if (fresh && placed.Contains(player)) continue;
-                var place = SetUpPlace(match, board, piece, current);
-                if (place.gain > best.gain) best = place;
-                continue;
+                float tackle = TackleGain(match, board, player, piece.hex);
+                if (tackle >= 0f && tactics[Tactic.Press] * tackle > best.gain) best = new Move(player, null, tactics[Tactic.Press] * tackle);
+                return best;
             }
-            if (phase && board.possession && !board.holder.keeper)
+            if (piece == board.holder && Enclosed(board))
             {
-                // A defender next to the ball is asked for a tackle when selected, and an enclosed player for a nutmeg.
-                bool nextToBall = !piece.attacks && !piece.keeper && TacticalBoard.Distance(piece.hex, board.ballHex) == 1
-                    && !movement.IsThrowInTackleWithoutMovingBlocked(player);
-                if (nextToBall)
-                {
-                    float tackle = TackleGain(match, board, player, piece.hex);
-                    if (tackle >= 0f && tactics[Tactic.Press] * tackle > best.gain) best = new Move(player, null, tactics[Tactic.Press] * tackle);
-                    continue;
-                }
-                if (piece == board.holder && Enclosed(board))
-                {
-                    // Nobody can kick the ball through defenders on every side. The team gets one phase to help.
-                    // After that the nutmeg comes first, because four other movers would use up the phase again.
-                    float nutmeg = movesInARow > 1 ? 1f : .02f;
-                    if (best.gain < nutmeg && player.pace >= 2 && !movement.isMovementPhase2f2
-                        && movement.GetNutmeggableDefenders(player, match.hexGrid).Count > 0) best = new Move(player, null, nutmeg);
-                    continue;
-                }
+                // Nobody can kick the ball through defenders on every side. The team gets one phase to help.
+                // After that the nutmeg comes first, because four other movers would use up the phase again.
+                float nutmeg = movesInARow > 1 ? 1f : .02f;
+                if (best.gain < nutmeg && player.pace >= 2 && !movement.isMovementPhase2f2
+                    && movement.GetNutmeggableDefenders(player, match.hexGrid).Count > 0) best = new Move(player, null, nutmeg);
+                return best;
             }
-            // The taker of a set piece may not touch the ball next. Somebody else has to fetch it.
-            bool collects = match.CanTokenCollectHangingPass(player);
-            foreach (var hex in Reach(board, player, range))
-            {
-                if (hex == piece.hex || hex.isInGoal != 0 || hex == board.ballHex && !collects) continue;
-                float gain = Gain(board, piece, hex, current);
-                if (gain > best.gain) best = new Move(player, hex, gain);
-            }
+        }
+        // The taker of a set piece may not touch the ball next. Somebody else has to fetch it.
+        bool collects = match.CanTokenCollectHangingPass(player);
+        foreach (var hex in Reach(board, player, range))
+        {
+            if (hex == piece.hex || hex.isInGoal != 0 || hex == board.ballHex && !collects) continue;
+            float gain = Gain(board, piece, hex, current);
+            if (gain > best.gain) best = new Move(player, hex, gain);
         }
         return best;
     }

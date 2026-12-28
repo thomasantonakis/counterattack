@@ -26,6 +26,11 @@ public sealed class CpuMatchOptions
     /// <summary>A manager who answers at once. Without one the team uses the normal CPU search.</summary>
     public ManagerTactics homeManager, awayManager;
     /// <summary>
+    /// The match as it is against The Gaffer: the home team counts as a person's, although <see cref="homeManager"/> answers
+    /// for it, and the away team is The Gaffer's.
+    /// </summary>
+    public bool againstTheGaffer;
+    /// <summary>
     /// Game time each frame advances. Frames run as fast as the machine allows, so movement,
     /// result panels and the match clock keep their normal durations without the waiting.
     /// </summary>
@@ -94,6 +99,12 @@ public sealed class CpuMatchPlayer : MonoBehaviour
         settings.gameMode = ApplicationManager.SinglePlayerGameMode;
         settings.homeTeamControl = settings.awayTeamControl = "CPU";
         settings.homeRoomPersona = settings.awayRoomPersona = CpuPersona;
+        if (options.againstTheGaffer)
+        {
+            settings.homeTeamControl = "Human";
+            settings.homeRoomPersona = settings.defaultRoomPersona = "AskHuman";
+            settings.awayRoomPersona = AIManager.GafferPersona;
+        }
         settings.halfDuration = options.halfMinutes;
         settings.numberOfHalfs = options.halves;
         settings.tiebreaker = options.tiebreaker;
@@ -169,9 +180,7 @@ public sealed class CpuMatchPlayer : MonoBehaviour
             homeTeam = Report.homeTeam, awayTeam = Report.awayTeam, homeManager = options.homeManager?.name, awayManager = options.awayManager?.name,
             gameVersion = Application.version, seed = options.seed, halfMinutes = options.halfMinutes, halves = options.halves
         };
-        MatchEventAnnouncements.Published += OnAnnouncement;
-        GameplayAudioEvents.GoalConfirmed += OnGoal;
-        MatchManager.DiceRolled += OnDice;
+        recording.Listen();
         StartFastTime();
         if (!options.recordEvents) match.BeginGameplayEventLoggingSuppression();
         yield return PlayToTheEnd(match);
@@ -383,17 +392,6 @@ public sealed class CpuMatchPlayer : MonoBehaviour
         recording?.Note(team == "Away" ? 'A' : 'H', action);
     }
 
-    private void OnAnnouncement(MatchBannerEvent kind, string detail)
-        => recording.Note('E', MatchEventAnnouncements.Caption(kind) + (string.IsNullOrEmpty(detail) ? string.Empty : ": " + detail));
-
-    private void OnGoal(GameplayAudioEvents.GoalCue goal) => recording.Note('G', goal.HomeScored ? Report.homeTeam : Report.awayTeam);
-
-    private void OnDice(GameplayDiceRollResult dice, PlayerToken roller, IReadOnlyDictionary<string, string> details)
-        => recording.Note('D', $"{dice.context.Replace('_', ' ')}: {(dice.isJackpot ? "star" : dice.roll.ToString())}"
-            // Only a steal from a running dribbler can be a foul.
-            + (details != null && details.TryGetValue("isDribblerRunning", out string running) && running == "True" ? " while dribbling" : string.Empty)
-            + (roller != null ? $" ({roller.playerName})" : string.Empty));
-
     private void OnTiming(string eventName, string owner, string id)
     {
         if (eventName == "automatic_roll") Report.automaticRolls++;
@@ -459,14 +457,12 @@ public sealed class CpuMatchPlayer : MonoBehaviour
         recording.flags = Report.flags = CpuMatchReview.Find(recording, Report.errorCount);
         recording.Write(string.IsNullOrEmpty(options.recordingPath) ? Path.Combine(options.outputDirectory, "replay.js") : options.recordingPath);
         if (string.IsNullOrEmpty(options.recordingPath)) CpuLeagueReport.WriteViewer(options.outputDirectory);
+        recording.StopListening();
         recording = null;
     }
 
     private void Release()
     {
-        MatchEventAnnouncements.Published -= OnAnnouncement;
-        GameplayAudioEvents.GoalConfirmed -= OnGoal;
-        MatchManager.DiceRolled -= OnDice;
         Application.logMessageReceived -= OnLog;
         RoomDecisionManager.AutomatedDecisionExecuting -= OnDecision;
         if (timing != null) timing.Recorded -= OnTiming;
@@ -475,5 +471,9 @@ public sealed class CpuMatchPlayer : MonoBehaviour
         restoreGlobals = null;
     }
 
-    private void OnDestroy() => Release();
+    private void OnDestroy()
+    {
+        recording?.StopListening();
+        Release();
+    }
 }

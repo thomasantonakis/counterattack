@@ -56,6 +56,12 @@ public sealed class CpuMatchPlayerPlayModeTests
     [UnityTest, Explicit, Category("CpuMatch"), Timeout(6000000)]
     public IEnumerator HumanPacedMatch([Values(1, 2, 3)] int seed) => Call("RunHumanPacedMatch", seed);
 
+    [UnityTest, Explicit, Category("CpuMatch"), Timeout(6000000)]
+    public IEnumerator AgainstTheGaffer([Values(1, 2, 3)] int seed) => Call("RunAgainstTheGaffer", 15, 1, seed);
+
+    [UnityTest, Explicit, Category("CpuMatch"), Timeout(6000000)]
+    public IEnumerator WholeMatchWithTheGaffer([Values(1)] int seed) => Call("RunAgainstTheGaffer", 45, 2, seed);
+
     // Continues the league in TestResults/CpuMatches/League.
     [UnityTest, Explicit, Category("CpuLeague"), Timeout(100000000)]
     public IEnumerator League([Values(5, 60, 480)] int minutes) => Call("RunLeague", (double)minutes);

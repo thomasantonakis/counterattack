@@ -1,0 +1,13 @@
+# The Gaffer: verification
+
+The Gaffer is the CPU that learns in the league (`QuickManager`), selectable as **AI difficulty: The Gaffer** in a new
+single-player match. Its matches write a live record (`LiveMatchFeed`) for the page in `Documentation/Setup/LiveMatch`.
+
+- [x] `TheGafferTests` (EditMode): who is played by it, the option on the new match screen, explanations change nothing,
+  substitutes in the record.
+- [x] `CpuMatchPlayerPlayModeTests.AgainstTheGaffer` (PlayMode, explicit): a match in Room with the home team as a person's.
+  It has to finish, and the record has to have every choice of both sides.
+- [ ] In the packaged game: the option is on the new match screen, the match starts, the page follows it.
+
+Run on 28 December 2026: `TheGafferTests` 11 of 11, `AgainstTheGaffer(1)` passed (one half of 15 minutes, 90 s).
+`WholeMatchWithTheGaffer(1)` (two halves of 45 minutes) has its own case.

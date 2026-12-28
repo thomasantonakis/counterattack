@@ -151,8 +151,20 @@ let league = null, all = [], filter = 'all', current = null, moment = null, mark
 
 // ---- What the person marked. Kept by the browser. ----
 const id = f => `s${f.season}m${f.number}@${f.step}:${f.kind}`;
-const save = () => { try { localStorage.setItem(store, JSON.stringify(marked)); } catch { } };
-const recall = () => { try { marked = JSON.parse(localStorage.getItem(store)) || {}; } catch { marked = {}; } };
+const save = () => { try { localStorage.setItem(store, JSON.stringify(marked)); } catch { } send(); };
+const recall = () => { try { marked = JSON.parse(localStorage.getItem(store)) || {}; } catch { marked = {}; } send(); };
+// Documentation/Setup/LiveMatch/serve_review.py keeps the notes in a file too. Without it only the browser has them.
+const sent = {};
+async function send() {
+  if (location.protocol === 'file:') return;
+  const changed = Object.fromEntries(Object.entries(marked).filter(([k, v]) => sent[k] !== JSON.stringify(v))), text = Object.entries(changed).map(([k, v]) => [k, JSON.stringify(v)]);
+  if (!text.length) return;
+  try {
+    const r = await fetch('marks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(changed) });
+    if (r.ok) text.forEach(([k, v]) => sent[k] = v);
+    $('notes').textContent = r.ok ? 'My notes (saved, Claude can read them)' : 'My notes, ready to copy';
+  } catch { $('notes').textContent = 'My notes, ready to copy'; }
+}
 
 // ---- The league ----
 function showLeague(data) {
@@ -268,17 +280,25 @@ function direct(d) {
   const name = k => k >= 0 ? P[k].name : 'Nobody', at = h => h ? pos.findIndex(p => p && p[0] === h[0] && p[1] === h[1]) : -1;
   const find = (n, home) => { const k = P.findIndex(p => p.name === n && (home == null || p.home === home)); return k >= 0 ? k : P.findIndex(p => p.name === n); };
   const side = k => k >= 0 ? P[k].home ? 'H' : 'A' : '';
+  // What a manager weighed belongs to the next thing that manager's team does.
+  const weighed = { H: [], A: [] };
   const add = (kind, who, text, more) => {
     const s = d.steps[i]; before.push({ pos: pos.slice(), ball, score: score.slice() });
-    cur = { kind, i, half: s.h, clock: s.c, side: typeof who === 'string' ? who : side(who), text, notes: [], moves: [], ball: null, dice: [], people: typeof who === 'number' && who >= 0 ? [who] : [], ...more }; out.push(cur); return cur;
+    cur = { kind, i, half: s.h, clock: s.c, side: typeof who === 'string' ? who : side(who), text, notes: [], moves: [], ball: null, dice: [], people: typeof who === 'number' && who >= 0 ? [who] : [], ...more }; out.push(cur);
+    if (cur.side && kind !== 'event' && weighed[cur.side].length) { cur.why = [...new Set(weighed[cur.side])].join('\n'); weighed[cur.side] = []; }
+    return cur;
   };
   const heading = (key, who, text) => { if (phase !== key) { phase = key; add('phase', who, text); } };
   const team = h => (h ? d.homeManager : d.awayManager) || (h ? 'Home' : 'Away');
   // The ball leaves only after others have moved in, so its flight can be an action of its own.
   const flight = () => { if (kick && cur !== kick.now) { const k = kick; kick.now = add(k.shot ? 'shot' : 'flight', k.p >= 0 ? k.p : '', k.saved ? 'The goalkeeper holds the shot' : k.shot ? k.p >= 0 ? `${name(k.p)}'s shot` : 'The shot' : k.high ? `The ${k.long ? 'long ball' : 'high pass'} comes in` : `${name(k.p)}'s pass arrives`); } return kick ? kick.now : cur; };
   const rolled = (b, k, v) => { if (k >= 0) { b.dice.push([k, die(v)]); if (!b.people.includes(k)) b.people.push(k); } };
-  const choice = (home, text) => {
+  const choice = (home, text, why) => {
     let m; const who = home ? 'H' : 'A'; raw.push({ i, side: who, text });
+    // The plan of the attack stands behind the choice, and is not a part of the receiver's name.
+    if (m = / \(((?:plan: |no way to ).*)\)$/.exec(text)) { text = text.slice(0, m.index); if (d.live) weighed[who].push(cap(m[1])); }
+    else if (d.live && (m = /\((worth .*|.* against standing off)\)$/.exec(text))) weighed[who].push(cap(m[1]));
+    if (why) weighed[who].push(why);
     if (/^Press \[M\]/.test(text)) { phase = 'mp'; kick = null; how = 'run'; add('phase', who, `Movement Phase, ${team(home)} attacks`); return; }
     if (/for the High Pass$/.test(text)) how = 'high'; else if (/FTP move$/.test(text)) how = 'ftp'; else if (/for Final Third/.test(text)) { how = 'f3'; heading('f3', '', 'Final Third moves'); }
     else if (/setup mover|set-piece taker|penalty setup/.test(text)) { how = 'setup'; heading('setup', '', 'Set piece: players take position, the clock stands still'); }
@@ -356,13 +376,14 @@ function direct(d) {
   };
   for (; i < d.steps.length; i++) {
     const s = d.steps[i], moved = []; for (let k = 0; s.m && k < s.m.length; k += 3) moved.push([s.m[k], s.m[k + 1] === OFF ? null : [s.m[k + 1], s.m[k + 2]]]);
-    for (const e of s.e || []) if (e[0] === 'H' || e[0] === 'A') choice(e[0] === 'H', e.slice(1)); else if (e[0] === 'D') roll(e.slice(1)); else if (e[0] === 'E') event(e.slice(1));
+    let why = null;
+    for (const e of s.e || []) if (e[0] === 'W') why = e.slice(1); else if (e[0] === 'H' || e[0] === 'A') { choice(e[0] === 'H', e.slice(1), why); why = null; } else if (e[0] === 'D') roll(e.slice(1)); else if (e[0] === 'E') event(e.slice(1));
     const b = s.b && s.b[0] !== OFF ? s.b : null, carried = moved.length ? travel(moved, b) : false; if (b && !carried) rolls(b);
     if (s.s) { score = s.s.slice(); if (!i) before.forEach(x => x.score = score); }
     for (const e of s.e || []) if (e[0] === 'G') { kick = null; phase = ''; raw.push({ i, side: '', text: 'Goal' }); if (cur) cur.goal = true; how = 'back'; add('goal', e.slice(1) === d.homeTeam ? 'H' : 'A', `Goal for ${team(e.slice(1) === d.homeTeam)}`); }
   }
   i = d.steps.length - 1;
-  if (i >= 0) if (d.finished) add('end', '', d.abandonedBy ? `Abandoned: ${team(d.abandonedBy === 'Home')} has fewer than 7 players` : `Full time, ${score[0]}–${score[1]}`); else add('froze', '', 'The match froze here').notes.push(`${d.stopReason}. It was waiting for ${d.waitingFor || 'unknown'}`);
+  if (i >= 0) if (d.finished) add('end', '', d.abandonedBy ? `Abandoned: ${team(d.abandonedBy === 'Home')} has fewer than 7 players` : `Full time, ${score[0]}–${score[1]}`); else if (!d.live) add('froze', '', 'The match froze here').notes.push(`${d.stopReason}. It was waiting for ${d.waitingFor || 'unknown'}`);
   before.push({ pos: pos.slice(), ball, score });
   const skill = (k, key) => k >= 0 && P[k][key] ? ` +${P[k][key]}` : '';
   out.forEach((b, n) => {
@@ -433,7 +454,11 @@ function flagbox() {
 }
 function verdict(v) {
   if (!moment) return; const done = moment; marked[id(done)] = { ...marked[id(done)], verdict: v, note: $('note').value.trim(), about: `${cap(done.kind)}: ${quiet(done.text)}`, season: done.season, number: done.number, half: done.half, clock: done.clock };
-  save(); flagbox(); if (v === 'problem' && !$('note').value) { queue(); $('note').focus(); } else nextMoment();
+  save(); flagbox(); if (v === 'problem' && !$('note').value) { go(false); queue(); $('note').focus(); } else carryOn();
+}
+/** A verdict does not move the person: the match goes on with the action after the one on screen. */
+function carryOn() {
+  moment = null; $('note').blur(); flagbox(); queue(); seek(start0[Math.min(beat + 1, beats.length - 1)]); go(true);
 }
 function nextMoment() {
   const left = waiting(); if (!left.length) { moment = null; flagbox(); queue(); return; }
@@ -502,7 +527,7 @@ function feed() {
   const list = [], every = $('raws').checked; let r = 0; rows = [];
   const line = (b, k) => {
     const li = make('li', null, `${b.kind || 'raw'} ${b.side || ''}`); li.tabIndex = 0; li.append(make('time', mmss(b.clock != null ? b.clock : game.steps[b.i].c)), make('span', b.text));
-    if (b.note) li.append(make('small', b.note)); li.onclick = () => { seek(start0[k]); }; li.onkeydown = e => { if (e.key === 'Enter') li.onclick(); }; list.push(li); return li;
+    if (b.note) li.append(make('small', b.note)); if (b.why) li.append(make('small', b.why, 'why')); li.onclick = () => { seek(start0[k]); }; li.onkeydown = e => { if (e.key === 'Enter') li.onclick(); }; list.push(li); return li;
   };
   beats.forEach((b, k) => { if (every) for (; r < raw.length && raw[r].i < b.i; r++) line(raw[r], Math.max(0, k - 1)); rows[k] = line(b, k); });
   if (every) for (; r < raw.length; r++) line(raw[r], beats.length - 1);
@@ -551,7 +576,7 @@ addEventListener('keydown', e => {
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change', draw);
 
 // A league folder has matches.js. The folder of a single match has replay.js.
-const load = (src, failed) => { const s = document.createElement('script'); s.src = src; s.onerror = failed; document.head.append(s); };
+const load = (src, failed) => { const s = document.createElement('script'); s.src = location.protocol === 'file:' ? src : src + '?' + Date.now(); s.onerror = failed; document.head.append(s); };
 load('matches.js', () => load('replay.js', () => { $('blank').textContent = 'No matches have been played here yet.'; queue(); }));
 </script>
 </body>

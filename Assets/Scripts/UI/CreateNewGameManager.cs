@@ -261,7 +261,7 @@ public partial class CreateNewGameManager : MonoBehaviour
 
         SetDropdownRowVisible(aiDifficultyDropdown, isSinglePlayerCreateMode);
         aiDifficultyDropdown.ClearOptions();
-        aiDifficultyDropdown.AddOptions(new List<string> { AIDifficultyUltraHardLabel });
+        aiDifficultyDropdown.AddOptions(new List<string> { AIDifficultyUltraHardLabel, AIManager.GafferPersona });
         aiDifficultyDropdown.SetValueWithoutNotify(0);
         aiDifficultyDropdown.RefreshShownValue();
     }
@@ -2279,6 +2279,12 @@ public partial class CreateNewGameManager : MonoBehaviour
 
         SetTeamControlWithoutNotify(homeTeamControlDropdown, ResolveTeamControlLabel(settings.homeRoomPersona, homeCpuControlled));
         SetTeamControlWithoutNotify(awayTeamControlDropdown, ResolveTeamControlLabel(settings.awayRoomPersona, awayCpuControlled));
+        if (aiDifficultyDropdown != null)
+        {
+            bool gaffer = AIManager.IsGaffer(settings.homeRoomPersona) || AIManager.IsGaffer(settings.awayRoomPersona);
+            aiDifficultyDropdown.SetValueWithoutNotify(Mathf.Max(0, aiDifficultyDropdown.options.FindIndex(option => AIManager.IsGaffer(option.text) == gaffer)));
+            aiDifficultyDropdown.RefreshShownValue();
+        }
         RefreshTeamControlValidity(null);
     }
 
@@ -2711,12 +2717,16 @@ public partial class CreateNewGameManager : MonoBehaviour
         return IsExplicitCpuControl(GetTeamControlText(dropdown));
     }
 
-    private static string ResolveRoomPersonaFromTeamControl(TMP_Dropdown dropdown)
+    /// <summary>The CPU behind an option of the AI difficulty list.</summary>
+    public static string ResolveCpuPersona(string difficulty)
+        => AIManager.IsGaffer(difficulty) ? AIManager.GafferPersona : RoomPersonaCodexTacticianUltraHard;
+
+    private static string ResolveRoomPersonaFromTeamControl(TMP_Dropdown dropdown, string difficulty)
     {
         string teamControl = GetTeamControlText(dropdown);
         if (IsExplicitCpuControl(teamControl))
         {
-            return RoomPersonaCodexTacticianUltraHard;
+            return ResolveCpuPersona(difficulty);
         }
 
         return RoomPersonaAskHuman;
@@ -2734,9 +2744,7 @@ public partial class CreateNewGameManager : MonoBehaviour
 
     private static bool IsCodexTacticianRoomPersona(string roomPersona)
     {
-        return !string.IsNullOrWhiteSpace(roomPersona)
-            && (roomPersona.StartsWith("Codex Tactician", StringComparison.OrdinalIgnoreCase)
-                || roomPersona.StartsWith("CPU-Codex Tactician", StringComparison.OrdinalIgnoreCase));
+        return AIManager.IsCodexTacticianPersonaName(roomPersona);
     }
 
     private static string GetTeamControlText(TMP_Dropdown dropdown)

@@ -226,6 +226,7 @@ public partial class GameDebugMonitor : MonoBehaviour
         if (isSinglePlayerMatch && roomDecisionManager != null)
         {
             MatchManager.GameSettings settings = MatchManager.Instance?.gameData?.gameSettings;
+            roomDecisionManager.PrepareGaffer(settings);
             AIManager.RoomPersona persona = RoomDecisionManager.ResolveDecisionPersona(settings, snapshot);
             bool isHumanShadow = persona == AIManager.RoomPersona.AskHuman;
             if (isHumanShadow && !roomDecisionManager.ShouldAnalyzeHumanTurn(settings))
@@ -259,6 +260,8 @@ public partial class GameDebugMonitor : MonoBehaviour
 
     private void RefreshDecision(GameplayInstructionSnapshot snapshot, MatchManager.GameSettings settings)
     {
+        // Update does this earlier too, because it leaves before this while a person thinks.
+        roomDecisionManager.PrepareGaffer(settings);
         RoomDecisionContext decisionContext = BuildRoomDecisionContext(snapshot);
         bool noDecisionNeeded = IsDecisionSuppressedByMovement(
             snapshot,
@@ -287,6 +290,13 @@ public partial class GameDebugMonitor : MonoBehaviour
         GameplayInstructionSnapshot snapshot = BuildCurrentInstructionSnapshot(out _, out _);
         if (!roomDecisionManager.IsStillThinkingAbout(snapshot))
             RefreshDecision(snapshot, MatchManager.Instance.gameData.gameSettings);
+    }
+
+    /// <summary>What the person at the controls could do now, for the record of a match against The Gaffer.</summary>
+    public List<RoomActionCandidate> ListForPerson()
+    {
+        GameplayInstructionSnapshot snapshot = BuildCurrentInstructionSnapshot(out _, out _);
+        return snapshot == null ? new List<RoomActionCandidate>() : RoomDecisionManager.ListForPerson(snapshot, BuildRoomDecisionContext(snapshot));
     }
 
     private static int BuildHumanShadowPollFingerprint(GameplayInstructionSnapshot snapshot)
