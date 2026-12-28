@@ -4493,7 +4493,9 @@ public partial class ShotManager : MonoBehaviour
         isWaitingForGKDiceRoll = false;
         isWaitingforHandlingTest = false;
         isWaitingForSaveandHoldScenario = preserveSaveAndHoldDecision;
-        isWaitingForSnapshotDecisionFromLoose = false;
+        // A blocked snapshot can fall to a team-mate in the box. That new choice, to shoot or to go on, outlives this shot.
+        isWaitingForSnapshotDecisionFromLoose = isWaitingForSnapshotDecisionFromLoose && isAvailable
+            && movementPhaseManager != null && movementPhaseManager.isActivated;
         isWaitingForOutsideBoxGKShotDecision = false;
         isWaitingForShotCommitConfirmation = false;
         isWaitingforBlockerMovement = false;
