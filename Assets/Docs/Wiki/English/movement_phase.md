@@ -35,7 +35,7 @@ In the event of a tie, follow the [Loose Ball](loose_ball) instructions. (if bal
 - If the ball hits an attacker, continue the current movement)
 - If the defender rolls a 1, the attacker can play on or claim a foul.
 - If the attacker's score is higher, the tackle was unsuccessful. The attacking player may now be repositioned in any hex surrounding the defender.
-- If the defender's score is higher, the tackle was successful and ball possession changes. The defender's manager may reposition their player into any hex surrounding the player they just tackled. The Movement Phase comes to an end and play resumes.
+- If the defender's score is higher, the tackle was successful and ball possession changes. The defender's manager may reposition their player into any hex surrounding the player they just tackled. If that step ends in the ZOI of another opponent, that opponent rolls for a Steal. A player who stays in place cannot be stolen from, and the tackled player never gets a roll. The Movement Phase comes to an end and play resumes.
 
 ## Foul
 
