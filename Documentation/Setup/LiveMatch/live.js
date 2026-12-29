@@ -83,14 +83,15 @@ function take(data) {
 async function poll() {
   try {
     const data = await (await fetch(`live?match=${encodeURIComponent(id0)}&from=${game ? game.steps.length : 0}`)).json();
-    if (!data.match) $('blank').textContent = 'Ready. The match appears here once it kicks off against The Gaffer.';
+    if (!data.match) $('blank').textContent = 'Ready. The match appears here once it kicks off against Mike Bassett.';
     else {
       state = data.now || {};
       if (data.head && (data.match !== id0 || data.steps.length || !!state.finished !== !!game.finished)) take(data);
       if (data.comments.length !== comments.length || data.comments.some((c, k) => c.answer !== comments[k].answer)) { comments = data.comments; list0(); }
-      const gaffer = state.team === 'Home' && game.homeManager === 'The Gaffer' || state.team === 'Away' && game.awayManager === 'The Gaffer';
+      const manager = state.team === 'Home' ? game.homeManager : state.team === 'Away' ? game.awayManager : 'Human';
+      const gaffer = manager && manager !== 'Human' && manager !== 'Ultra Hard';
       $('summary').textContent = state.finished ? 'Full time' : !state.open ? 'The match was closed' : data.age > 5 ? 'The game is paused or closed'
-        : !state.waiting ? 'Playing' : gaffer ? "The Gaffer's turn" : `Your turn: ${(state.instruction || '').replace(/<[^>]+>/g, '')}`;
+        : !state.waiting ? 'Playing' : gaffer ? `${manager}'s turn` : `Your turn: ${(state.instruction || '').replace(/<[^>]+>/g, '')}`;
     }
   } catch (e) { $('summary').textContent = 'The page lost its server'; console.error(e); }
   setTimeout(poll, 1000);

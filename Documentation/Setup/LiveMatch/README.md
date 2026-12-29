@@ -1,6 +1,6 @@
-# Follow a match against The Gaffer
+# Follow a match against Mike Bassett
 
-The Gaffer is the CPU from the league. Choose **AI difficulty: The Gaffer** for a new single-player match. While it is
+Mike Bassett is the CPU from the league, called The Gaffer before. Choose **AI difficulty: Mike Bassett** for a new single-player match. While it is
 played, the game writes every move of both sides, and what The Gaffer weighed, to `LiveMatch/<start time>` in its data folder.
 
 ```bash

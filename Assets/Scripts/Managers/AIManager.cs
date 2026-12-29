@@ -15,9 +15,18 @@ public class AIManager : MonoBehaviour
     /// <summary>
     /// The CPU that learns in the league (<see cref="QuickManager"/>). It answers at once instead of searching.
     /// </summary>
-    public const string GafferPersona = "The Gaffer";
+    /// <remarks>The name of the version that plays now. A clearly stronger version gets the name of a better manager.</remarks>
+    public const string GafferPersona = "Mike Bassett";
 
-    public static bool IsGaffer(string personaName) => string.Equals(personaName?.Trim(), GafferPersona, System.StringComparison.OrdinalIgnoreCase);
+    /// <summary>What earlier versions were called. A match saved under one of these names goes on against the present version.</summary>
+    private static readonly string[] EarlierGafferNames = { "The Gaffer" };
+
+    public static bool IsGaffer(string personaName)
+    {
+        string name = personaName?.Trim();
+        return string.Equals(name, GafferPersona, System.StringComparison.OrdinalIgnoreCase)
+            || System.Array.Exists(EarlierGafferNames, earlier => string.Equals(name, earlier, System.StringComparison.OrdinalIgnoreCase));
+    }
 
     public static bool IsGaffer(MatchManager.GameSettings settings, string team)
         => ResolveRoomPersona(settings, team) == RoomPersona.CodexTactician && IsGaffer(ResolveRoomPersonaName(settings, team));

@@ -1,6 +1,6 @@
 # The Gaffer: verification
 
-The Gaffer is the CPU that learns in the league (`QuickManager`), selectable as **AI difficulty: The Gaffer** in a new
+The Gaffer is the CPU that learns in the league (`QuickManager`), selectable as **AI difficulty: Mike Bassett** in a new
 single-player match. Its matches write a live record (`LiveMatchFeed`) for the page in `Documentation/Setup/LiveMatch`.
 
 - [x] `TheGafferTests` (EditMode): who is played by it, the option on the new match screen, explanations change nothing,
@@ -15,3 +15,7 @@ Run on 28 December 2026: `TheGafferTests` 11 of 11, `AgainstTheGaffer(1)` passed
 Later on 28 December 2026, with the version that answers the owner's 50 comments: `TheGafferTests` 11 of 11, `AgainstTheGaffer(1)` and
 `WholeMatchWithTheGaffer(1)` passed without an error. They had found two: the ball is not on a hex yet in the first frame, and a choice
 without a target could not be written down. Free moves before a kick-off are no longer counted as clicks of a person.
+
+29 December 2026: the present version is called Mike Bassett (`AIManager.GafferPersona`). A clearly stronger one gets the name of a
+better manager: Ted Lasso, Big Sam, The Tinkerman, The Special One, Fergie. Matches saved under The Gaffer go on against the present
+version. `TheGafferTests` 13 of 13, and `AgainstTheGaffer(1)` passed under the new name.

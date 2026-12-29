@@ -11,9 +11,10 @@ public sealed class TheGafferTests
         gameMode = ApplicationManager.SinglePlayerGameMode, homeRoomPersona = home, awayRoomPersona = away, defaultRoomPersona = "AskHuman"
     };
 
-    [TestCase("AskHuman", "The Gaffer", false, true)]
-    [TestCase("The Gaffer", "AskHuman", true, false)]
-    [TestCase("The Gaffer", "Codex Tactician Ultra Hard", true, false)]
+    [TestCase("AskHuman", "Mike Bassett", false, true)]
+    [TestCase("Mike Bassett", "AskHuman", true, false)]
+    [TestCase("AskHuman", "The Gaffer", false, true, TestName = "A match saved under the earlier name")]
+    [TestCase("Mike Bassett", "Codex Tactician Ultra Hard", true, false)]
     [TestCase("AskHuman", "Codex Tactician Ultra Hard", false, false)]
     public void OnlyTheTeamThatWasGivenToTheGafferIsPlayedByIt(string home, string away, bool homeIs, bool awayIs)
     {
@@ -28,12 +29,13 @@ public sealed class TheGafferTests
     [Test]
     public void NobodyPlaysForThePeopleInAHotSeatMatch()
     {
-        var settings = Settings("The Gaffer", "The Gaffer");
+        var settings = Settings("Mike Bassett", "Mike Bassett");
         settings.gameMode = ApplicationManager.HotSeatGameMode;
         Assert.That(AIManager.IsGaffer(settings, "Home") || AIManager.IsGaffer(settings, "Away"), Is.False);
     }
 
-    [TestCase("The Gaffer", "The Gaffer")]
+    [TestCase("Mike Bassett", "Mike Bassett")]
+    [TestCase("The Gaffer", "Mike Bassett")]
     [TestCase("Ultra Hard", "Codex Tactician Ultra Hard")]
     [TestCase(null, "Codex Tactician Ultra Hard")]
     public void TheListOfOpponentsChoosesTheCpu(string option, string persona)

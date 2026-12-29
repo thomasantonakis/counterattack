@@ -289,7 +289,7 @@ public sealed class CpuMatchPlayerFixture
         Assert.That(notes.Count(note => note[0] == 'A'), Is.EqualTo(player.Report.awayDecisions), "every choice of The Gaffer");
         Assert.That(notes.Count(note => note[0] == 'H'), Is.EqualTo(player.Report.homeDecisions), "every choice of the person");
         Assert.That(notes.Count(note => note[0] == 'W'), Is.GreaterThan(player.Report.awayDecisions / 10), "what The Gaffer weighed");
-        Assert.That(File.ReadAllText(Path.Combine(folders[0], "match.json")), Does.Contain("\"awayManager\":\"The Gaffer\"").And.Contain("\"homeManager\":\"Human\""));
+        Assert.That(File.ReadAllText(Path.Combine(folders[0], "match.json")), Does.Contain("\"awayManager\":\"Mike Bassett\"").And.Contain("\"homeManager\":\"Human\""));
         Assert.That(File.ReadAllText(Path.Combine(folders[0], "now.json")), Does.Contain("\"finished\":true"));
         Assert.That(found, Is.GreaterThan(asked * 9 / 10), "a person's clicks are written in the same words as a CPU's");
     }
