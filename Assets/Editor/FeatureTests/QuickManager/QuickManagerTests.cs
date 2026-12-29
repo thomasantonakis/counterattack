@@ -479,7 +479,9 @@ public sealed class QuickManagerTests
     }
 
     /// <summary>One team's part of a movement phase, as the game offers it: a hex with the ball only for who may touch it.</summary>
-    private void MovementPhase(QuickManager manager, params PlayerToken[] players)
+    private void MovementPhase(QuickManager manager, params PlayerToken[] players) => MovementPhase(manager, int.MaxValue, players);
+
+    private void MovementPhase(QuickManager manager, int moves, params PlayerToken[] players)
     {
         var waiting = players.ToList();
         var ball = board.ball.GetCurrentHex();
@@ -494,16 +496,18 @@ public sealed class QuickManagerTests
             end.isForfeit = true;
             return end;
         }
-        while (waiting.Count > 0)
+        while (waiting.Count > 0 && moves-- > 0)
         {
             var chosen = manager.Choose(board.match, home, waiting.Select(p => Offer(p, null)).Append(End()).ToList(), ++situation);
             if (chosen.isForfeit) break;
             var player = chosen.actor;
             board.movement.selectedToken = player;
+            string weighed = manager.Weighed;
             var hexes = HexGridUtils.GetReachableHexes(board.match.hexGrid, player.GetCurrentHex(), player.pace).reachableHexes
                 .Where(hex => hex != ball || board.match.CanTokenCollectHangingPass(player));
             chosen = manager.Choose(board.match, home, hexes.Select(hex => Offer(player, hex)).Append(End()).ToList(), ++situation);
             if (chosen.isForfeit) break;
+            TestContext.WriteLine($"{player.jerseyNumber}: {player.GetCurrentHex().coordinates} to {chosen.targetHex.coordinates}, {weighed}");
             board.Place(player, chosen.targetHex);
             waiting.Remove(player);
         }
@@ -2033,6 +2037,24 @@ public sealed class QuickManagerTests
         Assert.That(new QuickManager(null, 1).Choose(board.match, false, new[] { foul, advantage }, 1).key, Is.EqualTo(free ? "A" : "F"));
     }
 
+    /// <summary>
+    /// A foul in front of the box, with two strong tacklers near who have already moved in this phase. In 53 of 97 such fouls nobody
+    /// was left who could tackle, and the attack still took the free kick.
+    /// </summary>
+    [Test, Category("LiveMatch")]
+    public void AfterAFoulOnlyDefendersWhoCanStillMoveCount([Values(1, -1)] int side, [Values(true, false)] bool moved)
+    {
+        var players = Match(side, true, (9, 4), "H1:15,1 H2:8,8 H3:5,-12 H4:3,-3 H5:9,2 H6:1,7 H7:-2,9 H8:-1,0 H9:-7,4 "
+            + "H10:-6,5 H11:-1,-6 A1:-17,0 A2:-10,-8 A3:-10,8 A4:-9,3 A5:-10,-4 A6:-3,-2 A7:6,-6 A8:-1,4 A9:6,6 A10:9,4 A11:0,11");
+        foreach (var token in players.Values.Where(t => t.isHomeTeam)) token.tackling = 6;
+        board.movement.isActivated = board.movement.isMovementPhaseDef = true;
+        board.movement.movedTokens.Clear();
+        if (moved) board.movement.movedTokens.AddRange(new[] { "H2", "H4", "H5", "H6", "H8" }.Select(shirt => players[shirt]));
+        var foul = Key("F", RoomActionType.Foul);
+        var advantage = Key("A", RoomActionType.FoulAdvantage);
+        Assert.That(new QuickManager(null, 1).Choose(board.match, false, new[] { foul, advantage }, 1).key, Is.EqualTo(moved ? "A" : "F"));
+    }
+
     /// <summary>From the notes on 28 December: a high pass to a good header with nobody near him brings nothing, even if he wins it.</summary>
     [Test, Category("LiveMatch")]
     public void AHighPassNeedsSomebodyForTheNextBall([Values(1, -1)] int side)
@@ -2216,6 +2238,143 @@ public sealed class QuickManagerTests
             board.ball.PlaceAtCell(to);
         }
         Assert.That(runner.GetCurrentHex().coordinates.x * side, Is.GreaterThanOrEqualTo(before + 2));
+    }
+
+    /// <summary>
+    /// Four moments from matches: a defender on the ball stood still, or took a step that did not help, and was tackled in front
+    /// of the own goal. One step alone does not get out of the tackler's reach, but the whole run does.
+    /// </summary>
+    [Test, Category("LiveMatch")]
+    public void InTheOwnHalfAPlayerRunsOutOfReachOfTheTacklers([Values(1, -1)] int side, [Values(0, 1, 2, 3)] int moment)
+    {
+        var (x, z, who, dribbling, places, tacklers) = new[]
+        {
+            (-8, -9, "A2", 1, "A1:-10,-9 A2:-8,-9 A3:-6,8 A4:-6,3 A5:-6,-3 A6:0,-6 A7:7,-10 A8:1,-1 A9:3,-4 A10:2,-11 A11:4,6 "
+                + "H1:14,-2 H2:5,6 H3:3,-9 H4:4,-4 H5:5,-2 H6:6,4 H7:3,9 H8:-1,-5 H9:-7,-7 H10:-8,0 H11:-3,-13", "H9:5 H11:4 H8:5 H10:4"),
+            (-7, -8, "A2", 1, "A1:-16,-1 A2:-7,-8 A3:-7,4 A4:-8,1 A5:-7,-4 A6:1,-6 A7:2,-11 A8:1,-1 A9:6,3 A10:5,-4 A11:2,7 "
+                + "H1:14,0 H2:4,7 H3:6,-7 H4:2,-7 H5:6,-1 H6:0,3 H7:-5,6 H8:-2,-3 H9:-8,-4 H10:-10,3 H11:1,-10", "H8:5 H9:5 H10:4 H11:5"),
+            (-11, -7, "A5", 1, "A1:-13,-1 A2:-7,-13 A3:-6,8 A4:-10,1 A5:-11,-7 A6:-3,-5 A7:4,-10 A8:-1,-1 A9:4,0 A10:1,-6 A11:5,6 "
+                + "H1:14,-1 H2:5,1 H3:3,-10 H4:4,-7 H5:6,-1 H6:2,2 H7:-2,7 H8:0,-6 H9:-6,-9 H10:-5,0 H11:-3,-13", "H9:5 H8:5 H10:4 H11:4"),
+            (-10, 2, "A5", 4, "A1:-18,2 A2:-7,-8 A3:-18,9 A4:-6,4 A5:-10,2 A6:-2,-1 A7:2,-7 A8:-5,9 A9:6,5 A10:5,0 A11:1,10 "
+                + "H1:14,1 H2:6,8 H3:5,-5 H4:6,-1 H5:6,4 H6:3,5 H7:-5,8 H8:2,-1 H9:-7,0 H10:-14,9 H11:-3,-7", "H7:4 H9:4 H10:4 H11:5")
+        }[moment];
+        var players = Match(side, true, (x, z), places);
+        var runner = players[who];
+        (runner.dribbling, runner.pace) = (dribbling, 5);
+        foreach (var pair in tacklers.Split(' ')) players[pair.Split(':')[0]].pace = int.Parse(pair.Split(':')[1]);
+        board.movement.isActivated = board.movement.isMovementPhaseAttack = board.movement.isDribblerRunning = true;
+        float before = Read().TackleRisk(runner, runner.GetCurrentHex());
+        Assert.That(before, Is.GreaterThan(0f), "somebody can tackle");
+        var manager = new QuickManager(null, 1);
+        for (int pace = 5; pace > 0; pace--)
+        {
+            board.movement.remainingDribblerPace = pace;
+            var stop = Stop();
+            stop.isForfeit = true;
+            var steps = runner.GetCurrentHex().GetNeighbors(board.grid).Where(hex => hex != null && !hex.isOutOfBounds && hex.GetOccupyingToken() == null)
+                .Select(hex => new RoomActionCandidate { manager = nameof(MovementPhaseManager), actionType = RoomActionType.StartMovement,
+                    step = RoomDecisionStep.ChooseTarget, actor = runner, targetHex = hex, isExecutableNow = true }).Append(stop).ToList();
+            var to = manager.Choose(board.match, false, steps, pace).targetHex;
+            TestContext.WriteLine($"{runner.GetCurrentHex().coordinates} to {(to == null ? "stop" : to.coordinates.ToString())}, tackled {Read().TackleRisk(runner, runner.GetCurrentHex()):0.00}");
+            if (to == null) break;
+            Assert.That(Read().DribbleDanger(to), Is.EqualTo(0f), "not past a defender");
+            board.Place(runner, to);
+            board.ball.PlaceAtCell(to);
+        }
+        Assert.That(Read().TackleRisk(runner, runner.GetCurrentHex()), Is.EqualTo(0f));
+    }
+
+    /// <summary>
+    /// Four goals from matches. The goalkeeper ran out of the box and tackled with the feet, which counts as tackling 0, and the
+    /// goal stood empty. The first number is where the goalkeeper stood before, the second where the tackle was.
+    /// </summary>
+    [Test, Category("LiveMatch")]
+    public void TheGoalkeeperDoesNotLeaveTheBoxToTackle([Values(1, -1)] int side, [Values(0, 1, 2, 3)] int moment, [Values(true, false)] bool alreadyThere)
+    {
+        var (ball, home, there, places) = new[]
+        {
+            ((10, 7), "14,2", "10,6", "A1:-16,0 A2:-6,-11 A3:-3,9 A4:-8,5 A5:-5,-4 A6:1,0 A7:-2,-7 A8:1,5 A9:8,4 A10:7,-3 A11:10,7 "
+                + "H2:5,11 H3:5,-6 H4:5,-1 H5:-1,8 H6:2,3 H7:-3,6 H8:-1,0 H9:-7,5 H10:-8,3 H11:-7,-7"),
+            ((10, 2), "16,-2", "10,1", "A1:-14,0 A2:-2,-10 A3:-3,4 A4:-2,-1 A5:-3,-7 A6:1,-6 A8:8,7 A9:10,-2 A10:10,2 A11:10,4 A7:10,-6 "
+                + "H2:5,4 H3:7,-6 H4:3,-7 H5:6,-2 H6:4,-4 H7:2,2 H8:2,-8 H9:2,-7 H10:1,-2 H11:2,-10"),
+            ((10, -2), "14,-2", "10,-1", "A1:-14,0 A2:-4,-11 A3:-6,6 A4:-5,1 A5:-6,-7 A6:2,-4 A7:0,-8 A8:10,-2 A9:10,2 A10:10,-6 A11:10,5 "
+                + "H2:4,2 H3:1,-6 H4:4,-8 H5:3,-2 H6:0,4 H7:0,9 H8:-2,-10 H9:-2,-6 H10:1,-4 H11:2,-10"),
+            ((11, -7), "14,-1", "12,-6", "A1:-17,-1 A2:-2,-12 A3:-6,10 A4:-11,7 A5:-8,-2 A6:11,-2 A7:1,-8 A8:2,5 A9:9,3 A10:11,-7 A11:-2,11 "
+                + "H2:2,11 H3:11,-6 H4:6,-3 H5:8,3 H6:-5,2 H7:-8,9 H8:1,-6 H9:-8,-5 H10:-8,1 H11:-3,-11")
+        }[moment];
+        var players = Match(side, true, ball, $"{places} H1:{(alreadyThere ? there : home)}");
+        var keeper = players["H1"];
+        // The game starts a goalkeeper's tackling at the saving.
+        (keeper.pace, keeper.saving, keeper.tackling) = (6, 5, 5);
+        var holder = board.ball.GetCurrentHex().GetOccupyingToken();
+        (holder.dribbling, holder.shooting) = moment is 1 or 3 ? (6, 4) : (3, 4);
+        board.movement.isActivated = board.movement.isMovementPhaseDef = true;
+        board.movement.isMovementPhaseAttack = false;
+        if (alreadyThere)
+        {
+            board.movement.selectedDefender = keeper;
+            Assert.That(TacticalBoard.Distance(keeper.GetCurrentHex(), board.ball.GetCurrentHex()), Is.EqualTo(1));
+            var tackle = Key("T", RoomActionType.Tackle);
+            var stay = Key("N", RoomActionType.Tackle);
+            stay.isForfeit = true;
+            Assert.That(new QuickManager(null, 1).Choose(board.match, true, new List<RoomActionCandidate> { tackle, stay }, 1), Is.SameAs(stay));
+            return;
+        }
+        MovementPhase(new QuickManager(null, 1), keeper);
+        TestContext.WriteLine($"to {keeper.GetCurrentHex().coordinates}");
+        Assert.That(TacticalBoard.Distance(keeper.GetCurrentHex(), board.ball.GetCurrentHex()), Is.GreaterThan(1));
+    }
+
+    /// <summary>In the own penalty box the goalkeeper's hands count, so a tackle there is as good as the saving.</summary>
+    [Test, Category("LiveMatch")]
+    public void TheGoalkeeperStillTacklesInTheOwnBox([Values(1, -1)] int side)
+    {
+        var players = Match(side, true, (14, 2), "A1:-16,0 A2:-6,-11 A3:-3,9 A4:-8,5 A5:-5,-4 A6:1,0 A7:-2,-7 A8:1,5 A9:8,4 A10:14,2 A11:10,7 H1:15,1 "
+            + "H2:5,11 H3:5,-6 H4:5,-1 H5:-1,8 H6:2,3 H7:-3,6 H8:-1,0 H9:-7,5 H10:-8,3 H11:-7,-7");
+        var keeper = players["H1"];
+        (keeper.saving, keeper.tackling) = (6, 6);
+        players["A10"].dribbling = 1;
+        board.movement.isActivated = board.movement.isMovementPhaseDef = true;
+        board.movement.selectedDefender = keeper;
+        Assert.That(TacticalBoard.Distance(keeper.GetCurrentHex(), board.ball.GetCurrentHex()), Is.EqualTo(1));
+        Assert.That(board.ball.GetCurrentHex().isInPenaltyBox, Is.Not.EqualTo(0));
+        var tackle = Key("T", RoomActionType.Tackle);
+        var stay = Key("N", RoomActionType.Tackle);
+        stay.isForfeit = true;
+        Assert.That(new QuickManager(null, 1).Choose(board.match, true, new List<RoomActionCandidate> { tackle, stay }, 1), Is.SameAs(tackle));
+    }
+
+    /// <summary>
+    /// Four moments from matches: the ball is in front of the box and nobody but the goalkeeper stands behind it. The five moves
+    /// went to other attackers, and the player on the ball ran on alone for a snapshot. With nobody in the way half of such
+    /// moments ended in a shot, and with one or more a fifth.
+    /// </summary>
+    [Test, Category("LiveMatch")]
+    public void DefendersGetBackBetweenTheBallAndTheGoal([Values(1, -1)] int side, [Values(0, 1, 2, 3)] int moment)
+    {
+        var (ball, places, paces) = new[]
+        {
+            ((7, 8), "A1:-16,0 A2:-6,-6 A3:-3,9 A4:-7,5 A5:-9,-4 A6:-2,-4 A7:6,-7 A8:7,5 A9:7,4 A10:7,1 A11:7,8 H1:14,0 H2:6,9 H3:7,-9 H4:7,-1 "
+                + "H5:5,2 H6:-2,2 H7:-3,10 H8:-4,-6 H9:-9,-5 H10:-9,4 H11:-11,-8", "H1:6 H2:5 H3:5 H4:4 H5:5 H6:4 H7:5 H8:5 H9:5 H10:5 H11:4"),
+            ((8, -8), "A1:-15,-2 A2:-10,-8 A3:-10,8 A4:-10,4 A5:-12,-5 A6:4,-2 A7:8,-8 A8:-5,4 A9:8,1 A10:8,-5 A11:0,9 H1:13,1 H2:7,8 H3:3,-7 H4:7,-3 "
+                + "H5:7,3 H6:4,3 H7:-4,7 H8:4,-6 H10:-4,2 H11:-3,-8 H9:-7,-2", "H1:6 H2:5 H3:5 H4:4 H5:5 H6:4 H7:5 H8:5 H10:5 H11:4 H9:5"),
+            ((8, 12), "A1:-14,2 A2:-6,-5 A3:-2,10 A4:-6,0 A5:-6,-2 A6:2,0 A7:2,-9 A8:1,5 A9:8,8 A10:8,-4 A11:8,12 H1:9,6 H2:6,5 H3:7,-8 H4:5,-5 "
+                + "H5:4,-1 H6:4,3 H7:-4,7 H8:-1,-10 H9:-7,3 H10:-2,2 H11:-6,-9", "H1:6 H2:5 H3:5 H4:4 H5:5 H6:4 H7:5 H8:5 H9:5 H10:5 H11:4"),
+            ((7, -6), "A1:-12,-4 A2:-3,-5 A3:-6,7 A4:-2,7 A5:-6,-2 A6:0,-2 A7:5,-10 A8:-3,0 A9:7,-2 A10:7,-6 A11:3,7 H1:14,-1 H2:7,7 H3:5,-6 H4:4,0 "
+                + "H5:7,2 H6:0,5 H7:-2,11 H8:-3,-3 H9:-9,-3 H10:-6,0 H11:-6,-4", "H1:5 H2:5 H3:5 H4:5 H5:5 H6:5 H7:4 H8:6 H9:4 H10:4 H11:5")
+        }[moment];
+        var players = Match(side, true, ball, places);
+        foreach (var pair in paces.Split(' ')) players[pair.Split(':')[0]].pace = int.Parse(pair.Split(':')[1]);
+        var holder = board.ball.GetCurrentHex().GetOccupyingToken();
+        (holder.pace, holder.dribbling, holder.shooting) = (5, 4, 5);
+        board.movement.isActivated = board.movement.isMovementPhaseDef = true;
+        board.movement.isMovementPhaseAttack = false;
+        var defence = players.Where(p => p.Key[0] == 'H').Select(p => p.Value).ToArray();
+        int BehindTheBall() => defence.Count(p => !p.IsGoalKeeper && p.GetCurrentHex().coordinates.x * side > board.ball.GetCurrentHex().coordinates.x * side);
+        Assert.That(BehindTheBall(), Is.EqualTo(0));
+        MovementPhase(new QuickManager(null, 1) { explains = true }, 5, defence);
+        foreach (var pair in players) if (pair.Key[0] == 'H') TestContext.WriteLine($"{pair.Key} {pair.Value.GetCurrentHex().coordinates}");
+        Assert.That(BehindTheBall(), Is.GreaterThanOrEqualTo(1));
     }
 
     private const string FreeKickOnTheWing = "A1:14,2 A2:-6,9 A3:-2,-4 A4:3,-3 A5:5,4 A6:-8,5 A7:-12,10 A8:-1,0 A9:-12,-3 A10:-12,7 A11:-8,-1 "

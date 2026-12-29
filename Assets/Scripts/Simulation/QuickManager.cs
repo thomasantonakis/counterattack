@@ -405,6 +405,34 @@ public sealed class QuickManager
                 + tactics[Tactic.LossFear] * Mathf.Max(care * SteadyLossPrice(hex.coordinates.x * board.direction), LossPrice(board, hex)));
     }
 
+    /// <summary>How far the player on the ball can still run after the next step.</summary>
+    private static int StepsAfter(PlayerToken player)
+    {
+        var movement = MatchManager.Instance.movementPhaseManager;
+        if (!movement.isMovementPhaseAttack && !movement.isMovementPhase2f2) return 0;
+        return Mathf.Max(0, (movement.isDribblerRunning ? movement.remainingDribblerPace : movement.isMovementPhase2f2 ? 2 : player.pace) - 1);
+    }
+
+    /// <summary>
+    /// What the tackles cost a player who steps here and can still run on. One step rarely gets out of a tackler's reach, but the
+    /// whole run may, so the best place that is left counts, with what the way back gives up and the defenders next to it.
+    /// </summary>
+    private float RiskAhead(TacticalBoard board, PlayerToken player, HexCell to, int steps)
+    {
+        float least = RiskOf(board, player, to);
+        if (least <= 0f || steps <= 0) return least;
+        float here = board.Worth(player, to), care = Mathf.Max(1f, Care(board, to));
+        foreach (var hex in HexGridUtils.GetReachableHexes(MatchManager.Instance.hexGrid, to, steps).reachableHexes)
+        {
+            if (hex == to || hex.isInGoal != 0) continue;
+            float cost = care * Mathf.Max(0f, here - board.Worth(player, hex));
+            if (cost >= least) continue;
+            cost += board.DribbleDanger(hex) * tactics[Tactic.LossFear] * (LossPrice(board, hex) + here * .5f);
+            if (cost < least) least = Mathf.Min(least, cost + RiskOf(board, player, hex));
+        }
+        return least;
+    }
+
     /// <summary>
     /// The chance that a receiver loses the ball to a tackle. The attack moves before the defence, so the receiver first runs
     /// with the steps that are left to where fewer can follow. A place further back is worth less, so running away has its price.
@@ -587,8 +615,10 @@ public sealed class QuickManager
         var holder = board.holder.token;
         bool fromBehind = board.ballHex.IsDangerousTacklingPosition(
             holder.isHomeTeam ? match.homeTeamDirection : match.awayTeamDirection, from);
+        // Outside the own penalty box the goalkeeper can only use the feet, and that counts as tackling 0.
+        bool hands = GoalKeeperManager.IsOwnPenaltyHex(tackler, board.ballHex);
         var duel = ExpectedStatsCalculator.CalculateGroundDuelExpectationWithDefenderSkill(holder, tackler,
-            tackler.IsGoalKeeper ? tackler.saving : tackler.tackling, 0, fromBehind ? 2 : 1);
+            !tackler.IsGoalKeeper ? tackler.tackling : hands ? tackler.saving : 0, 0, fromBehind ? 2 : 1);
 
         wins = duel.defenderWinProbability;
 
@@ -677,11 +707,14 @@ public sealed class QuickManager
     {
         const float risky = .4f;
         if (board.holder == null || board.ballHex.coordinates.x * board.direction <= 0) return false;
-        if (board.TackleRisk(board.holder.token, board.ballHex) < risky) return true;
+        // Only a defender who can still move in this phase can run up and tackle.
+        var movement = match.movementPhaseManager;
+        bool CannotMove(PlayerToken token) => movement.isActivated && (movement.movedTokens.Contains(token) || movement.stunnedTokens.Contains(token));
+        if (board.TackleRisk(board.holder.token, board.ballHex, CannotMove) < risky) return true;
         // The fouled player has a free step first.
         foreach (var hex in board.ballHex.GetNeighbors(match.hexGrid))
             if (hex != null && !hex.isOutOfBounds && hex.isInGoal == 0 && !hex.isAttackOccupied && !hex.isDefenseOccupied
-                && hex.coordinates.x * board.direction > 0 && board.TackleRisk(board.holder.token, hex) < risky) return true;
+                && hex.coordinates.x * board.direction > 0 && board.TackleRisk(board.holder.token, hex, CannotMove) < risky) return true;
         return false;
     }
 
@@ -1375,7 +1408,12 @@ public sealed class QuickManager
         // One player fewer moves elsewhere, so this is for a real step towards the right place.
         float eachHex = .006f * Mathf.Clamp01(tactics[Tactic.KeeperSweeps]);
         int side = keeper.attacks ? -board.direction : board.direction;
-        float gain = eachHex * (KeeperError(board, keeper.hex, side) - KeeperError(board, to, side));
+        // With an opponent on the ball who can shoot, or can after one run, an empty goal costs far more than closing down wins:
+        // in 32 matches a goalkeeper who ran out like that conceded from nine of fourteen such moments.
+        const float eachHexOutOfGoal = .06f, smallError = 2f;
+        float shotNear = keeper.attacks || !board.possession ? 0f : Mathf.InverseLerp(3f, 7f, board.ballHex.coordinates.x * side);
+        float OutOfGoal(HexCell hex) => shotNear * eachHexOutOfGoal * Mathf.Max(0f, KeeperError(board, hex, side) - smallError);
+        float gain = eachHex * (KeeperError(board, keeper.hex, side) - KeeperError(board, to, side)) + OutOfGoal(keeper.hex) - OutOfGoal(to);
         return keeper.attacks ? gain : gain + now - board.Value(keeper, to) + Intercepts(board, keeper, to);
     }
 
@@ -1574,7 +1612,7 @@ public sealed class QuickManager
             // The step itself can lose the ball, and it only helps when it leads somewhere better.
             float danger = board.DribbleDanger(to);
             gain = gain * tactics[Tactic.DribbleUrge] - danger * tactics[Tactic.LossFear] * (LossPrice(board, to) + board.holder.worth * .5f)
-                + RiskOf(board, piece.token, piece.hex) - RiskOf(board, piece.token, to)
+                + RiskOf(board, piece.token, piece.hex) - RiskAhead(board, piece.token, to, StepsAfter(piece.token))
                 + TakeOn(board, piece.token, to) - TakeOn(board, piece.token, piece.hex);
             var movement = MatchManager.Instance.movementPhaseManager;
             if (!movement.isMovementPhaseAttack && !movement.isMovementPhase2f2) return gain;

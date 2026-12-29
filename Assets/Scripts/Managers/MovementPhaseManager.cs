@@ -4280,9 +4280,11 @@ public partial class MovementPhaseManager : MonoBehaviour
                 // 1. Be in bounds
                 // 2. Not be occupied
                 // 3. Not be in the dribbler's neighbors
+                // 4. Not be inside the goal, unless the dribbler can walk in. FindRepositionHexes asks for the same.
                 if (defenderNeighborHex != null &&
                     !defenderNeighborHex.isAttackOccupied &&
                     !defenderNeighborHex.isDefenseOccupied &&
+                    (defenderNeighborHex.isInGoal == 0 || CanWalkIntoOpponentGoalFromCurrentHex(dribbler, defenderNeighborHex)) &&
                     !dribblerNeighbors.Contains(defenderNeighborHex))
                 {
                     validNutmegHexFound = true;

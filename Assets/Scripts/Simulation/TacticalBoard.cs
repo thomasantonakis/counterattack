@@ -44,6 +44,8 @@ public sealed partial class TacticalBoard
     private readonly float[,] laneLeft, roomLeft;
     private readonly float[] options;
     private int behindBall, goalSide;
+    // What the defenders between the ball and the goal are worth together.
+    private float guarded;
 
     public TacticalBoard(MatchManager match, ManagerTactics tactics)
         : this(tactics, Direction(match), match.ball.GetCurrentHex(), Read(match), match.attackHasPossession) { }
@@ -81,7 +83,11 @@ public sealed partial class TacticalBoard
             }
         }
         foreach (var piece in attackers) if (!piece.keeper && piece.px * direction < ballX * direction) behindBall++;
-        foreach (var piece in defenders) if (!piece.keeper && piece.px * direction > ballX * direction) goalSide++;
+        foreach (var piece in defenders)
+        {
+            if (!piece.keeper && piece.px * direction > ballX * direction) goalSide++;
+            guarded += Guards(piece, piece.px, piece.pz);
+        }
     }
 
     private static int Direction(MatchManager match)
@@ -348,15 +354,38 @@ public sealed partial class TacticalBoard
             else if (option > third) third = option;
         }
         int behind = behindBall, covering = goalSide;
+        // From 64 matches: with the ball at column 4 to 12 and nobody behind it, half of the movement phases ended in a shot, and
+        // with one or more behind it a fifth. So the first one counts most. In midfield it made no difference.
+        const float allGuards = .11f;
+        float nearTheBox = Mathf.InverseLerp(1f, 5f, ballX * direction / .8660254f);
         if (movedAttacker >= 0 && attackers[movedAttacker] != holder)
             behind += Side(toX, -1) - Side(attackers[movedAttacker].px, -1);
         if (movedDefender >= 0 && !defenders[movedDefender].keeper)
             covering += Side(toX, 1) - Side(defenders[movedDefender].px, 1);
+        float guards = guarded;
+        if (movedDefender >= 0) guards += Guards(defenders[movedDefender], toX, toZ) - Guards(defenders[movedDefender], defenders[movedDefender].px, defenders[movedDefender].pz);
         return held * 1.2f + first + tactics[Tactic.Support] * (.4f * second + .2f * third + .1f * every)
             + tactics[Tactic.RestDefence] * .004f * Mathf.Min(4, behind)
-            - tactics[Tactic.GoalSide] * .006f * Mathf.Min(7, covering)
+            - tactics[Tactic.GoalSide] * (.006f * Mathf.Min(7, covering) + allGuards * nearTheBox * (1f - Mathf.Exp(-guards)))
             + tactics[Tactic.Planning] * Beyond(holderAt, movedAttacker, movedDefender, to)
             + tactics[Tactic.BoxRuns] * Runs(movedAttacker, movedDefender, to, toX, toZ);
+    }
+
+    /// <summary>
+    /// How much this defender is in the way of a run at the goal: 1 between the ball and the goal, less to the side of that way,
+    /// and nothing level with the ball or behind it. Each one counts, because the best single way past them only gets worse once
+    /// all of them are closed, and then no first step would look useful.
+    /// </summary>
+    private float Guards(Piece defender, float x, float z)
+    {
+        const float clearlyBehind = 1.5f, inTheWay = 1.5f, tooFar = 6f;
+        if (defender.keeper || defender.beaten) return 0f;
+        float ahead = Mathf.Clamp01((x - ballX) * direction / clearlyBehind);
+        if (ahead <= 0f) return 0f;
+        float dx = 18.5f * .8660254f * direction - ballX, dz = -ballZ;
+        float along = Mathf.Clamp01(((x - ballX) * dx + (z - ballZ) * dz) / Mathf.Max(.01f, dx * dx + dz * dz));
+        float ax = x - ballX - along * dx, az = z - ballZ - along * dz;
+        return ahead * (1f - Mathf.InverseLerp(inTheWay, tooFar, Mathf.Sqrt(ax * ax + az * az)));
     }
 
     // ---- The team as a whole ----
@@ -504,14 +533,17 @@ public sealed partial class TacticalBoard
     /// </summary>
     public float TackleRisk(PlayerToken player, HexCell hex) => TackleRisk(player, hex, 1f, 1f, -1, null);
 
-    private float TackleRisk(PlayerToken player, HexCell hex, float close, float further, int movedDefender, HexCell to)
+    /// <summary>The same without the defenders who are out of it for now.</summary>
+    public float TackleRisk(PlayerToken player, HexCell hex, System.Predicate<PlayerToken> outOfIt) => TackleRisk(player, hex, 1f, 1f, -1, null, outOfIt);
+
+    private float TackleRisk(PlayerToken player, HexCell hex, float close, float further, int movedDefender, HexCell to, System.Predicate<PlayerToken> outOfIt = null)
     {
         const int near = 2;
         float first = 0f, second = 0f;
         for (int d = 0; d < defenders.Count; d++)
         {
             var defender = defenders[d];
-            if (defender.beaten || defender.keeper) continue;
+            if (defender.beaten || defender.keeper || outOfIt != null && outOfIt(defender.token)) continue;
             int distance = Distance(d == movedDefender ? to : defender.hex, hex);
             if (distance - 1 > defender.token.pace) continue;
             float wins = DuelLost(player, defender.token) * (distance <= near ? close : further);

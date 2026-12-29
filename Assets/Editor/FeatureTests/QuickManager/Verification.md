@@ -162,5 +162,24 @@ The Gaffer after the owner's first match against it (28 December, from 50 commen
 - [ ] All 8 balls it lost near its own goal in those 16 matches became a shot against it
 - [ ] It is still tackled more often than the version before (3.6 a match against 2.3), mostly in the other half
 
+The Gaffer, night of 28 to 29 December (losing the ball near the own goal, and two mistakes from the matches):
+
+- The player on the ball looks over the whole run that is left to get out of the tacklers' reach (`RiskAhead`), not only at the next step.
+- The goalkeeper does not leave the box to tackle, because there his hands do not count (`TackleGain`), and an empty goal has its price (`KeeperGain`).
+- Defenders get back between the ball and the goal (`Guards`).
+- After a foul only defenders who can still move count as a danger for playing on (`PlaysOn`).
+- A nutmeg next to the goal line needs a hex the dribbler can really go to (`NutmegLandingSpace`). Without one the match froze.
+
+- [x] Each new test failed without its change. Exceptions are the cases that guard what must stay the same
+- [x] `QuickManagerTests` 462 passed, `TheGafferTests` 11, `CpuMatchPlayerEditorTests` 16, `ActionSequenceEditorTests` 14,
+  `NutmegLandingSpaceTests` 4, PlayMode `StealAfterTacklePlayModeTests` 6, `RestartStallsPlayModeTests` 34,
+  `LegacyNutmegSelectionPlayModeTests` 15, `AgainstTheGaffer(1)` and `WholeMatchWithTheGaffer(1)`: none failed
+- [x] 48 full matches against the version before (0795fbc9), leagues `NewVOld16` to `NewVOld18`: 26 won, 12 drawn, 10 lost, 65 goals
+  against 37, expected goals +0.65 +-0.17 a match, no freeze
+- [x] Lost the ball near its own goal by a tackle or a ground pass 11 times in those matches, the version before 40 times. A shot followed 8 and 31 times
+- [ ] Less dribbling and more care (`DribbleUrge`, `LossFear`, `BallSafety`) looked better in 127 matches, but not clearly in 64
+  separate ones (25 won, 16 drawn, 23 lost). Values unchanged
+- [ ] Still tackled as often as the version before, now mostly higher up the pitch
+
 Known weaknesses: moves are chosen one by one, so
 combinations of two moves are not seen.
