@@ -94,6 +94,8 @@ This is a difficult move to execute but it's worth it if you manage it! Here's h
 
 - The attacker moves to any hex on the other side of the defender. The defender is **stunned** and cannot move during the *subsequent* Movement Phase.
 - The attacker can move to one of the three hexes on the other side of the defender, and continue his move if he has any Pace remaining.
+- Hexes inside the goal the attacker is attacking count too. Whoever nutmegs a defender or the goalkeeper on the goal line can step into the goal and score.
+- At least one of these hexes must be free. Otherwise the nutmeg cannot be attempted.
 
 ### What happens if the nutmeg is unsuccessful:
 

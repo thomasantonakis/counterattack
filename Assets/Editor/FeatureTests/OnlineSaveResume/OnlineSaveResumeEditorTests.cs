@@ -183,6 +183,9 @@ public sealed class OnlineSaveResumeEditorTests
     [TestCase("frontend-rules-v28")]
     [TestCase("frontend-rules-v29")]
     [TestCase("frontend-rules-v30")]
+    [TestCase("frontend-rules-v31")]
+    [TestCase("frontend-rules-v32")]
+    [TestCase("frontend-rules-v33")]
     [TestCase("frontend-rules-v9999")]
     public void SavesFromOtherRulesAreRefusedButKept(string priorRules)
     {

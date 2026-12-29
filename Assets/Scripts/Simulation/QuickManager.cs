@@ -301,6 +301,8 @@ public sealed class QuickManager
         {
             var piece = PieceOf(board, open);
             if (piece == null) return null;
+            // A step into the goal scores. It is only offered in the goal this team attacks.
+            if (piece == board.holder && Best(open, a => a.targetHex != null && a.targetHex.isInGoal != 0 ? 1f : null) is { } scores) return scores;
             float now = piece.attacks ? board.Value(null, null) : -board.Value(null, null);
             // With the ball the step is worth what can be done next from there, and not only the hex.
             bool onTheBall = piece == board.holder, justWon = movement.IsSuccessfulTackleRepositionPendingForDecision;

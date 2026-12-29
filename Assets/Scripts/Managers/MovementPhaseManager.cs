@@ -3410,6 +3410,24 @@ public partial class MovementPhaseManager : MonoBehaviour
         // nutmeg has started, so it must not clear the new victim here.
     }
     
+    /// <summary>
+    /// The free hexes around the defender that the dribbler does not touch, on the pitch or in the goal the dribbler attacks.
+    /// The offer of a nutmeg and the choice after it both ask here, so that a won nutmeg always leads somewhere.
+    /// </summary>
+    private List<HexCell> GetNutmegLandingHexes(PlayerToken dribbler, PlayerToken defender)
+    {
+        HexCell dribblerHex = dribbler?.GetCurrentHex(), defenderHex = defender?.GetCurrentHex();
+        if (dribblerHex == null || defenderHex == null) return new List<HexCell>();
+        HexCell[] beside = dribblerHex.GetNeighbors(hexGrid);
+        return defenderHex.GetNeighbors(hexGrid)
+            .Where(hex => hex != dribblerHex && !beside.Contains(hex)
+                && !hex.isAttackOccupied && !hex.isDefenseOccupied
+                && (hex.isInGoal == 0 || IsOpponentGoalForToken(dribbler, hex)))
+            .ToList();
+    }
+
+    private bool IsNutmegReposition => isNutmegInProgress && !isSuccessfulTackleRepositionPending;
+
     private List<HexCell> FindRepositionHexes()
     {
         HexCell loserHex = repositionLoser.GetCurrentHex();
@@ -3427,19 +3445,14 @@ public partial class MovementPhaseManager : MonoBehaviour
     private IEnumerator HandlePostTackleReposition()
     {
         // Get the loser's hex and neighboring hexes
-        FindRepositionHexes();
-        if (isNutmegInProgress && !isSuccessfulTackleRepositionPending)
+        if (IsNutmegReposition)
         {
             Debug.Log($"{repositionWinner.name} won the nutmeg tackle and is repositioning around {repositionLoser.name}. Click a Highlighted Hex to move there.");
-            // @TODO: What if defense wins?
-            HexCell winnerHex = repositionWinner.GetCurrentHex();
-            HexCell[] nutmegHexesArray = winnerHex.GetNeighbors(hexGrid);
-            List<HexCell> nutmegUnavailable = new List<HexCell>(nutmegHexesArray); // Convert array to list
-            repositionHexes.RemoveAll(thomas => nutmegUnavailable.Contains(thomas));
-            // isNutmegInProgress = false;
+            repositionHexes = GetNutmegLandingHexes(repositionWinner, repositionLoser);
         }
         else 
         {
+            FindRepositionHexes();
             Debug.Log($"{repositionWinner.name} won the tackle and is repositioning around {repositionLoser.name}. Click a Highlighted Hex to move there or Press X to stay put.");
         }
         // Highlight repositioning options
@@ -3506,7 +3519,7 @@ public partial class MovementPhaseManager : MonoBehaviour
             Debug.LogWarning($"Hex {hex.name} is not a valid repositioning option. Repositioning failed.");
             return;  // Exit if the hex is not a valid repositioning option
         }
-        if (hex.isInGoal != 0 && !CanWalkIntoOpponentGoalFromCurrentHex(repositionWinner, hex))
+        if (hex.isInGoal != 0 && !IsNutmegReposition && !CanWalkIntoOpponentGoalFromCurrentHex(repositionWinner, hex))
         {
             Debug.LogWarning($"{repositionWinner.name} cannot reposition into goal hex {hex.coordinates} from {repositionWinner.GetCurrentHex()?.coordinates.ToString() ?? "no current hex"}.");
             return;
@@ -4272,27 +4285,8 @@ public partial class MovementPhaseManager : MonoBehaviour
                 continue;
             }
 
-            // Check if there's at least one valid hex beyond the defender for the dribbler to land
-            bool validNutmegHexFound = false;
-            foreach (HexCell defenderNeighborHex in neighborHex.GetNeighbors(hexGrid))
-            {
-                // A valid landing hex must:
-                // 1. Be in bounds
-                // 2. Not be occupied
-                // 3. Not be in the dribbler's neighbors
-                // 4. Not be inside the goal, unless the dribbler can walk in. FindRepositionHexes asks for the same.
-                if (defenderNeighborHex != null &&
-                    !defenderNeighborHex.isAttackOccupied &&
-                    !defenderNeighborHex.isDefenseOccupied &&
-                    (defenderNeighborHex.isInGoal == 0 || CanWalkIntoOpponentGoalFromCurrentHex(dribbler, defenderNeighborHex)) &&
-                    !dribblerNeighbors.Contains(defenderNeighborHex))
-                {
-                    validNutmegHexFound = true;
-                    break; // No need to check further; at least one valid hex is sufficient
-                }
-            }
-
-            if (validNutmegHexFound)
+            // At least one hex behind the defender must be free for the dribbler to go to.
+            if (GetNutmegLandingHexes(dribbler, defender).Count > 0)
             {
                 nutmeggableList.Add(defender);
             }

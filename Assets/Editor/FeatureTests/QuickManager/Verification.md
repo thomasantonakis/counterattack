@@ -168,7 +168,7 @@ The Gaffer, night of 28 to 29 December (losing the ball near the own goal, and t
 - The goalkeeper does not leave the box to tackle, because there his hands do not count (`TackleGain`), and an empty goal has its price (`KeeperGain`).
 - Defenders get back between the ball and the goal (`Guards`).
 - After a foul only defenders who can still move count as a danger for playing on (`PlaysOn`).
-- A nutmeg next to the goal line needs a hex the dribbler can really go to (`NutmegLandingSpace`). Without one the match froze.
+- A nutmeg next to the goal line needed a hex on the pitch (`NutmegLandingSpace`). Replaced the same day by the owner's rule, below.
 
 - [x] Each new test failed without its change. Exceptions are the cases that guard what must stay the same
 - [x] `QuickManagerTests` 462 passed, `TheGafferTests` 11, `CpuMatchPlayerEditorTests` 16, `ActionSequenceEditorTests` 14,
@@ -180,6 +180,13 @@ The Gaffer, night of 28 to 29 December (losing the ball near the own goal, and t
 - [ ] Less dribbling and more care (`DribbleUrge`, `LossFear`, `BallSafety`) looked better in 127 matches, but not clearly in 64
   separate ones (25 won, 16 drawn, 23 lost). Values unchanged
 - [ ] Still tackled as often as the version before, now mostly higher up the pitch
+
+Nutmegs on the goal line (29 December, the owner's rule, `NutmegLandingSpace/Verification.md`):
+
+- The goal counts as a free place behind the defender. The Gaffer steps into it whenever it is offered.
+
+- [x] `ANutmegOnTheGoalLineEndsInTheGoal`: after a nutmeg past the goalkeeper it stopped beside the open goal, 2 of 4 failed before the
+  change, 4 passed after it
 
 Known weaknesses: moves are chosen one by one, so
 combinations of two moves are not seen.

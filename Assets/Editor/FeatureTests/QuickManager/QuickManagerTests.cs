@@ -2021,6 +2021,20 @@ public sealed class QuickManagerTests
         Assert.That(chosen.targetHex, guarded ? Is.Null : (NUnit.Framework.Constraints.IResolveConstraint)Is.SameAs(step));
     }
 
+    /// <summary>The owner's rule of 29 December: whoever nutmegs somebody on the goal line may step into the goal, and that scores.</summary>
+    [Test, Category("LiveMatch")]
+    public void ANutmegOnTheGoalLineEndsInTheGoal([Values(1, -1)] int side, [Values("H1", "H9")] string victim)
+    {
+        HexCell At(int x, int z) => side > 0 ? board.Hex(x, z) : board.Hex(-x, x % 2 == 0 ? -z : -z - 1);
+        var players = Match(side, true, (17, 3), (victim == "H1" ? "H1:18,3 H9:-7,4" : "H1:16,0 H9:18,3") + " H2:4,8 H3:5,-12 H4:3,-3 H5:6,1 H6:1,7 H7:-2,9 "
+            + "H8:-1,0 H10:-6,5 H11:4,-8 A1:-17,0 A2:-10,-8 A3:-10,8 A4:-10,1 A5:-10,-4 A6:-3,-1 A7:1,-6 A8:17,3 A9:7,7 A10:3,0 A11:0,11");
+        board.movement.isActivated = board.movement.isWaitingForReposition = board.movement.isNutmegInProgress = true;
+        (board.movement.repositionWinner, board.movement.repositionLoser) = (players["A8"], players[victim]);
+        var steps = new[] { At(18, 2), At(19, 2), At(19, 3) }.Select(hex => StepTo(hex, players["A8"])).ToList();
+        var chosen = new QuickManager(null, 1).Choose(board.match, false, steps, 1).targetHex;
+        Assert.That(chosen.isInGoal, Is.EqualTo(side), $"went to {chosen.coordinates}");
+    }
+
     /// <summary>
     /// From the notes on 28 December: a foul in the opposing half, one weak tackler in reach and a team-mate near the box. In
     /// the own half between tacklers the free kick is right.
