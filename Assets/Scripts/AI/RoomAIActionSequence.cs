@@ -201,7 +201,8 @@ public static class RoomAISecondaryOutcomes
         float best = float.MaxValue;
         foreach (var hex in exits)
         {
-            var stealers = board.Keys.Where(t => t.isHomeTeam == loser.isHomeTeam && t != loser && !Unavailable(match, t)
+            // Nobody steals from a winner who stays.
+            var stealers = board.Keys.Where(t => hex != winnerHex && t.isHomeTeam == loser.isHomeTeam && t != loser && !Unavailable(match, t)
                 && headerParticipants?.Contains(t) != true
                 && Distance(board[t], hex) == 1).OrderBy(Key, StringComparer.Ordinal).ToArray();
             float recovery = ExpectedStatsCalculator.CalculateAtLeastOneRecoveryProbability(stealers);

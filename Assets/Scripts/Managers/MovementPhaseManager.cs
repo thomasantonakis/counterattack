@@ -2193,7 +2193,8 @@ public partial class MovementPhaseManager : MonoBehaviour
         StartCoroutine(ContinueDribblerMovement());
     }
 
-    private void HandleSuccessfulTackleRepositionOutcome()
+    /// <summary>Only a winner who steps away gives the other opponents a steal. Nobody steals from one who stays.</summary>
+    private void HandleSuccessfulTackleRepositionOutcome(bool stepped)
     {
         selectedToken = repositionWinner;
         if (TryHandleMovementGoal(repositionWinner, allowAssist: false))
@@ -2206,7 +2207,7 @@ public partial class MovementPhaseManager : MonoBehaviour
         MatchManager.Instance.SetLastToken(repositionWinner);
         isSuccessfulTackleRepositionPending = false;
 
-        if (TryStartPostSuccessfulTackleStealSequence())
+        if (stepped && TryStartPostSuccessfulTackleStealSequence())
         {
             isResolvingPostSuccessfulTackleSteals = true;
             return;
@@ -3215,13 +3216,14 @@ public partial class MovementPhaseManager : MonoBehaviour
             MatchManager.Instance.ApplyBallCollectionOwnership(repositionWinner);
             yield return StartCoroutine(groundBallManager.HandleGroundBallMovement(repositionWinner.GetCurrentHex()));
             Debug.Log($"{repositionWinner.name} can reposition!");
+            HexCell wonAt = repositionWinner.GetCurrentHex();
             yield return StartCoroutine(HandlePostTackleReposition());
             if (isNutmegInProgress)
             {
                 nutmegVictim = null;
                 isNutmegInProgress = false;
             }
-            HandleSuccessfulTackleRepositionOutcome();
+            HandleSuccessfulTackleRepositionOutcome(repositionWinner.GetCurrentHex() != wonAt);
             yield break;
         }
         else if (defenderTotalScore < attackerTotalScore)

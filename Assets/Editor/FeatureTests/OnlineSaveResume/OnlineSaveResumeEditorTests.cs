@@ -65,16 +65,16 @@ public sealed class OnlineSaveResumeEditorTests
         Assert.That(File.ReadAllBytes(path), Is.EqualTo(original));
     }
 
-    [TestCase("session-wire-v3", "frontend-rules-v9")]
-    [TestCase("session-wire-v4", "frontend-rules-v10")]
-    [TestCase("session-wire-v5", "frontend-rules-v11")]
-    public void PriorOnlineCheckpointRetainsItsStatisticsAcrossTheReportUpgrade(string priorProtocol, string priorRules)
+    [TestCase("session-wire-v3")]
+    [TestCase("session-wire-v5")]
+    public void ASaveWithTheSameRulesKeepsItsStatisticsWhenOnlyTheConnectionFormatChanged(string priorProtocol)
     {
-        var oldStore = new OnlineCheckpointStore(directory, new OnlineCompatibility(priorProtocol, priorRules, "catalog"));
-        var newStore = new OnlineCheckpointStore(directory, new OnlineCompatibility(OnlineSessionWire.Version, "frontend-rules-v11", "catalog"));
+        string rules = OnlineFrontendSessionPolicy.CheckpointCompatibility().Rules;
+        var oldStore = new OnlineCheckpointStore(directory, new OnlineCompatibility(priorProtocol, rules, "catalog"));
+        var newStore = new OnlineCheckpointStore(directory, new OnlineCompatibility(OnlineSessionWire.Version, rules, "catalog"));
         var checkpoint = Checkpoint();
         checkpoint.protocol = priorProtocol;
-        checkpoint.rules = priorRules;
+        checkpoint.rules = rules;
         checkpoint.match.stats.homeTeamStats.totalGoals = 3;
         var selected = oldStore.Save(checkpoint);
         var resumed = newStore.CreateRun(newStore.Load(selected));
@@ -156,52 +156,52 @@ public sealed class OnlineSaveResumeEditorTests
         Assert.That(OnlineFrontendSessionPolicy.Compatibility().Catalog, Is.Not.EqualTo(previousCatalog));
     }
 
-    [TestCase("frontend-rules-v18")]
-    [TestCase("frontend-rules-v19")]
-    [TestCase("frontend-rules-v20")]
-    [TestCase("frontend-rules-v21", Category = "UnchallengedHeaderShotCompatibility")]
-    [TestCase("frontend-rules-v22", Category = "DefensiveHeaderShotCompatibility")]
-    [TestCase("frontend-rules-v23", Category = "GoalkeeperTrajectoryWallCompatibility")]
-    [TestCase("frontend-rules-v24", Category = "CornerTakerCompatibility")]
-    [TestCase("frontend-rules-v25")]
-    [TestCase("frontend-rules-v9999")]
-    [Category("KitPerceptualClashes")]
-    public void UnsupportedRulesExplainWhyCheckpointCannotLoad(string rules)
-    {
-        var current = new OnlineCheckpointStore(directory, OnlineFrontendSessionPolicy.CheckpointCompatibility());
-        var (slot, _) = SaveWithRules(rules);
-        var error = Assert.Throws<InvalidDataException>(() => current.Load(slot));
-        Assert.That(error.Message, Does.Contain("different game version or player catalog"));
-    }
-
     [Test]
     public void CurrentRulesCheckpointRoundTrips()
     {
-        StableRulesUpdatesKeepExistingCheckpointsReadable(OnlineFrontendSessionPolicy.CheckpointCompatibility().Rules);
+        var compatibility = OnlineFrontendSessionPolicy.CheckpointCompatibility();
+        var checkpoint = Checkpoint();
+        checkpoint.rules = compatibility.Rules;
+        checkpoint.protocol = compatibility.Protocol;
+        checkpoint.catalog = compatibility.Catalog;
+        var store = new OnlineCheckpointStore(directory, compatibility);
+        Assert.That(store.Load(store.Save(checkpoint)).matchId, Is.EqualTo(checkpoint.matchId));
     }
 
-    [TestCase("frontend-rules-v26", Category = "MatchFreezeCompatibility")]
-    [TestCase("frontend-rules-v27", Category = "MatchFreezeCompatibility")]
-    [TestCase("frontend-rules-v28", Category = "MatchFreezeCompatibility")]
-    [TestCase("frontend-rules-v29", Category = "MatchFreezeCompatibility")]
-    [Category("KitPerceptualClashes")]
-    public void StableRulesUpdatesKeepExistingCheckpointsReadable(string priorRules)
-    {
-        var current = new OnlineCheckpointStore(directory, OnlineFrontendSessionPolicy.CheckpointCompatibility());
-        var (slot, matchId) = SaveWithRules(priorRules);
-        Assert.That(current.Load(slot).matchId, Is.EqualTo(matchId));
-    }
-
-    private (Guid slot, Guid matchId) SaveWithRules(string priorRules)
+    /// <summary>The owner decided on 25 December 2026 that only the latest rules are played.</summary>
+    [TestCase("frontend-rules-v11")]
+    [TestCase("frontend-rules-v18")]
+    [TestCase("frontend-rules-v19")]
+    [TestCase("frontend-rules-v20")]
+    [TestCase("frontend-rules-v21")]
+    [TestCase("frontend-rules-v22")]
+    [TestCase("frontend-rules-v23")]
+    [TestCase("frontend-rules-v24")]
+    [TestCase("frontend-rules-v25")]
+    [TestCase("frontend-rules-v26")]
+    [TestCase("frontend-rules-v27")]
+    [TestCase("frontend-rules-v28")]
+    [TestCase("frontend-rules-v29")]
+    [TestCase("frontend-rules-v30")]
+    [TestCase("frontend-rules-v9999")]
+    public void SavesFromOtherRulesAreRefusedButKept(string priorRules)
     {
         var compatibility = OnlineFrontendSessionPolicy.CheckpointCompatibility();
         var checkpoint = Checkpoint();
         checkpoint.rules = priorRules;
         checkpoint.protocol = compatibility.Protocol;
         checkpoint.catalog = compatibility.Catalog;
-        var previous = new OnlineCheckpointStore(directory,
-            new OnlineCompatibility(checkpoint.protocol, checkpoint.rules, checkpoint.catalog));
-        return (previous.Save(checkpoint), checkpoint.matchId);
+        var slot = new OnlineCheckpointStore(directory,
+            new OnlineCompatibility(checkpoint.protocol, checkpoint.rules, checkpoint.catalog)).Save(checkpoint);
+        string path = Directory.GetFiles(directory).Single();
+        var original = File.ReadAllBytes(path);
+
+        var current = new OnlineCheckpointStore(directory, compatibility);
+        var error = Assert.Throws<InvalidDataException>(() => current.Load(slot));
+        Assert.That(error.Message, Does.Contain("different game version or player catalog"));
+        Assert.That(current.Browse(out int skipped), Is.Empty);
+        Assert.That(skipped, Is.EqualTo(1));
+        Assert.That(File.ReadAllBytes(path), Is.EqualTo(original));
     }
 
     [Test]
