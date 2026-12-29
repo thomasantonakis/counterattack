@@ -327,7 +327,7 @@ function direct(d) {
   const heading = (key, who, text) => { if (phase !== key) { phase = key; add('phase', who, text); } };
   const team = h => (h ? d.homeManager : d.awayManager) || (h ? 'Home' : 'Away');
   // The ball leaves only after others have moved in, so its flight can be an action of its own.
-  const flight = () => { if (kick && cur !== kick.now) { const k = kick; kick.now = add(k.shot ? 'shot' : 'flight', k.p >= 0 ? k.p : '', k.saved ? `The goalkeeper holds the ${k.shot ? 'shot' : k.high ? 'ball' : 'pass'}` : k.shot ? k.p >= 0 ? `${name(k.p)}'s shot` : 'The shot' : k.high ? `The ${k.long ? 'long ball' : 'high pass'} comes in` : `${name(k.p)}'s pass arrives`); } return kick ? kick.now : cur; };
+  const flight = () => { if (kick && cur !== kick.now) { const k = kick, aim = k.first.aim; kick.now = add(k.shot ? 'shot' : 'flight', k.p >= 0 ? k.p : '', k.saved ? `The goalkeeper holds the ${k.shot ? 'shot' : k.high ? 'ball' : 'pass'}` : k.shot ? k.p >= 0 ? `${name(k.p)}'s shot` : 'The shot' : k.high ? `The ${k.long ? 'long ball' : 'high pass'} comes in` : `${name(k.p)}'s pass arrives`); if (aim) kick.now.aim = aim; } return kick ? kick.now : cur; };
   const rolled = (b, k, v) => { if (k >= 0) { b.dice.push([k, die(v)]); if (!b.people.includes(k)) b.people.push(k); } };
   const choice = (home, text, why) => {
     let m; const who = home ? 'H' : 'A'; raw.push({ i, side: who, text });
@@ -336,6 +336,7 @@ function direct(d) {
     else if (d.live && (m = /\((worth .*|.* against standing off)\)$/.exec(text))) weighed[who].push(cap(m[1]));
     if (why) weighed[who].push(why);
     if (/^Press \[F\] \(MovementPhaseManager\)|^Press \[F\].*(?:foul|free kick)/i.test(text)) how = 'setup'; // From here the players are placed for the free kick.
+    if (/^Press \[[MPCLF]\]/.test(text) && cur && cur.aims) { cur.text = cur.text.replace(/ goes for .*/, ' looks at the shot [S], then plays on'); cur.aims = false; }
     if (/^Press \[M\]/.test(text)) { phase = 'mp'; kick = null; how = 'run'; add('phase', who, `Movement Phase, ${team(home)} attacks`); return; }
     if (/^Press \[X\] (?:to end Movement Phase selection|\(MovementPhaseManager\))/.test(text)) { forfeit(home); return; }
     if (/^Press \[(?:Enter|Return)\] (?:to forfeit .* F3 move|\(FinalThirdManager\))/.test(text)) { heading('f3', '', 'Final Third moves'); forfeit(home, true); return; }
@@ -344,6 +345,15 @@ function direct(d) {
     if (m = /^Press \[([XVG])\] (?:to decline the GK rush|to claim the Long Ball|to keep (.*) in place|\((?:LongBall|GoalKeeper)Manager\)|to rush .*)/.exec(text)) {
       const keeper = P.findIndex((p, k) => p.home === home && p.keeper && pos[k]), step = m[2] || /GoalKeeperManager/.test(text);
       add('choice', keeper >= 0 ? keeper : who, `${name(keeper)} ${m[1] === 'V' ? 'claims the long ball [V]' : m[1] === 'G' ? 'rushes out [G]' : step ? 'stays, no free step [X]' : 'stays, no run at the ball [X]'}`); return;
+    }
+    // The choice to shoot, or not to. The shot is an action of its own, once the defenders have moved in.
+    if (m = /^Press \[([SX])\] (?:to take (?:the|a) (Snapshot|Shot)\b|again to commit the (Snapshot|Shot)|to continue without shooting|\((MovementPhase|Shot|FreeKick)Manager\))/.exec(text)) {
+      if (m[1] === 'S' && cur && cur.kind === 'choice' && cur.aims) return; // The same choice, confirmed.
+      if (m[1] === 'S' || !m[4] || m[4] === 'Shot') {
+        weighed[who] = weighed[who].filter(w => w === why || /^(Worth|Plan)/.test(w)); // Not what the run before it weighed.
+        const p = at(ball), k = p >= 0 && P[p].home === home ? p : -1, snap = (m[2] || m[3]) === 'Snapshot' || m[4] === 'MovementPhase';
+        add('choice', k >= 0 ? k : who, `${k >= 0 ? name(k) : team(home)} ${m[1] === 'X' ? 'does not shoot, plays on [X]' : m[4] === 'FreeKick' ? 'goes for goal from the free kick [S]' : snap ? 'goes for a snapshot [S]' : 'goes for a shot [S]'}`).aims = m[1] === 'S'; return;
+      }
     }
     // What the goalkeeper does with the ball in the hands.
     if (m = /^Press \[([QKD])\] (?:(for a Quick Throw)|(to activate Final Thirds)|(to take a Goalkeeper Kick)|(to drop the ball)|to unknown|\((?:Shot|FinalThird|GoalKeeper|Header|HighPass|LongBall)Manager\))/.exec(text)) {
@@ -363,7 +373,7 @@ function direct(d) {
     else if (/play advantage/.test(text)) add('event', who, 'The referee plays advantage');
     for (const [test, verb] of kicks) if (m = test.exec(text)) {
       const h = /\((-?\d+), 0, (-?\d+)\)/.exec(m[1]), to = h ? [+h[1], +h[2]] : pos[find(m[1].replace(/^hex /, ''), home)] || null, shot = /shoots|at goal/.test(verb);
-      if (kick && kick.now === cur && !cur.ball) { if (to) kick.to = to; return; } // The same kick, confirmed.
+      if (kick && kick.now === cur && !cur.ball) { if (to) { kick.to = to; if (cur.aim) cur.aim[1] = to; } return; } // The same kick, confirmed.
       let p = at(ball); const k = to && !shot ? at(to) : -1;
       if (/^Head/.test(text)) { // The one who stands on the ball may have lost the header.
         const duel = out.findLast(b => b.kind === 'header'), power = ([k, v]) => (+v || 6) + (P[k].hd || 0);
@@ -372,6 +382,7 @@ function direct(d) {
         else if (p < 0 || P[p].home !== home) p = P.map((q, k) => k).filter(k => P[k].home === home && pos[k] && ball).sort((a, b) => hexes(pos[a], ball) - hexes(pos[b], ball))[0] ?? -1;
       }
       phase = ''; how = 'run'; const b = add(shot ? 'shot' : 'pass', p >= 0 ? p : who, `${p >= 0 ? name(p) : team(home)} ${verb}${shot ? '' : k >= 0 && k !== p ? ' to ' + name(k) : ' into space'}`);
+      if (shot && to) b.aim = [ball, to];
       kick = { now: b, first: b, p, to, shot, high: /high|long/.test(verb), long: /long/.test(verb) }; return;
     }
   };
@@ -413,6 +424,8 @@ function direct(d) {
   };
   const travel = (moved, b) => {
     const real = moved.filter(([k, to]) => to && pos[k] && (pos[k][0] !== to[0] || pos[k][1] !== to[1]));
+    // Everybody is back and the ball is on the spot. In a live match, where a manager puts a player from now on is an action to comment on.
+    if (d.live && how === 'back' && real.length && cur && cur.back && cur.moves.length && ball && !ball[0] && !ball[1]) { how = 'setup'; heading('setup', '', 'Kick-off: players take position, the clock stands still'); }
     if (how === 'back' && real.length) { // After a goal or a half everybody goes back at once.
       const on = cur && cur.back ? cur : add('setup', '', 'The teams go back for the kick-off', { back: true });
       real.forEach(([k, to]) => { const m = on.moves.find(x => x.p === k); if (m) m.path[1] = to; else on.moves.push({ p: k, path: [pos[k], to] }); });
@@ -458,12 +471,16 @@ function direct(d) {
   const skill = (k, key) => k >= 0 && P[k][key] ? ` +${P[k][key]}` : '';
   out.forEach((b, n) => {
     const after = out[n + 1];
+    // A saved shot can still run loose. Only the players' steps come between the shot and the loose ball.
+    const rest = b.kind === 'shot' ? out.slice(n + 1, n + 5).filter(x => x.kind !== 'run') : [];
+    const loose = !!rest.length && (rest[0].kind === 'loose' || rest[0].kind === 'shot' && !!rest[1] && rest[1].kind === 'loose');
+    if (loose && /^The goalkeeper holds the/.test(b.text)) b.text = b.text.replace('holds', 'stops');
     if (b.kind === 'tackle') {
       b.text = `${name(b.by)} tackles ${name(b.on)}`;
-      const result = b.foul ? 'foul' : b.won ? `${name(b.by)} wins the ball` : after && after.kind === 'loose' ? 'a tie, the ball runs loose' : `${name(b.on)} keeps the ball`;
+      const result = b.foul ? 'foul' : b.won ? `${name(b.by)} wins the ball` : after && after.kind === 'loose' ? 'a tie, the ball runs loose' : !after && d.live && !d.finished ? 'the result comes next' : `${name(b.on)} keeps the ball`;
       b.notes = [b.a ? `${die(b.a)}${skill(b.by, P[b.by] && P[b.by].keeper ? 'sv' : 'tk')} against ${die(b.b || '?')}${skill(b.on, 'dr')}: ${result}` : cap(result)];
     } else if (b.kind === 'steal') b.notes = [`Rolls ${die(b.a)}: ${b.foul ? 'foul' : b.won ? 'wins the ball' : 'no'}`];
-    else if (b.kind === 'shot' && b.notes.length && !/gathers|holds/.test(b.text)) b.notes.push(b.goal || after && after.kind === 'goal' ? 'goal' : b.wide ? 'off target' : b.blocked ? 'blocked' : b.saved ? 'saved' : '');
+    else if (b.kind === 'shot' && b.notes.length && !/gathers|holds/.test(b.text)) b.notes.push(b.goal || after && after.kind === 'goal' ? 'goal' : !after && d.live && !d.finished ? 'the result comes next' : b.wide ? 'off target' : b.blocked ? 'blocked' : loose ? 'loose ball' : b.saved ? 'saved' : '');
     else if (/pass|flight/.test(b.kind) && b.ball) { const k = b.got; b.notes.push(k < 0 ? 'nobody there' : b.side && side(k) !== b.side ? `${name(k)} cuts it out` : b.kind === 'flight' || b.off ? `${name(k)} is there` : ''); }
     else if (b.kind === 'loose' && b.ball) b.notes.push(b.got >= 0 ? `${name(b.got)} gets it` : 'nobody gets it');
     b.note = cap(b.notes.filter(Boolean).join(', '));
@@ -565,12 +582,26 @@ function drawPitch(c, u) {
 const ease = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
 /** The point a part of the way along a path of hexes. */
 function along(path, part) { const n = path.length - 1, x = Math.min(n - 1, Math.floor(part * n)), a = px(...path[x]), b = px(...path[x + 1]), t = part * n - x; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }
+// The game keeps the hexes of every shot in a file. A page that was opened from the disk cannot read it, and shows only the target.
+let shotPaths = {};
+if (location.protocol !== 'file:') fetch('/paths').then(r => r.ok ? r.json() : {}).then(p => { shotPaths = p; draw(); }).catch(() => {});
+/** The way of the shot in this action, its target, and the hexes where the goalkeeper can save. The choice to shoot shows the shot that follows. */
+function shotWay(n) {
+  const b = beats[n]; let s = b;
+  if (b.aims) { s = beats.slice(n + 1).find(x => x.aim || x.kind === 'phase'); if (!s || !s.aim || s.side !== b.side) return null; }
+  if (!s.aim) return null;
+  const [from, to] = s.aim, key = h => `(${h[0]}, 0, ${h[1]})`, path = from && (shotPaths[key(from)] || {})[key(to)] || [];
+  const keeper = game.players.findIndex((p, k) => p.keeper && p.home !== (s.side === 'H') && s.before.pos[k]), at = keeper < 0 ? null : s.before.pos[keeper];
+  return { target: to, path: path.filter(Boolean).map(h => { const [x, , z] = h.match(/-?\d+/g).map(Number); return [x, z]; }).filter(h => h[0] !== to[0] || h[1] !== to[1]), wall: at ? [-3, -2, -1, 0, 1, 2, 3].map(d => [at[0], at[1] + d]) : [] };
+}
 function draw() {
   if (!game || !beats.length || $('watch').hidden) return;
   let a = 0, z = beats.length - 1; while (a < z) { const m = (a + z + 1) >> 1; if (start0[m] <= now + 1e-6) a = m; else z = m - 1; } beat = a;
   const b = beats[beat], part = Math.min(1, (now - start0[beat]) / b.time), moved = ease(part / .85), flown = ease(b.kind === 'tackle' || b.kind === 'steal' || b.kind === 'header' ? (part - .6) / .3 : (part - .15) / .65);
   const c = $('pitch'), u = c.width / 34.6, look = css('--grass'); if (theme !== look) { theme = look; drawPitch(c, u); }
   const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.drawImage(pitch, 0, 0); g.translate(c.width / 2, c.height / 2); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  const cells = (list, fill, edge) => list.forEach(h => { const [x, y] = px(...h); g.beginPath(); for (let k = 0; k < 6; k++) g.lineTo((x + .54 * Math.cos(k * Math.PI / 3)) * u, (y + .54 * Math.sin(k * Math.PI / 3)) * u); g.closePath(); if (fill) { g.fillStyle = fill; g.fill(); } if (edge) { g.strokeStyle = edge; g.lineWidth = 5; g.stroke(); } });
+  const way = shotWay(beat); if (way) { cells(way.path, '#ffd84dc0'); cells([way.target], '#9b3fe0', '#fff'); cells(way.wall, null, '#7fd4ff'); }
   const line = (path, to, dash) => { g.strokeStyle = '#ffffffc0'; g.lineWidth = 5; g.setLineDash(dash); g.beginPath(); const n = Math.floor(to * (path.length - 1)); path.slice(0, n + 1).forEach(h => { const p = px(...h); g.lineTo(p[0] * u, p[1] * u); }); const e = along(path, to); g.lineTo(e[0] * u, e[1] * u); g.stroke(); g.setLineDash([]); };
   const spots = b.before.pos.map(p => p && px(...p)); b.moves.forEach(m => { if (b.moves.length < 4) line(m.path, moved, []); spots[m.p] = along(m.path, moved); });
   if (b.kind === 'setup' && !b.moves.length) b.after.pos.forEach((p, k) => spots[k] = p && px(...p));

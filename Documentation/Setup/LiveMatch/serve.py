@@ -11,6 +11,7 @@ from urllib.parse import parse_qs, urlparse
 
 HERE = Path(__file__).resolve().parent
 VIEWER = HERE.parents[2] / 'Assets/Resources/CpuLeague/viewer.html'
+PATHS = HERE.parents[2] / 'Assets/Resources/shootingpaths/shootingPaths.json'
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 48800
 ROOT = Path(sys.argv[2]) if len(sys.argv) > 2 else Path.home() / 'Library/Application Support/Webstar Games Ltd/Counter Attack/LiveMatch'
 LONGEST = 20000
@@ -99,6 +100,8 @@ class Page(BaseHTTPRequestHandler):
         elif url.path == '/live':
             asked = parse_qs(url.query)
             self.json(200, live(asked.get('match', [''])[0], int(asked.get('from', ['0'])[0])))
+        elif url.path == '/paths':
+            self.send(200, 'application/json', PATHS.read_bytes())
         elif url.path == '/live.js':
             self.send(200, 'text/javascript; charset=utf-8', (HERE / 'live.js').read_bytes())
         elif url.path in ('/', '/index.html'):

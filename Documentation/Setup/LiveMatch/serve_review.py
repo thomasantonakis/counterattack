@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, urlsplit
 
 PORT, FOLDER = int(sys.argv[1]), Path(sys.argv[2]).resolve()
 VIEWER = Path(__file__).resolve().parents[3] / 'Assets/Resources/CpuLeague/viewer.html'
+PATHS = VIEWER.parents[1] / 'shootingpaths/shootingPaths.json'
 LONGEST, FEWEST = 4_000_000, 5
 TOKEN = secrets.token_hex(16)
 lock = threading.Lock()
@@ -91,6 +92,8 @@ class Page(SimpleHTTPRequestHandler):
             self.go(noted[0].parent.name if noted else leagues()[0]['name'])
         elif path == '/version':
             self.reply(str(VIEWER.stat().st_mtime_ns).encode(), 'text/plain')
+        elif path == '/paths':
+            self.reply(PATHS.read_bytes(), 'application/json')
         elif path == '/leagues.json':
             self.reply(json.dumps(leagues()).encode(), 'application/json')
         elif re.fullmatch(r'/[\w-]+/(index\.html)?', path) and (FOLDER / path.split('/')[1] / 'matches.js').exists():
