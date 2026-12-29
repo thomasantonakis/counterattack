@@ -311,7 +311,7 @@ public sealed class CpuLeague
     /// <summary>Takes each tactic from one parent or in between, and changes some of them a little.</summary>
     public static ManagerTactics Child(string name, ManagerTactics one, ManagerTactics other, Random random)
     {
-        var child = new ManagerTactics { name = name };
+        var child = new ManagerTactics { name = name, generation = Math.Max(one.generation, other.generation) };
         var same = Enumerable.Range(0, ManagerTactics.Count).Select(i => (Tactic)i).ToList();
         for (int i = 0; i < ManagerTactics.Count; i++)
         {

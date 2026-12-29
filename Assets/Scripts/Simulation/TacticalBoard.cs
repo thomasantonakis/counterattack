@@ -255,6 +255,7 @@ public sealed partial class TacticalBoard
     /// <summary>Chance that a ground pass from the ball gets through to this hex.</summary>
     public float PassChance(HexCell target)
     {
+        if (tactics.generation >= ManagerTactics.TedLasso) return PassChanceByTheRules(target);
         var (x, z) = Plane(target);
         float left = 1f;
         foreach (var defender in defenders) left *= Lane(defender, defender.px, defender.pz, x, z);

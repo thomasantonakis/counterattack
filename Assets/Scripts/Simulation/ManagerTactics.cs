@@ -71,7 +71,12 @@ public sealed class ManagerTactics
     public const float Lowest = .05f, Highest = 6f;
     public static readonly int Count = Enum.GetValues(typeof(Tactic)).Length;
 
+    /// <summary>Which version of the CPU plays. Every later one adds to the one before, and an earlier one never changes how it plays.</summary>
+    public const int MikeBassett = 1, TedLasso = 2;
+
     public string name = "Baseline";
+    /// <summary>A manager that was saved without this is a Mike Bassett.</summary>
+    public int generation = MikeBassett;
     /// <summary>By name, so that a saved manager still loads after tactics are added or removed.</summary>
     public Dictionary<string, float> values = new();
 

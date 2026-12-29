@@ -1,0 +1,393 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+/// <summary>
+/// What Ted Lasso does that Mike Bassett does not. Everything here comes from the match of 29 December and is only used when
+/// the manager is of that generation, so that Mike keeps playing exactly as he did.
+/// </summary>
+public sealed partial class QuickManager
+{
+    private bool IsTed => tactics.generation >= ManagerTactics.TedLasso;
+
+    // The board that players are moved on: with a loose ball, who will have it counts and not only where it lies.
+    private TacticalBoard later;
+
+    // ---- Who gets the ball next ----
+
+    /// <summary>
+    /// Whoever collects a loose ball decides whose attack it is. When an opponent gets there before anybody of the own team can,
+    /// the ball is already theirs, and the team moves to defend against that.
+    /// </summary>
+    private TacticalBoard OnceTheBallIsCollected(MatchManager match, TacticalBoard board, bool attacking)
+    {
+        if (board.possession || SettingUp(match) || match.longBallManager?.isActivated == true || match.highPassManager?.isActivated == true
+            || match.shotManager?.headerManager?.isActivated == true) return board;
+        foreach (var (attacks, range, unmoved) in NextRuns(match))
+        {
+            if (Collector(match, board, attacks, range, unmoved) is not { } collector) continue;
+            return attacks == attacking ? board : board.CollectedBy(collector);
+        }
+        return board;
+    }
+
+    /// <summary>The parts of the movement phases that are still to come, in order: which team runs, how far, and whether only who has not moved.</summary>
+    private static IEnumerable<(bool attacks, int range, bool unmoved)> NextRuns(MatchManager match)
+    {
+        const int anyDistance = int.MaxValue;
+        var movement = match.movementPhaseManager;
+        if (movement.isActivated && !match.finalThirdManager.isActivated)
+        {
+            if (movement.isMovementPhaseAttack) yield return (true, anyDistance, true);
+            if (!movement.isMovementPhase2f2) yield return (false, anyDistance, movement.isMovementPhaseDef);
+            yield return (true, movement.TwoForTwoRange, true);
+        }
+        yield return (true, anyDistance, false);
+        yield return (false, anyDistance, false);
+    }
+
+    /// <summary>The player of one team who can be at the loose ball in this part, and does the most with it.</summary>
+    private static TacticalBoard.Piece Collector(MatchManager match, TacticalBoard board, bool attacks, int range, bool unmoved)
+    {
+        TacticalBoard.Piece best = null;
+        float most = float.MinValue;
+        foreach (var piece in attacks ? board.attackers : board.defenders)
+        {
+            var movement = match.movementPhaseManager;
+            if (unmoved && (movement.movedTokens.Contains(piece.token) || movement.stunnedTokens.Contains(piece.token))) continue;
+            int run = Mathf.Min(range, piece.token.pace), away = TacticalBoard.Distance(piece.hex, board.ballHex);
+            if (away > run || !match.CanTokenCollectHangingPass(piece.token)) continue;
+            if (!Reach(board, piece.token, run).Contains(board.ballHex)) continue;
+            float does = run - away + piece.token.dribbling;
+            if (does > most) (most, best) = (does, piece);
+        }
+        return best;
+    }
+
+    /// <summary>Until an opponent has it, a defender who stops next to the ball still rolls for it.</summary>
+    private float StillLoose(TacticalBoard board, TacticalBoard.Piece piece, HexCell to)
+        => !piece.attacks && MatchManager.Instance.movementPhaseManager.isMovementPhaseDef && TacticalBoard.Distance(to, board.ballHex) == 1
+            ? piece.steal * .5f * tactics[Tactic.LooseBall] : 0f;
+
+    // ---- The back line as one ----
+
+    private readonly Dictionary<PlayerToken, HexCell> steppingUp = new();
+    private int steppingUpAt = -1;
+    /// <summary>What Ted compared at the last choice besides the listed actions, for a person who follows the match.</summary>
+    public string Notes { get; private set; }
+
+    /// <summary>
+    /// The first of three defenders who step up leaves nobody offside, and neither does the second. So the step is judged for
+    /// everybody who has to take it together, and once it is started it is finished.
+    /// </summary>
+    private Move StepUpTogether(MatchManager match, TacticalBoard board, List<RoomActionCandidate> open, Move best, float now)
+    {
+        var movement = match.movementPhaseManager;
+        if (!movement.isActivated || match.finalThirdManager.isActivated || !board.possession) { steppingUp.Clear(); return best; }
+        var free = new HashSet<PlayerToken>();
+        foreach (var action in open) if (action.step == RoomDecisionStep.ChooseActor && Player(action) != null) free.Add(Player(action));
+        int phase = match.totalCompletedActions * 4 + (movement.isMovementPhaseAttack ? 1 : movement.isMovementPhaseDef ? 2 : 3);
+        if (phase != steppingUpAt) { steppingUp.Clear(); steppingUpAt = phase; }
+        foreach (var (player, to) in steppingUp)
+            if (free.Contains(player) && to.GetOccupyingToken() == null)
+            {
+                steppingUp.Remove(player);
+                return new Move(player, to, 1f);
+            }
+        steppingUp.Clear();
+
+        int left = movement.isMovementPhaseDef ? movement.DefendingMoveLimit - movement.defendersMoved
+            : movement.isMovementPhaseAttack ? movement.AttackingMoveLimit - movement.attackersMoved : movement.TwoForTwoMoveLimit - movement.attackersMovedIn2f2;
+        if (left < 2) return best;
+        // Only the defending team has a line, and it is the mover's team that is asked.
+        foreach (var player in free) if (board.Find(player) is { attacks: true }) return best;
+        int Depth(HexCell hex) => hex.coordinates.x * board.direction;
+        int deepest = 0;
+        foreach (var piece in board.defenders) if (!piece.keeper) deepest = Mathf.Max(deepest, Depth(piece.hex));
+        float most = best.gain;
+        Dictionary<PlayerToken, HexCell> plan = null;
+        for (int line = deepest - 1; line >= Mathf.Max(0, Depth(board.ballHex)); line--)
+        {
+            if (StepTo(board, free, line, left, Depth) is not { Count: > 1 } moves) break;
+            var after = board.After(moves);
+            if (after.Offside <= board.Offside) continue;
+            float gain = now - after.Value(null, null);
+            foreach (var (player, to) in moves)
+            {
+                var piece = board.Find(player);
+                gain += board.ShapeCost(piece, piece.hex) - board.ShapeCost(piece, to);
+            }
+            // Each of these moves could also be somebody else's.
+            const float others = .5f;
+            float better = gain - others * best.gain * (moves.Count - 1);
+            if (explains) Notes += $"{moves.Count} players to column {line * board.direction}, offside {board.Offside} to {after.Offside}, {gain * 100f:+0.0;-0.0}; ";
+            if (better <= most) continue;
+            most = better;
+            plan = moves;
+        }
+        if (plan == null) return best;
+        foreach (var (player, to) in plan) steppingUp[player] = to;
+        foreach (var (player, to) in plan)
+        {
+            steppingUp.Remove(player);
+            return new Move(player, to, most);
+        }
+        return best;
+    }
+
+    /// <summary>Where everybody deeper than this line goes to end on it, or null if they cannot all do that.</summary>
+    private static Dictionary<PlayerToken, HexCell> StepTo(TacticalBoard board, HashSet<PlayerToken> free, int line, int left, System.Func<HexCell, int> depth)
+    {
+        var moves = new Dictionary<PlayerToken, HexCell>();
+        foreach (var piece in board.defenders)
+        {
+            if (piece.keeper || depth(piece.hex) <= line) continue;
+            if (moves.Count == left || !free.Contains(piece.token)) return null;
+            HexCell to = null;
+            int run = int.MaxValue;
+            foreach (var hex in Reach(board, piece.token, piece.token.pace))
+            {
+                if (hex == null || depth(hex) != line || hex == board.ballHex || moves.ContainsValue(hex)) continue;
+                int distance = TacticalBoard.Distance(piece.hex, hex);
+                if (distance < run) (run, to) = (distance, hex);
+            }
+            if (to == null) return null;
+            moves[piece.token] = to;
+        }
+        return moves;
+    }
+
+    // ---- Corners ----
+
+    /// <summary>
+    /// The owner's rule: the best headers go up for a corner. Whoever is quick and heads badly is worth more behind, against the counter-attack.
+    /// </summary>
+    private static float ForTheCorner(MatchManager match, TacticalBoard board, TacticalBoard.Piece piece, HexCell hex)
+    {
+        const float eachHeading = .1f, eachPace = .02f;
+        const int averageHeading = 3, averagePace = 4;
+        if (!piece.attacks || piece.keeper || match.freeKickManager?.isCornerKick != true || hex.isInPenaltyBox != board.direction || !hex.CanHeadFrom) return 0f;
+        return eachHeading * (piece.token.heading - averageHeading) - eachPace * Mathf.Max(0, piece.token.pace - averagePace);
+    }
+
+    // ---- Runs with the ball ----
+
+    // The hexes that are left of the run, and where it is now. It is only planned again when something came in between.
+    private readonly List<HexCell> run = new();
+    private HexCell runIsAt;
+    private PlayerToken runner;
+
+    /// <summary>
+    /// The owner's rule: decide where to end before the first step, and then take the shortest way. Every place in reach is
+    /// judged as the end of the run, by what can be done from there and by the opponents next to the way. The run is empty when
+    /// the player already stands best.
+    /// </summary>
+    private void PlanTheRun(MatchManager match, TacticalBoard board, PlayerToken player, int pace, out float gain)
+    {
+        const int looksCloser = 10;
+        run.Clear();
+        (runner, runIsAt) = (player, board.ballHex);
+        gain = 0f;
+        var ways = Ways(board, player, pace);
+        float stay = End(board, player, board.ballHex);
+        var ends = new List<(HexCell hex, int steps, float safe, float value)>();
+        foreach (var (hex, (steps, safe)) in Ends(ways)) ends.Add((hex, steps, safe, AsARun(board, player, hex, steps, safe, End(board, player, hex))));
+        ends.Sort((a, b) => b.value.CompareTo(a.value));
+        (HexCell hex, int steps) to = default;
+        for (int i = 0; i < ends.Count && i < looksCloser; i++)
+        {
+            // From there the lanes to the team-mates and the offside line are different.
+            var (hex, steps, safe, _) = ends[i];
+            float better = AsARun(board, player, hex, steps, safe, End(board.AfterFreeStep(hex), player, hex)) - stay;
+            if (better > gain) (gain, to) = (better, (hex, steps));
+        }
+        if (explains)
+            for (int i = 0; i < ends.Count && i < looksCloser; i++)
+                Notes += $"end {ends[i].hex.coordinates.x},{ends[i].hex.coordinates.z} after {ends[i].steps} {(ends[i].value - stay) * 100f:+0.0;-0.0}"
+                    + $" then {(AsARun(board, player, ends[i].hex, ends[i].steps, ends[i].safe, End(board.AfterFreeStep(ends[i].hex), player, ends[i].hex)) - stay) * 100f:+0.0;-0.0}; ";
+        for (var at = to.hex; at != null && to.steps > 0; at = ways[to.steps--][at].back) run.Insert(0, at);
+    }
+
+    /// <summary>The best that a player who has just won the ball can run to.</summary>
+    private float RunValue(TacticalBoard board, PlayerToken player)
+    {
+        float best = float.MinValue;
+        foreach (var (hex, (steps, safe)) in Ends(Ways(board, player, player.pace)))
+            best = Mathf.Max(best, AsARun(board, player, hex, steps, safe, End(board, player, hex)));
+        return best;
+    }
+
+    private float AsARun(TacticalBoard board, PlayerToken player, HexCell hex, int steps, float safe, float end)
+    {
+        const float eachStep = .0005f;
+        return safe * end - (1f - safe) * tactics[Tactic.LossFear] * LossPrice(board, hex) - eachStep * steps;
+    }
+
+    /// <summary>
+    /// What a player who ends a run here can do next, or a snapshot at once. The run is over, so everybody who can get there tackles: counted
+    /// like a player who can still move on, six in ten runs in the final third ended in a tackle, and Mike's three in ten.
+    /// </summary>
+    private float End(TacticalBoard board, PlayerToken player, HexCell hex)
+    {
+        const float shot = .8f;
+        return Mathf.Max(ThrowValue(board, hex, player, board.TackledWhereTheyStand(player, hex)), shot * tactics[Tactic.SnapshotWill] * board.Snapshot(player, hex));
+    }
+
+    /// <summary>For every number of steps: where the player can be with the ball, how safely, and from which hex.</summary>
+    private static List<Dictionary<HexCell, (float safe, HexCell back)>> Ways(TacticalBoard board, PlayerToken player, int pace)
+    {
+        var ways = new List<Dictionary<HexCell, (float safe, HexCell back)>> { new() { [board.ballHex] = (1f, null) } };
+        var dangers = new Dictionary<HexCell, float>();
+        for (int step = 1; step <= pace; step++)
+        {
+            var next = new Dictionary<HexCell, (float safe, HexCell back)>();
+            foreach (var (from, (soFar, _)) in ways[step - 1])
+                foreach (var hex in from.GetNeighbors(MatchManager.Instance.hexGrid))
+                {
+                    if (hex == null || hex.isOutOfBounds || hex.isInGoal != 0 || hex.GetOccupyingToken() is { } other && other != player) continue;
+                    if (!dangers.TryGetValue(hex, out float danger)) danger = dangers[hex] = board.DribbleDanger(hex);
+                    float safe = soFar * (1f - danger);
+                    if (!next.TryGetValue(hex, out var known) || safe > known.safe) next[hex] = (safe, from);
+                }
+            ways.Add(next);
+        }
+        return ways;
+    }
+
+    /// <summary>Per hex the shortest way, or a longer one that is clearly safer.</summary>
+    private static Dictionary<HexCell, (int steps, float safe)> Ends(List<Dictionary<HexCell, (float safe, HexCell back)>> ways)
+    {
+        const float clearlySafer = .02f;
+        var ends = new Dictionary<HexCell, (int steps, float safe)>();
+        for (int step = 1; step < ways.Count; step++)
+            foreach (var (hex, (safe, _)) in ways[step])
+                if (!ways[0].ContainsKey(hex) && (!ends.TryGetValue(hex, out var known) || safe > known.safe + clearlySafer)) ends[hex] = (step, safe);
+        return ends;
+    }
+
+    private RoomActionCandidate NextStepOfTheRun(MatchManager match, TacticalBoard board, List<RoomActionCandidate> open)
+    {
+        var player = board.holder.token;
+        var movement = match.movementPhaseManager;
+        if (runner != player || runIsAt != board.ballHex)
+            PlanTheRun(match, board, player, movement.isDribblerRunning ? movement.remainingDribblerPace
+                : movement.isMovementPhase2f2 ? movement.TwoForTwoRange : player.pace, out _);
+        planned = default;
+        if (run.Count == 0) return Leave(open);
+        foreach (var action in open)
+            if (action.targetHex == run[0])
+            {
+                runIsAt = run[0];
+                run.RemoveAt(0);
+                return action;
+            }
+        return null;
+    }
+
+    // ---- The goalkeeper ----
+
+    /// <summary>
+    /// Where the ball is going while the goalkeeper is asked for the free step, or null when it is not on its way. It lands only after that step.
+    /// </summary>
+    private static HexCell OnItsWayTo(MatchManager match)
+    {
+        if (match.shotManager?.headerManager is { isActivated: true, CommittedHeaderPassTarget: { } headed }) return headed;
+        if (match.movementPhaseManager?.goalKeeperManager?.isActivated != true) return null;
+        if (match.groundBallManager is { isActivated: true, currentTargetHex: { } passed }) return passed;
+        if (match.firstTimePassManager is { isActivated: true, currentTargetHex: { } played }) return played;
+        return null;
+    }
+
+    /// <summary>The opponent who has the ball or gets it next, where, and how far that player can still run with it before a snapshot.</summary>
+    private (PlayerToken shooter, HexCell from, int steps) ShotThreat(MatchManager match, TacticalBoard board)
+    {
+        const int shootsFrom = 9;
+        (PlayerToken shooter, HexCell from, int steps) threat = default;
+        // Nobody runs with the ball before a corner or a free kick.
+        if (SettingUp(match)) return threat;
+        var movement = match.movementPhaseManager;
+        if (OnItsWayTo(match) is { } landing)
+        {
+            foreach (var piece in board.attackers)
+            {
+                int left = piece.token.pace - TacticalBoard.Distance(piece.hex, landing);
+                if (left < 0 || piece.keeper || piece.offside || threat.shooter != null && left <= threat.steps) continue;
+                threat = (piece.token, landing, left);
+            }
+            // At the feet of somebody: the whole run is left.
+        }
+        else if (board.holder != null && board.possession && !board.holder.keeper)
+        {
+            var player = board.holder.token;
+            int steps = !board.expected ? movement.isActivated && movement.isDribblerRunning ? movement.remainingDribblerPace : player.pace
+                : Mathf.Max(0, player.pace - TacticalBoard.Distance(player.GetCurrentHex(), board.ballHex));
+            threat = (player, board.ballHex, steps);
+        }
+        return threat.shooter != null && threat.from.coordinates.x * board.direction + threat.steps >= shootsFrom ? threat : default;
+    }
+
+    /// <summary>
+    /// The chance of a goal if the goalkeeper stands here: the best that this opponent finds with the steps left, after the
+    /// defence has answered the snapshot, or a full shot at once.
+    /// </summary>
+    private static float GoalFrom(TacticalBoard board, (PlayerToken shooter, HexCell from, int steps) threat, TacticalBoard.Piece keeper, HexCell stands)
+    {
+        var there = stands == keeper.hex ? board : board.After(new Dictionary<PlayerToken, HexCell> { [keeper.token] = stands });
+        // Who has the ball already can shoot before anybody moves again. That counts for itself, also when a run leads to more.
+        const float atOnce = .4f;
+        float now = board.holder?.token == threat.shooter && !board.expected ? there.FullShot(threat.shooter, threat.from) : 0f;
+        float best = now;
+        foreach (var hex in ShootingPlaces(board, threat))
+        {
+            if (hex == stands) continue;
+            best = Mathf.Max(best, there.ShotAfterAnswer(threat.shooter, hex, 1));
+        }
+        return best + atOnce * now;
+    }
+
+    private static IEnumerable<HexCell> ShootingPlaces(TacticalBoard board, (PlayerToken shooter, HexCell from, int steps) threat)
+    {
+        foreach (var hex in HexGrid.GetHexesInRange(MatchManager.Instance.hexGrid, threat.from, threat.steps))
+            if (hex != null && !hex.isOutOfBounds && hex.isInPenaltyBox == board.direction && (hex == threat.from || hex.GetOccupyingToken() is not { } other || other == threat.shooter))
+                yield return hex;
+    }
+
+    // What the hexes around the goalkeeper are worth against this threat, for one look at the board.
+    private TacticalBoard guardedOn;
+    private readonly Dictionary<HexCell, float> goalFrom = new();
+    private (PlayerToken shooter, HexCell from, int steps) guardedAgainst;
+
+    /// <summary>
+    /// A run of the goalkeeper in the movement phase. With an opponent near enough to shoot, a place is worth the goals it
+    /// saves. A roll for the ball next to it counts with its chance, and with what is left open when it fails.
+    /// </summary>
+    private float KeeperGainAgainst(TacticalBoard board, TacticalBoard.Piece keeper, HexCell to, float now, float gain)
+    {
+        const int candidates = 14;
+        var match = MatchManager.Instance;
+        if (guardedOn != board)
+        {
+            guardedOn = board;
+            goalFrom.Clear();
+            guardedAgainst = ShotThreat(match, board);
+            if (guardedAgainst.shooter != null)
+            {
+                var places = Reach(board, keeper.token, keeper.token.pace);
+                places.Sort((a, b) => KeeperError(board, a, board.direction).CompareTo(KeeperError(board, b, board.direction)));
+                goalFrom[keeper.hex] = GoalFrom(board, guardedAgainst, keeper, keeper.hex);
+                if (explains) Notes += $"{guardedAgainst.shooter.playerName} from {guardedAgainst.from.coordinates.x},{guardedAgainst.from.coordinates.z} with {guardedAgainst.steps}, here {goalFrom[keeper.hex]:0.00}; ";
+                for (int i = 0; i < places.Count; i++)
+                    if (places[i].isInGoal == 0 && (i < candidates || TacticalBoard.Distance(places[i], board.ballHex) == 1))
+                    {
+                        goalFrom[places[i]] = GoalFrom(board, guardedAgainst, keeper, places[i]);
+                        if (explains) Notes += $"{places[i].coordinates.x},{places[i].coordinates.z} {goalFrom[places[i]]:0.00}; ";
+                    }
+            }
+        }
+        float rest = now - board.Value(keeper, to);
+        if (guardedAgainst.shooter == null) return gain + rest + (board.expected ? StillLoose(board, keeper, to) : Intercepts(board, keeper, to));
+        if (!goalFrom.TryGetValue(to, out float open)) return float.MinValue;
+        float wins = board.expected && StillLoose(board, keeper, to) > 0f ? keeper.steal : 0f;
+        // Most places are equal against somebody who still has a whole run. Then the usual place on the line to the goal decides.
+        return gain + goalFrom[keeper.hex] - (1f - wins) * open;
+    }
+}

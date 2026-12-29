@@ -1,0 +1,416 @@
+using System.Collections.Generic;
+using System.Linq;
+using Newtonsoft.Json;
+using NUnit.Framework;
+using UnityEngine;
+
+/// <summary>
+/// Moments from the owner's match against Mike Bassett on 29 December, on the exact boards. Mike has to choose what he chose
+/// that day, and Ted Lasso what the owner asked for.
+/// </summary>
+[Category("TedLasso")]
+public sealed class TedLassoTests
+{
+    private GoalkeeperBoxEntryFixture board;
+
+    [SetUp] public void SetUp() => board = new GoalkeeperBoxEntryFixture();
+    [TearDown] public void TearDown() => board.Dispose();
+
+    // Shirt: pace, dribbling, tackling, heading, high pass, shooting, saving, aerial, handling. H is the person's team, A the CPU's.
+    private const string Squads = "H1:6,2,0,0,4,0,4,5,4 H2:5,2,5,4,6,2,0,0,0 H3:5,1,4,4,6,1,0,0,0 H4:4,2,6,6,3,2,0,0,0 H5:5,2,5,5,5,2,0,0,0 "
+        + "H6:4,2,5,5,6,3,0,0,0 H7:4,5,2,4,6,5,0,0,0 H8:5,4,3,4,5,2,0,0,0 H9:4,3,1,6,4,5,0,0,0 H10:4,2,1,4,4,6,0,0,0 H11:6,2,2,2,4,5,0,0,0 "
+        + "A1:5,1,0,0,4,0,6,6,4 A2:6,3,3,3,4,3,0,0,0 A3:5,4,3,3,5,4,0,0,0 A4:4,1,5,6,4,2,0,0,0 A5:4,2,5,5,4,3,0,0,0 A6:4,3,4,5,6,1,0,0,0 "
+        + "A7:6,4,2,1,5,4,0,0,0 A8:5,3,3,4,4,4,0,0,0 A9:4,4,1,4,4,6,0,0,0 A10:5,5,1,3,6,4,0,0,0 A11:5,4,3,4,6,5,0,0,0";
+
+    private Dictionary<string, PlayerToken> players;
+    private int side;
+
+    private static QuickManager Mike() => new(new ManagerTactics { name = "Mike" }, 1) { explains = true };
+    private static QuickManager Ted() => new(new ManagerTactics { name = "Ted", generation = ManagerTactics.TedLasso }, 1) { explains = true };
+
+    /// <summary>A hex of the match. With side -1 the whole board is turned round.</summary>
+    private HexCell At(int x, int z) => side > 0 ? board.Hex(x, z) : board.Hex(-x, x % 2 == 0 ? -z : -z - 1);
+    private (int x, int z) Real(HexCell hex)
+    {
+        var (x, z) = (hex.coordinates.x, hex.coordinates.z);
+        return side > 0 ? (x, z) : (-x, x % 2 == 0 ? -z : -z - 1);
+    }
+
+    /// <summary>The board of one step of the match, as Documentation/Setup/LiveMatch records it. The person attacks to the right.</summary>
+    private void Moment(int side, bool cpuAttacks, (int x, int z) ball, string places)
+    {
+        this.side = side;
+        board.Board(side);
+        board.match.playerTokenManager.allTokens.Clear();
+        foreach (var hex in board.grid.cells) { hex.occupyingToken = null; hex.isAttackOccupied = hex.isDefenseOccupied = false; }
+        board.match.teamInAttack = cpuAttacks ? MatchManager.TeamInAttack.Away : MatchManager.TeamInAttack.Home;
+        players = new Dictionary<string, PlayerToken>();
+        foreach (var entry in Squads.Split(' '))
+        {
+            var (shirt, n) = (entry.Split(':')[0], entry.Split(':')[1].Split(',').Select(int.Parse).ToArray());
+            int number = int.Parse(shirt.Substring(1));
+            var token = players[shirt] = board.Token(shirt, shirt[0] == 'H', number == 1, number);
+            token.isAttacker = shirt[0] == 'A' == cpuAttacks;
+            (token.pace, token.dribbling, token.tackling, token.heading, token.highPass) = (n[0], n[1], n[2], n[3], n[4]);
+            (token.shooting, token.saving, token.aerial, token.handling) = (n[5], n[6], n[7], n[8]);
+        }
+        foreach (var entry in places.Split(' '))
+        {
+            var at = entry.Split(':')[1].Split(',').Select(int.Parse).ToArray();
+            board.Place(players[entry.Split(':')[0]], At(at[0], at[1]));
+        }
+        GoalkeeperBoxEntryFixture.Invoke(board.grid, "LoadPrecomputedShootingPaths");
+        var ballHex = At(ball.x, ball.z);
+        board.ball.PlaceAtCell(ballHex);
+        board.match.attackHasPossession = ballHex.GetOccupyingToken() is { } holder && holder.isAttacker;
+        if (board.match.attackHasPossession) board.match.SetLastToken(ballHex.GetOccupyingToken());
+    }
+
+    private static RoomActionCandidate Key(string key, RoomActionType type) => new()
+        { manager = nameof(MatchManager), actionType = type, step = RoomDecisionStep.ChooseActionType, key = key, isExecutableNow = true };
+
+    private static RoomActionCandidate[] FreePlay() => new[] { Key("P", RoomActionType.GroundPass), Key("C", RoomActionType.HighPass),
+        Key("L", RoomActionType.LongBall), Key("M", RoomActionType.StartMovement) };
+
+    private RoomActionCandidate Choose(QuickManager manager, IEnumerable<RoomActionCandidate> offered, long situation = 1)
+    {
+        var chosen = manager.Choose(board.match, false, offered.ToList(), situation);
+        if (manager.Notes != null) TestContext.WriteLine("   " + manager.Notes);
+        TestContext.WriteLine($"{chosen.actionType} {chosen.key} {(chosen.targetHex == null ? "" : Real(chosen.targetHex).ToString())}: {manager.Weighed}");
+        return chosen;
+    }
+
+    /// <summary>The CPU's part of a movement phase, as the game offers it.</summary>
+    private void MovementPhase(QuickManager manager, int moves, bool attacks, params string[] movedAlready)
+    {
+        var movement = board.movement;
+        movement.isActivated = true;
+        (movement.isMovementPhaseAttack, movement.isMovementPhaseDef) = (attacks, !attacks);
+        movement.movedTokens.Clear();
+        foreach (string shirt in movedAlready) movement.movedTokens.Add(players[shirt]);
+        var ball = board.ball.GetCurrentHex();
+        RoomActionCandidate Offer(PlayerToken player, HexCell hex) => new() { manager = nameof(MovementPhaseManager), targetHex = hex,
+            actionType = RoomActionType.StartMovement, step = hex == null ? RoomDecisionStep.ChooseActor : RoomDecisionStep.ChooseTarget,
+            actor = player, targetToken = hex == null ? player : null, isExecutableNow = true };
+        RoomActionCandidate End() => new() { manager = nameof(MatchManager), actionType = RoomActionType.Decline, key = "X",
+            step = RoomDecisionStep.InterruptionChoice, isExecutableNow = true, isForfeit = true };
+        int situation = 0;
+        var waiting = players.Values.Where(p => !p.isHomeTeam && !movement.movedTokens.Contains(p)).ToList();
+        while (moves-- > 0)
+        {
+            var chosen = manager.Choose(board.match, false, waiting.Select(p => Offer(p, null)).Append(End()).ToList(), ++situation);
+            string weighed = manager.Weighed;
+            if (manager.Notes != null) TestContext.WriteLine("   " + manager.Notes);
+            if (chosen.isForfeit) { TestContext.WriteLine("stops: " + weighed); break; }
+            var player = chosen.actor;
+            movement.selectedToken = player;
+            var hexes = HexGridUtils.GetReachableHexes(board.match.hexGrid, player.GetCurrentHex(), player.pace).reachableHexes
+                .Where(hex => hex != ball || board.match.CanTokenCollectHangingPass(player));
+            chosen = manager.Choose(board.match, false, hexes.Select(hex => Offer(player, hex)).Append(End()).ToList(), ++situation);
+            if (chosen.isForfeit) break;
+            TestContext.WriteLine($"{player.playerName}: {Real(player.GetCurrentHex())} to {Real(chosen.targetHex)}, {weighed}");
+            board.Place(player, chosen.targetHex);
+            waiting.Remove(player);
+            movement.movedTokens.Add(player);
+            if (attacks) movement.attackersMoved++; else movement.defendersMoved++;
+        }
+    }
+
+    [Test]
+    public void AManagerKeepsItsGenerationWhenSavedAndLoaded()
+    {
+        var ted = new ManagerTactics { name = "Ted", generation = ManagerTactics.TedLasso };
+        Assert.That(JsonConvert.DeserializeObject<ManagerTactics>(JsonConvert.SerializeObject(ted)).generation, Is.EqualTo(ManagerTactics.TedLasso));
+        Assert.That(JsonConvert.DeserializeObject<ManagerTactics>("{\"name\":\"Older\",\"values\":{}}").generation, Is.EqualTo(ManagerTactics.MikeBassett));
+        Assert.That(CpuLeague.Child("Child", new ManagerTactics(), ted, new System.Random(1)).generation, Is.EqualTo(ManagerTactics.TedLasso));
+    }
+
+    private const string RobbieHasSpace = "H1:-12,0 H2:-4,-4 H3:-1,8 H4:-1,7 H5:-4,1 H6:0,3 H7:6,-9 H8:0,0 H9:6,1 H10:4,-1 H11:3,9 "
+        + "A1:16,0 A2:-4,12 A3:7,-10 A4:9,-4 A5:8,3 A6:-2,8 A7:4,10 A8:2,-3 A9:-2,-2 A10:-4,4 A11:-4,-8";
+
+    /// <summary>
+    /// 24:12, "Why not a short standard pass to Jung? A long ball was very risky." The long ball was worth most to a place
+    /// behind Sesay, who stood next to the ball and closed it. The rules only left worse places, and it was played there.
+    /// </summary>
+    [Test]
+    public void ALongBallIsOnlyWorthWhatTheRulesAllow([Values(1, -1)] int side)
+    {
+        Moment(side, true, (4, 10), RobbieHasSpace);
+        Assert.That(Choose(Mike(), FreePlay()).key, Is.EqualTo("L"), "as in the match");
+        Assert.That(Choose(Ted(), FreePlay()).key, Is.EqualTo("P"));
+    }
+
+    private const string CafferataCollects = "H1:-9,0 H2:-5,-8 H3:-3,9 H4:-2,7 H5:-5,-3 H6:2,5 H7:4,-2 H8:0,5 H9:4,3 H10:7,0 H11:7,12 "
+        + "A1:14,0 A2:6,6 A3:7,-8 A4:7,-3 A5:7,3 A6:-2,5 A7:-7,3 A8:-1,-1 A9:-7,0 A10:-8,0 A11:-4,-7";
+
+    // Byrne has just lost the header to Longo and stands still.
+    /// <summary>
+    /// 8:41, "awful decision". Nobody of the CPU reaches the loose ball and Cafferata, two hexes away, does. Yaneva and Robbie ran
+    /// to it all the same, and Sesay was alone on the wing. The three at the back only had to step up.
+    /// </summary>
+    [Test]
+    public void ABallTheOpponentsWillCollectIsDefended([Values(1, -1)] int side, [Values(false, true)] bool ted)
+    {
+        Moment(side, false, (-1, 10), CafferataCollects);
+        MovementPhase(ted ? Ted() : Mike(), 5, false, "H11", "H6", "H8", "H7", "A6");
+        board.Place(players["H3"], At(-1, 10));
+        board.match.attackHasPossession = true;
+        var read = new TacticalBoard(board.match, new ManagerTactics());
+        bool sesay = read.Find(players["H11"]).offside, mbenga = read.Find(players["H10"]).offside;
+        if (ted) Assert.That((sesay, mbenga), Is.EqualTo((true, true)), "both forwards are offside for the pass");
+        else Assert.That((Real(players["A2"].GetCurrentHex()), sesay), Is.EqualTo(((0, 9), false)), "as in the match");
+    }
+
+    private const string NkosiCollects = "H1:-12,6 H2:-4,-6 H3:-4,6 H4:-4,2 H5:-4,-1 H6:0,2 H7:4,-1 H8:-1,-4 H9:6,2 H10:8,3 H11:2,6 "
+        + "A1:14,1 A2:3,5 A3:-1,-7 A4:8,-2 A5:7,3 A6:-2,3 A7:-4,9 A8:-1,-3 A9:-6,-1 A10:-4,4 A11:-3,-1";
+
+    /// <summary>45:00, "You are the attacking team, but not for long. You should reorganise the defence."</summary>
+    [Test]
+    public void AnAttackThatIsOverMovesToDefend([Values(1, -1)] int side, [Values(false, true)] bool ted)
+    {
+        Moment(side, true, (-15, 9), NkosiCollects);
+        MovementPhase(ted ? Ted() : Mike(), 4, true);
+        if (ted) Assert.That(players.Values.Where(p => !p.isHomeTeam).Count(p => Real(p.GetCurrentHex()).x <= -8), Is.Zero, "nobody runs after a lost ball");
+        else Assert.That(Real(players["A10"].GetCurrentHex()), Is.EqualTo((-9, 6)), "as in the match");
+    }
+
+    // ---- Running with the ball ----
+
+    /// <summary>One run with the ball, hex by hex, as the game offers it. Gives the hexes on the way, the start included.</summary>
+    private List<HexCell> Run(QuickManager manager, string shirt)
+    {
+        var movement = board.movement;
+        var player = players[shirt];
+        movement.isActivated = movement.isMovementPhaseAttack = true;
+        var way = new List<HexCell> { player.GetCurrentHex() };
+        RoomActionCandidate End(bool forfeit) => new() { manager = nameof(MatchManager), actionType = RoomActionType.Decline, key = "X",
+            step = RoomDecisionStep.InterruptionChoice, isExecutableNow = true, isForfeit = forfeit };
+        var select = new RoomActionCandidate { manager = nameof(MovementPhaseManager), actionType = RoomActionType.StartMovement,
+            step = RoomDecisionStep.ChooseActor, actor = player, targetToken = player, isExecutableNow = true };
+        if (Choose(manager, new[] { select, End(true) }).isForfeit) return way;
+        movement.selectedToken = player;
+        for (int pace = player.pace; pace > 0; pace--)
+        {
+            movement.isDribblerRunning = pace < player.pace;
+            movement.remainingDribblerPace = pace;
+            var steps = player.GetCurrentHex().GetNeighbors(board.grid).Where(hex => hex != null && !hex.isOutOfBounds && hex.isInGoal == 0 && hex.GetOccupyingToken() == null)
+                .Select(hex => new RoomActionCandidate { manager = nameof(MovementPhaseManager), actionType = RoomActionType.StartMovement,
+                    step = RoomDecisionStep.ChooseTarget, actor = player, targetHex = hex, isExecutableNow = true }).Append(End(true));
+            var chosen = Choose(manager, steps, 10 + pace);
+            if (chosen.isForfeit) break;
+            board.Place(player, chosen.targetHex);
+            board.ball.PlaceAtCell(chosen.targetHex);
+            way.Add(chosen.targetHex);
+        }
+        return way;
+    }
+
+    private const string StewartOnTheWing = "H1:-14,0 H2:-5,-9 H3:-5,7 H4:-5,-6 H5:-5,2 H6:-3,-4 H7:1,-10 H8:2,-4 H9:2,2 H10:7,-6 H11:6,6 "
+        + "A1:16,0 A2:8,8 A3:5,-12 A4:9,-4 A5:9,1 A6:2,1 A7:-5,5 A8:3,-4 A9:-1,-8 A10:6,-1 A11:-3,-6";
+
+    /// <summary>31:03, "Decide where you want to go before you start dribbling, and use the fastest path. Do not go in circles."</summary>
+    [Test]
+    public void ARunHasItsEndBeforeItStarts([Values(1, -1)] int side, [Values(false, true)] bool ted)
+    {
+        Moment(side, true, (5, -12), StewartOnTheWing);
+        var way = Run(ted ? Ted() : Mike(), "A3");
+        TestContext.WriteLine(string.Join(" ", way.Select(hex => Real(hex))));
+        int shortest = TacticalBoard.Distance(way[0], way[^1]);
+        if (!ted) Assert.That(way.Count - 1, Is.GreaterThan(shortest), "in a circle, as in the match");
+        else Assert.That(way.Count - 1, Is.EqualTo(shortest).And.GreaterThan(0));
+    }
+
+    private const string YanevaOnTheLine = "H1:-12,0 H2:-4,-4 H3:-4,11 H4:-4,6 H5:-4,1 H6:0,3 H7:6,-9 H8:0,0 H9:6,1 H10:0,-3 H11:-1,10 "
+        + "A1:16,0 A2:-1,12 A3:7,-10 A4:9,-4 A5:8,3 A6:-2,8 A7:-5,10 A8:2,-3 A9:-2,-2 A10:-5,4 A11:-4,-8";
+
+    /// <summary>
+    /// 20:46, "Now why did you stop? You had 3 more paces to force the offside line to go deeper, due to the ball." From column -7
+    /// Robbie and Soares are onside again.
+    /// </summary>
+    [Test]
+    public void ARunTakesTheOffsideLineAlong([Values(1, -1)] int side)
+    {
+        Moment(side, true, (-1, 12), YanevaOnTheLine);
+        var way = Run(Ted(), "A2");
+        TestContext.WriteLine(string.Join(" ", way.Select(hex => Real(hex))));
+        Assert.That(Real(way[^1]).x, Is.LessThanOrEqualTo(-6));
+    }
+
+    private RoomActionCandidate FreeStep(QuickManager manager, string winner, string loser)
+    {
+        var (player, beaten) = (players[winner], players[loser]);
+        var movement = board.movement;
+        movement.isActivated = movement.isMovementPhaseDef = movement.isWaitingForReposition = true;
+        (movement.repositionWinner, movement.repositionLoser) = (player, beaten);
+        var steps = beaten.GetCurrentHex().GetNeighbors(board.grid).Where(hex => hex != null && !hex.isOutOfBounds && hex.GetOccupyingToken() == null)
+            .Select(hex => new RoomActionCandidate { manager = nameof(MovementPhaseManager), actionType = RoomActionType.SetupMove,
+                step = RoomDecisionStep.ChooseTarget, actor = player, targetHex = hex, isExecutableNow = true })
+            .Append(new RoomActionCandidate { manager = nameof(MatchManager), actionType = RoomActionType.Decline, key = "X",
+                step = RoomDecisionStep.InterruptionChoice, isExecutableNow = true, isForfeit = true });
+        return Choose(manager, steps);
+    }
+
+    private const string RobbieWonIt = "H1:-12,0 H2:-4,-4 H3:-1,8 H4:-1,7 H5:-4,1 H6:0,3 H7:6,-9 H8:0,0 H9:6,1 H10:4,-1 H11:3,9 "
+        + "A1:16,0 A2:-4,12 A3:7,-10 A4:9,-4 A5:8,3 A6:-2,8 A7:3,8 A8:2,-3 A9:-2,-2 A10:-4,4 A11:-4,-8";
+
+    /// <summary>24:10, "Why not north-west of Sesay, to free up Robbie?" From there the way to goal is open, from the other side it is not.</summary>
+    [Test]
+    public void TheStepAfterATackleStartsTheRun([Values(1, -1)] int side)
+    {
+        Moment(side, true, (3, 8), RobbieWonIt);
+        var to = FreeStep(Ted(), "A7", "H11").targetHex;
+        Assert.That(to, Is.Not.Null);
+        Assert.That(Real(to), Is.EqualTo((2, 10)).Or.EqualTo((2, 9)));
+    }
+
+    // ---- Passes ----
+
+    private const string StewartInSpace = "H1:-14,0 H2:-5,-9 H3:-5,7 H4:-5,-3 H5:-5,2 H6:1,-2 H7:0,-6 H8:1,0 H9:2,2 H10:4,-3 H11:6,6 "
+        + "A1:16,0 A2:8,8 A3:8,-8 A4:9,-4 A5:8,3 A6:1,3 A7:-5,5 A8:0,0 A9:-1,-4 A10:6,-1 A11:-5,-7";
+
+    /// <summary>30:03, "Same result, no chances given to the defence": one hex shorter nobody can roll for the ball, and Stewart has the pace to take it on.</summary>
+    [Test]
+    public void APassIsPlayedWhereNobodyRollsForIt([Values(1, -1)] int side, [Values(false, true)] bool ted)
+    {
+        Moment(side, true, (6, -1), StewartInSpace);
+        var targets = HexGrid.GetHexesInRange(board.grid, At(5, -12), 2).Where(hex => hex != null && !hex.isOutOfBounds && hex.isInGoal == 0
+            && TacticalBoard.Distance(hex, At(6, -1)) <= TacticalBoard.GroundRange && hex.GetOccupyingToken() == null).Select(hex => new RoomActionCandidate {
+                manager = nameof(GroundBallManager), actionType = RoomActionType.GroundPass, step = RoomDecisionStep.ChooseTarget, targetHex = hex, isExecutableNow = true });
+        var to = Choose(ted ? Ted() : Mike(), targets).targetHex;
+        int rolls = GroundPassCommon.BuildOrderedInterceptionCandidates(board.grid, board.ball, to).Count;
+        if (ted) Assert.That(rolls, Is.Zero);
+        else Assert.That((Real(to), rolls), Is.EqualTo(((5, -12), 1)), "as in the match");
+    }
+
+    private const string MarellWonIt = "H1:-12,0 H2:-4,-6 H3:-4,6 H4:-4,-2 H5:-4,3 H6:0,2 H7:5,-5 H8:-1,-4 H9:6,2 H10:8,-3 H11:-3,8 "
+        + "A1:14,0 A2:-2,6 A3:-4,-3 A4:7,-4 A5:5,2 A6:-2,3 A7:-7,6 A8:-6,0 A9:-6,-1 A10:-6,3 A11:-3,-1";
+    private const string MarellIsFree = "H1:-12,0 H2:-4,-6 H3:-4,6 H4:-4,-2 H5:-4,3 H6:0,2 H7:5,-5 H8:-1,-4 H9:6,2 H10:8,-3 H11:-3,8 "
+        + "A1:14,0 A2:-2,6 A3:-4,-3 A4:8,-2 A5:5,2 A6:-2,3 A7:-7,6 A8:-6,0 A9:-6,-1 A10:-6,3 A11:-3,-1";
+
+    /// <summary>42:53, "Excellent choice": back to Mikhailov, although every other way was closed.</summary>
+    [Test]
+    public void TheGoalkeeperIsTheWayOut([Values(1, -1)] int side)
+    {
+        Moment(side, true, (8, -2), MarellIsFree);
+        Assert.That(Choose(Ted(), FreePlay()).key, Is.EqualTo("P"));
+        var mates = players.Values.Where(p => p.isAttacker && p != players["A4"] && TacticalBoard.Distance(p.GetCurrentHex(), At(8, -2)) <= TacticalBoard.GroundRange)
+            .Select(p => new RoomActionCandidate { manager = nameof(GroundBallManager), actionType = RoomActionType.GroundPass, step = RoomDecisionStep.ChooseTarget,
+                targetHex = p.GetCurrentHex(), targetToken = p, isExecutableNow = true });
+        Assert.That(Choose(Ted(), mates).targetToken, Is.SameAs(players["A1"]));
+    }
+
+    /// <summary>42:44, "If you had foreseen that a pass to Miki would be the next move, this is correct." Mike had not.</summary>
+    [Test]
+    public void TheStepAfterATackleOpensTheWayBack([Values(1, -1)] int side)
+    {
+        Moment(side, true, (7, -4), MarellWonIt);
+        var chosen = FreeStep(Ted(), "A4", "H10");
+        if (chosen.targetHex != null) { board.Place(players["A4"], chosen.targetHex); board.ball.PlaceAtCell(chosen.targetHex); }
+        var back = players["A1"].GetCurrentHex();
+        Assert.That(GroundPassCommon.ValidateStandardPassPath(board.grid, board.ball, back, TacticalBoard.GroundRange, logFailures: false).IsValid, Is.True);
+        Assert.That(GroundPassCommon.BuildOrderedInterceptionCandidates(board.grid, board.ball, back), Is.Empty);
+    }
+
+    // ---- The goalkeeper ----
+
+    private const string FruinHeadsItOn = "H1:-12,0 H2:-7,-6 H3:-5,7 H4:-5,3 H5:-5,-4 H6:-4,-1 H7:4,-6 H8:1,0 H9:6,1 H10:0,-3 H11:8,5 "
+        + "A1:14,-1 A2:8,8 A3:7,-10 A4:8,-3 A5:7,1 A6:0,4 A7:-8,3 A8:-3,-6 A9:-8,-6 A10:2,-1 A11:-8,-7";
+
+    /// <summary>
+    /// 15:35, "I send the ball in the box now, to force Miki to move before Sesay moves on to it. Miki is wrong to not move." Sesay needs
+    /// four of six paces, and with the other two finds an open goal unless Mikhailov steps to (14, 0) or (15, -1).
+    /// </summary>
+    [Test]
+    public void TheFreeStepIsMadeForWhoGetsTheBall([Values(1, -1)] int side, [Values(false, true)] bool ted)
+    {
+        Moment(side, false, (6, 1), FruinHeadsItOn);
+        var header = board.match.shotManager.headerManager;
+        header.isActivated = true;
+        typeof(HeaderManager).GetProperty(nameof(HeaderManager.CommittedHeaderPassTarget)).SetValue(header, At(12, 4));
+        board.keeper.isActivated = true;
+        // The game lists staying first.
+        var steps = At(14, -1).GetNeighbors(board.grid).Where(hex => hex.GetOccupyingToken() == null).Select(hex => new RoomActionCandidate {
+            manager = nameof(GoalKeeperManager), actionType = RoomActionType.GoalkeeperSave, step = RoomDecisionStep.ChooseTarget, actor = players["A1"], targetHex = hex, isExecutableNow = true })
+            .Prepend(new RoomActionCandidate { manager = nameof(GoalKeeperManager), actionType = RoomActionType.Decline, key = "X", step = RoomDecisionStep.InterruptionChoice,
+                actor = players["A1"], isExecutableNow = true, isForfeit = true });
+        var chosen = Choose(ted ? Ted() : Mike(), steps);
+        if (ted) Assert.That(Real(chosen.targetHex), Is.EqualTo((14, 0)).Or.EqualTo((15, -1)));
+        else Assert.That(chosen.key, Is.EqualTo("X"), "as in the match");
+    }
+
+    private const string SesayNextToIt = "H1:-12,0 H2:-3,-8 H3:-1,8 H4:-3,4 H5:-3,-1 H6:0,-1 H7:3,-13 H8:3,-6 H9:13,1 H10:7,-8 H11:13,7 "
+        + "A1:13,2 A2:5,4 A3:7,-10 A4:7,-7 A5:6,0 A6:-2,4 A7:0,6 A8:0,-7 A9:-6,-8 A10:-7,0 A11:-3,-13";
+
+    /// <summary>
+    /// 27:49: next to the loose ball Mikhailov had one roll in two, and an empty goal behind him when it failed. Between the ball and the
+    /// goal Sesay was held to one in five.
+    /// </summary>
+    [Test]
+    public void TheGoalIsNotLeftForALooseBall([Values(1, -1)] int side, [Values(false, true)] bool ted)
+    {
+        Moment(side, false, (14, 8), SesayNextToIt);
+        MovementPhase(ted ? Ted() : Mike(), 5, false, "H11", "H9", "H5", "H2");
+        var (x, z) = Real(players["A1"].GetCurrentHex());
+        if (ted) Assert.That(x >= 15 && x <= 17 && z >= 0 && z <= 4, Is.True, $"({x}, {z})");
+        else Assert.That((x, z), Is.EqualTo((14, 7)), "as in the match");
+    }
+
+    private const string SesayBesideTheGoal = "H1:-12,0 H2:-2,-6 H3:-1,10 H4:-2,7 H5:-2,-1 H6:4,4 H7:4,-2 H8:0,5 H9:13,2 H10:14,0 H11:17,7 "
+        + "A1:17,1 A2:6,7 A3:7,-8 A4:7,-3 A5:11,4 A6:-2,5 A7:3,8 A8:-1,-1 A9:-7,0 A10:-2,2 A11:1,-5";
+
+    /// <summary>
+    /// 12:57: Sesay and Mikhailov on the same column, so the shot passed behind him and he could only block it. "Miki should have moved to
+    /// cover the goal better and force a save."
+    /// </summary>
+    [Test]
+    public void TheGoalkeeperStandsWhereTheShotStillHasToPass([Values(1, -1)] int side, [Values(false, true)] bool ted)
+    {
+        Moment(side, false, (17, 7), SesayBesideTheGoal);
+        MovementPhase(ted ? Ted() : Mike(), 5, false, "H11", "H9", "H10", "H2");
+        Assert.That(Real(players["A1"].GetCurrentHex()).x, ted ? Is.EqualTo(18) : Is.EqualTo(17));
+    }
+
+    // ---- Corners ----
+
+    private const string VladoiuTakesTheCorner = "H1:-14,3 H2:-10,-6 H3:-10,7 H4:-9,-4 H5:-12,5 H6:2,-1 H7:5,-9 H8:1,-5 H9:4,0 H10:6,-6 H11:4,4 "
+        + "A1:14,1 A2:2,9 A3:6,-7 A4:3,-2 A5:3,2 A6:-2,5 A7:-12,4 A8:1,-6 A9:-3,-6 A10:-1,1 A11:-18,12";
+
+    /// <summary>36:17, "You brought up Yaneva, and you didn't touch Marell and Jung, your best headers."</summary>
+    [Test]
+    public void TheBestHeadersGoUpForACorner([Values(1, -1)] int side, [Values(false, true)] bool ted)
+    {
+        Moment(side, true, (-18, 12), VladoiuTakesTheCorner);
+        board.match.freeKickManager.isActivated = board.match.freeKickManager.isCornerKick = true;
+        board.match.currentState = MatchManager.GameState.FreeKickAtt1;
+        var manager = ted ? Ted() : Mike();
+        RoomActionCandidate SetUp(PlayerToken player, HexCell hex) => new() { manager = nameof(FreeKickManager), actionType = RoomActionType.FreeKick, targetHex = hex,
+            step = hex == null ? RoomDecisionStep.ChooseActor : RoomDecisionStep.ChooseTarget, actor = player, targetToken = hex == null ? player : null, isExecutableNow = true };
+        var waiting = players.Where(p => p.Key[0] == 'A' && p.Key != "A1" && p.Key != "A11").Select(p => p.Value).ToList();
+        for (int move = 0; move < 6; move++)
+        {
+            var player = Choose(manager, waiting.Select(p => SetUp(p, null)), 2 * move + 1).actor;
+            var free = board.grid.cells.Cast<HexCell>().Where(hex => hex != null && !hex.isOutOfBounds && hex.isInGoal == 0 && hex.GetOccupyingToken() == null);
+            board.Place(player, Choose(manager, free.Select(hex => SetUp(player, hex)), 2 * move + 2).targetHex);
+            waiting.Remove(player);
+        }
+        bool InTheBox(string shirt) => players[shirt].GetCurrentHex().isInPenaltyBox == -side;
+        if (ted) Assert.That(InTheBox("A4") && InTheBox("A5") && InTheBox("A6"), Is.True, "Marell, Jung and Byrne");
+        else Assert.That(InTheBox("A4") || InTheBox("A5"), Is.False, "as in the match");
+    }
+
+    /// <summary>In the second round against Mike the goalkeeper went to the corner flag, as if the taker could run and shoot. A header into the empty goal followed.</summary>
+    [Test]
+    public void TheGoalkeeperStaysInGoalForACorner([Values(1, -1)] int side, [Values(false, true)] bool ted)
+    {
+        Moment(side, false, (18, -12), "H1:-14,1 H2:0,6 H3:-2,9 H4:3,-2 H5:3,2 H6:1,1 H7:18,-1 H8:4,-6 H9:18,-12 H10:12,-4 H11:15,-8 "
+            + "A1:15,-1 A2:8,-8 A3:6,8 A4:6,3 A5:17,-10 A6:3,-7 A7:16,-10 A8:-1,0 A9:-3,3 A10:-3,-2 A11:2,4");
+        board.match.freeKickManager.isActivated = board.match.freeKickManager.isCornerKick = true;
+        board.match.currentState = MatchManager.GameState.FreeKickDefGK1;
+        var keeper = players["A1"];
+        var free = At(15, -1).GetNeighbors(board.grid).Concat(HexGrid.GetHexesInRange(board.grid, At(18, 0), 9)).Distinct()
+            .Where(hex => hex != null && !hex.isOutOfBounds && hex.isInGoal == 0 && hex.isInPenaltyBox == side && hex.GetOccupyingToken() == null);
+        var chosen = Choose(ted ? Ted() : Mike(), free.Select(hex => new RoomActionCandidate { manager = nameof(FreeKickManager), actionType = RoomActionType.FreeKick,
+            step = RoomDecisionStep.ChooseTarget, actor = keeper, targetHex = hex, isExecutableNow = true }));
+        Assert.That(Mathf.Abs(Real(chosen.targetHex).z), Is.LessThanOrEqualTo(4), "between the posts");
+    }
+}
