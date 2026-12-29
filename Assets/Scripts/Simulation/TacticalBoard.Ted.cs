@@ -128,8 +128,9 @@ public sealed partial class TacticalBoard
 
     private List<WayToGoal> FindWaysToGoal()
     {
-        const float laterRun = .8f, unlikelyPass = .2f;
-        const int shotsThatCount = 10;
+        // Somebody in the lane does not close it: before the pass the player on the ball can still take two steps, or lift it over.
+        const float laterRun = .8f, anotherAngle = .5f;
+        const int shotsThatCount = 10, stepsBefore = 2;
         var ways = new List<WayToGoal>();
         if (!possession || holder == null || holder.keeper) return ways;
         var grid = MatchManager.Instance.hexGrid;
@@ -137,8 +138,9 @@ public sealed partial class TacticalBoard
         {
             int pace = piece.token.pace;
             if (piece.keeper || piece.offside || piece.hex.coordinates.x * direction + 2 * pace < 12) continue;
-            float arrives = piece == holder ? 1f : Distance(ballHex, piece.hex) > GroundRange ? 0f : PassChanceByTheRules(piece.hex);
-            if (arrives < unlikelyPass) continue;
+            int away = Distance(ballHex, piece.hex);
+            if (piece != holder && away > GroundRange + stepsBefore) continue;
+            float arrives = piece == holder ? 1f : Mathf.Max(anotherAngle, away > GroundRange ? 0f : PassChanceByTheRules(piece.hex));
             var shots = new List<(HexCell hex, float worth)>();
             foreach (var hex in HexGrid.GetHexesInRange(grid, piece.hex, 2 * pace))
                 if (hex != null && !hex.isOutOfBounds && hex.isInPenaltyBox == direction && (hex == piece.hex || hex.GetOccupyingToken() == null)
@@ -151,9 +153,9 @@ public sealed partial class TacticalBoard
                 if (hex == null || hex.isInGoal != 0 || hex.coordinates.x * direction < piece.hex.coordinates.x * direction) continue;
                 foreach (var (shot, worth) in shots)
                 {
-                    int away = Distance(hex, shot);
-                    if (away > pace) continue;
-                    ways.Add(new WayToGoal { runner = piece, half = HalfWay(piece.hex, hex), end = hex, worth = arrives * worth * (away == 0 ? 1f : laterRun), shoots = away == 0 });
+                    int left = Distance(hex, shot);
+                    if (left > pace) continue;
+                    ways.Add(new WayToGoal { runner = piece, half = HalfWay(piece.hex, hex), end = hex, worth = arrives * worth * (left == 0 ? 1f : laterRun), shoots = left == 0 });
                     found++;
                     break;
                 }

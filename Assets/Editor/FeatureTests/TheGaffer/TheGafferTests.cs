@@ -15,6 +15,8 @@ public sealed class TheGafferTests
     [TestCase("Mike Bassett", "AskHuman", true, false)]
     [TestCase("AskHuman", "The Gaffer", false, true, TestName = "A match saved under the earlier name")]
     [TestCase("Mike Bassett", "Codex Tactician Ultra Hard", true, false)]
+    [TestCase("AskHuman", "Ted Lasso", false, true)]
+    [TestCase("Ted Lasso", "AskHuman", true, false)]
     [TestCase("AskHuman", "Codex Tactician Ultra Hard", false, false)]
     public void OnlyTheTeamThatWasGivenToTheGafferIsPlayedByIt(string home, string away, bool homeIs, bool awayIs)
     {
@@ -36,10 +38,24 @@ public sealed class TheGafferTests
 
     [TestCase("Mike Bassett", "Mike Bassett")]
     [TestCase("The Gaffer", "Mike Bassett")]
+    [TestCase("Ted Lasso", "Ted Lasso")]
     [TestCase("Ultra Hard", "Codex Tactician Ultra Hard")]
     [TestCase(null, "Codex Tactician Ultra Hard")]
     public void TheListOfOpponentsChoosesTheCpu(string option, string persona)
         => Assert.That(CreateNewGameManager.ResolveCpuPersona(option), Is.EqualTo(persona));
+
+    /// <summary>Every name plays its own way, and Mike Bassett stays when a better one comes. His saved matches go on against him.</summary>
+    [TestCase("Mike Bassett", ManagerTactics.MikeBassett, "Mike Bassett")]
+    [TestCase("The Gaffer", ManagerTactics.MikeBassett, "Mike Bassett")]
+    [TestCase(" ted lasso ", ManagerTactics.TedLasso, "Ted Lasso")]
+    [TestCase("Codex Tactician Ultra Hard", 0, null)]
+    [TestCase("AskHuman", 0, null)]
+    public void EveryManagerPlaysHisOwnWay(string persona, int generation, string name)
+    {
+        Assert.That(AIManager.GafferGeneration(persona), Is.EqualTo(generation));
+        Assert.That(AIManager.GafferOf(Settings("AskHuman", persona), "Away"), Is.EqualTo(name));
+        Assert.That(AIManager.GafferOf(Settings("AskHuman", persona), "Home"), Is.Null);
+    }
 
     /// <summary>The explanation is for the person who watches. It must not make another player of The Gaffer.</summary>
     [Test]

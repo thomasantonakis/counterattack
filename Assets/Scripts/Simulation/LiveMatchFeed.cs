@@ -34,7 +34,7 @@ public sealed class LiveMatchFeed : MonoBehaviour
         feed.match = match;
         feed.decisions = decisions;
         var settings = match.gameData.gameSettings;
-        string Manager(string team) => AIManager.IsGaffer(settings, team) ? AIManager.GafferPersona
+        string Manager(string team) => AIManager.GafferOf(settings, team) is { } gaffer ? gaffer
             : AIManager.ResolveRoomPersona(settings, team) == AIManager.RoomPersona.AskHuman ? "Human" : "Ultra Hard";
         feed.recording = new CpuMatchRecording
         {

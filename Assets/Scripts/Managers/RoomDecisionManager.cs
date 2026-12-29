@@ -46,7 +46,8 @@ public class RoomDecisionManager : MonoBehaviour
         foreach (string team in new[] { "Home", "Away" })
         {
             if (!AIManager.IsGaffer(settings, team) || quickManagers.ContainsKey(team)) continue;
-            quickManagers[team] = new QuickManager(new ManagerTactics { name = AIManager.GafferPersona }, System.Environment.TickCount) { explains = true };
+            quickManagers[team] = new QuickManager(new ManagerTactics { name = AIManager.GafferOf(settings, team), generation = AIManager.GafferGeneration(AIManager.GafferOf(settings, team)) },
+                System.Environment.TickCount) { explains = true };
             plays = true;
         }
         if (plays) LiveMatchFeed.Begin(match, this);
@@ -428,7 +429,7 @@ public class RoomDecisionManager : MonoBehaviour
         {
             if (quickManager.explains)
             {
-                decisionText.text = AIManager.GafferPersona;
+                decisionText.text = AIManager.GafferOf(settings, personaTeam) ?? AIManager.GafferPersona;
                 if (GameClock.Now < gafferWaitsUntil) return;
             }
             AnswerAtOnce(quickManager, personaTeam, snapshot, context);

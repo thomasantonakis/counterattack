@@ -89,7 +89,7 @@ function take(data) {
 async function poll() {
   try {
     const data = await (await fetch(`live?match=${encodeURIComponent(id0)}&from=${game ? game.steps.length : 0}`)).json();
-    if (!data.match) $('blank').textContent = 'Ready. The match appears here once it kicks off against Mike Bassett.';
+    if (!data.match) $('blank').textContent = 'Ready. The match appears here once it kicks off against Mike Bassett or Ted Lasso.';
     else {
       state = data.now || {};
       if (data.head && (data.match !== id0 || data.steps.length || !!state.finished !== !!game.finished)) take(data);

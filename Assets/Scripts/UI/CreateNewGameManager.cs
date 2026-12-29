@@ -261,7 +261,7 @@ public partial class CreateNewGameManager : MonoBehaviour
 
         SetDropdownRowVisible(aiDifficultyDropdown, isSinglePlayerCreateMode);
         aiDifficultyDropdown.ClearOptions();
-        aiDifficultyDropdown.AddOptions(new List<string> { AIDifficultyUltraHardLabel, AIManager.GafferPersona });
+        aiDifficultyDropdown.AddOptions(new List<string> { AIDifficultyUltraHardLabel }.Concat(AIManager.Gaffers).ToList());
         aiDifficultyDropdown.SetValueWithoutNotify(0);
         aiDifficultyDropdown.RefreshShownValue();
     }
@@ -2281,8 +2281,8 @@ public partial class CreateNewGameManager : MonoBehaviour
         SetTeamControlWithoutNotify(awayTeamControlDropdown, ResolveTeamControlLabel(settings.awayRoomPersona, awayCpuControlled));
         if (aiDifficultyDropdown != null)
         {
-            bool gaffer = AIManager.IsGaffer(settings.homeRoomPersona) || AIManager.IsGaffer(settings.awayRoomPersona);
-            aiDifficultyDropdown.SetValueWithoutNotify(Mathf.Max(0, aiDifficultyDropdown.options.FindIndex(option => AIManager.IsGaffer(option.text) == gaffer)));
+            int gaffer = Mathf.Max(AIManager.GafferGeneration(settings.homeRoomPersona), AIManager.GafferGeneration(settings.awayRoomPersona));
+            aiDifficultyDropdown.SetValueWithoutNotify(Mathf.Max(0, aiDifficultyDropdown.options.FindIndex(option => AIManager.GafferGeneration(option.text) == gaffer)));
             aiDifficultyDropdown.RefreshShownValue();
         }
         RefreshTeamControlValidity(null);
@@ -2719,7 +2719,7 @@ public partial class CreateNewGameManager : MonoBehaviour
 
     /// <summary>The CPU behind an option of the AI difficulty list.</summary>
     public static string ResolveCpuPersona(string difficulty)
-        => AIManager.IsGaffer(difficulty) ? AIManager.GafferPersona : RoomPersonaCodexTacticianUltraHard;
+        => AIManager.IsGaffer(difficulty) ? AIManager.Gaffers[AIManager.GafferGeneration(difficulty) - 1] : RoomPersonaCodexTacticianUltraHard;
 
     private static string ResolveRoomPersonaFromTeamControl(TMP_Dropdown dropdown, string difficulty)
     {

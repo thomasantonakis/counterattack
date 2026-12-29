@@ -1,6 +1,6 @@
-# Follow a match against Mike Bassett
+# Follow a match against a CPU manager
 
-Mike Bassett is the CPU from the league, called The Gaffer before. Choose **AI difficulty: Mike Bassett** for a new single-player match. While it is
+Mike Bassett is the CPU from the league, called The Gaffer before. Ted Lasso is the version after him, on trial. Choose either under **AI difficulty** for a new single-player match. While it is
 played, the game writes every move of both sides, and what The Gaffer weighed, to `LiveMatch/<start time>` in its data folder.
 
 ```bash

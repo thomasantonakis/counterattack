@@ -429,6 +429,16 @@ public sealed class TedLassoTests
         Assert.That(GoalSide("A9", 2), Is.Not.Empty, "somebody stays with A9");
     }
 
+    /// <summary>With a team-mate in the passing lane the nearest defender still stays: the passer can take two steps, or lift the ball.</summary>
+    [Test]
+    public void SomebodyInTheLaneDoesNotFreeTheMarker([Values(1, -1)] int side)
+    {
+        Moment(side, true, (5, -10), "H1:-12,-2 H2:-6,-8 H3:-6,8 H4:-6,3 H5:-4,-7 H6:0,-2 H7:3,-10 H8:2,0 H9:3,3 H10:3,-2 H11:-1,9 "
+            + "A1:16,0 A2:8,8 A3:5,-10 A4:8,-3 A5:9,3 A6:2,3 A7:1,7 A8:1,-5 A9:-6,-6 A10:1,-1 A11:-4,-11");
+        MovementPhase(Ted(), true, 3, false, "H5", "H7");
+        Assert.That(GoalSide("A9", 2), Does.Contain("H2"), "H2 stays with A9");
+    }
+
     /// <summary>The next phase of the same attack: he has the ball five steps from a snapshot, and nobody got into his way.</summary>
     [Test]
     public void SomebodyGetsBetweenTheRunnerAndTheGoal([Values(1, -1)] int side)

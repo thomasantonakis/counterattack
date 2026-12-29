@@ -30,6 +30,8 @@ public sealed class CpuMatchOptions
     /// for it, and the away team is The Gaffer's.
     /// </summary>
     public bool againstTheGaffer;
+    /// <summary>Which of <see cref="AIManager.Gaffers"/> that is.</summary>
+    public string gaffer = AIManager.GafferPersona;
     /// <summary>
     /// Game time each frame advances. Frames run as fast as the machine allows, so movement,
     /// result panels and the match clock keep their normal durations without the waiting.
@@ -103,7 +105,7 @@ public sealed class CpuMatchPlayer : MonoBehaviour
         {
             settings.homeTeamControl = "Human";
             settings.homeRoomPersona = settings.defaultRoomPersona = "AskHuman";
-            settings.awayRoomPersona = AIManager.GafferPersona;
+            settings.awayRoomPersona = options.gaffer;
         }
         settings.halfDuration = options.halfMinutes;
         settings.numberOfHalfs = options.halves;

@@ -15,18 +15,28 @@ public class AIManager : MonoBehaviour
     /// <summary>
     /// The CPU that learns in the league (<see cref="QuickManager"/>). It answers at once instead of searching.
     /// </summary>
-    /// <remarks>The name of the version that plays now. A clearly stronger version gets the name of a better manager.</remarks>
+    /// <remarks>The first version that got a name. A clearly stronger version gets the name of a better manager and is added to <see cref="Gaffers"/>.</remarks>
     public const string GafferPersona = "Mike Bassett";
 
-    /// <summary>What earlier versions were called. A match saved under one of these names goes on against the present version.</summary>
+    /// <summary>The managers a person can play against, from the first to the best. The place in the list is their <see cref="ManagerTactics.generation"/>, from 1.</summary>
+    public static readonly string[] Gaffers = { GafferPersona, "Ted Lasso" };
+
+    /// <summary>What Mike Bassett was called before. A match saved under one of these names goes on against him.</summary>
     private static readonly string[] EarlierGafferNames = { "The Gaffer" };
 
-    public static bool IsGaffer(string personaName)
+    public static bool IsGaffer(string personaName) => GafferGeneration(personaName) > 0;
+
+    /// <summary>Which of the <see cref="Gaffers"/> this is, from 1. 0 for everybody else.</summary>
+    public static int GafferGeneration(string personaName)
     {
         string name = personaName?.Trim();
-        return string.Equals(name, GafferPersona, System.StringComparison.OrdinalIgnoreCase)
-            || System.Array.Exists(EarlierGafferNames, earlier => string.Equals(name, earlier, System.StringComparison.OrdinalIgnoreCase));
+        if (System.Array.Exists(EarlierGafferNames, earlier => string.Equals(name, earlier, System.StringComparison.OrdinalIgnoreCase))) return ManagerTactics.MikeBassett;
+        return System.Array.FindIndex(Gaffers, gaffer => string.Equals(name, gaffer, System.StringComparison.OrdinalIgnoreCase)) + 1;
     }
+
+    /// <summary>The name of the one who plays for this team, or null.</summary>
+    public static string GafferOf(MatchManager.GameSettings settings, string team)
+        => IsGaffer(settings, team) ? Gaffers[GafferGeneration(ResolveRoomPersonaName(settings, team)) - 1] : null;
 
     public static bool IsGaffer(MatchManager.GameSettings settings, string team)
         => ResolveRoomPersona(settings, team) == RoomPersona.CodexTactician && IsGaffer(ResolveRoomPersonaName(settings, team));

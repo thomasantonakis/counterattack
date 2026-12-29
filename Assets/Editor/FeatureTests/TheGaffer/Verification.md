@@ -1,6 +1,6 @@
 # The Gaffer: verification
 
-The Gaffer is the CPU that learns in the league (`QuickManager`), selectable as **AI difficulty: Mike Bassett** in a new
+The Gaffer is the CPU that learns in the league (`QuickManager`), selectable as **AI difficulty: Mike Bassett** or **Ted Lasso** in a new
 single-player match. Its matches write a live record (`LiveMatchFeed`) for the page in `Documentation/Setup/LiveMatch`.
 
 - [x] `TheGafferTests` (EditMode): who is played by it, the option on the new match screen, explanations change nothing,
