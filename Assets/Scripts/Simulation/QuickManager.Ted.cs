@@ -68,6 +68,9 @@ public sealed partial class QuickManager
         => !piece.attacks && MatchManager.Instance.movementPhaseManager.isMovementPhaseDef && TacticalBoard.Distance(to, board.ballHex) == 1
             ? piece.steal * .5f * tactics[Tactic.LooseBall] : 0f;
 
+    /// <summary>How much it counts for a defender that the attack leads to less from the new place.</summary>
+    private const float TheAttackStopped = 1f;
+
     // ---- The back line as one ----
 
     private readonly Dictionary<PlayerToken, HexCell> steppingUp = new();

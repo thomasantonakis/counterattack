@@ -81,7 +81,9 @@ public sealed class TedLassoTests
     }
 
     /// <summary>The CPU's part of a movement phase, as the game offers it.</summary>
-    private void MovementPhase(QuickManager manager, int moves, bool attacks, params string[] movedAlready)
+    private void MovementPhase(QuickManager manager, int moves, bool attacks, params string[] movedAlready) => MovementPhase(manager, false, moves, attacks, movedAlready);
+
+    private void MovementPhase(QuickManager manager, bool home, int moves, bool attacks, params string[] movedAlready)
     {
         var movement = board.movement;
         movement.isActivated = true;
@@ -95,10 +97,10 @@ public sealed class TedLassoTests
         RoomActionCandidate End() => new() { manager = nameof(MatchManager), actionType = RoomActionType.Decline, key = "X",
             step = RoomDecisionStep.InterruptionChoice, isExecutableNow = true, isForfeit = true };
         int situation = 0;
-        var waiting = players.Values.Where(p => !p.isHomeTeam && !movement.movedTokens.Contains(p)).ToList();
+        var waiting = players.Values.Where(p => p.isHomeTeam == home && !movement.movedTokens.Contains(p)).ToList();
         while (moves-- > 0)
         {
-            var chosen = manager.Choose(board.match, false, waiting.Select(p => Offer(p, null)).Append(End()).ToList(), ++situation);
+            var chosen = manager.Choose(board.match, home, waiting.Select(p => Offer(p, null)).Append(End()).ToList(), ++situation);
             string weighed = manager.Weighed;
             if (manager.Notes != null) TestContext.WriteLine("   " + manager.Notes);
             if (chosen.isForfeit) { TestContext.WriteLine("stops: " + weighed); break; }
@@ -106,7 +108,7 @@ public sealed class TedLassoTests
             movement.selectedToken = player;
             var hexes = HexGridUtils.GetReachableHexes(board.match.hexGrid, player.GetCurrentHex(), player.pace).reachableHexes
                 .Where(hex => hex != ball || board.match.CanTokenCollectHangingPass(player));
-            chosen = manager.Choose(board.match, false, hexes.Select(hex => Offer(player, hex)).Append(End()).ToList(), ++situation);
+            chosen = manager.Choose(board.match, home, hexes.Select(hex => Offer(player, hex)).Append(End()).ToList(), ++situation);
             if (chosen.isForfeit) break;
             TestContext.WriteLine($"{player.playerName}: {Real(player.GetCurrentHex())} to {Real(chosen.targetHex)}, {weighed}");
             board.Place(player, chosen.targetHex);
@@ -412,5 +414,36 @@ public sealed class TedLassoTests
         var chosen = Choose(ted ? Ted() : Mike(), free.Select(hex => new RoomActionCandidate { manager = nameof(FreeKickManager), actionType = RoomActionType.FreeKick,
             step = RoomDecisionStep.ChooseTarget, actor = keeper, targetHex = hex, isExecutableNow = true }));
         Assert.That(Mathf.Abs(Real(chosen.targetHex).z), Is.LessThanOrEqualTo(4), "between the posts");
+    }
+
+    /// <summary>
+    /// 48 matches against Mike: his forward stands free and level with the back line, and the ball can be played to him. The nearest
+    /// defender left him for somebody on the wing. He ran twice and took a snapshot worth 32%.
+    /// </summary>
+    [Test]
+    public void TheForwardWhoGetsTheBallNextIsNotLeft([Values(1, -1)] int side)
+    {
+        Moment(side, true, (5, -10), "H1:-12,-2 H2:-6,-8 H3:-6,8 H4:-6,3 H5:-6,-3 H6:0,-2 H7:-1,-9 H8:2,0 H9:3,3 H10:3,-2 H11:-1,9 "
+            + "A1:16,0 A2:8,8 A3:5,-10 A4:8,-3 A5:9,3 A6:2,3 A7:1,7 A8:1,-5 A9:-6,-6 A10:1,-1 A11:-4,-11");
+        MovementPhase(Ted(), true, 5, false);
+        Assert.That(GoalSide("A9", 2), Is.Not.Empty, "somebody stays with A9");
+    }
+
+    /// <summary>The next phase of the same attack: he has the ball five steps from a snapshot, and nobody got into his way.</summary>
+    [Test]
+    public void SomebodyGetsBetweenTheRunnerAndTheGoal([Values(1, -1)] int side)
+    {
+        Moment(side, true, (-11, -8), "H1:-14,-3 H2:-3,-11 H3:-6,8 H4:-6,3 H5:-6,-3 H6:0,-2 H7:3,-9 H8:2,0 H9:3,3 H10:2,-5 H11:3,6 "
+            + "A1:16,0 A2:8,8 A3:0,-9 A4:8,-3 A5:9,3 A6:3,2 A7:1,7 A8:-4,-6 A9:-11,-8 A10:1,-1 A11:-8,-9");
+        MovementPhase(Ted(), true, 5, false);
+        Assert.That(GoalSide("A9", 3), Is.Not.Empty, "somebody is in the way of A9");
+    }
+
+    /// <summary>The person's defenders this near to an opponent who are level with that player or closer to the own goal.</summary>
+    private List<string> GoalSide(string opponent, int near)
+    {
+        var at = players[opponent].GetCurrentHex();
+        return players.Where(p => p.Value.isHomeTeam && !p.Value.IsGoalKeeper && Real(p.Value.GetCurrentHex()).x <= Real(at).x
+            && TacticalBoard.Distance(at, p.Value.GetCurrentHex()) <= near).Select(p => p.Key).ToList();
     }
 }

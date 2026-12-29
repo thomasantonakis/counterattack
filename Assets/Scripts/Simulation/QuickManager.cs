@@ -1642,6 +1642,7 @@ public sealed partial class QuickManager
             return ahead > 0f ? gain + .8f * (ahead - board.Snapshot(piece.token, piece.hex) * tactics[Tactic.SnapshotWill]) : gain;
         }
         if (board.expected) return gain + StillLoose(board, piece, to);
+        if (IsTed && !piece.attacks && !piece.keeper) gain += TheAttackStopped * (board.GoalThreat(null, null) - board.GoalThreat(piece, to));
         if (!piece.attacks && !piece.keeper && TacticalBoard.Distance(to, board.ballHex) == 1 && !board.holder.keeper
             && TacticalBoard.Distance(piece.hex, board.ballHex) > 1)
         {
