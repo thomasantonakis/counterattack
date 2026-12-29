@@ -56,6 +56,17 @@ people too, after a blocked snapshot, a tied nutmeg or a tied goalkeeper dive. F
 - [x] 4 cases passed: both attacking directions, in the first moves and in the two after the defence. All 4 failed without the change.
   They play the blocked snapshot. The tied nutmeg and goalkeeper dive use the same line of code and have no case of their own.
 
-All parts: PlayMode category `RestartStalls`, 26 passed.
+## A blocked snapshot that reaches a team-mate in the box, in the last added action or not
+
+Inside the box that team-mate may take a snapshot [S] or go on without shooting [X]. When the shot that was blocked was tidied up, that new
+choice was wiped as well: only [S] was left, so whoever did not want to shoot could not go on. When the Movement Phase was the last added
+action, snapshots are not allowed any more, so nothing was left to press and the match froze. It happens to people too. Found in a CPU
+league match (NewVOld4, season 1, match 6, first half, added action 7 of 7). Now the choice stays, and when no snapshot is allowed the side
+goes on with its next player.
+
+- [x] 8 cases passed: both attacking directions, in the first moves and in the two after the defence, in normal time and in the last added
+  action. All 8 failed without the change.
+
+All parts: PlayMode category `RestartStalls`, 34 cases. The 12 with a blocked snapshot were run on 28 December after this change.
 
 The other freeze found that day, a penalty taker who already stood on the spot, has its own folder: `PenaltyTakerOnSpot`.

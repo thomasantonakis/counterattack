@@ -37,4 +37,12 @@ public sealed class RestartStallsPlayModeTests
     [UnityTest]
     public IEnumerator ABlockedSnapshotThatReachesATeammateOutsideTheBoxGoesOn([Values(1, -1)] int side, [Values(false, true)] bool twoForTwo)
         => (IEnumerator)Bridge.GetMethod("RunBlockedSnapshotReachesTeammateOutsideTheBox").Invoke(fixture, new object[] { side, twoForTwo });
+
+    [UnityTest]
+    public IEnumerator ABlockedSnapshotThatReachesATeammateInTheLastAddedActionGoesOn([Values(1, -1)] int side, [Values(false, true)] bool twoForTwo)
+        => (IEnumerator)Bridge.GetMethod("RunBlockedSnapshotReachesTeammateInTheLastAddedAction").Invoke(fixture, new object[] { side, twoForTwo });
+
+    [UnityTest]
+    public IEnumerator ABlockedSnapshotThatReachesATeammateInTheBoxMayBeShotOrNot([Values(1, -1)] int side, [Values(false, true)] bool twoForTwo)
+        => (IEnumerator)Bridge.GetMethod("RunBlockedSnapshotReachesTeammateInTheBox").Invoke(fixture, new object[] { side, twoForTwo });
 }

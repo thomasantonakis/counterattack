@@ -87,7 +87,15 @@ public sealed partial class GoalkeeperBoxEntryFixture
     /// A dribbler's snapshot is blocked and the loose ball reaches a team-mate outside the penalty area. That dribbler's move is
     /// spent and the side goes on with its next player.
     /// </summary>
-    public IEnumerator RunBlockedSnapshotReachesTeammateOutsideTheBox(int side, bool twoForTwo)
+    public IEnumerator RunBlockedSnapshotReachesTeammateOutsideTheBox(int side, bool twoForTwo) => BlockedSnapshotReachesTeammate(side, twoForTwo, false, false);
+
+    /// <summary>The same inside the penalty area, when the Movement Phase is the last added action and no more snapshots are allowed.</summary>
+    public IEnumerator RunBlockedSnapshotReachesTeammateInTheLastAddedAction(int side, bool twoForTwo) => BlockedSnapshotReachesTeammate(side, twoForTwo, true, true);
+
+    /// <summary>The same inside the penalty area in normal time. The team-mate may shoot at once or go on without shooting.</summary>
+    public IEnumerator RunBlockedSnapshotReachesTeammateInTheBox(int side, bool twoForTwo) => BlockedSnapshotReachesTeammate(side, twoForTwo, true, false);
+
+    private IEnumerator BlockedSnapshotReachesTeammate(int side, bool twoForTwo, bool inTheBox, bool lastAddedAction)
     {
         Board(side);
         Invoke(grid, "LoadPrecomputedShootingPaths");
@@ -101,13 +109,20 @@ public sealed partial class GoalkeeperBoxEntryFixture
         var blocker = Token("Blocker", false, false, 4);
         blocker.tackling = 5;
         Place(attacker, Hex(13 * side, 8));
-        Place(teammate, Hex(11 * side, 7));
+        Place(teammate, inTheBox ? Hex(13 * side, 4) : Hex(11 * side, 7));
         Place(defender, Hex(-10 * side, 8));
         Place(blocker, Hex(-10 * side, -8));
         Place(awayGK, Hex(17 * side, 1));
-        Assert.That(teammate.currentHex.isInPenaltyBox, Is.Zero);
+        Assert.That(teammate.currentHex.isInPenaltyBox != 0, Is.EqualTo(inTheBox));
         ball.PlaceAtCell(attacker.currentHex);
 
+        if (lastAddedAction)
+        {
+            match.isHalfExpired = match.extraActionsDetermined = true;
+            match.isClockRunning = false;
+            match.extraActionsTotal = 3;
+            match.extraActionsRemaining = 2; // The snapshot takes one, so the Movement Phase it came from is the last.
+        }
         movement.ActivateMovementPhase();
         movement.CommitToAction();
         movement.isMovementPhaseAttack = !twoForTwo;
@@ -139,6 +154,15 @@ public sealed partial class GoalkeeperBoxEntryFixture
         yield return PastResults(() => !loose.isActivated && !shot.isActivated, "the loose ball is settled");
 
         Assert.That(ball.GetCurrentHex(), Is.SameAs(teammate.currentHex));
+        if (lastAddedAction) Assert.That(match.extraActionsRemaining, Is.EqualTo(1), "only this Movement Phase is left");
+        bool mayShoot = inTheBox && !lastAddedAction;
+        Assert.That(shot.isAvailable && shot.isWaitingForSnapshotDecisionFromLoose, Is.EqualTo(mayShoot), "the team-mate may shoot or go on: " + shot.GetInstructions());
+        if (mayShoot)
+        {
+            Assert.That(shot.GetInstructions(), Does.Contain("[S]").And.Contain("[X]"));
+            Invoke(shot, "OnKeyReceived", new KeyPressData(KeyCode.X, false, false, false));
+        }
+        Assert.That(shot.isAvailable, Is.False, "no shot is left on offer");
         Assert.That(movement.isActivated && movement.isAwaitingTokenSelection, Is.True, "the side chooses its next player: " + movement.GetDebugStatus());
         Assert.That(twoForTwo ? movement.attackersMovedIn2f2 : movement.attackersMoved, Is.EqualTo(1), "the shot cost one move");
         input.TryExecuteSyntheticHexClick(attacker.currentHex, "The shooter has moved already", out _);
