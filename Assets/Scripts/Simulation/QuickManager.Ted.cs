@@ -245,6 +245,34 @@ public sealed partial class QuickManager
         return choice == null || Leave(open) != null && best.gain <= Price(match) ? Leave(open) : choice;
     }
 
+    // ---- Nobody runs back and forth ----
+
+    private readonly List<(PlayerToken player, HexCell from, HexCell ball, MatchManager.TeamInAttack attack, int at)> lastRuns = new();
+    private const int RemembersActions = 3;
+
+    private void RememberTheRun(MatchManager match, RoomActionCandidate chosen)
+    {
+        var movement = match.movementPhaseManager;
+        if (chosen.step != RoomDecisionStep.ChooseTarget || chosen.targetHex == null || chosen.actionType != RoomActionType.StartMovement
+            || !movement.isActivated || match.finalThirdManager.isActivated || movement.selectedToken is not { } player || player.GetCurrentHex() == match.ball.GetCurrentHex()) return;
+        lastRuns.RemoveAll(run => match.totalCompletedActions - run.at is < 0 or > RemembersActions);
+        lastRuns.Add((player, player.GetCurrentHex(), match.ball.GetCurrentHex(), match.teamInAttack, match.totalCompletedActions));
+    }
+
+    /// <summary>
+    /// The owner's rule: whoever ran somewhere without the ball does not run back to a place he left in the last three phases, as long as the same
+    /// team attacks and the ball is still in the same area. Nothing has happened that he could not have known. To the ball he may always go.
+    /// </summary>
+    private bool GoesBack(MatchManager match, TacticalBoard board, TacticalBoard.Piece piece, HexCell to)
+    {
+        const int aRun = 2, sameArea = 7;
+        if (!IsTed || piece.keeper || TacticalBoard.Distance(piece.hex, to) < aRun || TacticalBoard.Distance(to, board.ballHex) <= 1) return false;
+        foreach (var (player, from, ball, attack, at) in lastRuns)
+            if (player == piece.token && attack == match.teamInAttack && match.totalCompletedActions - at is > 0 and <= RemembersActions
+                && TacticalBoard.Distance(from, to) <= 1 && TacticalBoard.Distance(ball, board.ballHex) <= sameArea) return true;
+        return false;
+    }
+
     // ---- The way back ----
 
     /// <summary>
@@ -311,7 +339,7 @@ public sealed partial class QuickManager
             foreach (var hex in Reach(board, player, player.pace))
             {
                 // Whoever stops next to the ball rolls for it, and that can end the phase as well.
-                if (hex == piece.hex || hex.isInGoal != 0 || TacticalBoard.Distance(hex, board.ballHex) <= 1) continue;
+                if (hex == piece.hex || hex.isInGoal != 0 || TacticalBoard.Distance(hex, board.ballHex) <= 1 || GoesBack(match, board, piece, hex)) continue;
                 float gain = Gain(ours, piece, hex, now);
                 if (gain > first.gain && Around(best.token, best.token.GetCurrentHex(), best.token.pace, hex).Contains(board.ballHex)) first = new Move(player, hex, gain);
             }

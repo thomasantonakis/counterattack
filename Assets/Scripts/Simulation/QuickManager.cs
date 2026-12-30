@@ -102,6 +102,7 @@ public sealed partial class QuickManager
         else if (Ball(chosen.actionType) || chosen.actionType == RoomActionType.Shot) movesInARow = 0;
         tried.Add(new RoomActionCandidateKey(chosen));
         looksSinceChoice = 0;
+        if (IsTed) RememberTheRun(match, chosen);
         if (explains) Weighed = Compare(match, home, chosen);
         return chosen;
     }
@@ -1312,6 +1313,8 @@ public sealed partial class QuickManager
             stay |= action.isForfeit || action.key == "X";
         }
         if (keeper == null) return null;
+        // With the ball at his feet he runs like everybody else, and his place in goal can wait.
+        if (IsTed && keeper == board.holder && match.movementPhaseManager.isActivated && !match.finalThirdManager.isActivated) return null;
         foreach (var action in open) if (action.targetHex != null && action.actor != keeper.token && !rush) return null;
         // Selected for a run in the movement phase: that place was already compared with every other move of the team.
         if (match.movementPhaseManager.isActivated && planned.token == keeper.token && planned.target != null)
@@ -1533,7 +1536,7 @@ public sealed partial class QuickManager
         bool collects = match.CanTokenCollectHangingPass(player);
         foreach (var hex in Reach(board, player, range))
         {
-            if (hex == piece.hex || hex.isInGoal != 0 || hex == board.ballHex && !collects) continue;
+            if (hex == piece.hex || hex.isInGoal != 0 || hex == board.ballHex && !collects || phase && GoesBack(match, board, piece, hex)) continue;
             float gain = Gain(board, piece, hex, current);
             if (gain > best.gain) best = new Move(player, hex, gain);
         }

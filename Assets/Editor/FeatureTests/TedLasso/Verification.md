@@ -18,6 +18,8 @@ test expects what he did in the match, so that a change to him is seen.
 - [ ] A short pass after a loose ball goes six hexes at most. The goalkeeper runs on to a back pass and backs off, but only if he gets clear of every
   tackle. Otherwise it is the short pass or the long ball, whichever is worth more (8:29 against Ted).
 - [ ] A loose ball that is certain is picked up with the last move that helps (8:21).
+- [ ] Nobody runs back and forth: not the goalkeeper with the ball after he fetched it, and nobody without the ball while the same team attacks and
+  the ball stays in the same area (match 014 of the round of 30 December 2026). To fetch the ball and come back with it is fine.
 - [ ] The free hex at a first-time pass goes to whoever makes the shot or the pass harder, near or far from the goal.
 - [ ] A lost ball costs more when opponents are free to run (17:48, 18:27).
 - [ ] The goalkeeper steps for who gets the ball, does not leave the goal for a loose ball, and stands where the shot still has to pass (15:35, 27:49, 12:57).

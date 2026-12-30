@@ -269,7 +269,24 @@ public sealed class TedLassoTests
             step = RoomDecisionStep.ChooseActor, actor = player, targetToken = player, isExecutableNow = true };
         if (Choose(manager, new[] { select, End(true) }).isForfeit) return way;
         movement.selectedToken = player;
-        for (int pace = player.pace; pace > 0; pace--)
+        int left = player.pace;
+        var ball = board.ball.GetCurrentHex();
+        if (ball != player.GetCurrentHex())
+        {
+            // First the way to the ball, and then on with the pace that is left.
+            var hexes = HexGridUtils.GetReachableHexes(board.match.hexGrid, player.GetCurrentHex(), player.pace).reachableHexes.Where(hex => hex != ball)
+                .Select(hex => new RoomActionCandidate { manager = nameof(MovementPhaseManager), actionType = RoomActionType.StartMovement,
+                    step = RoomDecisionStep.ChooseTarget, actor = player, targetHex = hex, isExecutableNow = true });
+            var collect = new RoomActionCandidate { manager = nameof(MovementPhaseManager), actionType = RoomActionType.StartMovement, key = "V",
+                step = RoomDecisionStep.InterruptionChoice, isExecutableNow = true };
+            Assert.That(Choose(manager, hexes.Append(collect), 2).key, Is.EqualTo("V"));
+            left -= TacticalBoard.Distance(player.GetCurrentHex(), ball);
+            board.Place(player, ball);
+            board.match.attackHasPossession = true;
+            board.match.SetLastToken(player);
+            way = new List<HexCell> { ball };
+        }
+        for (int pace = left; pace > 0; pace--)
         {
             movement.isDribblerRunning = pace < player.pace;
             movement.remainingDribblerPace = pace;
@@ -470,6 +487,70 @@ public sealed class TedLassoTests
         var way = Run(Ted(), "A1");
         TestContext.WriteLine(string.Join(" ", way.Select(hex => Real(hex))));
         Assert.That(new TacticalBoard(board.match, new ManagerTactics()).TackledWhereTheyStand(keeper, way[^1]), Is.Zero, "nobody can tackle him");
+    }
+
+    private const string KuzmicRanOnToIt = "H1:-14,-1 H2:2,-12 H3:1,6 H4:-3,-1 H5:-3,-6 H6:11,-9 H7:9,-8 H8:1,-2 H9:11,-5 H10:8,-5 H11:11,3 "
+        + "A1:15,-2 A2:5,4 A3:3,-11 A4:6,-9 A5:9,-3 A6:2,2 A7:0,5 A8:11,-8 A9:-2,-8 A10:-3,0 A11:1,-6";
+    private const string KuzmicAndTheOthers = "H1:5,1,5,6,4,0,5,6,4 H2:5,1,4,4,4,1,0,0,0 H3:5,3,4,3,4,1,0,0,0 H4:5,2,4,4,4,2,0,0,0 H5:5,1,5,3,4,4,0,0,0 H6:5,2,3,4,4,3,0,0,0 H7:4,5,1,3,4,4,0,0,0 H8:6,3,3,3,4,3,0,0,0 H9:4,2,1,6,4,5,0,0,0 H10:4,6,1,3,4,4,0,0,0 H11:5,3,2,2,4,5,0,0,0 "
+        + "A1:6,2,5,5,4,0,5,5,4 A2:5,1,3,4,4,1,0,0,0 A3:5,4,3,4,4,2,0,0,0 A4:4,1,5,6,4,2,0,0,0 A5:5,4,3,4,4,5,0,0,0 A6:4,4,3,3,4,4,0,0,0 A7:5,3,1,5,4,4,0,0,0 A8:5,4,3,3,4,4,0,0,0 A9:5,4,1,4,4,5,0,0,0 A10:5,5,1,3,4,4,0,0,0 A11:4,5,1,2,4,4,0,0,0";
+    private const string AzizRanOnToIt = "H1:-14,0 H2:-2,-11 H3:-2,7 H4:-2,4 H5:-2,-5 H6:7,-8 H7:9,-12 H8:6,0 H9:5,3 H10:8,-5 H11:2,8 "
+        + "A1:16,-1 A2:5,7 A3:11,-13 A4:8,-6 A5:7,-2 A6:-1,0 A7:-1,8 A8:2,-6 A9:-2,-6 A10:-2,3 A11:-2,-12";
+    private const string AzizAndTheOthers = "H1:6,2,5,5,4,0,5,5,4 H2:5,1,3,4,4,1,0,0,0 H3:5,4,3,4,4,2,0,0,0 H4:4,1,5,6,4,2,0,0,0 H5:5,4,3,4,4,5,0,0,0 H6:4,4,3,3,4,4,0,0,0 H7:5,3,1,5,4,4,0,0,0 H8:5,4,3,3,4,4,0,0,0 H9:5,4,1,4,4,5,0,0,0 H10:5,5,1,3,4,4,0,0,0 H11:4,5,1,2,4,4,0,0,0 "
+        + "A1:5,1,5,6,4,0,5,6,4 A2:5,1,4,4,4,1,0,0,0 A3:5,3,4,3,4,1,0,0,0 A4:5,2,4,4,4,2,0,0,0 A5:5,1,5,3,4,4,0,0,0 A6:5,2,3,4,4,3,0,0,0 A7:4,5,1,3,4,4,0,0,0 A8:6,3,3,3,4,3,0,0,0 A9:4,2,1,6,4,5,0,0,0 A10:4,6,1,3,4,4,0,0,0 A11:5,3,2,2,4,5,0,0,0";
+
+    /// <summary>
+    /// Two matches of 30 December 2026 between Ted and Mike. The goalkeeper ran on to the back pass, took one step and went back again,
+    /// where he was tackled: a rule for the place in goal took over from the run he had planned.
+    /// </summary>
+    [Test]
+    public void TheGoalkeeperBacksOffFromEveryTackle([Values(1, -1)] int side, [Values] bool aziz)
+    {
+        var ball = aziz ? (13, -3) : (16, -4);
+        Moment(side, true, ball, aziz ? AzizRanOnToIt : KuzmicRanOnToIt, aziz ? AzizAndTheOthers : KuzmicAndTheOthers);
+        var keeper = players["A1"];
+        var way = Run(Ted(), "A1");
+        TestContext.WriteLine(string.Join(" ", way.Select(hex => Real(hex))));
+        Assert.That(way.Distinct().Count(), Is.EqualTo(way.Count), "never back to where he was");
+        Assert.That(new TacticalBoard(board.match, new ManagerTactics()).TackledWhereTheyStand(keeper, way[^1]), Is.Zero, "nobody can tackle him");
+    }
+
+    private const string KuzmicInTheCorner = "H1:-14,1 H2:-6,-5 H3:-3,9 H4:-6,3 H5:-5,-3 H6:3,1 H7:4,-4 H8:5,3 H9:9,4 H10:7,-2 H11:8,12 "
+        + "A1:18,10 A2:7,12 A3:5,-8 A4:4,-3 A5:8,4 A6:3,2 A7:-2,10 A8:-1,-4 A9:-6,-3 A10:-5,3 A11:-4,-7";
+    // Where the opponents went to mark the two who had come free.
+    private const string TheyFollow = "H2:-6,-5 H3:-3,9 H4:-6,3 H5:-3,0 H6:3,1 H7:4,-4 H8:6,7 H9:9,8 H10:6,1 H11:11,10";
+
+    /// <summary>
+    /// 30:11 to 36:32 of a match between Mike and Ted on 30 December 2026. The goalkeeper had the ball in the corner, and Vladoiu and Abraham ran to
+    /// the same two places and back five times. The owner: "running back and forth without the ball throughout is not acceptable, it reveals that
+    /// you do not know what you are doing".
+    /// </summary>
+    [Test]
+    public void NobodyRunsBackToWhereHeCameFrom([Values(1, -1)] int side)
+    {
+        Moment(side, true, (18, 10), KuzmicInTheCorner, KuzmicAndTheOthers);
+        var ted = Ted();
+        var came = new List<(PlayerToken player, HexCell from)>();
+        var back = new List<string>();
+        for (int phase = 0; phase < 4; phase++)
+        {
+            var before = players.Values.Where(p => p.isAttacker).ToDictionary(p => p, p => p.GetCurrentHex());
+            MovementPhase(ted, 4, true, "A1");
+            board.match.totalCompletedActions++;
+            foreach (var (player, from) in before)
+            {
+                var to = player.GetCurrentHex();
+                if (to == from) continue;
+                if (TacticalBoard.Distance(from, to) >= 2 && came.Any(run => run.player == player && TacticalBoard.Distance(run.from, to) <= 1))
+                    back.Add($"{player.playerName} {Real(from)} to {Real(to)}");
+                came.Add((player, from));
+            }
+            foreach (string entry in (phase % 2 == 0 ? TheyFollow : KuzmicInTheCorner).Split(' ').Where(entry => entry[0] == 'H' && !entry.StartsWith("H1:")))
+            {
+                var at = entry.Split(':')[1].Split(',').Select(int.Parse).ToArray();
+                if (At(at[0], at[1]).GetOccupyingToken() == null) board.Place(players[entry.Split(':')[0]], At(at[0], at[1]));
+            }
+        }
+        Assert.That(back, Is.Empty);
     }
 
     // Two corners of Ted Lasso: two men back against three forwards, and then nobody but the goalkeeper.

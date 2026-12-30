@@ -164,6 +164,12 @@ How the owner plays, from interviews that started on 26 December 2026. It is the
   picked up with the fifth. Nobody may close the way of the one who fetches it.
 - For Carletto: choose those four moves together, as a plan for the first pass after the pick-up.
 
+### No running back and forth (30 December 2026)
+- The owner: to run to the ball and come back with it is fine. Back and forth with the ball all the way, or without it all the way, is not
+  acceptable: "it reveals that you do not know what you are doing".
+- Now, for Ted only: nobody goes back to a place he left in the last three phases while the same team attacks and the ball is within seven hexes
+  of where it was. When the ball has gone somewhere else, there is a reason to go back.
+
 ### Who reacts in defence (30 December 2026)
 - No fixed rule that the last man goes first. A move goes to whoever can really stop the attack: the run, the shot, a tackle, the
   free man. That is often somebody near the ball, and sometimes the last man.
