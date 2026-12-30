@@ -272,7 +272,7 @@ public sealed partial class QuickManager
         {
             var advantage = Key(open, "A");
             bool close = board.holder != null && board.OpenShot(board.holder.token, board.ballHex) > .3f;
-            return advantage != null && (close || PlaysOn(match, board)) ? advantage : foul;
+            return advantage != null && (close || (IsTed ? GoesOnAfterTheFoul(match, board) : PlaysOn(match, board))) ? advantage : foul;
         }
 
         var nutmeg = Key(open, "N");
@@ -481,7 +481,8 @@ public sealed partial class QuickManager
     private float NextFrom(TacticalBoard board, TacticalBoard.Piece winner, HexCell hex, bool justWon)
     {
         var there = board.AfterFreeStep(hex);
-        float tackled = justWon ? TackledAfterARun(there, winner.token, hex, winner.token.pace) : there.Tackled(winner.token, hex);
+        float tackled = justWon ? TackledAfterARun(there, winner.token, hex, winner.token.pace)
+            : IsTed ? there.TackledWhereTheyStand(winner.token, hex, HasMoved) : there.Tackled(winner.token, hex);
         float goesOn = ThrowValue(there, hex, winner.token, tackled), pass = 0f;
         if (IsTed && justWon) goesOn = Mathf.Max(goesOn, RunValue(there, winner.token));
         foreach (var mate in there.attackers)
@@ -773,7 +774,7 @@ public sealed partial class QuickManager
                     int range = IsTed && match.groundBallManager != null ? Mathf.Min(TacticalBoard.GroundRange, match.groundBallManager.imposedDistance) : TacticalBoard.GroundRange;
                     return tactics[Tactic.PassUrge] * BestPass(board, range, 1f);
                 case RoomActionType.FirstTimePass:
-                    return tactics[Tactic.FirstTimeUrge] * BestPass(board, TacticalBoard.FirstTimeRange, 1f);
+                    return tactics[Tactic.FirstTimeUrge] * (IsTed ? BestFirstTimePass(board) : BestPass(board, TacticalBoard.FirstTimeRange, 1f));
                 case RoomActionType.HighPass:
                     return tactics[Tactic.HighPassUrge] * BestCross(board, TacticalBoard.HighRange, 8);
                 case RoomActionType.LongBall:
@@ -993,6 +994,7 @@ public sealed partial class QuickManager
                 RoomActionType.HighPass or RoomActionType.GoalkeeperKick => CrossValue(board, target, receiver, 8),
                 RoomActionType.LongBall => LongBallValue(board, target),
                 RoomActionType.ThrowIn => receiver == null ? -1f : ThrowValue(board, target, receiver, TackledAfterARun(board, receiver, target, receiver.pace)),
+                RoomActionType.FirstTimePass when IsTed => FirstTimeValue(board, target, receiver),
                 _ => PassValue(board, target, receiver)
             };
         });

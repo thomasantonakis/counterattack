@@ -563,10 +563,10 @@ public sealed partial class TacticalBoard
     public float Tackled(PlayerToken player, HexCell hex) => Tackled(player, hex, -1, null);
 
     /// <summary>The same for a player who has run as far as possible: then a tackler who can still get there counts as a close one.</summary>
-    public float TackledWhereTheyStand(PlayerToken player, HexCell hex)
+    public float TackledWhereTheyStand(PlayerToken player, HexCell hex, System.Predicate<PlayerToken> outOfIt = null)
     {
         float duels = Mathf.Lerp(1f, .6f, Mathf.InverseLerp(-3f, 4f, hex.coordinates.x * direction));
-        return TackleRisk(player, hex, duels, duels, -1, null);
+        return TackleRisk(player, hex, duels, duels, -1, null, outOfIt);
     }
 
     private float Tackled(PlayerToken player, HexCell hex, int movedDefender, HexCell to)

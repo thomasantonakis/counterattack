@@ -254,7 +254,70 @@ public sealed class TedLassoTests
         Assert.That((shirt, Real(to)), Is.EqualTo(("A2", (3, 6))));
     }
 
+    /// <summary>9:59 once more, a choice earlier: the ball itself was played to his feet, so there was nothing to step on to.</summary>
+    [Test]
+    public void AFirstTimePassGoesAHexAheadOfTheReceiver([Values(1, -1)] int side)
+    {
+        Moment(side, true, (9, 5), PetersenToFerraro, RomaAndRichmond);
+        var free = board.grid.cells.Cast<HexCell>().Where(hex => hex != null && !hex.isOutOfBounds && hex.isInGoal == 0 && !hex.isDefenseOccupied
+            && HexGridUtils.GetHexDistance(hex.coordinates, At(9, 5).coordinates) is > 0 and <= 6);
+        var chosen = Choose(Ted(), free.Select(hex => new RoomActionCandidate { manager = nameof(FirstTimePassManager), actionType = RoomActionType.FirstTimePass,
+            step = RoomDecisionStep.ChooseTarget, targetHex = hex, targetToken = hex.GetOccupyingToken(), isExecutableNow = true }));
+        TestContext.WriteLine("target " + Real(chosen.targetHex));
+        Assert.That(chosen.targetHex.GetOccupyingToken(), Is.Null, "not to his feet");
+        Assert.That(HexGridUtils.GetHexDistance(chosen.targetHex.coordinates, players["A2"].GetCurrentHex().coordinates), Is.EqualTo(1), "one step from Ferraro");
+        Assert.That(Real(chosen.targetHex).x, Is.LessThanOrEqualTo(4), "not behind him");
+    }
+
+    // ---- Playing on after a foul ----
+
+    // Soares has fouled Delgado at the halfway line. Delgado is injured, and Taylor stands seven hexes away with a pace of five.
+    private const string DelgadoIsFouled = "H1:-12,0 H2:-8,9 H3:-8,-4 H4:-8,5 H5:-8,1 H6:3,-5 H7:2,-8 H8:-2,3 H9:11,2 H10:-2,8 H11:7,5 "
+        + "A1:14,2 A2:-3,11 A3:6,-8 A4:10,2 A5:6,6 A6:-1,8 A7:-7,11 A8:0,-3 A9:-4,-1 A10:-8,7 A11:-2,-8";
+
+    private void Fouled(int side, string places, bool injured)
+    {
+        Moment(side, true, (-1, 8), places, RomaAndRichmond);
+        if (injured) (players["A6"].dribbling, players["A6"].pace) = (3, 4);
+        var movement = board.movement;
+        movement.isActivated = movement.isMovementPhaseDef = true;
+        movement.selectedDefender = players["H10"];
+        movement.movedTokens.Add(players["H10"]);
+    }
+
+    /// <summary>45+, the owner: "injured, he is an easier target for Taylor's tackle". He was out of reach, and the free step took him two hexes towards Taylor.</summary>
+    [Test]
+    public void TheStepAfterAFoulDoesNotGoIntoATackle([Values(1, -1)] int side)
+    {
+        Fouled(side, DelgadoIsFouled, true);
+        var to = FreeStep(Ted(), "A6", "H10").targetHex ?? players["A6"].GetCurrentHex();
+        TestContext.WriteLine("step " + Real(to));
+        foreach (string shirt in new[] { "H2", "H4" })
+            Assert.That(HexGridUtils.GetHexStepDistance(players[shirt].GetCurrentHex().coordinates, to.coordinates) - 1, Is.GreaterThan(players[shirt].pace), shirt);
+    }
+
+    /// <summary>45+, the owner: maybe take the foul. With good tacklers in reach of every step it is the free kick, and with nobody near he plays on.</summary>
+    [Test]
+    public void WhoWillLoseTheNextTackleTakesTheFreeKick([Values(1, -1)] int side, [Values(false, true)] bool tacklers)
+    {
+        Fouled(side, tacklers ? DelgadoIsFouled.Replace("H2:-8,9", "H2:-4,10").Replace("H4:-8,5", "H4:-3,6") : DelgadoIsFouled.Replace("H4:-8,5", "H4:-15,-5"), tacklers);
+        var foul = Key("F", RoomActionType.Foul);
+        var advantage = Key("A", RoomActionType.FoulAdvantage);
+        Assert.That(Choose(Ted(), new[] { foul, advantage }), Is.SameAs(tacklers ? foul : advantage));
+    }
+
     // ---- Running with the ball ----
+
+    /// <summary>40:57, the owner: why not two more towards the goal line? Ulisses had two hexes left and nobody of Roma within seven, and stopped.</summary>
+    [Test]
+    public void WithNobodyNearHeRunsOn([Values(1, -1)] int side)
+    {
+        Moment(side, true, (-12, 11), "H1:-17,1 H2:-5,9 H3:-11,-6 H4:-10,5 H5:-9,-4 H6:3,-5 H7:2,-8 H8:-4,1 H9:8,0 H10:2,1 H11:6,2 "
+            + "A1:14,2 A2:-3,9 A3:12,-11 A4:7,-4 A5:7,2 A6:-3,4 A7:-10,9 A8:2,-4 A9:-4,-5 A10:-8,3 A11:16,-10", RomaAndRichmond);
+        var way = Run(Ted(), "A7");
+        TestContext.WriteLine("way " + string.Join(" ", way.Select(hex => Real(hex))));
+        Assert.That(Real(way[^1]).x, Is.LessThanOrEqualTo(-14), "towards the goal line");
+    }
 
     /// <summary>One run with the ball, hex by hex, as the game offers it. Gives the hexes on the way, the start included.</summary>
     private List<HexCell> Run(QuickManager manager, string shirt, bool shoots = false)

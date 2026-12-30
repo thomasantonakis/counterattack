@@ -178,6 +178,12 @@ How the owner plays, from interviews that started on 26 December 2026. It is the
 - "This is too offensive. If I win the ball, you are dead." One man more stays behind than opponents who wait there onside, four at most.
   The best headers go up first, and whoever is left stays.
 
+### First-time passes, runs and fouls (30 December 2026)
+- A first-time pass goes a hex ahead of the receiver when it is just as safe there: he steps on to it before the ball comes (9:59).
+- With nobody near, the free hexes are used (40:57). A mistake in the comparison had cost every run about four points.
+- After a foul Ted compares playing on with the free kick, with the numbers the fouled player has now and the defenders who can still move.
+  The free step does not go into the reach of a tackler. At 45+ Delgado was safe where he stood, and stepped two hexes towards Taylor.
+
 ### No running back and forth (30 December 2026)
 - The owner: to run to the ball and come back with it is fine. Back and forth with the ball all the way, or without it all the way, is not
   acceptable: "it reveals that you do not know what you are doing".

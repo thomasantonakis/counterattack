@@ -273,6 +273,72 @@ public sealed partial class QuickManager
             && (pass.isWaitingForAttackerSelection || pass.isWaitingForDefenderSelection);
 
     /// <summary>
+    /// The owner, 9:59: "I would have placed the first-time pass a hex forward from Ferraro and moved Ferraro to the target." One player of the
+    /// attack takes a free step before the ball is on its way, so a hex next to a team-mate counts as if he already stood there.
+    /// </summary>
+    private float FirstTimeValue(TacticalBoard board, HexCell target, PlayerToken receiver)
+    {
+        const float freeHex = .004f;
+        float best = PassValue(board, target, receiver);
+        if (receiver != null) return best;
+        foreach (var piece in board.attackers)
+        {
+            if (piece.keeper || piece == board.holder || piece.offside || TacticalBoard.Distance(piece.hex, target) != 1) continue;
+            var stepped = board.After(new Dictionary<PlayerToken, HexCell> { [piece.token] = target });
+            if (stepped.Find(piece.token) is not { offside: false }) continue;
+            float there = PassValue(stepped, target, piece.token), feet = PassValue(board, piece.hex, piece.token);
+            bool forward = (target.coordinates.x - piece.hex.coordinates.x) * board.direction > 0;
+            // From a hex further on he still gets to every place he could run to before, so it is worth at least as much when the pass is as safe.
+            if (forward && feet > there && stepped.PassChance(target) >= board.PassChance(piece.hex)
+                && stepped.TackledWhereTheyStand(piece.token, target) <= board.TackledWhereTheyStand(piece.token, piece.hex)) there = feet + freeHex - .1f * (feet - there);
+            best = Mathf.Max(best, there);
+        }
+        return best;
+    }
+
+    /// <summary>The best first-time pass, to a team-mate's feet or to a hex he can step to.</summary>
+    private float BestFirstTimePass(TacticalBoard board)
+    {
+        float best = BestPass(board, TacticalBoard.FirstTimeRange, 1f);
+        foreach (var piece in board.attackers)
+        {
+            if (piece.keeper || piece == board.holder || piece.offside || TacticalBoard.Distance(board.ballHex, piece.hex) > TacticalBoard.FirstTimeRange + 1) continue;
+            foreach (var hex in piece.hex.GetNeighbors(MatchManager.Instance.hexGrid))
+                if (hex != null && !hex.isOutOfBounds && hex.isInGoal == 0 && !hex.isAttackOccupied && !hex.isDefenseOccupied && hex != board.ballHex
+                    && TacticalBoard.Distance(board.ballHex, hex) <= TacticalBoard.FirstTimeRange) best = Mathf.Max(best, FirstTimeValue(board, hex, null));
+        }
+        return best;
+    }
+
+    /// <summary>Out of this movement phase: whoever has moved already, or is still beaten.</summary>
+    private static bool HasMoved(PlayerToken token)
+        => MatchManager.Instance.movementPhaseManager is { isActivated: true } movement && (movement.movedTokens.Contains(token) || movement.stunnedTokens.Contains(token));
+
+    /// <summary>
+    /// After a foul: play on, or take the free kick? The owner, 45+: with the fouled player injured, maybe take the foul. So what the player on the
+    /// ball can still do, with the numbers he has now and the defenders who can still move, is compared with a free kick from here. By then
+    /// the defence is in order.
+    /// </summary>
+    private bool GoesOnAfterTheFoul(MatchManager match, TacticalBoard board)
+    {
+        const float inOrder = .85f;
+        if (board.holder == null) return false;
+        var player = board.holder.token;
+        float On(HexCell hex)
+        {
+            var there = board.AfterFreeStep(hex);
+            return ThrowValue(there, hex, player, there.TackledWhereTheyStand(player, hex, HasMoved));
+        }
+        float freeKick = inOrder * ThrowValue(board.AfterFreeStep(board.ballHex), board.ballHex, player, 0f), on = On(board.ballHex);
+        // The step goes to a free hex around the player who made the foul.
+        if (match.movementPhaseManager.selectedDefender is { } fouled && fouled.GetCurrentHex() != null)
+            foreach (var hex in fouled.GetCurrentHex().GetNeighbors(match.hexGrid))
+                if (hex != null && !hex.isOutOfBounds && hex.isInGoal == 0 && !hex.isAttackOccupied && !hex.isDefenseOccupied) on = Mathf.Max(on, On(hex));
+        if (explains) Notes += $"plays on {on * 100f:+0.0;-0.0}, free kick {freeKick * 100f:+0.0;-0.0}; ";
+        return on > freeKick;
+    }
+
+    /// <summary>
     /// Before a first-time pass one player of each team may go one hex. Everybody's real step is compared, on the board as it will be when
     /// the ball has arrived: what the attack can do from there, and whether the pass still gets through.
     /// </summary>
@@ -648,6 +714,8 @@ public sealed partial class QuickManager
             if (!backs || (hex.coordinates.x - board.ballHex.coordinates.x) * board.direction <= 0) ends.Add((hex, steps, safe, AsARun(board, player, hex, steps, safe, End(board, player, hex))));
         ends.Sort((a, b) => b.value.CompareTo(a.value));
         (HexCell hex, int steps) to = default;
+        // The place he stands on is judged on the same kind of board as the others. The one of now favours the plan that is already there.
+        stay = End(board.AfterFreeStep(board.ballHex), player, board.ballHex);
         for (int i = 0; i < ends.Count && i < looksCloser; i++)
         {
             // From there the lanes to the team-mates and the offside line are different.
