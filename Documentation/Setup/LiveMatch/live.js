@@ -1,5 +1,5 @@
 'use strict';
-// Follows the match that is being played, on top of the replay page (Assets/Resources/CpuLeague/viewer.html).
+// Follows the match that is being played, or shows an earlier one, on top of the replay page (Assets/Resources/CpuLeague/viewer.html).
 document.title = 'Live match';
 document.querySelector('h1').textContent = 'Live match';
 ['tabs', 'frozen', 'keep', 'report'].forEach(id => { const e = $(id); (id === 'keep' ? e.closest('label') : e).hidden = true; });
@@ -20,6 +20,31 @@ const why = make('div'); why.id = 'why'; $('caption').after(why);
 const goLive = make('button', 'Follow live', 'main'); $('next').after(goLive);
 $('right').querySelector('.top').append(make('span', 'Green: what the CPU weighed. The number is its own score, higher is better. Click an action to comment on it. At a shot, yellow is its path, purple its target, and blue where the goalkeeper can save.', 'soft'));
 
+// Which match: the newest one, or the one that was chosen. A match that kicks off later takes over from a chosen one.
+const pick = $('league'), managers = ['Ted Lasso', 'Mike Bassett'], cpu = m => [m.homeManager, m.awayManager].map(n => n === 'The Gaffer' ? 'Mike Bassett' : n).find(n => n && n !== 'Human' && n !== 'Ultra Hard') || 'Other';
+pick.hidden = false; pick.setAttribute('aria-label', 'Match'); pick.style.maxWidth = '100%';
+let chosen = JSON.parse(sessionStorage.getItem('chosen') || 'null'), offered = '', turn = 0, timer = 0;
+function choice(match, newest) { chosen = match ? { match, newest } : null; sessionStorage.setItem('chosen', JSON.stringify(chosen)); }
+function offer(every) {
+  const newest = every.length ? every[0].name : '', text = JSON.stringify(every);
+  // A started comment is finished first.
+  if (chosen && (!every.some(m => m.name === chosen.match) || chosen.newest !== newest && !say.value)) choice(null);
+  if (text !== offered && document.activeElement !== pick || !offered) {
+    offered = text;
+    const day = n => new Date(+n.slice(0, 4), n.slice(4, 6) - 1, +n.slice(6, 8)).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+    const line = m => `${day(m.name)}, ${m.name.slice(9, 11)}:${m.name.slice(11, 13)}: ${m.homeTeam} ${m.score[0]}–${m.score[1]} ${m.awayTeam}, ${m.finished ? 'full time' : `half ${m.half}, ${mmss(m.clock)}`}`;
+    const names = [...managers, ...new Set(every.map(cpu).filter(n => !managers.includes(n)))];
+    pick.replaceChildren(new Option('Newest match', ''), ...names.map(n => {
+      const group = make('optgroup'), his = every.filter(m => cpu(m) === n); group.label = n;
+      group.append(...his.map(m => new Option(line(m), m.name)));
+      if (!his.length) { const none = new Option('No match yet', '-'); none.disabled = true; group.append(none); }
+      return group;
+    }));
+  }
+  pick.value = chosen ? chosen.match : '';
+}
+pick.onchange = () => { choice(pick.value, pick.options.length ? JSON.parse(offered)[0]?.name : ''); pick.blur(); poll(); };
+
 let id0 = "", live = true, comments = [], pinned = null, state = {}, shownWhy = null;
 const lastBeat = () => beats.length - 1;
 /** The action a comment is about: the one on screen, or the one that was there when the typing began. */
@@ -34,20 +59,22 @@ draw = function () {
 };
 say.oninput = () => { if (!say.value) pinned = null; else if (!pinned && game) pinned = beats[beat]; draft(); draw(); };
 // A started comment outlives a refresh of the page.
-const draft = () => sessionStorage.setItem('draft', JSON.stringify(say.value && pinned ? { match: id0, text: say.value, step: pinned.i } : null));
+const drafts = () => { const d = JSON.parse(sessionStorage.getItem('draft') || 'null'); return d && d.match ? { [d.match]: d } : d || {}; }; // It was one draft before.
+const draft = () => { if (id0) sessionStorage.setItem('draft', JSON.stringify({ ...drafts(), [id0]: say.value && pinned ? { text: say.value, step: pinned.i } : undefined })); };
 function redraft() {
-  const d = JSON.parse(sessionStorage.getItem('draft') || 'null'); if (!d || d.match !== id0 || say.value) return;
+  const d = drafts()[id0]; if (!d) return;
   say.value = d.text; follow(false); go(false); seek(start0[beatOf(d.step)]); choose();
 }
 say.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); save0(); } };
 keep.onclick = save0;
 async function save0() {
-  const b = subject(), text = say.value.trim(); if (!b || !text) return;
+  const b = subject(), text = say.value.trim(), match = id0; if (!b || !text) return;
   keep.disabled = true;
   try {
-    const r = await fetch('comment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ match: id0, text, step: b.i, half: b.half, clock: b.clock, action: b.text, note: b.note, why: b.why, side: b.side }) });
+    const r = await fetch('comment', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ match, text, step: b.i, half: b.half, clock: b.clock, action: b.text, note: b.note, why: b.why, side: b.side }) });
     if (!r.ok) throw r.status;
-    comments.push(await r.json()); say.value = ''; pinned = null; draft(); trouble.textContent = ''; list0(); draw();
+    const saved = await r.json(); keep.disabled = false; if (match !== id0) { sessionStorage.setItem('draft', JSON.stringify({ ...drafts(), [match]: undefined })); return; }
+    comments.push(saved); say.value = ''; pinned = null; draft(); trouble.textContent = ''; list0(); draw();
   } catch { trouble.textContent = 'Not saved. Your text is still here, try again.'; }
   keep.disabled = false; say.focus();
 }
@@ -69,7 +96,7 @@ start = function () { now = beats.length ? start0[lastBeat()] : 0; draw(); };
 
 function take(data) {
   if (data.match !== id0) {
-    id0 = data.match; pinned = null; follow(true);
+    id0 = data.match; pinned = null; say.value = ''; trouble.textContent = ''; comments = data.comments; list0(); follow(true);
     game = { ...data.head, live: true, steps: data.steps }; current = {}; league = {}; // No list of matches here.
     ({ beats, raw } = direct(game)); showMatch(game); league = null; redraft();
   } else {
@@ -87,8 +114,11 @@ function take(data) {
   }
 }
 async function poll() {
+  const mine = ++turn; clearTimeout(timer);
   try {
-    const data = await (await fetch(`live?match=${encodeURIComponent(id0)}&from=${game ? game.steps.length : 0}`)).json();
+    const data = await (await fetch(`live?match=${encodeURIComponent(id0)}&from=${game ? game.steps.length : 0}&chosen=${encodeURIComponent(chosen ? chosen.match : id0 && say.value ? id0 : '')}`)).json();
+    if (mine !== turn) return; // Another match was chosen meanwhile.
+    offer(data.matches);
     if (!data.match) $('blank').textContent = 'Ready. The match appears here once it kicks off against Mike Bassett or Ted Lasso.';
     else {
       state = data.now || {};
@@ -99,7 +129,7 @@ async function poll() {
       $('summary').textContent = state.finished ? 'Full time' : !state.open ? 'The match was closed' : data.age > 5 ? 'The game is paused or closed'
         : !state.waiting ? 'Playing' : gaffer ? `${manager}'s turn` : `Your turn: ${(state.instruction || '').replace(/<[^>]+>/g, '')}`;
     }
-  } catch (e) { $('summary').textContent = 'The page lost its server'; console.error(e); }
-  setTimeout(poll, 1000);
+  } catch (e) { if (mine !== turn) return; $('summary').textContent = 'The page lost its server'; console.error(e); }
+  timer = setTimeout(poll, 1000);
 }
 $('keep').checked = false; follow(true); setSpeed(2); poll();
