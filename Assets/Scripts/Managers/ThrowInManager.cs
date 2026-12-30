@@ -32,6 +32,10 @@ public partial class ThrowInManager : MonoBehaviour
     public MatchManager.TeamInAttack awardedTeam;
     public int maxThrowDistance = 6;
 
+    // True from the accepted click until the taker stands on the throw-in hex.
+    private bool isHandlingTakerSelection;
+    public bool IsResolvingTaker => isHandlingTakerSelection;
+
     private const int DefaultGroundBallDistance = 11;
     private const int ThrowInProtectedRadius = 2;
 
@@ -96,6 +100,12 @@ public partial class ThrowInManager : MonoBehaviour
 
         if (isWaitingForTakerSelection)
         {
+            if (isHandlingTakerSelection)
+            {
+                Debug.Log("The throw-in taker is already on the way. Ignoring additional selection input.");
+                return;
+            }
+
             if (token == null)
             {
                 Debug.Log($"No token at {hex?.coordinates}. Select a player to take the throw-in.");
@@ -108,6 +118,9 @@ public partial class ThrowInManager : MonoBehaviour
                 return;
             }
 
+            isHandlingTakerSelection = true;
+            GameInputManager.ConsumeCurrentClick(nameof(ThrowInManager), "select_throw_in_taker", "selected",
+                consumedByHomeTeam: token.isHomeTeam);
             StartCoroutine(HandleThrowerSelection(token));
             return;
         }
@@ -222,6 +235,7 @@ public partial class ThrowInManager : MonoBehaviour
 
     private IEnumerator HandleThrowerSelection(PlayerToken token)
     {
+        isHandlingTakerSelection = true;
         selectedThrower = token;
         yield return StartCoroutine(ResolveThrowInSpotOccupancy(selectedThrower));
         yield return StartCoroutine(MoveTokenToHex(selectedThrower, throwInHex));
@@ -230,6 +244,7 @@ public partial class ThrowInManager : MonoBehaviour
         MatchManager.Instance.SetLastToken(selectedThrower);
         MatchManager.Instance.MarkSetPieceTakerForNextTouchExclusion(selectedThrower);
         isWaitingForTakerSelection = false;
+        isHandlingTakerSelection = false;
         MatchManager.Instance.RecordActionSelection(
             "throw_in",
             selectedThrower,
@@ -544,6 +559,7 @@ public partial class ThrowInManager : MonoBehaviour
     private void ResetThrowInState()
     {
         isActivated = false;
+        isHandlingTakerSelection = false;
         isWaitingForTakerSelection = false;
         isRunningMandatoryMovement = false;
         isWaitingForOptionalMovementDecision = false;
@@ -581,7 +597,7 @@ public partial class ThrowInManager : MonoBehaviour
         StringBuilder sb = new();
         sb.Append("TI: ");
 
-        if (isWaitingForTakerSelection) sb.Append("Select an outfield player from the awarded team to take the throw-in, ");
+        if (isWaitingForTakerSelection && !isHandlingTakerSelection) sb.Append("Select an outfield player from the awarded team to take the throw-in, ");
         if (isWaitingForOptionalMovementDecision) sb.Append("Press [M] for optional movement phase or [T] to throw now, ");
         if (isWaitingForThrowTypeSelection)
         {
@@ -612,6 +628,12 @@ public partial class ThrowInManager : MonoBehaviour
         if (isRunningMandatoryMovement || isRunningOptionalMovement)
         {
             context.AddActionSummary("No Throw-In decision while Movement Phase is running");
+            return;
+        }
+
+        if (isHandlingTakerSelection)
+        {
+            context.AddActionSummary("The Throw-In taker is on the way");
             return;
         }
 

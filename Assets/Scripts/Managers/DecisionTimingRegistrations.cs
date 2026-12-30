@@ -161,7 +161,7 @@ public partial class ThrowInManager
     public void RegisterTiming(DecisionTimingRegistration r)
     {
         r.Scope(nameof(ThrowInManager), awardedTeam == MatchManager.TeamInAttack.Home);
-        r.Decision(DecisionKind.ThrowInTakerSelection, isActivated && isWaitingForTakerSelection, !OnlineThrowInMoving, fallback: ApplyThrowerTimeout);
+        r.Decision(DecisionKind.ThrowInTakerSelection, isActivated && isWaitingForTakerSelection, !OnlineThrowInMoving && !IsResolvingTaker, fallback: ApplyThrowerTimeout);
         r.Decision(DecisionKind.ThrowInMovementOrThrow, isActivated && isWaitingForOptionalMovementDecision, fallback: ApplyThrowToFeetTimeout);
         r.Decision(DecisionKind.ThrowInActionSelection, isActivated && isWaitingForThrowTypeSelection, fallback: r.KeyFallback(OnKeyReceived, KeyCode.P));
         r.Decision(DecisionKind.ThrowInTarget, isActivated && (isWaitingForGroundTarget || isWaitingForHeaderTarget));
