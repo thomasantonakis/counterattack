@@ -389,7 +389,16 @@ function direct(d) {
   // The team that ends its moves early. Its moves go back to the last thing that was not one of them.
   const forfeit = (home, f3) => {
     const who = home ? 'H' : 'A', moved = new Set();
-    for (let k = out.length - 1; k >= 0 && out[k].side === who && (f3 ? out[k].how === 'f3' : /^(run|dribble|tackle|stand|steal|foul|step|nutmeg)$/.test(out[k].kind) && !(out[k].how && out[k].how !== 'run')); k--) if (/run|dribble|tackle/.test(out[k].kind)) moved.add(out[k].people[0]);
+    // With the ball at the feet and steps left, [X] only ends that run. The moves of the others stay.
+    if (!f3 && cur && cur.kind === 'dribble' && cur.side === who) {
+      const p = cur.people[0]; let ran = 0, late = false;
+      for (let k = out.length - 1; k >= 0 && out[k].kind !== 'phase'; k--) {
+        if (out[k].side && out[k].side !== who && /^(run|tackle|stand)$/.test(out[k].kind) && !(P[out[k].people[0]] || {}).keeper) late = true; // The two hexes after the defence. A goalkeeper also steps in between.
+        else if (!late && out[k].kind === 'dribble' && out[k].people[0] === p) ran += out[k].moves[0].path.length - 1;
+      }
+      if (ran < (late ? 2 : P[p].pa || 0)) { add('stop', p, `${name(p)} stops there [X] and keeps the ball`); return; }
+    }
+    for (let k = out.length - 1; k >= 0 && out[k].side === who && (f3 ? out[k].how === 'f3' : /^(run|dribble|tackle|stand|steal|foul|step|nutmeg|stop)$/.test(out[k].kind) && !(out[k].how && out[k].how !== 'run')); k--) if (/run|dribble|tackle/.test(out[k].kind)) moved.add(out[k].people[0]);
     add('forfeit', who, `${team(home)} gives up the rest of the ${f3 ? 'Final Third ' : ''}moves (${moved.size === 1 ? 'one player' : moved.size ? moved.size + ' players' : 'nobody'} moved)`);
   };
   const roll = text => {
@@ -485,7 +494,7 @@ function direct(d) {
     else if (b.kind === 'loose' && b.ball) b.notes.push(b.got >= 0 ? `${name(b.got)} gets it` : 'nobody gets it');
     b.note = cap(b.notes.filter(Boolean).join(', '));
     const far = b.ball ? hexes(b.ball[0], b.ball[b.ball.length - 1]) : 0, ran = b.moves.length ? Math.max(...b.moves.map(m => m.path.slice(1).reduce((n, h, x) => n + hexes(m.path[x], h), 0))) : 0;
-    b.time = { phase: .8, tackle: 2.4, steal: 1.6, foul: 2.4, goal: 3, header: 2, shot: 1.8, loose: 1.4, stand: 1, event: 1.4, penalty: 2, end: 2, froze: 4, dive: 1.2, nutmeg: 1.2, forfeit: 1, choice: 1 }[b.kind] || (b.moves.length ? .35 + .12 * Math.min(12, ran) : .7);
+    b.time = { phase: .8, tackle: 2.4, steal: 1.6, foul: 2.4, goal: 3, header: 2, shot: 1.8, loose: 1.4, stand: 1, event: 1.4, penalty: 2, end: 2, froze: 4, dive: 1.2, nutmeg: 1.2, forfeit: 1, stop: 1, choice: 1 }[b.kind] || (b.moves.length ? .35 + .12 * Math.min(12, ran) : .7);
     if (far) b.time = Math.max(b.time, .7 + .05 * far); if (b.dice.length > 1 && b.kind === 'pass') b.time += .5;
     b.before = before[n]; b.after = before[n + 1];
   });
