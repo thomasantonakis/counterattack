@@ -39,6 +39,10 @@ public class GoalCelebrationTests
 
     [TestCase("plain", "Everton", TokenStyleFamily.Plain)]
     [TestCase("horizontal", "Celtic", TokenStyleFamily.HorizontalStripes)]
+    [TestCase("vertical stripes", "Olympiacos", TokenStyleFamily.VerticalStripes)]
+    [TestCase("vertical stripes", "Feyenoord", TokenStyleFamily.VerticalStripes)]
+    [TestCase("vertical stripes", "Eintracht", TokenStyleFamily.VerticalStripes)]
+    [TestCase("roma", "mex", TokenStyleFamily.Roma)]
     [TestCase("vertical stripes", "Juventus", TokenStyleFamily.VerticalStripes)]
     [TestCase("sleeved", "Arsenal", TokenStyleFamily.Sleeved)]
     [TestCase("singleStriped", "Ajax", TokenStyleFamily.SingleStriped)]
@@ -52,7 +56,6 @@ public class GoalCelebrationTests
         var kit = TokenKitCatalog.GetPresetByIdOrAlias(id);
         var style = kit.Style;
         Assert.That(style.family, Is.EqualTo(family));
-        var (body, _) = GoalCelebration.Colours(style);
         var mat = new Material(template);
         var previous = RenderTexture.active;
         var target = RenderTexture.GetTemporary(1920, 1080, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
@@ -80,7 +83,41 @@ public class GoalCelebrationTests
                 Check(Pixel(350, 1050), new Color32(230, 230, 230, 255));
                 Check(Pixel(390, 660), new Color32(173, 21, 39, 255));
             }
-            Check(file == "singleStriped" ? Pixel(270, 540) : Pixel(910, 700), body);
+            if (family == TokenStyleFamily.VerticalStripes)
+            {
+                var bands = new[] { style.leftStripeColor, style.leftMidStripeColor,
+                    style.centerStripeColor, style.rightMidStripeColor, style.rightStripeColor };
+                // Sample both torsos at unshaded points, from left to right.
+                foreach (var xs in new[] { new[] { 245, 300, 360, 400, 460 }, new[] { 787, 814, 844, 870, 904 } })
+                    for (int i = 0; i < bands.Length; i++)
+                        Check(Pixel(27 + xs[i], 720), bands[i]);
+            }
+            else if (family == TokenStyleFamily.HorizontalStripes)
+            {
+                var bands = new[] { style.leftStripeColor, style.leftMidStripeColor,
+                    style.centerStripeColor, style.rightMidStripeColor, style.rightStripeColor };
+                int[] left = { 350, 410, 490, 580, 640 };
+                int[] right = { 416, 480, 550, 600, 670 };
+                for (int i = 0; i < bands.Length; i++)
+                {
+                    Check(Pixel(350, 214 + left[i]), bands[i]);
+                    Check(Pixel(810, 214 + right[i]), bands[i]);
+                }
+            }
+            else if (family == TokenStyleFamily.Roma)
+            {
+                Check(Pixel(377, 599), style.accentColor);
+                Check(Pixel(377, 634), style.ringColor);
+                Check(Pixel(847, 647), style.accentColor);
+                Check(Pixel(837, 672), style.ringColor);
+            }
+            else if (family == TokenStyleFamily.SingleStriped)
+            {
+                // Colin's stripe widens below the collar at the same x coordinate.
+                Check(Pixel(333, 528), style.bodyColor);
+                Check(Pixel(333, 588), style.accentColor);
+            }
+            else Check(Pixel(910, 700), style.bodyColor);
             Assert.That(Pixel(50, 250).a, Is.Zero);
         }
         finally

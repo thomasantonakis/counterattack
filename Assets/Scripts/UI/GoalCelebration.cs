@@ -71,29 +71,34 @@ public sealed class GoalCelebration : MonoBehaviour
         return new Rect(left / 1920f, 0, 1109 / 1920f, height / 1080f);
     }
 
-    public static (Color body, Color trim) Colours(TokenStyleDefinition style) => style.family switch
-    {
-        TokenStyleFamily.HorizontalStripes or TokenStyleFamily.VerticalStripes =>
-            (style.leftMidStripeColor, style.leftStripeColor != style.leftMidStripeColor
-                ? style.leftStripeColor : style.centerStripeColor != style.leftMidStripeColor
-                ? style.centerStripeColor : style.rightStripeColor),
-        TokenStyleFamily.SingleStriped or TokenStyleFamily.Roma => (style.bodyColor, style.accentColor),
-        _ => (style.bodyColor, style.ringColor)
-    };
-
     public static Vector4 Stripe(TokenStyleDefinition style)
     {
-        if (style.family != TokenStyleFamily.SingleStriped) return Vector4.zero;
+        // The source already has Ajax's broad vertical stripe, including all folds.
+        if (style.family != TokenStyleFamily.SingleStriped ||
+            (Mathf.Approximately(style.stripeDirectionDegrees, 90) && Mathf.Approximately(style.stripeWidth, .7f)))
+            return Vector4.zero;
         float angle = style.stripeDirectionDegrees * Mathf.Deg2Rad;
         return new Vector4(Mathf.Sin(angle), Mathf.Cos(angle), .24f * style.stripeWidth, 0);
     }
 
     public static void ApplyKit(Material material, TokenKitPreset kit, Texture2D plainArt)
     {
-        var (body, trim) = Colours(kit.Style);
-        material.SetColor("_Body", body);
-        material.SetColor("_Trim", trim);
-        material.SetVector("_Stripe", Stripe(kit.Style));
+        var style = kit.Style;
+        material.SetColor("_Body", style.bodyColor);
+        material.SetColor("_Trim", style.family is TokenStyleFamily.SingleStriped or TokenStyleFamily.Roma
+            ? style.accentColor : style.ringColor);
+        material.SetVector("_Stripe", Stripe(style));
+        // Horizontal styles store the five bands in top-to-bottom order.
+        material.SetVector("_Pattern", new Vector4(
+            style.family == TokenStyleFamily.VerticalStripes ? 1 : 0,
+            style.family == TokenStyleFamily.HorizontalStripes ? 1 : 0,
+            style.family == TokenStyleFamily.Roma ? 1 : 0, 0));
+        material.SetColor("_Band0", style.leftStripeColor);
+        material.SetColor("_Band1", style.leftMidStripeColor);
+        material.SetColor("_Band2", style.centerStripeColor);
+        material.SetColor("_Band3", style.rightMidStripeColor);
+        material.SetColor("_Band4", style.rightStripeColor);
+        material.SetColor("_Bottom", style.ringColor);
         material.SetColor("_Shorts", kit.ShortsColor);
         material.SetTexture("_Plain", plainArt);
         Vector2 offset = Crop(TokenStyleFamily.Plain).max - Crop(kit.Style.family).max;

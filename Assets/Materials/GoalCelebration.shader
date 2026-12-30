@@ -6,6 +6,13 @@ Shader "Counterattack/GoalCelebration"
         _Plain ("Plain kit reference", 2D) = "white" {}
         _PlainOffset ("Reference alignment", Vector) = (0,0,0,0)
         _Shorts ("Shorts", Color) = (0.153,0.169,0.235,1)
+        _Pattern ("Vertical, horizontal, Roma", Vector) = (0,0,0,0)
+        _Band0 ("Left or top", Color) = (1,1,1,1)
+        _Band1 ("Left middle or upper middle", Color) = (0,0,0,1)
+        _Band2 ("Centre", Color) = (1,1,1,1)
+        _Band3 ("Right middle or lower middle", Color) = (0,0,0,1)
+        _Band4 ("Right or bottom", Color) = (1,1,1,1)
+        _Bottom ("Lower Roma stripe", Color) = (1,1,1,1)
         _Stripe ("Stripe direction and half width", Vector) = (0,0,0,0)
         _Body ("Shirt", Color) = (0.275,0.361,0.663,1)
         _Trim ("Pattern", Color) = (0.153,0.169,0.235,1)
@@ -18,10 +25,12 @@ Shader "Counterattack/GoalCelebration"
         Pass
         {
             CGPROGRAM
+            #pragma target 3.0
             #pragma vertex vert_img
             #pragma fragment frag
             #include "UnityCG.cginc"
             sampler2D _MainTex, _Plain;
+            float4 _Pattern, _Band0, _Band1, _Band2, _Band3, _Band4, _Bottom;
             float4 _Body, _Trim, _Stripe, _Shorts, _PlainOffset;
 
             float4 frag(v2f_img i) : SV_Target
@@ -34,21 +43,49 @@ Shader "Counterattack/GoalCelebration"
                 float blue = rgb.b - rgb.r;
                 float mixAmount = smoothstep(25, 84, blue);
                 float light = saturate(rgb.b / lerp(60, 169, mixAmount));
-                // Trace each torso in half-resolution, top-down image coordinates.
-                // Match Tools/GoalStudio so the preview uses the same stripe geometry.
-                if (_Stripe.z > 0)
+                // Coordinates in the cropped artwork, measured from the crown.
+                float2 refUV = i.uv + _PlainOffset.xy;
+                float x = refUV.x * 1920 - 23;
+                float y = 866 - refUV.y * 1080;
+                bool first = x < (y<500 ? 686 : 625);
+                float3 baseColor = _Body.rgb;
+                float3 ink = _Trim.rgb;
+                float chest = 390 + 14*smoothstep(230,320,x) - 3*smoothstep(390,450,x) + 6*smoothstep(450,490,x);
+                if (_Pattern.x + _Pattern.y > 0)
                 {
-                    float x = i.uv.x * 960;
-                    float y = (1 - i.uv.y) * 540;
-                    bool first = x < 310;
-                    float neck = first ? 249 : 280;
-                    float v = (y - neck) / (first ? 260 : 213);
-                    float u = first ? (x - 186 - 5*v)/162 : (x - 471 + 62*v)/139;
-                    float reach = abs(_Stripe.x*_Stripe.y)>.1 && v<.4 && mixAmount>.5 ? .87 : .54;
+                    // Three inked stripes and the two intervening spaces.
+                    bool vertical = _Pattern.x > 0;
+                    float centre = vertical ? (first ? 359 : 844-.37*(y-500)+max(0,420-y)*.17) : (first ? 500 : 546);
+                    float d = (vertical ? x : y) - centre;
+                    float gap = vertical ? (first ? 52 : 33) : (first ? 71 : 60);
+                    baseColor = d<0 ? _Band1.rgb : _Band3.rgb;
+                    ink = d < -gap ? _Band0.rgb : d>gap ? _Band4.rgb : _Band2.rgb;
+                    bool joined = d<0 ? all(_Band0.rgb == _Band1.rgb) : all(_Band3.rgb == _Band4.rgb);
+                    if (vertical && !joined && (abs(d)>gap*3.4 || y<(first?275:330))) baseColor = _Body.rgb;
+                }
+                else if (_Pattern.z > 0)
+                {
+                    float middle = first ? chest : 448+.056*(x-840);
+                    if (y>middle && y<middle+40 && (first ? x>215 && x<550 : x>760 && x<1020))
+                        ink = _Bottom.rgb;
+                }
+                else if (_Stripe.z > 0)
+                {
+                    float neck = first ? 270 : 332;
+                    float centre = first ? 352+5*sin((y-280)*.016)+8*smoothstep(630,760,y) :
+                        918-.36*(y-330)+.23*max(0,y-590)+5*sin((y-320)*.031);
+                    float scale = first ? 324 : 278;
+                    float u = (x-centre)/scale;
+                    float mid = first ? chest : 445+.056*(x-840)+3*sin((x-800)*.04);
+                    float v = (y-mid)/scale;
+                    float reach = abs(_Stripe.x*_Stripe.y)>.1 && y<450 && mixAmount>.5 ? .87 : .54;
                     if (abs(u)<reach && (y>=neck || mixAmount>.5))
                     {
-                        float dist = abs(_Stripe.x*u - _Stripe.y*(v-.44)*(first ? 1.6 : 1.53));
-                        mixAmount = smoothstep(_Stripe.z-.004, _Stripe.z+.004, dist);
+                        float fold = first ? 1+.075*sin((x-260)*.023) : 1+.07*sin((x-790)*.038);
+                        float crease = first ? 3*sin(y*.066)+2*sin(y*.119) : 4*sin(y*.055)+2*sin(y*.113);
+                        float dist = abs(_Stripe.x*(u+.55*crease/scale)-_Stripe.y*v);
+                        float edge = _Stripe.z*(1+abs(_Stripe.y)*(fold-1));
+                        mixAmount = smoothstep(edge-.002,edge+.002,dist);
                     }
                 }
                 float fabric = smoothstep(4, 17, blue);
@@ -59,11 +96,12 @@ Shader "Counterattack/GoalCelebration"
                 #endif
                 // On patterned shirts the stripe and shorts share the same ink.
                 // Read the unstriped drawing at the same point to recover the hem.
-                float2 refUV = i.uv + _PlainOffset.xy;
                 float3 refRGB = tex2D(_Plain, refUV).rgb;
                 float shorts = step(refUV.y, 150.0 / 1080) *
                     (1 - smoothstep(25, 84, (refRGB.b - refRGB.r) * 255));
-                float3 shirt = lerp(_Trim.rgb, _Body.rgb, mixAmount);
+                float3 nextRow = tex2D(_Plain, refUV - float2(0,1.0/1080)).rgb;
+                if (y>=716 && (nextRow.b-nextRow.r)*255<35) ink = _Shorts.rgb;
+                float3 shirt = lerp(ink, baseColor, mixAmount);
                 float3 kit = lerp(shirt, _Shorts.rgb, shorts) * light;
                 return float4(lerp(original, kit, fabric), src.a);
             }
