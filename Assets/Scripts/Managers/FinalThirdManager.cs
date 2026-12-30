@@ -1529,6 +1529,8 @@ public partial class FinalThirdManager : MonoBehaviour
     {
         finalThirdSide = GetActiveFinalThirdSideForPitchLabels();
         expectingHomeTeam = false;
+        // Both sides are done here: the goalkeeper chooses what to do with the ball and nobody can move.
+        if (isWaitingForWhatToDo) return false;
 
         bool? instructionExpectingHomeTeam = IsInstructionExpectingHomeTeam();
         if (!instructionExpectingHomeTeam.HasValue || finalThirdSide == 0)
