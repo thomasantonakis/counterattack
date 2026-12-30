@@ -172,6 +172,11 @@ public static partial class CampaignMatchResumeSceneFixture
             Assert.That(Field<Button>(pause, "saveMatchButton").interactable, Is.True);
             Assert.That(Field<Button>(pause, "saveMatchAsButton").interactable, Is.False);
             Field<Button>(pause, "saveMatchButton").onClick.Invoke();
+            var saving = Field<SaveGameDialog>(pause, "saveGameDialog");
+            yield return WaitFor(() => saving.IsOpen && !saving.IsSaving, "The campaign match was not saved.");
+            Assert.That(Field<TMP_Text>(saving, "titleText").text, Is.EqualTo("Game Saved"));
+            Field<Button>(saving, "okButton").onClick.Invoke();
+            Assert.That(pause.pausePanel.activeInHierarchy, Is.True, "Saving leaves the match paused.");
             string path = Directory.GetFiles(Path.Combine(folder, "Matches"), "*.json", SearchOption.AllDirectories).Single();
             string firstCheckpoint = File.ReadAllText(path);
 

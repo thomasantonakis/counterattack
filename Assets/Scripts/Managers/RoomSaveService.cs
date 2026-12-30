@@ -132,6 +132,20 @@ public static class RoomSaveService
         }
     }
 
+    /// <summary>The match has no save of its own yet, so Save Game has to ask for a name first.</summary>
+    public static bool NeedsSaveName()
+    {
+        ApplicationManager.EnsureInstanceExists();
+        string activePath = ApplicationManager.Instance.GetLastSavedFilePath();
+        try { return !IsManualCheckpoint(string.IsNullOrWhiteSpace(activePath) ? null : ResolveManualSavePath(activePath)); }
+        // Saving tells what is wrong with the save.
+        catch (Exception) { return false; }
+    }
+
+    // Older manual checkpoints have a snapshot but predate the saveKind field.
+    private static bool IsManualCheckpoint(string path)
+        => path != null && !IsProtectedSavePath(path) && File.Exists(path) && ReadSummaryMetadata(path)["runtimeSnapshot"] is JObject;
+
     public static bool SaveInPlace(MatchManager matchManager, out string savedPath, out string message)
         => SaveInPlace(matchManager, out savedPath, out message, out _);
 
@@ -148,9 +162,7 @@ public static class RoomSaveService
         try
         {
             string checkpointPath = string.IsNullOrWhiteSpace(activePath) ? null : ResolveManualSavePath(activePath);
-            // Older manual checkpoints have a snapshot but predate the saveKind field.
-            if (checkpointPath == null || IsProtectedSavePath(checkpointPath) || !File.Exists(checkpointPath)
-                || ReadSummaryMetadata(checkpointPath)["runtimeSnapshot"] is not JObject)
+            if (!IsManualCheckpoint(checkpointPath))
             {
                 needsName = true;
                 message = "Enter a save name.";
