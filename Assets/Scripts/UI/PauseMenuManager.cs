@@ -135,17 +135,22 @@ public class PauseMenuManager : MonoBehaviour
             return;
         }
 
+        // Consume the release here even if TMP cancelled editing on key down.
+        if (saveAsOverlay != null && saveAsOverlay.activeSelf)
+        {
+            if (Input.GetKeyUp(KeyCode.Escape))
+            {
+                if (overwriteConfirmPanel.activeSelf) OnOverwriteCancelButtonClicked();
+                else OnSaveAsCancelButtonClicked();
+            }
+            return;
+        }
+
         if (RoomInputOwnership.ReservePauseEscape) return;
         if (CoinTossPanelController.IsRoomVisible || HeaderChallengePanelController.ReservePauseEscape() || DuelResolutionPanelController.ReservePauseEscape() || StoppageActionsPanelController.ReservePauseEscape()) return;
         // Toggle the pause menu when the Escape key is pressed
         if (Input.GetKeyUp(KeyCode.Escape))
         {
-            if (saveAsOverlay != null && saveAsOverlay.activeSelf)
-            {
-                OnSaveAsCancelButtonClicked();
-                return;
-            }
-
             if (tacticalNoteOverlay != null && tacticalNoteOverlay.activeSelf)
             {
                 CloseTacticalNoteOverlay();
@@ -503,6 +508,9 @@ public class PauseMenuManager : MonoBehaviour
         SetOverwriteConfirmActive(false);
         MenuAudioPlayer.Play(GameplayAudioPool.MenuAdvance);
         saveAsOverlay.SetActive(true);
+        saveNameInput.onFocusSelectAll = true;
+        saveNameInput.Select();
+        saveNameInput.ActivateInputField();
     }
 
     private void TrySaveAs(bool overwrite)
@@ -542,9 +550,8 @@ public class PauseMenuManager : MonoBehaviour
         {
             Debug.Log(message);
             saveAsOverlay.SetActive(false);
-            ShowPauseSaveStatus(message, isError: false);
             if (leaveAfterNamedSave) LeaveMatch();
-            else ResumeGame();
+            else saveGameDialog.ShowSaved(Path.GetFileNameWithoutExtension(savedPath));
             return;
         }
 
@@ -801,6 +808,11 @@ public class PauseMenuManager : MonoBehaviour
         if (saveNameInput != null)
         {
             saveNameInput.onValueChanged.AddListener(UpdateSaveAsPreview);
+            saveNameInput.onSubmit.AddListener(_ =>
+            {
+                if (saveAsOverlay.activeSelf && saveAsSaveButton.isActiveAndEnabled && saveAsSaveButton.IsInteractable())
+                    saveAsSaveButton.onClick.Invoke();
+            });
         }
 
         if (saveAsSaveButton != null)

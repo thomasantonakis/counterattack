@@ -22,15 +22,27 @@ public sealed class SaveGameDialog : MonoBehaviour
     public void Show(Func<(bool saved, string message)> save)
     {
         if (IsOpen) return;
+        Open();
         IsSaving = true;
-        previousSelection = EventSystem.current?.currentSelectedGameObject;
-        EventSystem.current?.SetSelectedGameObject(null);
         titleText.text = "Saving Game...";
         messageText.text = string.Empty;
         okButton.gameObject.SetActive(false);
+        StartCoroutine(Save(save));
+    }
+
+    public void ShowSaved(string name)
+    {
+        if (IsOpen) return;
+        Open();
+        ShowResult(true, name);
+    }
+
+    private void Open()
+    {
+        previousSelection = EventSystem.current?.currentSelectedGameObject;
+        EventSystem.current?.SetSelectedGameObject(null);
         transform.SetAsLastSibling();
         gameObject.SetActive(true);
-        StartCoroutine(Save(save));
     }
 
     private IEnumerator Save(Func<(bool saved, string message)> save)
@@ -46,8 +58,13 @@ public sealed class SaveGameDialog : MonoBehaviour
             Debug.LogException(exception);
             result = (false, exception.Message);
         }
-        titleText.text = result.saved ? "Game Saved" : "Game Not Saved";
-        messageText.text = result.message;
+        ShowResult(result.saved, result.message);
+    }
+
+    private void ShowResult(bool saved, string message)
+    {
+        titleText.text = saved ? "Game Saved" : "Game Not Saved";
+        messageText.text = message;
         okButton.gameObject.SetActive(true);
         IsSaving = false;
         MenuAudioPlayer.Play(GameplayAudioPool.MenuAdvance);

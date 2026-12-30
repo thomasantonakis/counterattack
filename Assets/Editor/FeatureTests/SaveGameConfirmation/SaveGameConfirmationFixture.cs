@@ -21,6 +21,9 @@ public sealed class SaveGameConfirmationFixture
     private readonly ApplicationManager app;
     private readonly string previousSave, previousMode;
     private readonly bool previousExplicit;
+    private readonly string previousFolder;
+    private readonly string previousSettings = PlayerPrefs.GetString("currentGameSettings");
+    private readonly bool hadSettings = PlayerPrefs.HasKey("currentGameSettings");
     private string named;
     private MatchManager match;
     private PauseMenuManager pause;
@@ -34,6 +37,8 @@ public sealed class SaveGameConfirmationFixture
         previousMode = app.SelectedRoomGameMode;
         previousExplicit = app.HasExplicitSaveContext;
         Directory.CreateDirectory(folder);
+        previousFolder = app.TestSaveFolder;
+        app.TestSaveFolder = folder;
     }
 
     private static T Field<T>(object owner, string name)
@@ -180,6 +185,28 @@ public sealed class SaveGameConfirmationFixture
         StillPaused("after a failed save");
     }
 
+    public IEnumerator RunSaveAs(bool submit)
+    {
+        yield return OpenMatch(withName: true);
+        pause.saveMatchAsButton.onClick.Invoke();
+        var input = pause.saveNameInput;
+        yield return Until(() => input.isFocused, "filename focus");
+        Assert.That(input.text, Is.Not.Empty);
+        Assert.That(Math.Abs(input.selectionStringAnchorPosition - input.selectionStringFocusPosition), Is.EqualTo(input.text.Length));
+        input.text = "Second match";
+        if (submit) input.onSubmit.Invoke(input.text);
+        else pause.saveAsSaveButton.onClick.Invoke();
+        yield return Until(() => dialog.IsOpen && !dialog.IsSaving, "Save As confirmation");
+        Assert.That(File.Exists(Path.Combine(folder, "Second match.json")), Is.True);
+        Assert.That(pause.saveAsOverlay.activeSelf, Is.False);
+        Assert.That(Title, Is.EqualTo("Game Saved"));
+        Assert.That(Message, Is.EqualTo("Second match"));
+        StillPaused("after Save As");
+        Ok.onClick.Invoke();
+        Assert.That(dialog.IsOpen, Is.False);
+        StillPaused("after OK");
+    }
+
     public IEnumerator RunWithoutName()
     {
         yield return OpenMatch(withName: false);
@@ -194,6 +221,10 @@ public sealed class SaveGameConfirmationFixture
         if (match != null) MatchManager.Instance = match;
         // Leave Room while the temporary save is still the active one: it writes on close.
         yield return SceneManager.LoadSceneAsync("MainMenu", LoadSceneMode.Single);
+        app.TestSaveFolder = previousFolder;
+        if (hadSettings) PlayerPrefs.SetString("currentGameSettings", previousSettings);
+        else PlayerPrefs.DeleteKey("currentGameSettings");
+        PlayerPrefs.Save();
         if (previousExplicit) app.SetActiveSaveFilePath(previousSave);
         else
         {

@@ -18,6 +18,7 @@ public sealed class SaveGameConfirmationPlayModeTests
     }
     private IEnumerator Call(string name, params object[] with) => (IEnumerator)Bridge.GetMethod(name).Invoke(room, with);
     [UnityTest] public IEnumerator SavedAndStillPaused([Values("OK", "Enter", "Escape")] string close) => Call("RunSaved", close);
+    [UnityTest] public IEnumerator SaveAsStaysPaused([Values(true, false)] bool submit) => Call("RunSaveAs", submit);
     [UnityTest] public IEnumerator FailedAndStillPaused() => Call("RunFailed");
     [UnityTest] public IEnumerator AMatchWithoutANameGetsOneFirst() => Call("RunWithoutName");
 }
