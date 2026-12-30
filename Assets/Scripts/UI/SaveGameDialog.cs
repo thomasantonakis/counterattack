@@ -16,7 +16,12 @@ public sealed class SaveGameDialog : MonoBehaviour
     public bool IsOpen => gameObject.activeSelf;
     public bool IsSaving { get; private set; }
 
-    private void Awake() => okButton.onClick.AddListener(Close);
+    private void Awake()
+    {
+        okButton.onClick.AddListener(Close);
+        if (okButton.transition == Selectable.Transition.Animation)
+            okButton.gameObject.AddComponent<MenuConfirmationBackHover>();
+    }
 
     /// <param name="save">Saves the match, and returns the name of the save or the reason why it failed.</param>
     public void Show(Func<(bool saved, string message)> save)

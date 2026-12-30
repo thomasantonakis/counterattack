@@ -108,6 +108,28 @@ public sealed class SaveGameConfirmationFixture
 
     private void Press(BaseEventData input) => ExecuteEvents.Execute(EventSystem.current.currentSelectedGameObject, input, ExecuteEvents.submitHandler);
 
+    public IEnumerator RunOkHover()
+    {
+        yield return OpenMatch(withName: true);
+        pause.saveMatchButton.onClick.Invoke();
+        var events = EventSystem.current;
+        yield return Until(() => dialog.IsOpen && !dialog.IsSaving && events.currentSelectedGameObject == Ok.gameObject,
+            "OK has keyboard focus");
+        var arrow = Ok.transform.Find("ArrowPanel");
+        var pointer = new PointerEventData(events);
+        ExecuteEvents.Execute(Ok.gameObject, pointer, ExecuteEvents.pointerEnterHandler);
+        yield return Until(() => arrow.localScale.x > 0.99f, "hover reveals the OK arrow");
+        Assert.That(events.currentSelectedGameObject, Is.SameAs(Ok.gameObject));
+        Picture("ok-hover");
+        yield return null;
+        ExecuteEvents.Execute(Ok.gameObject, pointer, ExecuteEvents.pointerExitHandler);
+        yield return Until(() => arrow.localScale.x < 0.01f, "leaving OK hides the arrow");
+        Assert.That(events.currentSelectedGameObject, Is.SameAs(Ok.gameObject));
+        Press(new BaseEventData(events));
+        Assert.That(dialog.IsOpen, Is.False);
+        StillPaused("after submitting OK");
+    }
+
     public IEnumerator RunSaved(string close)
     {
         yield return OpenMatch(withName: true);
