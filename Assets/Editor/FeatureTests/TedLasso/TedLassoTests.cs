@@ -112,6 +112,8 @@ public sealed class TedLassoTests
             if (chosen.isForfeit) break;
             TestContext.WriteLine($"{player.playerName}: {Real(player.GetCurrentHex())} to {Real(chosen.targetHex)}, {weighed}");
             board.Place(player, chosen.targetHex);
+            // A defender who picks up a loose ball ends the phase, and the moves that are left are gone.
+            if (!attacks && !board.match.attackHasPossession && chosen.targetHex == ball) break;
             waiting.Remove(player);
             movement.movedTokens.Add(player);
             if (attacks) movement.attackersMoved++; else movement.defendersMoved++;
@@ -365,7 +367,7 @@ public sealed class TedLassoTests
 
     /// <summary>
     /// 8:29, the left back near the own corner. Ted chose a short pass for the way back to his goalkeeper, nine hexes away. After a loose ball
-    /// only six are allowed, so it became a pass to Manolis past Soares and Barisic, and Barisic got it.
+    /// only six are allowed, so it became a pass to Manolis past Soares and Barisic, and Barisic got it. This goalkeeper is too slow to run on to it.
     /// </summary>
     [TestCase(1, 11, "P")]
     [TestCase(-1, 11, "P")]
@@ -374,8 +376,100 @@ public sealed class TedLassoTests
     public void APassIsOnlyChosenAsFarAsTheRulesAllow(int side, int allowed, string key)
     {
         Moment(side, true, (11, -8), SangInTheCorner, RomaAndRichmond);
+        players["A1"].pace = 2;
         board.match.groundBallManager.imposedDistance = allowed;
         Assert.That(Choose(Ted(), FreePlay().Where(action => action.key != "C")).key, Is.EqualTo(key));
+    }
+
+    private const string StewartIsFree = "H1:-14,0 H2:-5,-9 H3:-5,7 H4:-5,-3 H5:-5,2 H6:1,-2 H7:0,-6 H8:1,0 H9:2,2 H10:4,-3 H11:6,6 "
+        + "A1:16,0 A2:8,8 A3:8,-8 A4:9,-4 A5:8,3 A6:1,3 A7:-5,5 A8:0,0 A9:-1,-4 A10:6,-1 A11:-5,-7";
+
+    /// <summary>Every hex a ground pass may go to.</summary>
+    private RoomActionCandidate PassTarget(QuickManager manager, int range)
+    {
+        var from = board.ball.GetCurrentHex();
+        var targets = board.grid.cells.Cast<HexCell>().Where(hex => hex != null && hex != from && !hex.isOutOfBounds && hex.isInGoal == 0
+                && TacticalBoard.Distance(from, hex) <= range && hex.GetOccupyingToken() is not { isAttacker: false })
+            .Select(hex => new RoomActionCandidate { manager = nameof(GroundBallManager), actionType = RoomActionType.GroundPass, step = RoomDecisionStep.ChooseTarget,
+                targetHex = hex, targetToken = hex.GetOccupyingToken(), isExecutableNow = true });
+        return Choose(manager, targets, 2);
+    }
+
+    /// <summary>
+    /// 30:03 of the match against Mike Bassett. The pass went in front of the left back, past Mbenga, who rolled for it. To his feet
+    /// it was clear, and from there he could have run with it to the same hex.
+    /// </summary>
+    [Test]
+    public void APassGoesToFeetWhenTheReceiverCanCarryItThere([Values(1, -1)] int side, [Values(false, true)] bool ted)
+    {
+        Moment(side, true, (6, -1), StewartIsFree);
+        var read = new TacticalBoard(board.match, new ManagerTactics { generation = ManagerTactics.TedLasso });
+        TestContext.WriteLine($"feet {read.PassChance(At(8, -8)):0.00} space {read.PassChance(At(5, -12)):0.00}");
+        Assert.That((read.PassChance(At(8, -8)), read.PassChance(At(5, -12)) < 1f), Is.EqualTo((1f, true)), "clear to his feet, a roll in front of him");
+        var target = PassTarget(ted ? Ted() : Mike(), TacticalBoard.GroundRange).targetHex;
+        if (!ted) Assert.That(Real(target), Is.EqualTo((5, -12)), "as in the match");
+        else Assert.That(read.PassChance(target), Is.EqualTo(1f), "nobody rolls for it");
+    }
+
+    /// <summary>The same with Mbenga in other places between them: no roll is given away while the way to somebody's feet is safer.</summary>
+    [Test]
+    public void NoRollIsGivenAwayForAPlaceTheReceiverCanRunTo([Values(1, -1)] int side, [Values(2, 4, 6)] int x)
+    {
+        for (int z = -11; z <= -3; z += 2)
+        {
+            Moment(side, true, (6, -1), StewartIsFree);
+            if (At(x, z).GetOccupyingToken() != null) continue;
+            board.Place(players["H10"], At(x, z));
+            var read = new TacticalBoard(board.match, new ManagerTactics { generation = ManagerTactics.TedLasso });
+            var target = PassTarget(Ted(), TacticalBoard.GroundRange).targetHex;
+            if (target.GetOccupyingToken() == null)
+                Assert.That(read.PassChance(target), Is.GreaterThanOrEqualTo(read.PassChance(read.WhoGets(target).hex)), $"Mbenga at {x},{z}");
+        }
+    }
+
+    private const string SangGetsThereFirst = "H1:-14,0 H2:-6,-8 H3:-6,7 H4:-6,1 H5:-6,-3 H6:0,-4 H7:9,-9 H8:4,-4 H9:5,-4 H10:9,-7 H11:7,2 "
+        + "A1:17,-2 A2:4,6 A3:9,-8 A4:6,-5 A5:8,2 A6:4,3 A7:1,8 A8:5,-8 A9:-7,-1 A10:-4,3 A11:-1,-9";
+
+    /// <summary>
+    /// 8:21. The loose ball was Sang's for certain, and he fetched it with the first of five moves. That ends the phase, so the other
+    /// four were given away. They come first, and the ball is picked up with the last one.
+    /// </summary>
+    [Test]
+    public void ACertainBallIsPickedUpWithTheLastMove([Values(1, -1)] int side, [Values(false, true)] bool ted)
+    {
+        Moment(side, false, (11, -8), SangGetsThereFirst, RomaAndRichmond);
+        MovementPhase(ted ? Ted() : Mike(), 5, false);
+        Assert.That(players["A3"].GetCurrentHex(), Is.EqualTo(At(11, -8)), "the ball is fetched");
+        Assert.That(board.movement.defendersMoved, ted ? Is.GreaterThan(0) : Is.Zero, "moves before the ball is picked up");
+    }
+
+    /// <summary>
+    /// 8:29 again. The goalkeeper is out of reach for the short pass, but he can run on to it and back off with the ball. If he cannot get
+    /// clear of every tackle with the pace that is left, the back pass is the wrong decision.
+    /// </summary>
+    [Test]
+    public void TheGoalkeeperRunsOnToAShortBackPass([Values(1, -1)] int side, [Values] bool theyAreFast)
+    {
+        Moment(side, true, (11, -8), SangInTheCorner, RomaAndRichmond);
+        var keeper = players["A1"];
+        if (theyAreFast) foreach (var player in players.Values) if (player.isHomeTeam && !player.IsGoalKeeper) player.pace = 9;
+        board.match.groundBallManager.imposedDistance = 6;
+        string key = Choose(Ted(), FreePlay().Where(action => action.key != "C")).key;
+        var target = PassTarget(Ted(), 6).targetHex;
+        bool fetches = new TacticalBoard(board.match, new ManagerTactics { generation = ManagerTactics.TedLasso }).WhoGets(target)?.token == keeper;
+        if (theyAreFast)
+        {
+            Assert.That((key, fetches), Is.EqualTo(("L", false)), "he would be tackled, and the short pass past two opponents is worse than a clearance");
+            return;
+        }
+        Assert.That((key, fetches), Is.EqualTo(("P", true)));
+        keeper.pace -= TacticalBoard.Distance(keeper.GetCurrentHex(), target);
+        board.Place(keeper, target);
+        board.ball.PlaceAtCell(target);
+        board.match.SetLastToken(keeper);
+        var way = Run(Ted(), "A1");
+        TestContext.WriteLine(string.Join(" ", way.Select(hex => Real(hex))));
+        Assert.That(new TacticalBoard(board.match, new ManagerTactics()).TackledWhereTheyStand(keeper, way[^1]), Is.Zero, "nobody can tackle him");
     }
 
     // Two corners of Ted Lasso: two men back against three forwards, and then nobody but the goalkeeper.

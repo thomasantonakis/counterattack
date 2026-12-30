@@ -150,6 +150,20 @@ How the owner plays, from interviews that started on 26 December 2026. It is the
 - After a loose ball the short pass goes six hexes, not eleven. Ted now knows that before he chooses the pass (8:29).
 - A clearance is no longer fined for giving the ball away when it is about to be lost in front of the own goal anyway (8:29).
 
+### To feet, into space and back to the goalkeeper (30 December 2026)
+- 30:03 against Mike Bassett: a pass in front of Stewart, the left back, gave Mbenga a roll. To his feet it was clear, and from there
+  he could have run with the ball to the same hex. **Rule:** no roll is given away for a place that the receiver can carry the ball to.
+- 8:29 against Ted Lasso: the goalkeeper was nine hexes away and only six were allowed. The pass can still go back into space: the
+  goalkeeper runs on to it and backs off with the ball. **Only** if he then has enough pace left to stay clear of every tackle.
+  Otherwise the back pass is the wrong decision.
+
+### A loose ball that is ours for certain (30 December 2026)
+- A defender who picks up a loose ball ends the Movement Phase, and the moves that are left are lost (8:21: Sang fetched it with the
+  first of five).
+- **Rule:** when a defender is sure to get there in this phase, the first four moves prepare the attack that follows, and the ball is
+  picked up with the fifth. Nobody may close the way of the one who fetches it.
+- For Carletto: choose those four moves together, as a plan for the first pass after the pick-up.
+
 ### Who reacts in defence (30 December 2026)
 - No fixed rule that the last man goes first. A move goes to whoever can really stop the attack: the run, the shot, a tackle, the
   free man. That is often somebody near the ball, and sometimes the last man.

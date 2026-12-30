@@ -3,8 +3,8 @@
 Ted Lasso is the CPU manager after Mike Bassett. Mike stays in the game exactly as he is. `ManagerTactics.generation` says who is
 playing, and every new idea is behind `QuickManager.IsTed`.
 
-Fixture: `TedLassoTests` (EditMode, category `TedLasso`). The boards come from the match of 29 December 2026
-against Mike Bassett, with the real squads and shooting lines. Each runs in both attacking directions. Where Mike plays the same board, the
+Fixture: `TedLassoTests` (EditMode, category `TedLasso`). The boards come from the matches of 29 and 30 December 2026
+against Mike Bassett and Ted Lasso, with the real squads and shooting lines. Each runs in both attacking directions. Where Mike plays the same board, the
 test expects what he did in the match, so that a change to him is seen.
 
 - [ ] A manager keeps the generation when saved and loaded, and old files load as Mike Bassett.
@@ -14,6 +14,12 @@ test expects what he did in the match, so that a change to him is seen.
 - [ ] A run with the ball has its end before it starts, and takes the offside line along (31:03, 20:46).
 - [ ] The free step after a tackle starts the run, or opens the way back (24:10, 42:44).
 - [ ] A pass is played where nobody rolls for it (30:03), and the goalkeeper is the way out (42:53).
+- [ ] No roll is given away in front of a receiver who can have the ball to feet (30:03 against Mike Bassett, 30 December 2026).
+- [ ] A short pass after a loose ball goes six hexes at most. The goalkeeper runs on to a back pass and backs off, but only if he gets clear of every
+  tackle. Otherwise it is the short pass or the long ball, whichever is worth more (8:29 against Ted).
+- [ ] A loose ball that is certain is picked up with the last move that helps (8:21).
+- [ ] The free hex at a first-time pass goes to whoever makes the shot or the pass harder, near or far from the goal.
+- [ ] A lost ball costs more when opponents are free to run (17:48, 18:27).
 - [ ] The goalkeeper steps for who gets the ball, does not leave the goal for a loose ball, and stands where the shot still has to pass (15:35, 27:49, 12:57).
 - [ ] The best headers go up for a corner, and the goalkeeper stays in goal.
 - [ ] The nearest defender stays with a forward who can get the ball next, also with a team-mate in the passing lane. Somebody gets between a runner and the goal.

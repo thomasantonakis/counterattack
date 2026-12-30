@@ -7,11 +7,14 @@ public sealed partial class TacticalBoard
     /// <summary>The ball is still loose, and this is the board as it will be once an opponent has collected it.</summary>
     public bool expected { get; private set; }
 
+    /// <summary>How far the next pass along the ground may go. After a loose ball that is less.</summary>
+    private int nextPass = GroundRange;
+
     /// <summary>The board once this player has collected the loose ball. The other team attacks if that is a defender.</summary>
-    public TacticalBoard CollectedBy(Piece collector)
+    public TacticalBoard CollectedBy(Piece collector, int nextPass = GroundRange)
     {
         var pieces = Copies(piece => piece == collector ? ballHex : piece.hex, !collector.attacks);
-        return new TacticalBoard(tactics, collector.attacks ? direction : -direction, ballHex, pieces, true) { expected = true };
+        return new TacticalBoard(tactics, collector.attacks ? direction : -direction, ballHex, pieces, true) { expected = true, nextPass = nextPass };
     }
 
     /// <summary>The board once the pass has arrived here and this player of the attack has it.</summary>
@@ -28,10 +31,13 @@ public sealed partial class TacticalBoard
             if (piece.offside || piece.hex == ballHex) continue;
             if (piece.hex == target) return piece;
             int distance = Distance(piece.hex, target);
-            if (!piece.keeper && distance <= piece.token.pace && distance < run) (run, nearest) = (distance, piece);
+            if ((!piece.keeper || GoalkeeperMayFetch(target)) && distance <= piece.token.pace && distance < run) (run, nearest) = (distance, piece);
         }
         return nearest;
     }
+
+    /// <summary>The own goalkeeper runs on to a back pass, but only in the own third.</summary>
+    public bool GoalkeeperMayFetch(HexCell hex) => hex.coordinates.x * direction <= -8;
 
     /// <summary>The board after several moves at once.</summary>
     public TacticalBoard After(IReadOnlyDictionary<PlayerToken, HexCell> moves)

@@ -347,7 +347,7 @@ public sealed partial class TacticalBoard
             }
             if (isHolder) { held = worth * room; continue; }
             // A blocked or distant player can still be reached through the air, at a price.
-            float reach = Mathf.Max(distance <= GroundRange ? lane : 0f, .3f);
+            float reach = Mathf.Max(distance <= nextPass ? lane : 0f, .3f);
             float option = worth * room * reach * onside[a];
             every += option;
             if (option > first) { third = second; second = first; first = option; }

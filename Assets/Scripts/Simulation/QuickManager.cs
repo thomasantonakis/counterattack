@@ -847,7 +847,7 @@ public sealed partial class QuickManager
             int run = int.MaxValue, chase = int.MaxValue, nearest = 50;
             foreach (var piece in board.attackers)
             {
-                if (piece.keeper || piece == board.holder || piece.offside) continue;
+                if (piece.keeper && !(IsTed && board.GoalkeeperMayFetch(target)) || piece == board.holder || piece.offside) continue;
                 int distance = TacticalBoard.Distance(piece.hex, target);
                 nearest = Mathf.Min(nearest, distance);
                 if (distance <= piece.token.pace && distance < run) { run = distance; runner = piece; }
@@ -860,6 +860,7 @@ public sealed partial class QuickManager
             // The player on the ball gets there just as soon, and takes the ball along instead of fetching it.
             if (board.holder != null && TacticalBoard.Distance(board.holder.hex, target) <= run && board.holder.token.pace > 0
                 && MatchManager.Instance.groundBallManager?.isKickoffPass != true) return -1f - .01f * nearest;
+            if (runner.keeper && !GetsClear(board, runner.token, target, runner.token.pace - run)) return -1f - .01f * nearest;
             worth = board.Worth(runner.token, target) * board.RoomAround(target) * .85f;
             gets = runner.token;
             stepsLeft = gets.pace - run;
@@ -912,6 +913,7 @@ public sealed partial class QuickManager
             if (TacticalBoard.Distance(board.ballHex, piece.hex) > range) continue;
             best = Mathf.Max(best, PassValue(board, piece.hex, piece.token));
         }
+        if (IsTed) best = Mathf.Max(best, BackPassToRunOnTo(board, range));
         return best * scale;
     }
 
@@ -1391,7 +1393,7 @@ public sealed partial class QuickManager
                 trodden.Add(mover.hex);
                 open = open.FindAll(action => action.targetHex == null || !trodden.Contains(action.targetHex));
             }
-            if (IsTed && mover == board.holder && !mover.keeper && match.movementPhaseManager.isActivated && !match.finalThirdManager.isActivated
+            if (IsTed && mover == board.holder && match.movementPhaseManager.isActivated && !match.finalThirdManager.isActivated
                 && NextStepOfTheRun(match, board, open) is { } step) return step;
             foreach (var action in open)
                 if (action.targetHex != null && planned.token == mover.token && action.targetHex == planned.target)
@@ -1412,7 +1414,7 @@ public sealed partial class QuickManager
         }
 
         var move = BestMove(match, board, open, now);
-        if (IsTed) move = StepUpTogether(match, board, open, move, now);
+        if (IsTed) move = BeforeThePickUp(match, board, open, StepUpTogether(match, board, open, move, now));
         planned = move;
         if (move.token == null || Leave(open) != null && move.gain <= Price(match)) return Leave(open);
         foreach (var action in open) if (Player(action) == move.token) return action;
@@ -1471,7 +1473,7 @@ public sealed partial class QuickManager
         if (piece == null) return best;
         int range = !phase ? IsTed && StepsForAPass(match) ? 1 : FinalThirdManager.StandardMovementRange : movement.isMovementPhase2f2 ? 2
             : piece == board.holder ? 1 : player.pace;
-        if (piece.keeper)
+        if (piece.keeper && !(IsTed && phase && piece == board.holder))
         {
             // The goalkeeper goes for a loose ball that nobody else reaches first, and otherwise only to a better place in goal.
             if (board.possession || TacticalBoard.Distance(piece.hex, board.ballHex) > range)
@@ -1522,7 +1524,7 @@ public sealed partial class QuickManager
                 return best;
             }
         }
-        if (IsTed && phase && piece == board.holder && !piece.keeper)
+        if (IsTed && phase && piece == board.holder)
         {
             PlanTheRun(match, board, player, movement.isMovementPhase2f2 ? movement.TwoForTwoRange : player.pace, out float worth);
             return run.Count == 0 ? best : new Move(player, run[0], worth);

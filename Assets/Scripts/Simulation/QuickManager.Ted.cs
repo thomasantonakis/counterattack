@@ -245,6 +245,85 @@ public sealed partial class QuickManager
         return choice == null || Leave(open) != null && best.gain <= Price(match) ? Leave(open) : choice;
     }
 
+    // ---- The way back ----
+
+    /// <summary>
+    /// A back pass the goalkeeper has to fetch, because he stands too far away for a pass to feet. What it is worth has in it whether he then
+    /// has the pace left to back off from the tackles.
+    /// </summary>
+    private float BackPassToRunOnTo(TacticalBoard board, int range)
+    {
+        float best = float.MinValue;
+        if (board.attackingKeeper is not { } keeper || keeper == board.holder || !board.GoalkeeperMayFetch(board.ballHex)
+            || TacticalBoard.Distance(board.ballHex, keeper.hex) <= range) return best;
+        foreach (var hex in HexGrid.GetHexesInRange(MatchManager.Instance.hexGrid, board.ballHex, range))
+            if (hex != null && !hex.isOutOfBounds && hex.isInGoal == 0 && hex.GetOccupyingToken() == null && board.WhoGets(hex) == keeper)
+                best = Mathf.Max(best, PassValue(board, hex, null));
+        return best;
+    }
+
+    /// <summary>
+    /// The owner's rule: a back pass is the wrong decision when the goalkeeper, once he has the ball, does not have the pace left to get
+    /// where nobody can tackle him.
+    /// </summary>
+    private static bool GetsClear(TacticalBoard board, PlayerToken player, HexCell from, int steps)
+    {
+        foreach (var hex in Around(player, from, steps, null))
+            if ((hex == from || board.DribbleDanger(hex) <= 0f) && board.TackledWhereTheyStand(player, hex) <= 0f) return true;
+        return false;
+    }
+
+    /// <summary>Where a player can be from here in so many steps, while this hex is taken by somebody else.</summary>
+    private static HashSet<HexCell> Around(PlayerToken player, HexCell from, int steps, HexCell taken)
+    {
+        var seen = new HashSet<HexCell> { from };
+        var edge = new List<HexCell>(seen);
+        for (int step = 0; step < steps; step++)
+        {
+            var next = new List<HexCell>();
+            foreach (var at in edge)
+                foreach (var hex in at.GetNeighbors(MatchManager.Instance.hexGrid))
+                    if (hex != null && hex != taken && !hex.isOutOfBounds && hex.isInGoal == 0 && (hex.GetOccupyingToken() == null || hex.GetOccupyingToken() == player)
+                        && seen.Add(hex)) next.Add(hex);
+            edge = next;
+        }
+        return seen;
+    }
+
+    // ---- A loose ball that is ours for certain ----
+
+    /// <summary>
+    /// A defender who picks up the ball ends the phase, and nobody else can get there before. So everybody else who has something to do
+    /// for the attack that follows goes first, and the ball is picked up with the last move.
+    /// </summary>
+    private Move BeforeThePickUp(MatchManager match, TacticalBoard board, List<RoomActionCandidate> open, Move best)
+    {
+        var movement = match.movementPhaseManager;
+        if (!movement.isActivated || !movement.isMovementPhaseDef || match.finalThirdManager.isActivated || board.possession || best.target != board.ballHex
+            || movement.DefendingMoveLimit - movement.defendersMoved < 2 || board.Find(best.token) is not { attacks: false } fetches) return best;
+        var ours = board.CollectedBy(fetches, TacticalBoard.FirstTimeRange);
+        float now = ours.Value(null, null);
+        Move first = new(null, null, Price(match));
+        foreach (var action in open)
+        {
+            if (action.step != RoomDecisionStep.ChooseActor || Player(action) is not { } player || player == best.token) continue;
+            if (ours.Find(player) is not { keeper: false } piece) continue;
+            foreach (var hex in Reach(board, player, player.pace))
+            {
+                // Whoever stops next to the ball rolls for it, and that can end the phase as well.
+                if (hex == piece.hex || hex.isInGoal != 0 || TacticalBoard.Distance(hex, board.ballHex) <= 1) continue;
+                float gain = Gain(ours, piece, hex, now);
+                if (gain > first.gain && Around(best.token, best.token.GetCurrentHex(), best.token.pace, hex).Contains(board.ballHex)) first = new Move(player, hex, gain);
+            }
+        }
+        if (first.token == null) return best;
+        // What the others would do for the defence is no longer the question.
+        considered.RemoveAll(other => other.move.token != best.token);
+        if (explains) Consider(null, first, first.gain);
+        if (explains) Notes += $"{best.token.playerName} picks the ball up with the last move; ";
+        return first;
+    }
+
     // ---- The price of a lost ball ----
 
     /// <summary>
@@ -299,7 +378,10 @@ public sealed partial class QuickManager
         var ways = Ways(board, player, pace);
         float stay = End(board, player, board.ballHex);
         var ends = new List<(HexCell hex, int steps, float safe, float value)>();
-        foreach (var (hex, (steps, safe)) in Ends(ways)) ends.Add((hex, steps, safe, AsARun(board, player, hex, steps, safe, End(board, player, hex))));
+        // A goalkeeper with the ball at his feet only backs off with it.
+        bool backs = player.IsGoalKeeper;
+        foreach (var (hex, (steps, safe)) in Ends(ways))
+            if (!backs || (hex.coordinates.x - board.ballHex.coordinates.x) * board.direction <= 0) ends.Add((hex, steps, safe, AsARun(board, player, hex, steps, safe, End(board, player, hex))));
         ends.Sort((a, b) => b.value.CompareTo(a.value));
         (HexCell hex, int steps) to = default;
         for (int i = 0; i < ends.Count && i < looksCloser; i++)
