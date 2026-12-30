@@ -45,6 +45,9 @@ public partial class GroundBallManager : MonoBehaviour
     public int diceRollsPending = 0;          // Number of pending dice rolls
     private string latestValidationInstruction = string.Empty;
     private PlayerToken pendingSetPieceTakerForCommit = null;
+    private const string CommittedTargetHighlight = "passTargetCommitted";
+    private HexCell paintedTargetHex = null;  // The target that is orange now
+    private bool targetIsResolved = false;    // The ball has arrived or somebody has intercepted it
 
     private void OnEnable()
     {
@@ -58,6 +61,28 @@ public partial class GroundBallManager : MonoBehaviour
         GameInputManager.OnClick -= OnClickReceived;
         GameInputManager.OnHover -= OnHoverReceived;
         GameInputManager.OnKeyPress -= OnKeyReceived;
+    }
+
+    private void LateUpdate()
+    {
+        HexCell target = isActivated && !isAwaitingTargetSelection && !targetIsResolved ? currentTargetHex : null;
+        if (paintedTargetHex != target) ClearPaintedTarget();
+        if (target == null) return;
+        // Paint only. The goalkeeper may move to every hex in highlightedHexes, so the target must not get in there.
+        paintedTargetHex = target;
+        if (target.HighlightReason != CommittedTargetHighlight) target.HighlightHex(CommittedTargetHighlight);
+    }
+
+    private void ResolveTarget()
+    {
+        targetIsResolved = true;
+        ClearPaintedTarget();
+    }
+
+    private void ClearPaintedTarget()
+    {
+        if (paintedTargetHex != null && paintedTargetHex.HighlightReason == CommittedTargetHighlight) paintedTargetHex.ResetHighlight();
+        paintedTargetHex = null;
     }
 
     private void OnClickReceived(PlayerToken token, HexCell hex)
@@ -344,6 +369,7 @@ public partial class GroundBallManager : MonoBehaviour
             CommitToThisAction();
         }
         isAwaitingTargetSelection = true;
+        targetIsResolved = false;
         latestValidationInstruction = string.Empty;
         Debug.Log("GroundBallManager activated. Waiting for target selection...");
     }
@@ -855,6 +881,7 @@ public partial class GroundBallManager : MonoBehaviour
     private async Task MoveTheBall(HexCell trgDestHex)
     {
         await helperFunctions.StartCoroutineAndWait(HandleGroundBallMovement(trgDestHex, allowGKBoxMove: false)); // Execute pass
+        ResolveTarget();
         PlayerToken receiver = trgDestHex != null ? trgDestHex.GetOccupyingToken() : null;
         if (receiver != null
             && receiver.isAttacker
@@ -1051,6 +1078,7 @@ public partial class GroundBallManager : MonoBehaviour
 
     private void ResolveGroundInterceptionSuccess(PlayerToken defenderToken)
     {
+        ResolveTarget();
         Debug.Log($"Pass intercepted by {defenderToken.name} at {currentDefenderHex.coordinates}!");
         MatchManager.Instance.gameData.gameLog.LogEvent(
             defenderToken
@@ -1109,6 +1137,7 @@ public partial class GroundBallManager : MonoBehaviour
     public void CleanUpPass()
     {
         hexGrid.ClearHighlightedHexes();
+        ClearPaintedTarget();
         isAvailable = false;
         isActivated = false;
         isAwaitingTargetSelection = false;
