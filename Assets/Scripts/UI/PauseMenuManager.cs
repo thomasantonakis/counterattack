@@ -71,6 +71,7 @@ public class PauseMenuManager : MonoBehaviour
 
     private bool isPaused = false;
     private bool leaveAfterNamedSave;
+    private string lastSaveAsName;
     private bool isSaveAvailable = false;
     private TMP_Text saveMatchLabel;
     private TMP_Text saveMatchAsLabel;
@@ -502,7 +503,7 @@ public class PauseMenuManager : MonoBehaviour
         }
 
         leaveAfterNamedSave = leaveAfterSave;
-        saveNameInput.SetTextWithoutNotify(BuildDefaultSaveAsName());
+        saveNameInput.SetTextWithoutNotify(lastSaveAsName ?? BuildDefaultSaveAsName());
         UpdateSaveAsPreview(saveNameInput.text);
         saveModalStatusText.text = string.Empty;
         SetOverwriteConfirmActive(false);
@@ -551,7 +552,11 @@ public class PauseMenuManager : MonoBehaviour
             Debug.Log(message);
             saveAsOverlay.SetActive(false);
             if (leaveAfterNamedSave) LeaveMatch();
-            else saveGameDialog.ShowSaved(Path.GetFileNameWithoutExtension(savedPath));
+            else
+            {
+                lastSaveAsName = Path.GetFileNameWithoutExtension(savedPath);
+                saveGameDialog.ShowSaved(lastSaveAsName);
+            }
             return;
         }
 

@@ -207,6 +207,29 @@ public sealed class SaveGameConfirmationFixture
         StillPaused("after OK");
     }
 
+    public IEnumerator RunRememberName()
+    {
+        yield return OpenMatch(withName: false);
+        pause.saveMatchAsButton.onClick.Invoke();
+        var input = pause.saveNameInput;
+        yield return Until(() => input.isFocused, "first filename focus");
+        foreach (string name in new[] { "Cup match", "Cup match v2" })
+        {
+            input.text = name;
+            pause.saveAsSaveButton.onClick.Invoke();
+            yield return Until(() => dialog.IsOpen && !dialog.IsSaving, "saved name");
+            Ok.onClick.Invoke();
+            pause.saveMatchAsButton.onClick.Invoke();
+            yield return Until(() => input.isFocused, "reopened filename focus");
+            Assert.That(input.text, Is.EqualTo(name));
+            Assert.That(Math.Abs(input.selectionStringAnchorPosition - input.selectionStringFocusPosition), Is.EqualTo(name.Length));
+        }
+        input.text = "Discard this edit";
+        pause.saveAsCancelButton.onClick.Invoke();
+        pause.saveMatchAsButton.onClick.Invoke();
+        Assert.That(input.text, Is.EqualTo("Cup match v2"));
+    }
+
     public IEnumerator RunWithoutName()
     {
         yield return OpenMatch(withName: false);
