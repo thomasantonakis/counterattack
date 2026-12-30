@@ -230,6 +230,11 @@ public partial class FreeKickManager : MonoBehaviour
         }
         if (isWaitingForSetupPhase)
         {
+            if (keyData.key == KeyCode.G && TrySendGoalkeeperBackToGoal())
+            {
+                keyData.Consume(nameof(FreeKickManager));
+                return;
+            }
             if (keyData.key == KeyCode.X)
             {
                 Debug.Log("Player attempts to forfeit the remaining moves for this phase.");
@@ -987,6 +992,40 @@ public partial class FreeKickManager : MonoBehaviour
         Debug.Log($"Move {movesUsed} just performed");
     }
 
+    /// <summary>The middle of the goal line, while the defending goalkeeper can be sent back there: only if nobody is on it.</summary>
+    private HexCell GetGoalkeeperBackToGoalHex(out PlayerToken goalkeeper)
+    {
+        goalkeeper = null;
+        MatchManager match = MatchManager.Instance;
+        if (!isActivated || !isWaitingForSetupPhase || IsResolvingSetup || match == null || hexGrid == null
+            || match.currentState is not (MatchManager.GameState.FreeKickDefGK1 or MatchManager.GameState.FreeKickDefGK2))
+        {
+            return null;
+        }
+
+        goalkeeper = GetEligibleSetupTokensForDecision().FirstOrDefault(OnlineSetPiecePlayer);
+        if (goalkeeper == null) return null;
+
+        var direction = goalkeeper.isHomeTeam ? match.homeTeamDirection : match.awayTeamDirection;
+        int goalLine = direction == MatchManager.TeamAttackingDirection.LeftToRight ? -18 : 18;
+        HexCell middle = hexGrid.GetHexCellAt(new Vector3Int(goalLine, 0, 0));
+        HexCell ballHex = ball != null ? ball.GetCurrentHex() : null;
+        bool available = middle != null && !middle.isAttackOccupied && !middle.isDefenseOccupied && middle.GetOccupyingToken() == null
+            && ballHex != null && HexGridUtils.GetHexStepDistance(middle.coordinates, ballHex.coordinates) > 2;
+        return available ? middle : null;
+    }
+
+    private bool TrySendGoalkeeperBackToGoal()
+    {
+        HexCell middle = GetGoalkeeperBackToGoalHex(out PlayerToken goalkeeper);
+        if (middle == null) return false;
+
+        // The same move as clicking the goalkeeper and then the hex.
+        selectedToken = goalkeeper;
+        StartCoroutine(HandleSetupHexSelection(middle));
+        return true;
+    }
+
     private bool CanShowSetupMoveHover(HexCell hex)
     {
         if (!isActivated
@@ -1529,6 +1568,9 @@ public partial class FreeKickManager : MonoBehaviour
             : "This phase cannot be skipped until the required defender is moved. ";
     }
 
+    private string FormatBackToGoalOption()
+        => GetGoalkeeperBackToGoalHex(out _) != null ? "Press [G] to put them back in the middle of the goal line, " : "";
+
     private void AppendSetPieceObligations(StringBuilder sb, MatchManager.GameState state)
     {
         List<PlayerToken> currentKickers = GetPotentialKickersAroundBall();
@@ -2050,21 +2092,23 @@ public partial class FreeKickManager : MonoBehaviour
                 case MatchManager.GameState.FreeKickDefGK1:
                     if (selectedToken != null)
                     {
-                        sb.Append(FormatSetupSkipInstruction($"Click on a Hex to move {selectedToken.name} to, or Press [X] to leave them there, "));
+                        sb.Append(FormatSetupSkipInstruction($"Click on a Hex to move {selectedToken.name} to, {FormatBackToGoalOption()}or Press [X] to leave them there, "));
                     }
                     else
                     {
-                        sb.Append(FormatSetupSkipInstruction("Click on the Defending GK to move before the moving sequence or Press [X] to leave them there, "));
+                        string backToGoal = FormatBackToGoalOption();
+                        sb.Append(FormatSetupSkipInstruction($"Click on the Defending GK to move before the moving sequence{(backToGoal.Length > 0 ? ", " : " ")}{backToGoal}or Press [X] to leave them there, "));
                     }
                     break;
                 case MatchManager.GameState.FreeKickDefGK2:
                     if (selectedToken != null)
                     {
-                        sb.Append(FormatSetupSkipInstruction($"Click on a Hex to move {selectedToken.name} to, or Press [X] to leave them there, "));
+                        sb.Append(FormatSetupSkipInstruction($"Click on a Hex to move {selectedToken.name} to, {FormatBackToGoalOption()}or Press [X] to leave them there, "));
                     }
                     else
                     {
-                        sb.Append(FormatSetupSkipInstruction("Click on the Defending GK to move just before the Kick or Press [X] to leave them there, "));
+                        string backToGoal = FormatBackToGoalOption();
+                        sb.Append(FormatSetupSkipInstruction($"Click on the Defending GK to move just before the Kick{(backToGoal.Length > 0 ? ", " : " ")}{backToGoal}or Press [X] to leave them there, "));
                     }
                     break;
                 case MatchManager.GameState.FreeKickAtt1:
