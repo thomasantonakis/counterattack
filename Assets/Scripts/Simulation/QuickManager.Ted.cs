@@ -245,6 +245,45 @@ public sealed partial class QuickManager
         return choice == null || Leave(open) != null && best.gain <= Price(match) ? Leave(open) : choice;
     }
 
+    // ---- Running back ----
+
+    /// <summary>
+    /// The owner, 22:42 and 24:07: with too few players behind the ball, the moves go to whoever has a chance to get to the player on the ball
+    /// before the shot, now or in one of the next phases. Not always the last man: his pace counts as much as his place. Who cannot get there
+    /// any more only goes back to his place in the team, and that can wait.
+    /// </summary>
+    private static float RunsBack(TacticalBoard board, TacticalBoard.Piece piece, HexCell to)
+    {
+        const int enough = 3;
+        const float worth = .06f, canWait = .6f;
+        if (!board.possession || board.holder == null || board.holder.keeper) return 0f;
+        int behind = 0;
+        foreach (var other in board.defenders)
+            if (!other.keeper && other.hex.coordinates.x * board.direction >= board.ballHex.coordinates.x * board.direction) behind++;
+        if (behind >= enough) return 0f;
+        float missing = (enough - behind) / (float)enough, here = CatchesHim(board, piece, piece.hex), there = CatchesHim(board, piece, to);
+        float place = board.ShapeCost(piece, piece.hex) - board.ShapeCost(piece, to);
+        return missing * (worth * (there * there - here * here) - canWait * (1f - there) * Mathf.Max(0f, place));
+    }
+
+    /// <summary>
+    /// How near this defender comes to the player on the ball, who runs at goal and shoots at the end of the last run. From 0, out of reach, to 1.
+    /// </summary>
+    private static float CatchesHim(TacticalBoard board, TacticalBoard.Piece piece, HexCell hex)
+    {
+        const float outOfReach = 8f, shootsAt = 13f * .8660254f;
+        var (bx, bz) = TacticalBoard.Plane(board.ballHex);
+        var (x, z) = TacticalBoard.Plane(hex);
+        float dx = shootsAt * board.direction - bx, dz = -bz * .5f, length = Mathf.Max(.1f, Mathf.Sqrt(dx * dx + dz * dz)), margin = float.MinValue;
+        int pace = Mathf.Max(1, board.holder.token.pace);
+        for (int run = 0; run == 0 || run * pace < length; run++)
+        {
+            float part = Mathf.Min(1f, run * pace / length), px = bx + part * dx - x, pz = bz + part * dz - z;
+            margin = Mathf.Max(margin, run * piece.token.pace + 1f - Mathf.Sqrt(px * px + pz * pz));
+        }
+        return Mathf.Clamp01(1f + margin / outOfReach);
+    }
+
     // ---- Nobody runs back and forth ----
 
     private readonly List<(PlayerToken player, HexCell from, HexCell ball, MatchManager.TeamInAttack attack, int at)> lastRuns = new();
@@ -253,6 +292,7 @@ public sealed partial class QuickManager
     private void RememberTheRun(MatchManager match, RoomActionCandidate chosen)
     {
         var movement = match.movementPhaseManager;
+        if (chosen.step == RoomDecisionStep.ChooseActor) trodden.Clear();
         if (chosen.step != RoomDecisionStep.ChooseTarget || chosen.targetHex == null || chosen.actionType != RoomActionType.StartMovement
             || !movement.isActivated || match.finalThirdManager.isActivated || movement.selectedToken is not { } player || player.GetCurrentHex() == match.ball.GetCurrentHex()) return;
         lastRuns.RemoveAll(run => match.totalCompletedActions - run.at is < 0 or > RemembersActions);
@@ -265,8 +305,10 @@ public sealed partial class QuickManager
     /// </summary>
     private bool GoesBack(MatchManager match, TacticalBoard board, TacticalBoard.Piece piece, HexCell to)
     {
-        const int aRun = 2, sameArea = 7;
-        if (!IsTed || piece.keeper || TacticalBoard.Distance(piece.hex, to) < aRun || TacticalBoard.Distance(to, board.ballHex) <= 1) return false;
+        const int aRun = 2;
+        // The goalkeeper follows the ball, so for him only a ball that lies still is the same.
+        int sameArea = piece.keeper ? 1 : 7;
+        if (!IsTed || TacticalBoard.Distance(piece.hex, to) < aRun || TacticalBoard.Distance(to, board.ballHex) <= 1) return false;
         foreach (var (player, from, ball, attack, at) in lastRuns)
             if (player == piece.token && attack == match.teamInAttack && match.totalCompletedActions - at is > 0 and <= RemembersActions
                 && TacticalBoard.Distance(from, to) <= 1 && TacticalBoard.Distance(ball, board.ballHex) <= sameArea) return true;
@@ -403,7 +445,8 @@ public sealed partial class QuickManager
         run.Clear();
         (runner, runIsAt) = (player, board.ballHex);
         gain = 0f;
-        var ways = Ways(board, player, pace);
+        // Within one run nobody comes back to a hex he has left.
+        var ways = Ways(board, player, pace, match.movementPhaseManager.isDribblerRunning ? trodden : null);
         float stay = End(board, player, board.ballHex);
         var ends = new List<(HexCell hex, int steps, float safe, float value)>();
         // A goalkeeper with the ball at his feet only backs off with it.
@@ -424,6 +467,24 @@ public sealed partial class QuickManager
                 Notes += $"end {ends[i].hex.coordinates.x},{ends[i].hex.coordinates.z} after {ends[i].steps} {(ends[i].value - stay) * 100f:+0.0;-0.0}"
                     + $" then {(AsARun(board, player, ends[i].hex, ends[i].steps, ends[i].safe, End(board.AfterFreeStep(ends[i].hex), player, ends[i].hex)) - stay) * 100f:+0.0;-0.0}; ";
         for (var at = to.hex; at != null && to.steps > 0; at = ways[to.steps--][at].back) run.Insert(0, at);
+    }
+
+    /// <summary>The way to a better place for the snapshot than here. The whole way is kept, so the next steps go there too.</summary>
+    private HexCell RunToAnAngle(TacticalBoard board, PlayerToken player, int pace, float now, out float ahead)
+    {
+        ahead = 0f;
+        trodden.Add(board.ballHex);
+        var ways = Ways(board, player, pace, trodden);
+        (HexCell hex, int steps) to = default;
+        foreach (var (hex, (steps, safe)) in Ends(ways))
+            if (hex.isInPenaltyBox == board.direction && safe * board.Snapshot(player, hex) is var there && there > ahead) (ahead, to) = (there, (hex, steps));
+        if (to.hex == null || ahead <= now) return to.hex;
+        run.Clear();
+        for (var at = to.hex; at != null && to.steps > 0; at = ways[to.steps--][at].back) run.Insert(0, at);
+        var first = run[0];
+        run.RemoveAt(0);
+        (runner, runIsAt) = (player, first);
+        return first;
     }
 
     /// <summary>The best that a player who has just won the ball can run to.</summary>
@@ -452,7 +513,7 @@ public sealed partial class QuickManager
     }
 
     /// <summary>For every number of steps: where the player can be with the ball, how safely, and from which hex.</summary>
-    private static List<Dictionary<HexCell, (float safe, HexCell back)>> Ways(TacticalBoard board, PlayerToken player, int pace)
+    private static List<Dictionary<HexCell, (float safe, HexCell back)>> Ways(TacticalBoard board, PlayerToken player, int pace, HashSet<HexCell> been = null)
     {
         var ways = new List<Dictionary<HexCell, (float safe, HexCell back)>> { new() { [board.ballHex] = (1f, null) } };
         var dangers = new Dictionary<HexCell, float>();
@@ -462,7 +523,7 @@ public sealed partial class QuickManager
             foreach (var (from, (soFar, _)) in ways[step - 1])
                 foreach (var hex in from.GetNeighbors(MatchManager.Instance.hexGrid))
                 {
-                    if (hex == null || hex.isOutOfBounds || hex.isInGoal != 0 || hex.GetOccupyingToken() is { } other && other != player) continue;
+                    if (hex == null || hex.isOutOfBounds || hex.isInGoal != 0 || hex.GetOccupyingToken() is { } other && other != player || been != null && been.Contains(hex)) continue;
                     if (!dangers.TryGetValue(hex, out float danger)) danger = dangers[hex] = board.DribbleDanger(hex);
                     float safe = soFar * (1f - danger);
                     if (!next.TryGetValue(hex, out var known) || safe > known.safe) next[hex] = (safe, from);

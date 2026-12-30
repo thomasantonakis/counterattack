@@ -171,6 +171,9 @@ How the owner plays, from interviews that started on 26 December 2026. It is the
   of where it was. When the ball has gone somewhere else, there is a reason to go back.
 
 ### Who reacts in defence (30 December 2026)
+- Built for Ted: with fewer than three outfield players behind the ball, each defender is rated by his chance to get to the player on the ball before
+  the last run and the shot. His pace counts as much as his place, so it is not always the last man. Who has no chance any more waits.
+- Built for Ted: a defender's move is compared with staying where he is, so whoever already stands well in the way stays there.
 - No fixed rule that the last man goes first. A move goes to whoever can really stop the attack: the run, the shot, a tackle, the
   free man. That is often somebody near the ball, and sometimes the last man.
 - Now, for Ted only: the free hex at a first-time pass is chosen by what it does to the pass and to the shot that follows.

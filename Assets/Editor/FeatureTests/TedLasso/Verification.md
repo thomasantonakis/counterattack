@@ -20,6 +20,9 @@ test expects what he did in the match, so that a change to him is seen.
 - [ ] A loose ball that is certain is picked up with the last move that helps (8:21).
 - [ ] Nobody runs back and forth: not the goalkeeper with the ball after he fetched it, and nobody without the ball while the same team attacks and
   the ball stays in the same area (match 014 of the round of 30 December 2026). To fetch the ball and come back with it is fine.
+- [ ] A player who looks for a better angle keeps one plan for the whole run, and the goalkeeper does not walk across his box and back while the
+  ball lies still (matches 010 and 007 of the second round of 30 December 2026).
+- [ ] With too few players behind the ball, the moves go to whoever can still get to the player on the ball (22:42 and 24:07 of the owner's match).
 - [ ] The free hex at a first-time pass goes to whoever makes the shot or the pass harder, near or far from the goal.
 - [ ] A lost ball costs more when opponents are free to run (17:48, 18:27).
 - [ ] The goalkeeper steps for who gets the ball, does not leave the goal for a loose ball, and stands where the shot still has to pass (15:35, 27:49, 12:57).

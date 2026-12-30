@@ -337,10 +337,11 @@ public sealed partial class QuickManager
         if (movement.isDribblerRunning && movement.remainingDribblerPace > 0)
             foreach (var hex in board.ballHex.GetNeighbors(match.hexGrid))
             {
-                if (hex.isOutOfBounds || hex.isInGoal != 0 || hex.GetOccupyingToken() != null) continue;
+                if (IsTed || hex.isOutOfBounds || hex.isInGoal != 0 || hex.GetOccupyingToken() != null) continue;
                 float there = RunSnapshot(match, board, hex, movement.remainingDribblerPace - 1);
                 if (there > ahead) { ahead = there; better = hex; }
             }
+        if (IsTed && movement.isDribblerRunning && movement.remainingDribblerPace > 0) better = RunToAnAngle(board, player, movement.remainingDribblerPace, now, out ahead);
         string corner = board.CornersAreWelcome ? ", and a corner is likely" : "";
         Reason = $"worth {now * 100f:0}% now, {ahead * 100f:0}% from a better angle{corner}";
         // The same player and the same kind of shot, so only the chance decides.
@@ -1491,7 +1492,7 @@ public sealed partial class QuickManager
                 if (contested) return best;
                 foreach (var hex in Reach(board, player, range))
                 {
-                    if (hex == piece.hex || hex.isInGoal != 0 || hex == board.ballHex) continue;
+                    if (hex == piece.hex || hex.isInGoal != 0 || hex == board.ballHex || phase && GoesBack(match, board, piece, hex)) continue;
                     float better = KeeperGain(board, piece, hex, now);
                     if (better > best.gain) best = new Move(player, hex, better);
                 }
@@ -1653,7 +1654,9 @@ public sealed partial class QuickManager
             return ahead > 0f ? gain + .8f * (ahead - board.Snapshot(piece.token, piece.hex) * tactics[Tactic.SnapshotWill]) : gain;
         }
         if (board.expected) return gain + StillLoose(board, piece, to);
-        if (IsTed && !piece.attacks && !piece.keeper) gain += TheAttackStopped * (board.GoalThreat(null, null) - board.GoalThreat(piece, to));
+        // He goes, compared with he stays. Against "nobody was asked" the one who stands best in the way looked good everywhere.
+        if (IsTed && !piece.attacks && !piece.keeper) gain += TheAttackStopped * (board.GoalThreat(piece, piece.hex) - board.GoalThreat(piece, to))
+            + RunsBack(board, piece, to);
         if (!piece.attacks && !piece.keeper && TacticalBoard.Distance(to, board.ballHex) == 1 && !board.holder.keeper
             && TacticalBoard.Distance(piece.hex, board.ballHex) > 1)
         {

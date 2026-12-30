@@ -257,7 +257,7 @@ public sealed class TedLassoTests
     // ---- Running with the ball ----
 
     /// <summary>One run with the ball, hex by hex, as the game offers it. Gives the hexes on the way, the start included.</summary>
-    private List<HexCell> Run(QuickManager manager, string shirt)
+    private List<HexCell> Run(QuickManager manager, string shirt, bool shoots = false)
     {
         var movement = board.movement;
         var player = players[shirt];
@@ -293,8 +293,12 @@ public sealed class TedLassoTests
             var steps = player.GetCurrentHex().GetNeighbors(board.grid).Where(hex => hex != null && !hex.isOutOfBounds && hex.isInGoal == 0 && hex.GetOccupyingToken() == null)
                 .Select(hex => new RoomActionCandidate { manager = nameof(MovementPhaseManager), actionType = RoomActionType.StartMovement,
                     step = RoomDecisionStep.ChooseTarget, actor = player, targetHex = hex, isExecutableNow = true }).Append(End(true));
+            // In the box a snapshot is offered after every step.
+            bool snapshot = shoots && pace < left && player.GetCurrentHex().isInPenaltyBox == -side;
+            if (snapshot)
+                steps = steps.SkipLast(1).Append(Key("S", RoomActionType.Shot)).Append(Key("X", RoomActionType.ContinueWithoutShot));
             var chosen = Choose(manager, steps, 10 + pace);
-            if (chosen.isForfeit) break;
+            if (chosen.isForfeit || chosen.targetHex == null) break;
             board.Place(player, chosen.targetHex);
             board.ball.PlaceAtCell(chosen.targetHex);
             way.Add(chosen.targetHex);
@@ -551,6 +555,76 @@ public sealed class TedLassoTests
             }
         }
         Assert.That(back, Is.Empty);
+    }
+
+    private const string SoaresGoesIntoTheBox = "H1:-17,-1 H2:-10,-9 H3:-6,10 H4:-10,1 H5:-1,-4 H6:-6,-5 H7:2,-10 H8:-4,0 H9:7,3 H10:5,-6 H11:1,5 "
+        + "A1:14,-1 A2:3,7 A3:-1,-10 A4:3,-9 A5:3,0 A6:-1,3 A7:-11,4 A8:-2,-4 A9:-10,-4 A10:-10,-3 A11:-10,-8";
+
+    /// <summary>
+    /// 38:00 of a match between Mike and Ted on 30 December 2026: into the box, a step out of it for a better angle, and back to the same hex. One
+    /// rule wanted the angle, and the next step came from another rule that did not know about it.
+    /// </summary>
+    [Test]
+    public void NobodyStepsBackAndForthForABetterAngle([Values(1, -1)] int side)
+    {
+        Moment(side, true, (-10, -3), SoaresGoesIntoTheBox, KuzmicAndTheOthers);
+        var way = Run(Ted(), "A10", true);
+        TestContext.WriteLine(string.Join(" ", way.Select(hex => Real(hex))));
+        Assert.That(way.Count, Is.GreaterThan(1), "he goes for goal");
+        Assert.That(way.Distinct().Count(), Is.EqualTo(way.Count), "never back to where he was");
+    }
+
+    private const string AbrahamHasTheBall = "H1:-13,-5 H2:-1,-13 H3:2,8 H4:-5,3 H5:-7,-5 H6:2,-3 H7:6,-12 H8:6,2 H9:7,3 H10:7,-9 H11:6,7 "
+        + "A1:14,-2 A2:4,7 A3:2,-4 A4:6,-7 A5:6,1 A6:2,2 A7:4,5 A8:3,-2 A9:-5,-8 A10:-5,-1 A11:6,-9";
+    // One phase later. The ball has not moved.
+    private const string TheOthersMoveUp = "A2:4,7 A3:2,-4 A4:4,-8 A5:4,0 A6:2,2 A7:4,5 A8:0,-6 A9:-5,-8 A10:-5,-1 A11:4,-10 H1:-13,-5 H2:-1,-13 H3:-2,6 H4:-5,3 H5:-7,-5 H6:0,-4 H7:6,-12 H8:2,0 H9:6,-1 H10:5,-5 H11:6,7";
+
+    /// <summary>A match between Ted and Mike on 30 December 2026: Aziz walked across his box and back while the ball lay still 27 hexes away.</summary>
+    [Test]
+    public void TheGoalkeeperDoesNotWalkAcrossHisBoxAndBack([Values(1, -1)] int side)
+    {
+        Moment(side, false, (-1, -13), AbrahamHasTheBall, AzizAndTheOthers);
+        var ted = Ted();
+        var keeper = players["A1"];
+        var first = keeper.GetCurrentHex();
+        // He went there in the match. Here it is the only hex that is offered.
+        board.movement.isActivated = board.movement.isMovementPhaseDef = true;
+        board.movement.selectedToken = keeper;
+        var second = Choose(ted, new[] { new RoomActionCandidate { manager = nameof(MovementPhaseManager), actionType = RoomActionType.StartMovement,
+            step = RoomDecisionStep.ChooseTarget, actor = keeper, targetHex = At(13, 2), isExecutableNow = true } }, 500).targetHex;
+        board.Place(keeper, second);
+        board.match.totalCompletedActions++;
+        foreach (var player in players.Values.Where(p => p != keeper)) player.GetCurrentHex().occupyingToken = null;
+        foreach (string entry in TheOthersMoveUp.Split(' '))
+        {
+            var at = entry.Split(':')[1].Split(',').Select(int.Parse).ToArray();
+            board.Place(players[entry.Split(':')[0]], At(at[0], at[1]));
+        }
+        MovementPhase(ted, 1, false, "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10", "A11");
+        TestContext.WriteLine($"goalkeeper {Real(first)} {Real(second)} {Real(keeper.GetCurrentHex())}");
+        Assert.That(TacticalBoard.Distance(first, keeper.GetCurrentHex()), Is.GreaterThan(1));
+    }
+
+    private const string SoaresIsAway = "H1:-18,0 H2:-16,-6 H3:-14,-1 H4:-10,-11 H5:-10,-4 H6:-8,-8 H7:-16,1 H8:-16,-3 H9:4,1 H10:1,-8 H11:-14,0 "
+        + "A1:14,-2 A2:-10,2 A3:-13,-11 A4:-9,-3 A5:-13,-2 A6:-17,-2 A7:-15,-8 A8:-13,-6 A9:-18,-5 A10:-8,-7 A11:-11,-12";
+    private const string SoaresIsStillAway = "H1:-18,0 H2:-14,-6 H3:-14,-1 H4:-10,-6 H5:-10,-4 H6:-8,-8 H7:-12,3 H8:-14,-3 H9:8,3 H10:6,-7 H11:-14,0 "
+        + "A1:14,-2 A2:-10,2 A3:-9,-9 A4:-9,-3 A5:-9,-1 A6:-12,-3 A7:-10,-5 A8:-13,-6 A9:-18,-5 A10:-8,-7 A11:-5,-10";
+
+    /// <summary>
+    /// 22:42 and 24:07 of the owner's match: Soares runs at goal, and the five moves went to the players who were too far away to catch anybody.
+    /// </summary>
+    [Test]
+    public void TheMovesGoToWhoeverCanStopTheAttack([Values(1, -1)] int side, [Values] bool later)
+    {
+        var ball = later ? (6, -7) : (1, -8);
+        Moment(side, false, ball, later ? SoaresIsStillAway : SoaresIsAway, RomaAndRichmond);
+        var before = players.Values.ToDictionary(p => p, p => p.GetCurrentHex());
+        MovementPhase(Ted(), 5, false);
+        TestContext.WriteLine("moved " + string.Join(" ", before.Where(p => p.Key.GetCurrentHex() != p.Value).Select(p => $"{p.Key.playerName} {Real(p.Value)}")));
+        bool Moved(string shirt) => players[shirt].GetCurrentHex() != before[players[shirt]];
+        // 24:07: Moriuchi is the last man and fast enough. 22:42: Ferraro and Moriuchi still have a chance, and Delgado, the furthest away, has none.
+        Assert.That(Moved("A11"), Is.True, "Moriuchi runs back");
+        if (!later) Assert.That(Moved("A2") && !Moved("A6"), Is.True, "Ferraro runs back, and Delgado waits");
     }
 
     // Two corners of Ted Lasso: two men back against three forwards, and then nobody but the goalkeeper.
