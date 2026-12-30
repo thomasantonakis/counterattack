@@ -49,18 +49,18 @@ public class GoalCelebrationTests
         var template = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/GoalCelebration.mat");
         Assert.That(art.width, Is.EqualTo(1920));
         Assert.That(art.height, Is.EqualTo(1080));
-        var style = TokenKitCatalog.GetPresetByIdOrAlias(id).Style;
+        var kit = TokenKitCatalog.GetPresetByIdOrAlias(id);
+        var style = kit.Style;
         Assert.That(style.family, Is.EqualTo(family));
-        var (body, trim) = GoalCelebration.Colours(style);
+        var (body, _) = GoalCelebration.Colours(style);
         var mat = new Material(template);
         var previous = RenderTexture.active;
         var target = RenderTexture.GetTemporary(1920, 1080, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
         var sample = new Texture2D(1, 1, TextureFormat.RGBA32, false);
         try
         {
-            mat.SetColor("_Body", body);
-            mat.SetColor("_Trim", trim);
-            mat.SetVector("_Stripe", GoalCelebration.Stripe(style));
+            var plain = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Art/UI/MatchEvents/Goals/plain.png");
+            GoalCelebration.ApplyKit(mat, kit, plain);
             RenderTexture.active = target;
             GL.Clear(true, true, Color.clear);
             Graphics.Blit(art, target, mat);
@@ -73,7 +73,13 @@ public class GoalCelebrationTests
             void Check(Color actual, Color expected) =>
                 Assert.That(Vector4.Distance(actual, expected), Is.LessThan(.04f));
             Check(Pixel(405, 345), new Color32(190, 113, 67, 255));
-            Check(Pixel(350, 1050), trim);
+            Check(Pixel(350, 1050), kit.ShortsColor);
+            Check(Pixel(800, 1050), kit.ShortsColor);
+            if (id == "Ajax")
+            {
+                Check(Pixel(350, 1050), new Color32(230, 230, 230, 255));
+                Check(Pixel(390, 660), new Color32(173, 21, 39, 255));
+            }
             Check(file == "singleStriped" ? Pixel(270, 540) : Pixel(910, 700), body);
             Assert.That(Pixel(50, 250).a, Is.Zero);
         }

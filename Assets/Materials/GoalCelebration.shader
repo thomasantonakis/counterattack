@@ -3,6 +3,9 @@ Shader "Counterattack/GoalCelebration"
     Properties
     {
         [PerRendererData] _MainTex ("Illustration", 2D) = "white" {}
+        _Plain ("Plain kit reference", 2D) = "white" {}
+        _PlainOffset ("Reference alignment", Vector) = (0,0,0,0)
+        _Shorts ("Shorts", Color) = (0.153,0.169,0.235,1)
         _Stripe ("Stripe direction and half width", Vector) = (0,0,0,0)
         _Body ("Shirt", Color) = (0.275,0.361,0.663,1)
         _Trim ("Pattern", Color) = (0.153,0.169,0.235,1)
@@ -18,8 +21,8 @@ Shader "Counterattack/GoalCelebration"
             #pragma vertex vert_img
             #pragma fragment frag
             #include "UnityCG.cginc"
-            sampler2D _MainTex;
-            float4 _Body, _Trim, _Stripe;
+            sampler2D _MainTex, _Plain;
+            float4 _Body, _Trim, _Stripe, _Shorts, _PlainOffset;
 
             float4 frag(v2f_img i) : SV_Target
             {
@@ -41,9 +44,8 @@ Shader "Counterattack/GoalCelebration"
                     float neck = first ? 249 : 280;
                     float v = (y - neck) / (first ? 260 : 213);
                     float u = first ? (x - 186 - 5*v)/162 : (x - 471 + 62*v)/139;
-                    float hem = first ? 501 + max(0, x-128)*.12 : 485 + max(0, x-380)*.13;
                     float reach = abs(_Stripe.x*_Stripe.y)>.1 && v<.4 && mixAmount>.5 ? .87 : .54;
-                    if (abs(u)<reach && (y>=neck || mixAmount>.5) && y<hem)
+                    if (abs(u)<reach && (y>=neck || mixAmount>.5))
                     {
                         float dist = abs(_Stripe.x*u - _Stripe.y*(v-.44)*(first ? 1.6 : 1.53));
                         mixAmount = smoothstep(_Stripe.z-.004, _Stripe.z+.004, dist);
@@ -55,7 +57,14 @@ Shader "Counterattack/GoalCelebration"
                     original = GammaToLinearSpace(original);
                     light = GammaToLinearSpace(float3(light,light,light)).r;
                 #endif
-                float3 kit = lerp(_Trim.rgb, _Body.rgb, mixAmount) * light;
+                // On patterned shirts the stripe and shorts share the same ink.
+                // Read the unstriped drawing at the same point to recover the hem.
+                float2 refUV = i.uv + _PlainOffset.xy;
+                float3 refRGB = tex2D(_Plain, refUV).rgb;
+                float shorts = step(refUV.y, 150.0 / 1080) *
+                    (1 - smoothstep(25, 84, (refRGB.b - refRGB.r) * 255));
+                float3 shirt = lerp(_Trim.rgb, _Body.rgb, mixAmount);
+                float3 kit = lerp(shirt, _Shorts.rgb, shorts) * light;
                 return float4(lerp(original, kit, fabric), src.a);
             }
             ENDCG

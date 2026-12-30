@@ -47,7 +47,20 @@ function choose(){
  width.value=c.stripeWidth??.7;
  schedule();
 }
+// Every crop starts at the same crown. Plain separates the hems from dark stripes.
+async function plainReference(){
+ const img=new Image();
+ img.src='/Plain.png';
+ await img.decode();
+ const ref=document.createElement('canvas');
+ ref.width=1109;ref.height=crops.Plain[1];
+ const context=ref.getContext('2d');
+ context.drawImage(img,-crops.Plain[0],ref.height-1080);
+ return context.getImageData(0,0,ref.width,ref.height).data;
+}
+let plain;
 async function load(){
+ if(!plain)plain=await plainReference();
  const p=pattern.value, previous=team.value;
  team.replaceChildren();
  for(const [id,k] of Object.entries(kits)) if(k.pattern===p)team.add(new Option(id,id));
@@ -84,7 +97,7 @@ function draw(){
       [c.topMidStripeColor,c.topStripeColor,c.centerStripeColor,c.bottomStripeColor];
   base=bands[0];trim=bands.find(col=>col!==base)||base;
  }
- const body=rgb(base),accent=rgb(trim),out=frame.data;
+ const body=rgb(base),accent=rgb(trim),shorts=rgb(c.shortsColor||base),out=frame.data;
  const theta=angle.value*Math.PI/180, sin=Math.sin(theta),cos=Math.cos(theta);
  const half=width.value*.24;
  el('deg').value=angle.value+'°';el('size').value=Number(width.value).toFixed(2);
@@ -100,16 +113,19 @@ function draw(){
    const left=x<310;
    const v=left?(y-249)/260:(y-280)/213;
    const u=left?(x-186-5*v)/162:(x-471+62*v)/139;
-   const hem=left?501+Math.max(0,x-128)*.12:485+Math.max(0,x-380)*.13;
    const neck=left?249:280;
    const shoulder=y<neck && t>.5;
    const reach=Math.abs(sin*cos)>.1 && v<.4 && t>.5 ? .87 : .54;
-   if(Math.abs(u)<reach && (y>=neck || shoulder) && y<hem){
+   if(Math.abs(u)<reach && (y>=neck || shoulder)){
     const dist=Math.abs(sin*u-cos*(v-.44)*(left?1.6:1.53));
     t=smooth(half-.004,half+.004,dist);
    }
   }
-  for(let j=0;j<3;j++)out[i+j]=source[i+j]*(1-fabric)+fabric*light*(accent[j]+t*(body[j]-accent[j]));
+  const below=i>=716*1109*4 ? 1-smooth(25,84,plain[i+2]-plain[i]) : 0;
+  for(let j=0;j<3;j++){
+   const shirt=accent[j]+t*(body[j]-accent[j]);
+   out[i+j]=source[i+j]*(1-fabric)+fabric*light*(shirt+below*(shorts[j]-shirt));
+  }
  }
  ctx.putImageData(frame,0,0);
 }

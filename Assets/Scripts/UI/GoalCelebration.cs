@@ -88,6 +88,18 @@ public sealed class GoalCelebration : MonoBehaviour
         return new Vector4(Mathf.Sin(angle), Mathf.Cos(angle), .24f * style.stripeWidth, 0);
     }
 
+    public static void ApplyKit(Material material, TokenKitPreset kit, Texture2D plainArt)
+    {
+        var (body, trim) = Colours(kit.Style);
+        material.SetColor("_Body", body);
+        material.SetColor("_Trim", trim);
+        material.SetVector("_Stripe", Stripe(kit.Style));
+        material.SetColor("_Shorts", kit.ShortsColor);
+        material.SetTexture("_Plain", plainArt);
+        Vector2 offset = Crop(TokenStyleFamily.Plain).max - Crop(kit.Style.family).max;
+        material.SetVector("_PlainOffset", new Vector4(offset.x, offset.y, 0, 0));
+    }
+
     Rect BoundsOf(RectTransform panel)
     {
         panel.GetWorldCorners(corners);
@@ -115,10 +127,7 @@ public sealed class GoalCelebration : MonoBehaviour
             var kit = pending.Dequeue();
             var source = Artwork(kit.Style.family);
             if (!source) return;
-            var (body, trim) = Colours(kit.Style);
-            palette.SetColor("_Body", body);
-            palette.SetColor("_Trim", trim);
-            palette.SetVector("_Stripe", Stripe(kit.Style));
+            ApplyKit(palette, kit, plain);
             picture.texture = source;
             picture.uvRect = Crop(kit.Style.family);
             picture.enabled = true;
