@@ -92,9 +92,16 @@ public class ApplicationManager : MonoBehaviour
         PlayerList = players;
     }
 
+#if UNITY_EDITOR
+    [System.NonSerialized] public string TestSaveFolder;
+#endif
+
     // Provide the folder path for saving/loading files
     public string GetSaveFolderPath()
     {
+#if UNITY_EDITOR
+        if (!string.IsNullOrEmpty(TestSaveFolder)) return TestSaveFolder;
+#endif
         string folderPath = Path.Combine(Application.persistentDataPath, "SavedGames");
         if (!Directory.Exists(folderPath))
         {

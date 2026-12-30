@@ -27,6 +27,7 @@ public class PauseMenuManager : MonoBehaviour
     public Button quitButton;
     [SerializeField] private MenuConfirmation leaveMatchConfirmation;
     [SerializeField] private MenuConfirmation quitConfirmation;
+    [SerializeField] private SaveGameDialog saveGameDialog;
 
     internal MenuConfirmation LeaveMatchConfirmation => leaveMatchConfirmation;
     internal MenuConfirmation QuitConfirmation => quitConfirmation;
@@ -70,6 +71,7 @@ public class PauseMenuManager : MonoBehaviour
 
     private bool isPaused = false;
     private bool leaveAfterNamedSave;
+    private string lastSaveAsName;
     private bool isSaveAvailable = false;
     private TMP_Text saveMatchLabel;
     private TMP_Text saveMatchAsLabel;
@@ -127,17 +129,29 @@ public class PauseMenuManager : MonoBehaviour
             return;
         }
 
+        // Handled here, so that the same [Escape] cannot also resume the match.
+        if (saveGameDialog?.IsOpen == true)
+        {
+            if (Input.GetKeyUp(KeyCode.Escape)) saveGameDialog.Close();
+            return;
+        }
+
+        // Consume the release here even if TMP cancelled editing on key down.
+        if (saveAsOverlay != null && saveAsOverlay.activeSelf)
+        {
+            if (Input.GetKeyUp(KeyCode.Escape))
+            {
+                if (overwriteConfirmPanel.activeSelf) OnOverwriteCancelButtonClicked();
+                else OnSaveAsCancelButtonClicked();
+            }
+            return;
+        }
+
         if (RoomInputOwnership.ReservePauseEscape) return;
         if (CoinTossPanelController.IsRoomVisible || HeaderChallengePanelController.ReservePauseEscape() || DuelResolutionPanelController.ReservePauseEscape() || StoppageActionsPanelController.ReservePauseEscape()) return;
         // Toggle the pause menu when the Escape key is pressed
         if (Input.GetKeyUp(KeyCode.Escape))
         {
-            if (saveAsOverlay != null && saveAsOverlay.activeSelf)
-            {
-                OnSaveAsCancelButtonClicked();
-                return;
-            }
-
             if (tacticalNoteOverlay != null && tacticalNoteOverlay.activeSelf)
             {
                 CloseTacticalNoteOverlay();
@@ -427,32 +441,44 @@ public class PauseMenuManager : MonoBehaviour
 
     public void SaveMatch()
     {
-        if (TrySaveMatch(out string message, out bool needsName))
+        RefreshSaveButtonAvailability();
+        if (!isSaveAvailable)
         {
-            Debug.Log(message);
-            ShowPauseSaveStatus(message, isError: false);
-            ResumeGame();
+            Debug.LogWarning(saveUnavailableReason);
+            ShowPauseSaveStatus(saveUnavailableReason, isError: true);
             return;
         }
 
-        if (needsName)
+        if (!CampaignRoomMatch.IsActive && RoomSaveService.NeedsSaveName())
         {
             SaveMatchAs();
             return;
         }
 
-        Debug.LogWarning(message);
-        ShowPauseSaveStatus(message, isError: true);
+        // The match stays paused until the manager resumes it.
+        ClearPauseSaveStatus();
+        saveGameDialog.Show(() =>
+        {
+            if (!TrySaveMatch(out string savedPath, out string message, out _))
+            {
+                Debug.LogWarning(message);
+                return (false, message);
+            }
+
+            Debug.Log(message);
+            return (true, CampaignRoomMatch.IsActive ? "Your campaign match" : Path.GetFileNameWithoutExtension(savedPath));
+        });
     }
 
-    private bool TrySaveMatch(out string message, out bool needsName)
+    private bool TrySaveMatch(out string savedPath, out string message, out bool needsName)
     {
+        savedPath = string.Empty;
         needsName = false;
         RefreshSaveButtonAvailability();
         if (isSaveAvailable)
             return CampaignRoomMatch.IsActive
                 ? CampaignRoomMatch.Save(MatchManager.Instance, out message)
-                : RoomSaveService.SaveInPlace(MatchManager.Instance, out _, out message, out needsName);
+                : RoomSaveService.SaveInPlace(MatchManager.Instance, out savedPath, out message, out needsName);
 
         message = saveUnavailableReason;
         return false;
@@ -477,12 +503,15 @@ public class PauseMenuManager : MonoBehaviour
         }
 
         leaveAfterNamedSave = leaveAfterSave;
-        saveNameInput.SetTextWithoutNotify(BuildDefaultSaveAsName());
+        saveNameInput.SetTextWithoutNotify(lastSaveAsName ?? BuildDefaultSaveAsName());
         UpdateSaveAsPreview(saveNameInput.text);
         saveModalStatusText.text = string.Empty;
         SetOverwriteConfirmActive(false);
         MenuAudioPlayer.Play(GameplayAudioPool.MenuAdvance);
         saveAsOverlay.SetActive(true);
+        saveNameInput.onFocusSelectAll = true;
+        saveNameInput.Select();
+        saveNameInput.ActivateInputField();
     }
 
     private void TrySaveAs(bool overwrite)
@@ -522,9 +551,12 @@ public class PauseMenuManager : MonoBehaviour
         {
             Debug.Log(message);
             saveAsOverlay.SetActive(false);
-            ShowPauseSaveStatus(message, isError: false);
             if (leaveAfterNamedSave) LeaveMatch();
-            else ResumeGame();
+            else
+            {
+                lastSaveAsName = Path.GetFileNameWithoutExtension(savedPath);
+                saveGameDialog.ShowSaved(lastSaveAsName);
+            }
             return;
         }
 
@@ -781,6 +813,11 @@ public class PauseMenuManager : MonoBehaviour
         if (saveNameInput != null)
         {
             saveNameInput.onValueChanged.AddListener(UpdateSaveAsPreview);
+            saveNameInput.onSubmit.AddListener(_ =>
+            {
+                if (saveAsOverlay.activeSelf && saveAsSaveButton.isActiveAndEnabled && saveAsSaveButton.IsInteractable())
+                    saveAsSaveButton.onClick.Invoke();
+            });
         }
 
         if (saveAsSaveButton != null)
@@ -1533,7 +1570,7 @@ public class PauseMenuManager : MonoBehaviour
 
     private void SaveAndLeaveMatch()
     {
-        if (!TrySaveMatch(out string message, out bool needsName))
+        if (!TrySaveMatch(out _, out string message, out bool needsName))
         {
             if (needsName)
             {

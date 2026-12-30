@@ -20,7 +20,7 @@ namespace CounterAttack.Editor
             if (scene.path != "Assets/Scenes/Room.unity" || UnityEngine.SceneManagement.SceneManager.sceneCount != 1)
                 throw new System.InvalidOperationException("Open Room alone before styling.");
             var manager = Object.FindAnyObjectByType<PauseMenuManager>();
-            var pauseContent = Card(manager.pausePanel, "MenuCard_Pause", "PAUSED", "TAKE A BREATHER. PLAN YOUR NEXT MOVE.", 656, 1080);
+            var pauseContent = Card(manager.pausePanel, "MenuCard_Pause", "PAUSED", "TAKE A BREATHER.", 656, 1080);
             var settingsContent = Card(manager.editSettingsPanel, "MenuCard_PauseSettings", "MATCH SETTINGS", "MAKE THE MATCH YOUR OWN.", 1120, 1100);
             var actions = new[] { manager.resumeButton, manager.addTacticalNoteButton, manager.substitutionsButton,
                 manager.saveMatchButton, manager.saveMatchAsButton, manager.editSettings };
