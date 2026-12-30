@@ -37,7 +37,7 @@ public sealed class TedLassoTests
     }
 
     /// <summary>The board of one step of the match, as Documentation/Setup/LiveMatch records it. The person attacks to the right.</summary>
-    private void Moment(int side, bool cpuAttacks, (int x, int z) ball, string places)
+    private void Moment(int side, bool cpuAttacks, (int x, int z) ball, string places, string squads = Squads)
     {
         this.side = side;
         board.Board(side);
@@ -45,7 +45,7 @@ public sealed class TedLassoTests
         foreach (var hex in board.grid.cells) { hex.occupyingToken = null; hex.isAttackOccupied = hex.isDefenseOccupied = false; }
         board.match.teamInAttack = cpuAttacks ? MatchManager.TeamInAttack.Away : MatchManager.TeamInAttack.Home;
         players = new Dictionary<string, PlayerToken>();
-        foreach (var entry in Squads.Split(' '))
+        foreach (var entry in squads.Split(' '))
         {
             var (shirt, n) = (entry.Split(':')[0], entry.Split(':')[1].Split(',').Select(int.Parse).ToArray());
             int number = int.Parse(shirt.Substring(1));
@@ -176,6 +176,82 @@ public sealed class TedLassoTests
         else Assert.That(Real(players["A10"].GetCurrentHex()), Is.EqualTo((-9, 6)), "as in the match");
     }
 
+    // ---- The free step at a first-time pass: the match against Ted Lasso on 30 December ----
+
+    private const string RomaAndRichmond = "H1:5,1,0,0,4,0,5,6,2 H2:5,2,5,4,6,2,0,0,0 H3:6,1,3,5,4,1,0,0,0 H4:5,1,5,3,5,4,0,0,0 H5:5,3,4,5,5,3,0,0,0 "
+        + "H6:5,2,3,3,4,3,0,0,0 H7:4,5,2,3,4,5,0,0,0 H8:4,4,1,6,5,4,0,0,0 H9:4,2,1,4,4,6,0,0,0 H10:5,5,1,3,6,4,0,0,0 H11:5,5,3,5,6,5,0,0,0 "
+        + "A1:6,1,0,0,3,0,4,6,5 A2:6,2,4,4,4,3,0,0,0 A3:5,2,5,4,6,1,0,0,0 A4:4,1,6,5,6,2,0,0,0 A5:4,2,6,4,5,2,0,0,0 A6:5,4,3,4,5,2,0,0,0 "
+        + "A7:5,3,2,2,6,5,0,0,0 A8:4,2,5,5,6,3,0,0,0 A9:4,2,4,6,4,3,0,0,0 A10:4,4,3,3,5,5,0,0,0 A11:6,3,1,2,6,3,0,0,0";
+
+    // Both boards are turned round, so that the person attacks to the right here too. Gaham plays the ball first time, and Mbenga has stepped to where it will arrive.
+    private const string MbengaIsThrough = "H1:-12,0 H2:-3,7 H3:-8,-4 H4:-8,5 H5:-8,1 H6:3,-5 H7:2,-8 H8:2,1 H9:8,-1 H10:-2,8 H11:7,5 "
+        + "A1:14,2 A2:-3,11 A3:6,-8 A4:10,2 A5:6,6 A6:-3,8 A7:-7,11 A8:0,-3 A9:-4,-1 A10:-8,7 A11:-2,-8";
+
+    /// <summary>The one-hex step before a first-time pass, as the game offers it: first the player, then the hex. Gives the player and the way.</summary>
+    private (string shirt, HexCell from, HexCell to) FirstTimeStep(QuickManager manager, bool home, (int x, int z) target)
+    {
+        var pass = board.ftp;
+        bool attacks = home == (board.match.teamInAttack == MatchManager.TeamInAttack.Home);
+        (pass.isActivated, pass.currentTargetHex) = (true, At(target.x, target.z));
+        (pass.isWaitingForAttackerSelection, pass.isWaitingForDefenderSelection) = (attacks, !attacks);
+        board.match.attackHasPossession = false;
+        RoomActionCandidate Offer(PlayerToken player, HexCell hex) => new() { manager = nameof(FirstTimePassManager), actionType = RoomActionType.SetupMove,
+            step = hex == null ? RoomDecisionStep.ChooseActor : RoomDecisionStep.ChooseTarget, actor = player, targetToken = hex == null ? player : null,
+            targetHex = hex, isExecutableNow = true };
+        RoomActionCandidate End() => new() { manager = nameof(FirstTimePassManager), actionType = RoomActionType.Decline, key = "X",
+            step = RoomDecisionStep.InterruptionChoice, isExecutableNow = true, isForfeit = true };
+        RoomActionCandidate Next(IEnumerable<RoomActionCandidate> offered, long situation)
+        {
+            var chosen = manager.Choose(board.match, home, offered.Append(End()).ToList(), situation);
+            TestContext.WriteLine($"{chosen.actor?.playerName} {(chosen.targetHex == null ? "" : Real(chosen.targetHex).ToString())}: {manager.Weighed}");
+            return chosen;
+        }
+        var actor = Next(players.Values.Where(player => player.isHomeTeam == home).Select(player => Offer(player, null)), 1).actor;
+        if (actor == null) return (null, null, null);
+        pass.selectedToken = actor;
+        var from = actor.GetCurrentHex();
+        var steps = HexGridUtils.GetReachableHexes(board.grid, from, 1).reachableHexes.Where(hex => hex.GetOccupyingToken() == null && !hex.isOutOfBounds);
+        return (players.First(entry => entry.Value == actor).Key, from, Next(steps.Select(hex => Offer(actor, hex)), 2).targetHex);
+    }
+
+    /// <summary>
+    /// 45+. Nobody could cut out the pass to Mbenga. The step went to Petersen, because of what Petersen could do in a run of six hexes, and
+    /// Mbenga scored from (12, -3). The owner would have moved Denier. Denier does not reach that shot, not even with the two hexes of the
+    /// answer. The goalkeeper one hex out makes it harder.
+    /// </summary>
+    [Test]
+    public void TheStepAtAFirstTimePassGoesToWhoeverMakesTheShotHarder([Values(1, -1)] int side, [Values] bool ted)
+    {
+        Moment(side, false, (2, 1), MbengaIsThrough, RomaAndRichmond);
+        var (shirt, _, to) = FirstTimeStep(ted ? Ted() : Mike(), false, (8, -1));
+        if (!ted) { Assert.That(shirt, Is.EqualTo("A8"), "Mike still picks by the run of six hexes"); return; }
+        Assert.That((shirt, Real(to)), Is.EqualTo(("A1", (13, 1))));
+    }
+
+    /// <summary>It is no rule that the last man goes: with Denier nearer to the run it is Denier, and whoever can get into the pass goes first.</summary>
+    [TestCase(1, "A4:10,2", "A4:10,-1", "A4")]
+    [TestCase(-1, "A4:10,2", "A4:10,-1", "A4")]
+    [TestCase(1, "A5:6,6", "A5:5,2", "A5")]
+    [TestCase(-1, "A5:6,6", "A5:5,2", "A5")]
+    public void AnotherDefenderTakesTheStepAtAFirstTimePass(int side, string stood, string stands, string goes)
+    {
+        Moment(side, false, (2, 1), MbengaIsThrough.Replace(stood, stands), RomaAndRichmond);
+        Assert.That(FirstTimeStep(Ted(), false, (8, -1)).shirt, Is.EqualTo(goes));
+    }
+
+    // Petersen has the ball. Ferraro is free, five hexes ahead.
+    private const string PetersenToFerraro = "H1:-14,0 H2:-6,-8 H3:-6,7 H4:-6,1 H5:-6,-3 H6:0,-4 H7:3,-8 H8:4,-4 H9:5,-4 H10:8,-2 H11:7,2 "
+        + "A1:16,-2 A2:4,6 A3:11,-11 A4:6,-5 A5:9,5 A6:4,3 A7:1,8 A8:5,-8 A9:-7,-1 A10:-4,3 A11:-1,-9";
+
+    /// <summary>9:59, "I would have placed the first-time pass a hex forward from Ferraro and moved Ferraro to the target."</summary>
+    [Test]
+    public void TheReceiverStepsToAFirstTimePass([Values(1, -1)] int side)
+    {
+        Moment(side, true, (9, 5), PetersenToFerraro, RomaAndRichmond);
+        var (shirt, _, to) = FirstTimeStep(Ted(), false, (3, 6));
+        Assert.That((shirt, Real(to)), Is.EqualTo(("A2", (3, 6))));
+    }
+
     // ---- Running with the ball ----
 
     /// <summary>One run with the ball, hex by hex, as the game offers it. Gives the hexes on the way, the start included.</summary>
@@ -282,6 +358,42 @@ public sealed class TedLassoTests
         int rolls = GroundPassCommon.BuildOrderedInterceptionCandidates(board.grid, board.ball, to).Count;
         if (ted) Assert.That(rolls, Is.Zero);
         else Assert.That((Real(to), rolls), Is.EqualTo(((5, -12), 1)), "as in the match");
+    }
+
+    private const string SangInTheCorner = "H1:-14,0 H2:-6,-8 H3:-6,7 H4:-6,1 H5:-6,-3 H6:0,-4 H7:9,-9 H8:4,-4 H9:5,-4 H10:9,-7 H11:7,2 "
+        + "A1:17,-2 A2:4,6 A3:11,-8 A4:6,-5 A5:8,2 A6:4,3 A7:1,8 A8:5,-8 A9:-7,-1 A10:-4,3 A11:-1,-9";
+
+    /// <summary>
+    /// 8:29, the left back near the own corner. Ted chose a short pass for the way back to his goalkeeper, nine hexes away. After a loose ball
+    /// only six are allowed, so it became a pass to Manolis past Soares and Barisic, and Barisic got it.
+    /// </summary>
+    [TestCase(1, 11, "P")]
+    [TestCase(-1, 11, "P")]
+    [TestCase(1, 6, "L")]
+    [TestCase(-1, 6, "L")]
+    public void APassIsOnlyChosenAsFarAsTheRulesAllow(int side, int allowed, string key)
+    {
+        Moment(side, true, (11, -8), SangInTheCorner, RomaAndRichmond);
+        board.match.groundBallManager.imposedDistance = allowed;
+        Assert.That(Choose(Ted(), FreePlay().Where(action => action.key != "C")).key, Is.EqualTo(key));
+    }
+
+    // Two corners of Ted Lasso: two men back against three forwards, and then nobody but the goalkeeper.
+    private const string TwoStayBack = "H1:-18,0 H2:-18,-3 H3:-16,1 H4:-16,-6 H5:-14,-5 H6:-6,1 H7:4,-8 H8:-16,-3 H9:4,3 H10:3,-2 H11:-14,0 "
+        + "A1:14,-1 A2:-16,2 A3:8,-8 A4:-13,-1 A5:9,2 A6:-18,-2 A7:-18,-12 A8:-13,-6 A9:-17,-4 A10:-16,-5 A11:-12,-7";
+    private const string NobodyStaysBack = "H1:-18,0 H2:-18,-3 H3:-14,-1 H4:-17,-7 H5:-14,-5 H6:-10,-5 H7:-16,1 H8:-16,-3 H9:0,0 H10:-8,0 H11:-14,0 "
+        + "A1:14,-1 A2:-16,2 A3:-16,-7 A4:-13,-1 A5:-13,-2 A6:-17,-2 A7:-18,-12 A8:-13,-6 A9:-18,-5 A10:-9,-6 A11:-14,-10";
+
+    /// <summary>17:48 and 18:27, "If I win the ball, you are dead". The second goal came from there.</summary>
+    [Test]
+    public void TheRunnersWhoAreFreeForACounterAttackAreSeen([Values(1, -1)] int side, [Values] bool twoStayBack)
+    {
+        Moment(side, true, (-18, -12), twoStayBack ? TwoStayBack : NobodyStaysBack, RomaAndRichmond);
+        // The three forwards of the first corner are further away than one pass. One of them still has two men who can get in front.
+        Assert.That(new TacticalBoard(board.match, new ManagerTactics()).FreeRunners(At(-18, -12)), Is.EqualTo(twoStayBack ? 1f : 3f));
+        // Everybody at home again: the same loss is covered.
+        for (int number = 2; number <= 11; number++) board.Place(players["A" + number], At(12, number * 2 - 13));
+        Assert.That(new TacticalBoard(board.match, new ManagerTactics()).FreeRunners(At(-18, -12)), Is.Zero, "everybody at home");
     }
 
     private const string MarellWonIt = "H1:-12,0 H2:-4,-6 H3:-4,6 H4:-4,-2 H5:-4,3 H6:0,2 H7:5,-5 H8:-1,-4 H9:6,2 H10:8,-3 H11:-3,8 "

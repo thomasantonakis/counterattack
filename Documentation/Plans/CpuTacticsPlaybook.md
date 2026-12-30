@@ -134,9 +134,26 @@ How the owner plays, from interviews that started on 26 December 2026. It is the
   best tackler meets a bad dribbler who is a lethal shooter.
 - The example (13:58): Gaham, heading 6, against Denier, heading 5 and tackling 6. Mbenga, dribbling 2 and shooting 6, stood
   free. By the dice, Denier wins that header about 28% of the time and that tackle, from the front, about 80%.
-- So before anybody jumps: who is the only one near a forward? That defender stays. Compare every jumper, and nobody, by the
-  pitch after a won and after a lost header.
+- **The rule, as the owner put it later that day:** the defender leaves the header only if he can reach the runner before the snapshot
+  is offered. If he cannot, he has to challenge for the header. Luring a defender out like this is the owner's own style, not a must.
+- So before anybody jumps: who is the only one near a forward, and does he get there in time? Compare every jumper, and nobody, by
+  the pitch after a won and after a lost header.
 - Not yet: Ted and Mike send a defender to the ball by a fixed order, and always jump.
+
+### The price of a lost ball (30 December 2026)
+- The owner scored twice from balls that Ted Lasso lost with nobody back. Ted's price only looked at where the ball was lost.
+- Counted from 10,035 lost balls in 479 full matches between managers, a goal within two and a half minutes: in front of the own
+  goal 24 to 30 in 100, whoever is free. Beyond halfway 1 to 2 in 100 when at most one runner is free, and about 4 with three or more.
+  Free means onside, with at most one opponent who can still get in front after one run each.
+- Managers seldom punish an open defence. People do, so these numbers are a lower limit for a match against a person.
+- Now, for Ted only: `CounterAttackPrice` and `TacticalBoard.FreeRunners`. Not yet: keeping more men back for it at a corner.
+- After a loose ball the short pass goes six hexes, not eleven. Ted now knows that before he chooses the pass (8:29).
+- A clearance is no longer fined for giving the ball away when it is about to be lost in front of the own goal anyway (8:29).
+
+### Who reacts in defence (30 December 2026)
+- No fixed rule that the last man goes first. A move goes to whoever can really stop the attack: the run, the shot, a tackle, the
+  free man. That is often somebody near the ball, and sometimes the last man.
+- Now, for Ted only: the free hex at a first-time pass is chosen by what it does to the pass and to the shot that follows.
 
 ### Still to ask
 - What does "strange positioning" look like? One example from any match. The owner asked to be reminded later.

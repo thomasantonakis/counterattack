@@ -153,6 +153,7 @@ public sealed partial class QuickManager
         return Interruption(match, board, open, attacking)
             ?? Header(match, board, open, attacking)
             ?? HighPassMove(match, open, attacking)
+            ?? FirstTimePassStep(match, board, open)
             ?? ShotTarget(match, board, open)
             ?? PassTarget(match, board, open)
             ?? (MovementIsOpen(open) ? TeamMove(match, later, open, attacking) : null)
@@ -493,9 +494,11 @@ public sealed partial class QuickManager
         if (board.holder == null) return 0f;
         // Trapped in front of the own goal, a ball played far away is no longer thrown away: the next tackle there costs more.
         const float sureTrap = .2f;
-        float trapped = Mathf.InverseLerp(-6f, -11f, board.ballHex.coordinates.x * board.direction) * Mathf.Clamp01(board.Tackled(board.holder.token, board.ballHex) / sureTrap);
+        float tackled = board.Tackled(board.holder.token, board.ballHex);
+        float trapped = Mathf.InverseLerp(-6f, -11f, board.ballHex.coordinates.x * board.direction) * Mathf.Clamp01(tackled / sureTrap);
         float care = Care(board, board.ballHex);
-        return tactics[Tactic.KeepBall] * Mathf.Lerp(care, Mathf.Min(1f, care), trapped) * board.Worth(board.holder.token, board.ballHex);
+        // Nobody gives away a ball that is about to be lost there anyway.
+        return (IsTed ? 1f - trapped * tackled : 1f) * tactics[Tactic.KeepBall] * Mathf.Lerp(care, Mathf.Min(1f, care), trapped) * board.Worth(board.holder.token, board.ballHex);
     }
 
     /// <summary>
@@ -764,7 +767,9 @@ public sealed partial class QuickManager
                     float moving = MoveValue(board);
                     return tactics[Tactic.MoveUrge] * moving * (moving > 0f ? Mathf.Pow(Tiring, movesInARow) : 1f) - .01f * Mathf.Max(0, movesInARow - 4);
                 case RoomActionType.GroundPass:
-                    return tactics[Tactic.PassUrge] * BestPass(board, TacticalBoard.GroundRange, 1f);
+                    // After a loose ball the rules only allow a short one.
+                    int range = IsTed && match.groundBallManager != null ? Mathf.Min(TacticalBoard.GroundRange, match.groundBallManager.imposedDistance) : TacticalBoard.GroundRange;
+                    return tactics[Tactic.PassUrge] * BestPass(board, range, 1f);
                 case RoomActionType.FirstTimePass:
                     return tactics[Tactic.FirstTimeUrge] * BestPass(board, TacticalBoard.FirstTimeRange, 1f);
                 case RoomActionType.HighPass:
@@ -873,9 +878,10 @@ public sealed partial class QuickManager
     /// in front of the own box became a shot in the next two and a half minutes, six in ten at the edge of the own third, one in six
     /// just short of halfway and almost none beyond it. Three shots in ten were goals.
     /// </summary>
-    private static float LossPrice(TacticalBoard board, HexCell where)
+    private float LossPrice(TacticalBoard board, HexCell where)
     {
         int forward = where.coordinates.x * board.direction;
+        if (IsTed) return CounterAttackPrice(forward, board.FreeRunners(where));
         for (int k = 1; k < BecameGoals.Length; k++)
         {
             var (near, more) = BecameGoals[k - 1];
@@ -1463,7 +1469,7 @@ public sealed partial class QuickManager
         if (player == null || action.step != RoomDecisionStep.ChooseActor) return best;
         var piece = board.Find(player);
         if (piece == null) return best;
-        int range = !phase ? FinalThirdManager.StandardMovementRange : movement.isMovementPhase2f2 ? 2
+        int range = !phase ? IsTed && StepsForAPass(match) ? 1 : FinalThirdManager.StandardMovementRange : movement.isMovementPhase2f2 ? 2
             : piece == board.holder ? 1 : player.pace;
         if (piece.keeper)
         {

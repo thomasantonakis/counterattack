@@ -159,6 +159,112 @@ public sealed partial class QuickManager
         return moves;
     }
 
+    // ---- The free step at a first-time pass ----
+
+    private static bool StepsForAPass(MatchManager match)
+        => match.firstTimePassManager is { isActivated: true } pass && pass.currentTargetHex != null
+            && (pass.isWaitingForAttackerSelection || pass.isWaitingForDefenderSelection);
+
+    /// <summary>
+    /// Before a first-time pass one player of each team may go one hex. Everybody's real step is compared, on the board as it will be when
+    /// the ball has arrived: what the attack can do from there, and whether the pass still gets through.
+    /// </summary>
+    private RoomActionCandidate FirstTimePassStep(MatchManager match, TacticalBoard board, List<RoomActionCandidate> open)
+    {
+        if (!IsTed || !StepsForAPass(match)) return null;
+        var target = match.firstTimePassManager.currentTargetHex;
+        var receiver = board.WhoGets(target);
+        // Nobody of the attack gets there. Then the usual comparison of places is all there is.
+        if (receiver == null) return null;
+        // Whoever has to fetch the ball first uses up a part of the run.
+        const float fetched = .85f;
+        float lost = tactics[Tactic.LossFear] * LossPrice(board, board.CutOutAt(target));
+        var arrived = board.PassedTo(target, receiver);
+        float kept = receiver.hex == target ? 1f : fetched;
+        // Nobody of the defence moves again before a run with a shot. Everything else needs one more action, and can still be answered.
+        float atOnce = arrived.RunAndShot(), threat = atOnce > 0f ? atOnce : arrived.GoalThreat(null, null);
+        float now = Attack(board, kept * (arrived.Value(null, null) + TheAttackStopped * threat));
+        float Attack(TacticalBoard passing, float worth)
+        {
+            float through = passing.PassChance(target);
+            return through * worth - (1f - through) * lost;
+        }
+        float Step(TacticalBoard.Piece piece, HexCell to)
+        {
+            var moved = board.After(new Dictionary<PlayerToken, HexCell> { [piece.token] = to });
+            float worth;
+            if (piece.attacks && (piece == receiver || to == target))
+            {
+                var gets = moved.WhoGets(target);
+                if (gets == null) return float.MinValue;
+                var there = moved.PassedTo(target, gets);
+                float runs = there.RunAndShot();
+                worth = (gets.hex == target ? 1f : fetched) * (there.Value(null, null) + TheAttackStopped * (runs > 0f ? runs : there.GoalThreat(null, null)));
+            }
+            else
+            {
+                var mover = arrived.Find(piece.token);
+                // Whoever stays behind the runner, and too far from the box to get into the shot, changes nothing.
+                const int intoTheShot = 9;
+                bool behind = Mathf.Max(piece.hex.coordinates.x * board.direction, to.coordinates.x * board.direction)
+                    < Mathf.Min(intoTheShot, target.coordinates.x * board.direction - 1);
+                float then = piece.attacks || atOnce > 0f && behind ? threat : atOnce > 0f ? moved.PassedTo(target, moved.Find(receiver.token)).RunAndShot() : arrived.GoalThreat(mover, to);
+                worth = kept * (arrived.Value(mover, to) + TheAttackStopped * then);
+            }
+            float better = Attack(moved, worth) - now;
+            return (piece.attacks ? better : -better) + board.ShapeCost(piece, piece.hex) - board.ShapeCost(piece, to);
+        }
+
+        RoomActionCandidate choice;
+        bool places = false;
+        foreach (var action in open) places |= action.targetHex != null && action.actor != null;
+        if (places)
+        {
+            var steps = new Dictionary<HexCell, float>();
+            choice = Best(open, action => action.targetHex == null || board.Find(action.actor) is not { } piece ? null
+                : steps[action.targetHex] = Step(piece, action.targetHex));
+            return choice == null || Leave(open) != null && steps[choice.targetHex] <= Price(match) ? Leave(open) : choice;
+        }
+        considered.Clear();
+        var best = new Move(null, null, float.MinValue);
+        choice = null;
+        foreach (var action in open)
+        {
+            if (action.step != RoomDecisionStep.ChooseActor || Player(action) == null || board.Find(Player(action)) is not { } piece) continue;
+            var own = new Move(piece.token, null, float.MinValue);
+            foreach (var to in Reach(board, piece.token, 1))
+            {
+                if (to == null || to == piece.hex || to.isOutOfBounds || to.isInGoal != 0 || to.GetOccupyingToken() != null) continue;
+                float gain = Step(piece, to);
+                if (gain > own.gain) own = new Move(piece.token, to, gain);
+            }
+            if (own.target == null) continue;
+            if (explains) Consider(null, own, own.gain);
+            if (own.gain > best.gain) (best, choice) = (own, action);
+        }
+        return choice == null || Leave(open) != null && best.gain <= Price(match) ? Leave(open) : choice;
+    }
+
+    // ---- The price of a lost ball ----
+
+    /// <summary>
+    /// What the opponents make of a ball that is lost here, in goals, by how many of their runners are free. Counted from 10,035 lost balls in
+    /// 479 full matches: a goal within two and a half minutes. In front of the own goal it does not matter who is free. Beyond halfway
+    /// three free runners make it four times as dear, and people punish it more than these managers did.
+    /// </summary>
+    private static float CounterAttackPrice(int forward, float free)
+    {
+        const float covered = 1f, open = 3f;
+        int k = 1;
+        while (k < CounterGoals.Length - 1 && forward > CounterGoals[k].forward) k++;
+        var (near, far) = (CounterGoals[k - 1], CounterGoals[k]);
+        float along = Mathf.InverseLerp(near.forward, far.forward, forward);
+        return Mathf.Lerp(Mathf.Lerp(near.covered, far.covered, along), Mathf.Lerp(near.open, far.open, along), Mathf.InverseLerp(covered, open, free));
+    }
+
+    private static readonly (int forward, float covered, float open)[] CounterGoals = { (-16, .3f, .3f), (-12, .28f, .28f), (-10, .235f, .235f), (-8, .16f, .16f),
+        (-6, .12f, .12f), (-4, .07f, .09f), (-1, .04f, .045f), (2, .015f, .04f), (9, .008f, .04f), (18, .007f, .045f) };
+
     // ---- Corners ----
 
     /// <summary>

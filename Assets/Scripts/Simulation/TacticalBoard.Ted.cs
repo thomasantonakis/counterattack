@@ -14,6 +14,25 @@ public sealed partial class TacticalBoard
         return new TacticalBoard(tactics, collector.attacks ? direction : -direction, ballHex, pieces, true) { expected = true };
     }
 
+    /// <summary>The board once the pass has arrived here and this player of the attack has it.</summary>
+    public TacticalBoard PassedTo(HexCell target, Piece receiver)
+        => new(tactics, direction, target, Copies(piece => piece == receiver ? target : piece.hex, false), true);
+
+    /// <summary>Who gets a pass to this hex: whoever stands there, or else the nearest team-mate who can run to it, because the attack moves first.</summary>
+    public Piece WhoGets(HexCell target)
+    {
+        Piece nearest = null;
+        int run = int.MaxValue;
+        foreach (var piece in attackers)
+        {
+            if (piece.offside || piece.hex == ballHex) continue;
+            if (piece.hex == target) return piece;
+            int distance = Distance(piece.hex, target);
+            if (!piece.keeper && distance <= piece.token.pace && distance < run) (run, nearest) = (distance, piece);
+        }
+        return nearest;
+    }
+
     /// <summary>The board after several moves at once.</summary>
     public TacticalBoard After(IReadOnlyDictionary<PlayerToken, HexCell> moves)
         => new(tactics, direction, ballHex, Copies(piece => moves.TryGetValue(piece.token, out var to) ? to : piece.hex, false), possession) { expected = expected };
@@ -28,6 +47,38 @@ public sealed partial class TacticalBoard
             return count;
         }
     }
+
+    /// <summary>
+    /// The opponents who are free for a counter-attack when the ball is lost here: onside, not behind the ball, and after one
+    /// run each at most one man of this team can still be in front of them. Whoever is too far away for one pass counts half.
+    /// </summary>
+    public float FreeRunners(HexCell where)
+    {
+        if (freeRunners.TryGetValue(where, out float free)) return free;
+        // Depth counts towards the own goal of the team that loses the ball.
+        int Depth(HexCell hex) => -hex.coordinates.x * direction;
+        int ball = Depth(where), deepest = int.MinValue, second = int.MinValue;
+        foreach (var mate in attackers)
+        {
+            int depth = Depth(mate.hex);
+            if (depth > deepest) (deepest, second) = (depth, deepest);
+            else if (depth > second) second = depth;
+        }
+        int line = Mathf.Max(0, ball, second);
+        foreach (var runner in defenders)
+        {
+            int depth = Depth(runner.hex), pace = runner.token.pace;
+            if (runner.keeper || depth > line || depth < ball - 2) continue;
+            int cover = 0;
+            foreach (var mate in attackers)
+                if (!mate.keeper && Depth(mate.hex) + mate.token.pace > depth + pace
+                    && Mathf.Abs(mate.hex.coordinates.z - runner.hex.coordinates.z) <= pace + mate.token.pace) cover++;
+            if (cover <= 1) free += Distance(runner.hex, where) <= HighRange ? 1f : .5f;
+        }
+        return freeRunners[where] = free;
+    }
+
+    private readonly Dictionary<HexCell, float> freeRunners = new();
 
     /// <summary>
     /// The same chance along the path that the game itself draws: an opponent on it blocks the pass, and one next to it rolls. The goalkeeper
@@ -67,7 +118,8 @@ public sealed partial class TacticalBoard
     private struct WayToGoal
     {
         public Piece runner;
-        public HexCell half, end;
+        public List<HexCell> halves;
+        public HexCell end;
         public float worth;
         public bool shoots;
     }
@@ -90,19 +142,71 @@ public sealed partial class TacticalBoard
         {
             var way = waysToGoal[i];
             if (way.worth <= mostThreats[WaysThatCount - 1]) continue;
-            float left = way.worth;
-            for (int d = 0; d < defenders.Count && left > 0f; d++)
+            float left = way.worth * GetsPast(way.halves, way.end, mover, to);
+            if (left <= 0f) continue;
+            left *= way.shoots ? mover < 0 ? 1f : LeftOfTheShot(i, mover, to) : 1f - TackleRisk(way.runner.token, way.end, 1f, 1f, mover, to);
+            AddThreat(left);
+        }
+        return AllThreats();
+    }
+
+    /// <summary>
+    /// What comes before any defender moves again: whoever has the ball runs and shoots at once. The defence answers that shot from where it
+    /// stands on this board, and the goalkeeper gets a free hex first when the run brings the ball into the box. Zero without such a shot.
+    /// </summary>
+    public float RunAndShot()
+    {
+        System.Array.Clear(mostThreats, 0, WaysThatCount);
+        if (!possession || holder == null || holder.keeper) return 0f;
+        var grid = MatchManager.Instance.hexGrid;
+        var answering = new List<TacticalBoard> { this };
+        if (holder.hex.isInPenaltyBox != direction && defendingKeeper != null)
+            foreach (var hex in HexGrid.GetHexesInRange(grid, defendingKeeper.hex, 1))
+                if (hex != null && !hex.isOutOfBounds && hex.isInGoal == 0 && !Occupied(hex))
+                    answering.Add(After(new Dictionary<PlayerToken, HexCell> { [defendingKeeper.token] = hex }));
+        foreach (var hex in HexGrid.GetHexesInRange(grid, holder.hex, holder.token.pace))
+        {
+            if (hex == null || hex.isOutOfBounds || hex.isInPenaltyBox != direction || hex != holder.hex && Occupied(hex)) continue;
+            float comes = GetsPast(HalfWays(holder.hex, hex), hex, -1, null), left = comes;
+            foreach (var board in answering)
+            {
+                if (left <= mostThreats[WaysThatCount - 1]) break;
+                if (hex != board.defendingKeeper?.hex) left = Mathf.Min(left, comes * board.ShotAfterAnswer(holder.token, hex, 1));
+            }
+            AddThreat(left);
+        }
+        return AllThreats();
+    }
+
+    /// <summary>The chance to come through a run to this hex. The runner picks the best of the equally short ways.</summary>
+    private float GetsPast(List<HexCell> halves, HexCell end, int mover, HexCell to)
+    {
+        float best = 0f;
+        foreach (var half in halves)
+        {
+            float past = 1f;
+            for (int d = 0; d < defenders.Count; d++)
             {
                 if (defenders[d].keeper) continue;
                 var at = d == mover ? to : defenders[d].hex;
-                if (at == way.end) left = 0f;
-                else if (Distance(at, way.end) == 1 || Distance(at, way.half) == 1) left *= 1f - defenders[d].steal - .05f;
+                if (at == end) return 0f;
+                if (Distance(at, end) == 1 || Distance(at, half) == 1) past *= 1f - defenders[d].steal - .05f;
             }
-            if (left <= 0f) continue;
-            left *= way.shoots ? mover < 0 ? 1f : LeftOfTheShot(i, mover, to) : 1f - TackleRisk(way.runner.token, way.end, 1f, 1f, mover, to);
-            for (int place = 0; place < WaysThatCount; place++)
-                if (left > mostThreats[place]) (left, mostThreats[place]) = (mostThreats[place], left);
+            best = Mathf.Max(best, past);
         }
+        return best;
+    }
+
+    private bool Occupied(HexCell hex) => attackers.Exists(piece => piece.hex == hex) || defenders.Exists(piece => piece.hex == hex);
+
+    private void AddThreat(float left)
+    {
+        for (int place = 0; place < WaysThatCount; place++)
+            if (left > mostThreats[place]) (left, mostThreats[place]) = (mostThreats[place], left);
+    }
+
+    private float AllThreats()
+    {
         // One defender rarely closes every way. The others count too, so that the first of two who have to go sees a reason.
         const float best = .6f;
         float all = 0f;
@@ -155,31 +259,36 @@ public sealed partial class TacticalBoard
                 {
                     int left = Distance(hex, shot);
                     if (left > pace) continue;
-                    ways.Add(new WayToGoal { runner = piece, half = HalfWay(piece.hex, hex), end = hex, worth = arrives * worth * (left == 0 ? 1f : laterRun), shoots = left == 0 });
+                    ways.Add(new WayToGoal { runner = piece, halves = HalfWays(piece.hex, hex), end = hex, worth = arrives * worth * (left == 0 ? 1f : laterRun), shoots = left == 0 });
                     found++;
                     break;
                 }
             }
             if (found == 0) continue;
-            foreach (var (shot, worth) in shots.GetRange(0, Mathf.Min(shotsThatCount, shots.Count)))
-                if (Distance(piece.hex, shot) <= pace && !ways.Exists(way => way.runner == piece && way.end == shot && way.shoots))
-                    ways.Add(new WayToGoal { runner = piece, half = HalfWay(piece.hex, shot), end = shot, worth = arrives * worth, shoots = true });
+            // The best shots of the first run have their own list. From outside the box they are at its edge, and better ones are a run further on.
+            var firstRun = shots.FindAll(shot => Distance(piece.hex, shot.hex) <= pace);
+            foreach (var (shot, worth) in firstRun.GetRange(0, Mathf.Min(shotsThatCount, firstRun.Count)))
+                if (!ways.Exists(way => way.runner == piece && way.end == shot && way.shoots))
+                    ways.Add(new WayToGoal { runner = piece, halves = HalfWays(piece.hex, shot), end = shot, worth = arrives * worth, shoots = true });
         }
         ways.Sort((x, y) => y.worth.CompareTo(x.worth));
         return ways;
     }
 
-    private static HexCell HalfWay(HexCell from, HexCell to)
+    /// <summary>The hexes in the middle of the shortest ways. There can be several, and the runner chooses.</summary>
+    private static List<HexCell> HalfWays(HexCell from, HexCell to)
     {
-        HexCell half = to;
+        var halves = new List<HexCell> { to };
         int least = int.MaxValue, whole = Distance(from, to);
         foreach (var hex in HexGrid.GetHexesInRange(MatchManager.Instance.hexGrid, from, (whole + 1) / 2))
         {
             if (hex == null || hex.isOutOfBounds) continue;
             int off = Mathf.Abs(Distance(from, hex) + Distance(hex, to) - whole) * 10 + Mathf.Abs(Distance(from, hex) - Distance(hex, to));
-            if (off < least) (least, half) = (off, hex);
+            if (off < least) halves.Clear();
+            if (off <= least) halves.Add(hex);
+            least = Mathf.Min(least, off);
         }
-        return half;
+        return halves;
     }
 
     private List<Piece> Copies(System.Func<Piece, HexCell> place, bool turned)
