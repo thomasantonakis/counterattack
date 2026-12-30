@@ -14,7 +14,7 @@ Match shortcuts act when the current phase offers the action. In online play, th
 - **A** selects all eligible players during header selection or plays advantage after a foul.
 - **B** chooses ball control at an aerial prompt or a goalkeeper block at a shot prompt.
 - **D** chooses a goalkeeper dive when offered, uses hands at a shot save prompt, or drops the ball at the goalkeeper’s drop-or-kick prompt.
-- **G** keeps the goalkeeper in position at the high-pass goalkeeper prompt.
+- **G** keeps the goalkeeper in position at the high-pass goalkeeper prompt. At a corner or a free kick, it sends the defending goalkeeper back to the middle of the goal line when that space is free.
 - **H** chooses a free header or a headed pass at the corresponding aerial prompt. It also chooses hands for a headed back-pass or goalkeeper pickup.
 - **K** chooses the goalkeeper kick or final-third restart option when offered.
 - **N** stands off at a tackle prompt, declines a goalkeeper dive, or attempts a nutmeg when offered.

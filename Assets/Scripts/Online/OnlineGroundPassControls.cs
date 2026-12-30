@@ -133,7 +133,7 @@ namespace CounterAttack.Online
             "throw.movement"=>"Take optional movement", "throw.now"=>"Throw now",
             "throw.feet"=>"Throw to feet", "throw.head"=>"Throw to head",
             "penalty.confirm"=>"Confirm penalty setup",
-            "set-piece.skip"=>"Finish this setup phase", "set-piece.ground"=>"Set-piece ground pass",
+            "set-piece.goal-line"=>"Goalkeeper back to the middle of the goal line", "set-piece.skip"=>"Finish this setup phase", "set-piece.ground"=>"Set-piece ground pass",
             "set-piece.high"=>"Set-piece cross", "set-piece.long"=>"Set-piece long pass", "set-piece.shot"=>"Set-piece shot / confirm",
             "foul.leniency"=>"Roll for booking", "foul.injury"=>"Roll for injury",
             "foul.advantage"=>"Play advantage", "foul.take"=>"Take awarded restart",
