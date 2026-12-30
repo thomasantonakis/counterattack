@@ -27,6 +27,7 @@ public class PauseMenuManager : MonoBehaviour
     public Button quitButton;
     [SerializeField] private MenuConfirmation leaveMatchConfirmation;
     [SerializeField] private MenuConfirmation quitConfirmation;
+    [SerializeField] private SaveGameDialog saveGameDialog;
 
     internal MenuConfirmation LeaveMatchConfirmation => leaveMatchConfirmation;
     internal MenuConfirmation QuitConfirmation => quitConfirmation;
@@ -124,6 +125,13 @@ public class PauseMenuManager : MonoBehaviour
         if (leaveMatchConfirmation?.IsOpen == true)
         {
             if (Input.GetKeyUp(KeyCode.Escape)) leaveMatchConfirmation.Close();
+            return;
+        }
+
+        // Handled here, so that the same [Escape] cannot also resume the match.
+        if (saveGameDialog?.IsOpen == true)
+        {
+            if (Input.GetKeyUp(KeyCode.Escape)) saveGameDialog.Close();
             return;
         }
 
@@ -427,32 +435,44 @@ public class PauseMenuManager : MonoBehaviour
 
     public void SaveMatch()
     {
-        if (TrySaveMatch(out string message, out bool needsName))
+        RefreshSaveButtonAvailability();
+        if (!isSaveAvailable)
         {
-            Debug.Log(message);
-            ShowPauseSaveStatus(message, isError: false);
-            ResumeGame();
+            Debug.LogWarning(saveUnavailableReason);
+            ShowPauseSaveStatus(saveUnavailableReason, isError: true);
             return;
         }
 
-        if (needsName)
+        if (!CampaignRoomMatch.IsActive && RoomSaveService.NeedsSaveName())
         {
             SaveMatchAs();
             return;
         }
 
-        Debug.LogWarning(message);
-        ShowPauseSaveStatus(message, isError: true);
+        // The match stays paused until the manager resumes it.
+        ClearPauseSaveStatus();
+        saveGameDialog.Show(() =>
+        {
+            if (!TrySaveMatch(out string savedPath, out string message, out _))
+            {
+                Debug.LogWarning(message);
+                return (false, message);
+            }
+
+            Debug.Log(message);
+            return (true, CampaignRoomMatch.IsActive ? "Your campaign match" : Path.GetFileNameWithoutExtension(savedPath));
+        });
     }
 
-    private bool TrySaveMatch(out string message, out bool needsName)
+    private bool TrySaveMatch(out string savedPath, out string message, out bool needsName)
     {
+        savedPath = string.Empty;
         needsName = false;
         RefreshSaveButtonAvailability();
         if (isSaveAvailable)
             return CampaignRoomMatch.IsActive
                 ? CampaignRoomMatch.Save(MatchManager.Instance, out message)
-                : RoomSaveService.SaveInPlace(MatchManager.Instance, out _, out message, out needsName);
+                : RoomSaveService.SaveInPlace(MatchManager.Instance, out savedPath, out message, out needsName);
 
         message = saveUnavailableReason;
         return false;
@@ -1533,7 +1553,7 @@ public class PauseMenuManager : MonoBehaviour
 
     private void SaveAndLeaveMatch()
     {
-        if (!TrySaveMatch(out string message, out bool needsName))
+        if (!TrySaveMatch(out _, out string message, out bool needsName))
         {
             if (needsName)
             {

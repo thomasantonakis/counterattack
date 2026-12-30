@@ -41,6 +41,7 @@ public sealed class FirstManualCheckpointTests
                 File.Delete(checkpointPath);
             app.SetActiveSaveFilePath(activePath);
 
+            Assert.That(RoomSaveService.NeedsSaveName(), Is.EqualTo(expectedNeedsName));
             // Without a MatchManager, an existing checkpoint reaches snapshot validation.
             Assert.That(RoomSaveService.SaveInPlace(null, out string savedPath, out string message,
                 out bool needsName), Is.False);
