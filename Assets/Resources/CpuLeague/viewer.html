@@ -370,7 +370,7 @@ function direct(d) {
     else if (m = /without tackling \((.*) on (.*), wins (\d+)%/.exec(text)) add('stand', find(m[1], home), `${m[1]} stands off ${m[2]}`).notes.push(`A tackle would win ${m[3]}% of the time`);
     else if (/dive at feet/.test(text) && /\[D\]/.test(text)) add('dive', who, 'The goalkeeper dives at the feet of the dribbler');
     else if (m = /^Nutmeg (.*)/.exec(text)) add('nutmeg', at(ball), `${name(at(ball))} tries a nutmeg on ${m[1]}`);
-    else if (/play advantage/.test(text)) add('event', who, 'The referee plays advantage');
+    else if (/play advantage/.test(text)) add('event', who, `${team(home)} plays advantage [A], no free kick`);
     for (const [test, verb] of kicks) if (m = test.exec(text)) {
       const h = /\((-?\d+), 0, (-?\d+)\)/.exec(m[1]), to = h ? [+h[1], +h[2]] : pos[find(m[1].replace(/^hex /, ''), home)] || null, shot = /shoots|at goal/.test(verb);
       if (kick && kick.now === cur && !cur.ball) { if (to) { kick.to = to; if (cur.aim) cur.aim[1] = to; } return; } // The same kick, confirmed.
