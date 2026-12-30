@@ -337,6 +337,19 @@ function direct(d) {
     if (why) weighed[who].push(why);
     if (/^Press \[F\] \(MovementPhaseManager\)|^Press \[F\].*(?:foul|free kick)/i.test(text)) how = 'setup'; // From here the players are placed for the free kick.
     if (/^Press \[[MPCLF]\]/.test(text) && cur && cur.aims) { cur.text = cur.text.replace(/ goes for .*/, ' looks at the shot [S], then plays on'); cur.aims = false; }
+    // A person's first-time pass is recorded without its target. Where the ball lands tells it, and another choice means it was not played.
+    if (/^Press \[F\] \(FirstTimePassManager\)/.test(text)) {
+      const p = at(ball), run = new Map(); let to = null;
+      for (let j = i + 1; j < d.steps.length && !to; j++) {
+        const s = d.steps[j], own = (s.e || []).filter(e => e[0] === (home ? 'H' : 'A')).map(e => e.slice(1));
+        if (own.some(e => /^Press \[[MPCLSD]\]/.test(e))) return;
+        for (let k = 0; s.m && k < s.m.length; k += 3) run.set(s.m[k], [s.m[k + 1], s.m[k + 2]]);
+        to = s.b || null;
+      }
+      const there = to ? P.findIndex((q, k) => { const h = run.get(k) || pos[k]; return k !== p && q.home === home && h && h[0] === to[0] && h[1] === to[1]; }) : -1;
+      phase = ''; const b = add('pass', p >= 0 ? p : who, `${p >= 0 ? name(p) : team(home)} plays a first-time pass${there >= 0 ? ' to ' + name(there) : to ? ' into space' : ''}`);
+      kick = { now: b, first: b, p, to, shot: false, high: false, long: false }; how = 'ftp'; return;
+    }
     if (/^Press \[M\]/.test(text)) { phase = 'mp'; kick = null; how = 'run'; add('phase', who, `Movement Phase, ${team(home)} attacks`); return; }
     if (/^Press \[X\] (?:to end Movement Phase selection|\(MovementPhaseManager\))/.test(text)) { forfeit(home); return; }
     if (/^Press \[(?:Enter|Return)\] (?:to forfeit .* F3 move|\(FinalThirdManager\))/.test(text)) { heading('f3', '', 'Final Third moves'); forfeit(home, true); return; }
