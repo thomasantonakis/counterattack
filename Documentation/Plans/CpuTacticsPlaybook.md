@@ -126,6 +126,18 @@ How the owner plays, from interviews that started on 26 December 2026. It is the
   alone did not hold it (`Hold1`): one defender who steps up leaves nobody offside while another one is deep, so nobody did.
   Each of the four now pays for every column behind the line.
 
+### A high pass in midfield: the header can be left (30 December 2026, the owner against Ted Lasso)
+- The attacker plays the high pass where it lures one defender into the jump: the one who guards the forward behind. That
+  forward then starts a run of two Movement Phases to the box, and nobody tackles in the first one.
+- The owner's answer: do not challenge for the header. Use the free move of the high pass to put the best tackler next to that
+  forward, let the header be won, and tackle when the ball gets there. Losing the header does not matter if it means that the
+  best tackler meets a bad dribbler who is a lethal shooter.
+- The example (13:58): Gaham, heading 6, against Denier, heading 5 and tackling 6. Mbenga, dribbling 2 and shooting 6, stood
+  free. By the dice, Denier wins that header about 28% of the time and that tackle, from the front, about 80%.
+- So before anybody jumps: who is the only one near a forward? That defender stays. Compare every jumper, and nobody, by the
+  pitch after a won and after a lost header.
+- Not yet: Ted and Mike send a defender to the ball by a fixed order, and always jump.
+
 ### Still to ask
 - What does "strange positioning" look like? One example from any match. The owner asked to be reminded later.
 
