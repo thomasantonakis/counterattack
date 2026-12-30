@@ -1,6 +1,6 @@
 using System;
 using System.Linq;
-public enum OnlineSetPieceIntent { None, Player, Target, Skip, Ground, High, Long, Shot }
+public enum OnlineSetPieceIntent { None, Player, Target, GoalLine, Skip, Ground, High, Long, Shot }
 public partial class FreeKickManager
 {
     public string OnlineSetPieceStage=>!isActivated?null:IsResolvingSetup?"resolving"
@@ -12,6 +12,7 @@ public partial class FreeKickManager
         :OnlineSetPieceStage is "select" or "target"?GetEligibleSetupTokensForDecision().Where(OnlineSetPiecePlayer).ToArray():Array.Empty<PlayerToken>();
     private static bool OnlineSetPiecePlayer(PlayerToken player)=>player!=null && player.isPlaying && !player.isSentOff && player.currentHex!=null;
     public HexCell[] OnlineSetPieceTargets=>OnlineSetPieceStage=="target"?GetLegalSetupDestinationsForDecision().Where(h=>h.GetOccupyingToken()==null).ToArray():Array.Empty<HexCell>();
+    public bool OnlineSetPieceCanSendGoalkeeperBack=>GetGoalkeeperBackToGoalHex(out _)!=null;
     public bool OnlineSetPieceCanSkip=>OnlineSetPieceStage=="initial"?CanSkipInitialTakerPlacement()
         :OnlineSetPieceStage is "select" or "target" && CanForfeitCurrentInstructionPhase();
     public bool OnlineSetPieceCanShoot=>OnlineSetPieceStage=="execution" && !isCornerKick && IsFreeKickShotAvailable();
@@ -27,6 +28,8 @@ public partial class FreeKickManager
             case OnlineSetPieceIntent.Target:
                 if(!OnlineSetPieceTargets.Contains(target))return false;
                 OnClickReceived(null,target);return true;
+            case OnlineSetPieceIntent.GoalLine:
+                return TrySendGoalkeeperBackToGoal();
             case OnlineSetPieceIntent.Skip:
                 if(!OnlineSetPieceCanSkip)return false;
                 if(isWaitingForKickerSelection){isHandlingKickerSelection=true;StartCoroutine(HandleKickerSelection());}
