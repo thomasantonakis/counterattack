@@ -83,6 +83,7 @@ public sealed partial class GoalkeeperBoxEntryFixture
         Assert.That(DuelResolutionPanelController.ConsumeKey(new KeyPressData(KeyCode.R, false, false, false)), Is.True);
         match.BroadcastSafeEndofMovementPhase();
         Assert.That(match.totalCompletedActions, Is.EqualTo(before + 1), "pending choice cannot double-complete");
+        if (choice == "ask") yield break;
         if (choice == "reset")
         {
             match.ClearLiveActionAvailabilityForStopPlay(); keeper.ChooseDeferredPickup(true);
