@@ -932,6 +932,7 @@ public sealed partial class QuickManager
             if (distance <= 3 && distance < run) { run = distance; winner = piece; }
         }
         if (winner == null) return -.05f;
+        if (IsTed && target.CanHeadFrom && target.coordinates.x * board.direction > 0) return HeaderAtGoal(board, target, receiver, accurate);
         // Everybody within two hexes jumps. While the ball is in the air one more defender runs three hexes to it.
         const int jumps = 2, runs = 3;
         float win = 1f, runner = 0f;
@@ -1418,7 +1419,7 @@ public sealed partial class QuickManager
         }
 
         var move = BestMove(match, board, open, now);
-        if (IsTed) move = BeforeThePickUp(match, board, open, StepUpTogether(match, board, open, move, now));
+        if (IsTed) move = BeforeTheTackle(match, board, open, BeforeThePickUp(match, board, open, StepUpTogether(match, board, open, move, now)));
         planned = move;
         if (move.token == null || Leave(open) != null && move.gain <= Price(match)) return Leave(open);
         foreach (var action in open) if (Player(action) == move.token) return action;

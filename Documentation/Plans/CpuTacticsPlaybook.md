@@ -164,6 +164,20 @@ How the owner plays, from interviews that started on 26 December 2026. It is the
   picked up with the fifth. Nobody may close the way of the one who fetches it.
 - For Carletto: choose those four moves together, as a plan for the first pass after the pick-up.
 
+### Before a tackle, and behind an attack (30 December 2026)
+- The owner, 22:00: "I expect Murphy to win the following tackle, so I give him a passing option". A won tackle ends the phase, so the outlet has to
+  move first. Moves for the defence can wait: after a lost tackle they are still there, and after a won one nobody needs them.
+- A player who can be reached with a ground pass and has nobody in front of him but the goalkeeper is worth .2 goals. That is an estimate: in 10,035
+  lost balls of the CPU matches there was hardly ever such a player, because no manager looked for him.
+- With the ball the last man goes up as well, so there is less room behind when the ball is lost. Free moves in the final third are used for that by
+  everybody who is behind the line, together (10:58, 17:48).
+
+### Corners (30 December 2026)
+- The owner, 17:48: "You have a 6 header in the box ... and you pass to Cuzman to snapshot." A header at goal is now worth what the dice of the game
+  say: up to two players of each team jump, one point less from two hexes, and the goalkeeper saves or jumps, whichever is better for him.
+- "This is too offensive. If I win the ball, you are dead." One man more stays behind than opponents who wait there onside, four at most.
+  The best headers go up first, and whoever is left stays.
+
 ### No running back and forth (30 December 2026)
 - The owner: to run to the ball and come back with it is fine. Back and forth with the ball all the way, or without it all the way, is not
   acceptable: "it reveals that you do not know what you are doing".

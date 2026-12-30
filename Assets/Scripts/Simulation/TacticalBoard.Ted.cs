@@ -87,10 +87,24 @@ public sealed partial class TacticalBoard
     private readonly Dictionary<HexCell, float> freeRunners = new();
 
     /// <summary>
+    /// Asked of the team that has the ball: a player here is onside, a ground pass reaches him, and after one run each none of the opponents except
+    /// the goalkeeper is in front of him. The number is the chance of that pass.
+    /// </summary>
+    public float Outlet(HexCell hex, int pace)
+    {
+        int Depth(HexCell at) => at.coordinates.x * direction;
+        if (Distance(hex, ballHex) > GroundRange || Depth(hex) < Depth(ballHex) || Depth(hex) > 0 && IsOffside(hex)) return 0f;
+        foreach (var opponent in defenders)
+            if (!opponent.keeper && (Distance(opponent.hex, hex) <= 1 || Depth(opponent.hex) + opponent.token.pace > Depth(hex) + pace
+                && Mathf.Abs(opponent.hex.coordinates.z - hex.coordinates.z) <= pace + opponent.token.pace)) return 0f;
+        return PassChanceByTheRules(hex);
+    }
+
+    /// <summary>
     /// The same chance along the path that the game itself draws: an opponent on it blocks the pass, and one next to it rolls. The goalkeeper
     /// also reaches three hexes to each side in the own box. The mover and the receiver cover the hex they stand on.
     /// </summary>
-    private float PassChanceByTheRules(HexCell target)
+    public float PassChanceByTheRules(HexCell target)
     {
         const int wall = 3;
         var match = MatchManager.Instance;

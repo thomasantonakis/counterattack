@@ -85,10 +85,14 @@ public sealed partial class QuickManager
     private Move StepUpTogether(MatchManager match, TacticalBoard board, List<RoomActionCandidate> open, Move best, float now)
     {
         var movement = match.movementPhaseManager;
-        if (!movement.isActivated || match.finalThirdManager.isActivated || !board.possession) { steppingUp.Clear(); return best; }
+        bool freeMoves = match.finalThirdManager.isActivated;
+        if (!movement.isActivated && !freeMoves) { steppingUp.Clear(); return best; }
         var free = new HashSet<PlayerToken>();
         foreach (var action in open) if (action.step == RoomDecisionStep.ChooseActor && Player(action) != null) free.Add(Player(action));
-        int phase = match.totalCompletedActions * 4 + (movement.isMovementPhaseAttack ? 1 : movement.isMovementPhaseDef ? 2 : 3);
+        bool withTheBall = false;
+        foreach (var player in free) withTheBall |= board.Find(player) is { attacks: true };
+        if (!withTheBall && (freeMoves || !board.possession)) { steppingUp.Clear(); return best; }
+        int phase = match.totalCompletedActions * 4 + (freeMoves ? 0 : movement.isMovementPhaseAttack ? 1 : movement.isMovementPhaseDef ? 2 : 3);
         if (phase != steppingUpAt) { steppingUp.Clear(); steppingUpAt = phase; }
         foreach (var (player, to) in steppingUp)
             if (free.Contains(player) && to.GetOccupyingToken() == null)
@@ -100,9 +104,9 @@ public sealed partial class QuickManager
 
         int left = movement.isMovementPhaseDef ? movement.DefendingMoveLimit - movement.defendersMoved
             : movement.isMovementPhaseAttack ? movement.AttackingMoveLimit - movement.attackersMoved : movement.TwoForTwoMoveLimit - movement.attackersMovedIn2f2;
+        if (withTheBall) return LineWithTheBall(board, free, freeMoves ? free.Count : left, freeMoves ? FinalThirdManager.StandardMovementRange
+            : movement.isMovementPhase2f2 ? movement.TwoForTwoRange : 0, freeMoves, best, now);
         if (left < 2) return best;
-        // Only the defending team has a line, and it is the mover's team that is asked.
-        foreach (var player in free) if (board.Find(player) is { attacks: true }) return best;
         int Depth(HexCell hex) => hex.coordinates.x * board.direction;
         int deepest = 0;
         foreach (var piece in board.defenders) if (!piece.keeper) deepest = Mathf.Max(deepest, Depth(piece.hex));
@@ -110,7 +114,7 @@ public sealed partial class QuickManager
         Dictionary<PlayerToken, HexCell> plan = null;
         for (int line = deepest - 1; line >= Mathf.Max(0, Depth(board.ballHex)); line--)
         {
-            if (StepTo(board, free, line, left, Depth) is not { Count: > 1 } moves) break;
+            if (StepTo(board.defenders, board, free, line, left, 0, Depth) is not { Count: > 1 } moves) break;
             var after = board.After(moves);
             if (after.Offside <= board.Offside) continue;
             float gain = now - after.Value(null, null);
@@ -137,19 +141,122 @@ public sealed partial class QuickManager
         return best;
     }
 
+    /// <summary>
+    /// The owner, 10:58 and 17:48: with the ball the back players go up too, together. That leaves less room behind the attack when the ball is
+    /// lost, and once the last of them is up, the opponents who wait in front are offside.
+    /// </summary>
+    private Move LineWithTheBall(TacticalBoard board, HashSet<PlayerToken> free, int left, int range, bool freeMoves, Move best, float now)
+    {
+        const float ballIsLost = .35f, eachColumn = .008f, others = .5f;
+        const int room = 5;
+        if (board.holder?.keeper == true) return best;
+        int Depth(HexCell hex) => -hex.coordinates.x * board.direction;
+        int deepest = 0;
+        foreach (var piece in board.attackers) if (!piece.keeper) deepest = Mathf.Max(deepest, Depth(piece.hex));
+        int near = Mathf.Max(0, Depth(board.ballHex) + room);
+        float most = best.gain, price = LossPrice(board, board.ballHex);
+        Dictionary<PlayerToken, HexCell> plan = null;
+        for (int line = deepest - 1; line >= Mathf.Max(0, Depth(board.ballHex)); line--)
+        {
+            if (StepTo(board.attackers, board, free, line, left, range, Depth) is not { Count: > 0 } moves || board.holder != null && moves.ContainsKey(board.holder.token)) break;
+            var after = board.After(moves);
+            float gain = after.Value(null, null) - now + ballIsLost * (price - LossPrice(after, board.ballHex))
+                + eachColumn * (Mathf.Max(near, deepest) - Mathf.Max(near, line));
+            // A free move costs nobody else a move.
+            float better = freeMoves ? gain : gain - others * best.gain * (moves.Count - 1);
+            if (explains) Notes += $"{moves.Count} players up to column {-line * board.direction}, price {price:0.00} to {LossPrice(after, board.ballHex):0.00}, {gain * 100f:+0.0;-0.0}; ";
+            if (better <= most) continue;
+            most = better;
+            plan = moves;
+        }
+        if (plan == null) return best;
+        foreach (var (player, to) in plan) steppingUp[player] = to;
+        foreach (var (player, to) in plan)
+        {
+            steppingUp.Remove(player);
+            return new Move(player, to, most);
+        }
+        return best;
+    }
+
+    /// <summary>
+    /// The owner, 22:00: "I expect Murphy to win the following tackle, so I give him a passing option". A tackle that is won ends the phase, and one
+    /// that is lost does not take the other moves away. So as many players move first as there are moves nobody needs for a tackle.
+    /// </summary>
+    private Move BeforeTheTackle(MatchManager match, TacticalBoard board, List<RoomActionCandidate> open, Move best)
+    {
+        var movement = match.movementPhaseManager;
+        if (!movement.isActivated || !movement.isMovementPhaseDef || match.finalThirdManager.isActivated || !board.possession || board.holder == null
+            || best.token == null || board.Find(best.token) is not { attacks: false, keeper: false } tackler) return best;
+        var from = best.target ?? tackler.hex;
+        if (TacticalBoard.Distance(from, board.ballHex) != 1 || TackleGain(match, board, tackler.token, from, out float wins) <= 0f) return best;
+        var others = new List<TacticalBoard.Piece>();
+        int tacklers = 0;
+        foreach (var action in open)
+        {
+            if (action.step != RoomDecisionStep.ChooseActor || Player(action) is not { } player || board.Find(player) is not { keeper: false } piece) continue;
+            if (piece == tackler || TacticalBoard.Distance(piece.hex, board.ballHex) - 1 <= player.pace) tacklers++;
+            else others.Add(piece);
+        }
+        if (movement.DefendingMoveLimit - movement.defendersMoved <= tacklers) return best;
+        var won = board.AfterTackle(tackler, from, true);
+        float now = -board.Value(null, null), then = won.Value(null, null), price = LossPrice(board, board.ballHex);
+        // Moves for the defence can also be made after a tackle that is lost, and are not needed after one that is won. So only what helps the
+        // counter-attack has to come first, and it takes away the last of the moves that would be left for the defence.
+        // Nobody in 10,035 lost balls of the CPU matches had such a player, so this is not counted but estimated: alone against the goalkeeper.
+        const float alone = .2f;
+        float outlet = 0f;
+        foreach (var mate in won.attackers) if (!mate.keeper && mate != won.holder) outlet = Mathf.Max(outlet, won.Outlet(mate.hex, mate.token.pace));
+        var defends = new List<float>();
+        var offers = new List<Move>();
+        foreach (var piece in others)
+        {
+            float guards = 0f;
+            Move offer = new(null, null, float.MinValue);
+            foreach (var hex in Reach(board, piece.token, piece.token.pace))
+            {
+                if (hex == piece.hex || hex == from || hex.isInGoal != 0 || TacticalBoard.Distance(hex, board.ballHex) <= 1 || GoesBack(match, board, piece, hex)) continue;
+                float guard = Gain(board, piece, hex, now);
+                guards = Mathf.Max(guards, guard);
+                // A ball won with a free man in front is worth what the same ball costs the team that loses it.
+                float counter = LossPrice(board.After(new Dictionary<PlayerToken, HexCell> { [piece.token] = hex }), board.ballHex) - price
+                    + alone * Mathf.Max(0f, won.Outlet(hex, piece.token.pace) - outlet);
+                float attack = wins * (Gain(won, won.Find(piece.token), hex, then) + counter), gain = attack + (1f - wins) * guard;
+                if (counter > Price(match) && attack > Price(match) && gain > offer.gain && (from == tackler.hex || Around(tackler.token, tackler.hex, tackler.token.pace, hex).Contains(from))) offer = new Move(piece.token, hex, gain);
+            }
+            defends.Add(guards);
+            if (offer.token != null) offers.Add(offer);
+        }
+        defends.Sort((a, b) => b.CompareTo(a));
+        int spare = movement.DefendingMoveLimit - movement.defendersMoved - tacklers;
+        float later = (1f - wins) * (spare <= defends.Count ? defends[spare - 1] : 0f);
+        Move first = new(null, null, Price(match));
+        foreach (var offer in offers)
+        {
+            if (explains) Notes += $"{offer.token.playerName} {offer.target.coordinates.x},{offer.target.coordinates.z} {(offer.gain - later) * 100f:+0.0;-0.0}; ";
+            if (offer.gain - later > first.gain) first = new Move(offer.token, offer.target, offer.gain - later);
+        }
+        if (first.token == null) return best;
+        considered.RemoveAll(other => other.move.token != best.token);
+        if (explains) Consider(null, first, first.gain);
+        if (explains) Notes += $"{best.token.playerName} tackles after that and wins {wins * 100f:0}%; ";
+        return first;
+    }
+
     /// <summary>Where everybody deeper than this line goes to end on it, or null if they cannot all do that.</summary>
-    private static Dictionary<PlayerToken, HexCell> StepTo(TacticalBoard board, HashSet<PlayerToken> free, int line, int left, System.Func<HexCell, int> depth)
+    private Dictionary<PlayerToken, HexCell> StepTo(List<TacticalBoard.Piece> team, TacticalBoard board, HashSet<PlayerToken> free, int line, int left, int range,
+        System.Func<HexCell, int> depth)
     {
         var moves = new Dictionary<PlayerToken, HexCell>();
-        foreach (var piece in board.defenders)
+        foreach (var piece in team)
         {
             if (piece.keeper || depth(piece.hex) <= line) continue;
             if (moves.Count == left || !free.Contains(piece.token)) return null;
             HexCell to = null;
             int run = int.MaxValue;
-            foreach (var hex in Reach(board, piece.token, piece.token.pace))
+            foreach (var hex in Reach(board, piece.token, range > 0 ? range : piece.token.pace))
             {
-                if (hex == null || depth(hex) != line || hex == board.ballHex || moves.ContainsValue(hex)) continue;
+                if (hex == null || depth(hex) != line || hex == board.ballHex || moves.ContainsValue(hex) || GoesBack(MatchManager.Instance, board, piece, hex)) continue;
                 int distance = TacticalBoard.Distance(piece.hex, hex);
                 if (distance < run) (run, to) = (distance, hex);
             }
@@ -418,13 +525,99 @@ public sealed partial class QuickManager
 
     /// <summary>
     /// The owner's rule: the best headers go up for a corner. Whoever is quick and heads badly is worth more behind, against the counter-attack.
+    /// And the owner, 17:48: "This is too offensive. If I win the ball, you are dead." So nobody goes up before there is one man more at the back
+    /// than opponents who wait there onside.
     /// </summary>
     private static float ForTheCorner(MatchManager match, TacticalBoard board, TacticalBoard.Piece piece, HexCell hex)
     {
-        const float eachHeading = .1f, eachPace = .02f;
-        const int averageHeading = 3, averagePace = 4;
-        if (!piece.attacks || piece.keeper || match.freeKickManager?.isCornerKick != true || hex.isInPenaltyBox != board.direction || !hex.CanHeadFrom) return 0f;
-        return eachHeading * (piece.token.heading - averageHeading) - eachPace * Mathf.Max(0, piece.token.pace - averagePace);
+        const float eachHeading = .1f, eachPace = .02f, nobodyBehind = .6f;
+        const int averageHeading = 3, averagePace = 4, stays = 4, most = 4;
+        if (!piece.attacks || piece.keeper || match.freeKickManager?.isCornerKick != true) return 0f;
+        int Forward(HexCell at) => at.coordinates.x * board.direction;
+        float worth = 0f;
+        if (Forward(hex) > stays)
+        {
+            int back = 0, waiting = 0, last = int.MaxValue;
+            foreach (var mate in board.attackers)
+                if (!mate.keeper && mate != piece && mate != board.taker && Forward(mate.hex) <= stays) { back++; last = Mathf.Min(last, Forward(mate.hex)); }
+            foreach (var opponent in board.defenders)
+                if (!opponent.keeper && Forward(opponent.hex) <= 0 && Forward(opponent.hex) >= Mathf.Min(last, 0)) waiting++;
+            int missing = Mathf.Min(most, waiting + 1) - back;
+            if (missing > 0) worth -= nobodyBehind;
+        }
+        if (hex.isInPenaltyBox != board.direction || !hex.CanHeadFrom) return worth;
+        return worth + eachHeading * (piece.token.heading - averageHeading) - eachPace * Mathf.Max(0, piece.token.pace - averagePace);
+    }
+
+    // ---- Headers at goal ----
+
+    private static readonly (int roll, float chance)[] Rolls = { (1, 1f / 6f), (2, 1f / 6f), (3, 1f / 6f), (4, 1f / 6f), (5, 1f / 6f), (6, 1f / 12f), (50, 1f / 12f) };
+    private static readonly Dictionary<(int, int, int, int, int, int), (float wins, float goal)> headers = new();
+    private const int Nobody = -99;
+
+    /// <summary>
+    /// What a high pass to this hex is worth when the header can go at goal, with the dice of the game: up to two players of each team jump, one
+    /// point less from two hexes away, and the goalkeeper saves or jumps, whichever is better. One player of each team runs three hexes first.
+    /// </summary>
+    private float HeaderAtGoal(TacticalBoard board, HexCell target, PlayerToken receiver, float accurate)
+    {
+        const float shot = .8f;
+        const int runs = 3, jumps = 2;
+        // The best two who are there, and the best of those who can still come.
+        (int first, int second) Jumpers(List<TacticalBoard.Piece> team, bool attack)
+        {
+            int first = Nobody, second = Nobody, comes = Nobody;
+            foreach (var piece in team)
+            {
+                if (piece.keeper || piece == board.holder || piece.offside) continue;
+                int distance = piece.token == receiver ? 0 : TacticalBoard.Distance(piece.hex, target), heading = piece.token.heading - (distance == jumps ? 1 : 0);
+                if (distance > jumps) { if (distance <= jumps + runs) comes = Mathf.Max(comes, piece.token.heading - (distance == jumps + runs ? 1 : 0)); }
+                else if (heading > first) (first, second) = (heading, first);
+                else second = Mathf.Max(second, heading);
+            }
+            if (comes > first) return (comes, first);
+            return (first, Mathf.Max(second, comes));
+        }
+        var ours = Jumpers(board.attackers, true);
+        if (ours.first == Nobody) return -.05f;
+        var theirs = Jumpers(board.defenders, false);
+        var keeper = board.defendingKeeper;
+        int saving = keeper == null ? Nobody : keeper.token.saving;
+        int reaches = keeper == null ? int.MaxValue : TacticalBoard.Distance(keeper.hex, target);
+        int aerial = reaches > jumps || target.isInPenaltyBox != board.direction ? Nobody : keeper.token.aerial - (reaches == jumps ? 1 : 0);
+        var saves = Header(ours, theirs, Nobody, saving);
+        var comesOut = aerial == Nobody ? saves : Header(ours, theirs, aerial, Nobody);
+        var (wins, goal) = comesOut.goal < saves.goal ? comesOut : saves;
+        return accurate * goal * shot * tactics[Tactic.SnapshotWill] - (1f - accurate * wins) * (tactics[Tactic.LossFear] * .5f * LossPrice(board, target) + GivenAway(board));
+    }
+
+    /// <summary>The chance to win this header, and to score with it. A one never goes on target, and a goalkeeper who jumped cannot save.</summary>
+    private static (float wins, float goal) Header((int first, int second) ours, (int first, int second) theirs, int aerial, int saving)
+    {
+        var key = (ours.first, ours.second, theirs.first, theirs.second, aerial, saving);
+        if (headers.TryGetValue(key, out var known)) return known;
+        float Below(int heading, int score)
+        {
+            if (heading == Nobody) return 1f;
+            float below = 0f;
+            foreach (var (roll, chance) in Rolls) if (GameplayScore.Total(heading, roll) < score) below += chance;
+            return below;
+        }
+        float wins = 0f, goal = 0f;
+        void Best(int heading, int other, bool sameCounts)
+        {
+            if (heading == Nobody) return;
+            foreach (var (roll, chance) in Rolls)
+            {
+                int score = GameplayScore.Total(heading, roll);
+                float best = chance * Below(other, sameCounts ? score + 1 : score) * Below(theirs.first, score) * Below(theirs.second, score) * Below(aerial, score);
+                wins += best;
+                if (roll > 1) goal += best * (saving == Nobody ? 1f : ExpectedStatsCalculator.CalculateKeeperConcedeProbability(score, saving, 0));
+            }
+        }
+        Best(ours.first, ours.second, true);
+        Best(ours.second, ours.first, false);
+        return headers[key] = (wins, goal);
     }
 
     // ---- Runs with the ball ----

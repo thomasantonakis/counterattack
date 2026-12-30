@@ -23,6 +23,10 @@ test expects what he did in the match, so that a change to him is seen.
 - [ ] A player who looks for a better angle keeps one plan for the whole run, and the goalkeeper does not walk across his box and back while the
   ball lies still (matches 010 and 007 of the second round of 30 December 2026).
 - [ ] With too few players behind the ball, the moves go to whoever can still get to the player on the ball (22:42 and 24:07 of the owner's match).
+- [ ] A tackle comes last: with moves to spare somebody first runs into the space where a pass reaches him (22:00 of the owner's match).
+- [ ] With the ball the back players go up too, and together when the moves are free (10:58 and 17:48).
+- [ ] A corner goes to the good header when that is worth more than the short pass (17:48).
+- [ ] At a corner one man more stays behind than opponents who wait there onside, and the best headers go up first (17:48).
 - [ ] The free hex at a first-time pass goes to whoever makes the shot or the pass harder, near or far from the goal.
 - [ ] A lost ball costs more when opponents are free to run (17:48, 18:27).
 - [ ] The goalkeeper steps for who gets the ball, does not leave the goal for a loose ball, and stands where the shot still has to pass (15:35, 27:49, 12:57).

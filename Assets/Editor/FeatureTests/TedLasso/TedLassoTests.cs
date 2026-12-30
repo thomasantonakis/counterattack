@@ -627,6 +627,134 @@ public sealed class TedLassoTests
         if (!later) Assert.That(Moved("A2") && !Moved("A6"), Is.True, "Ferraro runs back, and Delgado waits");
     }
 
+    private const string RichmondAndRoma = "H1:6,1,0,0,3,0,4,6,5 H2:6,2,4,4,4,3,0,0,0 H3:5,2,5,4,6,1,0,0,0 H4:4,1,6,5,6,2,0,0,0 H5:4,2,6,4,5,2,0,0,0 H6:5,4,3,4,5,2,0,0,0 H7:5,3,2,2,6,5,0,0,0 H8:4,2,5,5,6,3,0,0,0 H9:4,2,4,6,4,3,0,0,0 H10:4,4,3,3,5,5,0,0,0 H11:6,3,1,2,6,3,0,0,0 "
+        + "A1:5,1,0,0,4,0,5,6,2 A2:5,2,5,4,6,2,0,0,0 A3:6,1,3,5,4,1,0,0,0 A4:5,1,5,3,5,4,0,0,0 A5:5,3,4,5,5,3,0,0,0 A6:5,2,3,3,4,3,0,0,0 A7:4,5,2,3,4,5,0,0,0 A8:4,4,1,6,5,4,0,0,0 A9:4,2,1,4,4,6,0,0,0 A10:5,5,1,3,6,4,0,0,0 A11:5,5,3,5,6,5,0,0,0";
+    private const string MoriuchiIsBesieged = "H1:-14,2 H2:10,-2 H3:13,10 H4:9,2 H5:13,1 H6:17,1 H7:15,7 H8:13,5 H9:18,5 H10:8,7 H11:11,11 "
+        + "A1:18,0 A2:16,6 A3:14,1 A4:16,11 A5:11,8 A6:10,12 A7:16,-1 A8:16,3 A9:0,0 A10:8,5 A11:14,0";
+
+    /// <summary>
+    /// 22:00, the owner: "I expect Murphy to win the following tackle, so I give him a passing option". A tackle that is won ends the phase, so
+    /// the moves that are left are played first and the tackle comes last.
+    /// </summary>
+    [Test]
+    public void TheTackleComesLast([Values(1, -1)] int side)
+    {
+        Moment(side, false, (11, 11), MoriuchiIsBesieged, RichmondAndRoma);
+        board.movement.defendersMoved = 1;
+        var before = players.Where(p => p.Key[0] == 'A').ToDictionary(p => p.Key, p => p.Value.GetCurrentHex());
+        var ball = board.ball.GetCurrentHex();
+        var order = new List<string>();
+        for (int left = 4; left > 0 && !order.Any(shirt => TacticalBoard.Distance(players[shirt].GetCurrentHex(), ball) == 1); left--)
+        {
+            MovementPhase(Ted(), 1, false, order.Append("A6").ToArray());
+            var moved = before.Keys.FirstOrDefault(shirt => !order.Contains(shirt) && players[shirt].GetCurrentHex() != before[shirt]);
+            if (moved == null) break;
+            order.Add(moved);
+        }
+        TestContext.WriteLine("order " + string.Join(" ", order));
+        Assert.That(TacticalBoard.Distance(players[order[^1]].GetCurrentHex(), ball), Is.EqualTo(1), "somebody tackles");
+        Assert.That(order.Count, Is.GreaterThan(1), "others move before the tackle");
+        // All ten of the others are at column 8 or deeper.
+        Assert.That(order.Take(order.Count - 1).All(shirt => Real(players[shirt].GetCurrentHex()).x < 8), Is.True, "somebody offers himself in the space in front");
+    }
+
+    private const string SangIsTheLastMan = "H1:-14,0 H2:-6,-8 H3:-5,6 H4:-7,3 H5:-6,-3 H6:-2,0 H7:3,-8 H8:0,-3 H9:5,-4 H10:4,1 H11:4,6 "
+        + "A1:16,-2 A2:3,8 A3:11,-11 A4:6,-5 A5:9,6 A6:4,3 A7:-1,8 A8:5,-8 A9:-3,1 A10:-6,4 A11:-1,-9";
+    private const string BeforeTheCorner = "H1:-15,-3 H2:-6,-8 H3:-6,7 H4:-7,2 H5:-7,-3 H6:-3,2 H7:4,-8 H8:-4,1 H9:4,3 H10:3,-2 H11:5,7 "
+        + "A1:16,0 A2:8,8 A3:8,-8 A4:8,-3 A5:9,2 A6:4,0 A7:-5,6 A8:0,-1 A9:-3,-4 A10:-3,3 A11:-12,-4";
+
+    /// <summary>10:58, the owner: "The defense is unbalanced, Denier and Sang could have been used in the 2f2 to gain 2 hexes up in the offside line."</summary>
+    [Test]
+    public void TheLastManMovesUpWhenHisTeamHasTheBall([Values(1, -1)] int side)
+    {
+        Moment(side, true, (3, 8), SangIsTheLastMan, RomaAndRichmond);
+        var movement = board.movement;
+        movement.isActivated = movement.isMovementPhase2f2 = true;
+        movement.isMovementPhaseAttack = movement.isMovementPhaseDef = false;
+        var moved = new[] { "A2", "A10", "A9", "A7" };
+        var chosen = Choose(Ted(), players.Where(p => p.Key[0] == 'A' && !moved.Contains(p.Key)).Select(p => new RoomActionCandidate { manager = nameof(MovementPhaseManager),
+            actionType = RoomActionType.StartMovement, step = RoomDecisionStep.ChooseActor, actor = p.Value, targetToken = p.Value, isExecutableNow = true }));
+        Assert.That(chosen.actor, Is.EqualTo(players["A3"]), "Sang goes up");
+    }
+
+    /// <summary>17:48, the owner: "Why not keep the defense balanced? You kept my 7, 9 and 10 onside." The moves in the final third are free.</summary>
+    [Test]
+    public void TheDefenceGoesUpTogetherWithFreeMoves([Values(1, -1)] int side)
+    {
+        Moment(side, true, (-18, -12), BeforeTheCorner, RomaAndRichmond);
+        var ted = Ted();
+        board.match.finalThirdManager.isActivated = true;
+        var free = new List<string> { "A2", "A3", "A4", "A5" };
+        for (int situation = 1; free.Count > 0; situation += 2)
+        {
+            RoomActionCandidate Offer(string shirt, HexCell hex) => new() { manager = nameof(FinalThirdManager), actionType = RoomActionType.FinalThird,
+                step = hex == null ? RoomDecisionStep.ChooseActor : RoomDecisionStep.ChooseTarget, actor = players[shirt], targetToken = hex == null ? players[shirt] : null,
+                targetHex = hex, isExecutableNow = true };
+            var enter = new RoomActionCandidate { manager = nameof(FinalThirdManager), actionType = RoomActionType.Decline, key = "Enter",
+                step = RoomDecisionStep.InterruptionChoice, isExecutableNow = true, isForfeit = true };
+            var chosen = Choose(ted, free.Select(shirt => Offer(shirt, null)).Append(enter), situation);
+            if (chosen.isForfeit) break;
+            string mover = players.First(p => p.Value == chosen.actor).Key;
+            var hexes = HexGridUtils.GetReachableHexes(board.grid, chosen.actor.GetCurrentHex(), FinalThirdManager.StandardMovementRange).reachableHexes;
+            chosen = Choose(ted, hexes.Select(hex => Offer(mover, hex)).Append(enter), situation + 1);
+            if (chosen.isForfeit) break;
+            board.Place(players[mover], chosen.targetHex);
+            free.Remove(mover);
+        }
+        board.match.finalThirdManager.isActivated = false;
+        int line = players.Where(p => p.Key[0] == 'A' && p.Key != "A1").Max(p => Real(p.Value.GetCurrentHex()).x);
+        TestContext.WriteLine("line " + line);
+        // Delgado (A6) stands on column 4 and has no free move, so the line cannot be higher than that.
+        Assert.That(line, Is.EqualTo(4));
+        Assert.That(Real(players["H11"].GetCurrentHex()).x, Is.GreaterThan(line), "one of the forwards who wait is offside now");
+    }
+
+    private const string DionteAtTheFarPost = "H1:-18,0 H2:-18,-3 H3:-16,1 H4:-16,-6 H5:-14,-5 H6:-6,1 H7:4,-8 H8:-16,-3 H9:4,3 H10:3,-2 H11:-14,0 "
+        + "A1:14,-1 A2:-16,2 A3:8,-8 A4:-13,-1 A5:9,2 A6:-18,-2 A7:-18,-12 A8:-13,-6 A9:-17,-4 A10:-16,-5 A11:-12,-7";
+
+    /// <summary>
+    /// 17:48, the owner: "You have a 6 header in the box ... and you pass to Cuzman to snapshot with 5-1=4 and potential blocks?" The cross to Dionte
+    /// was worth 23%, and the snapshot after the short corner 14%.
+    /// </summary>
+    [Test]
+    public void ACornerGoesToTheGoodHeader([Values(1, -1)] int side)
+    {
+        Moment(side, true, (-18, -12), DionteAtTheFarPost, RomaAndRichmond);
+        board.match.freeKickManager.isActivated = board.match.freeKickManager.isCornerKick = true;
+        var chosen = Choose(Ted(), new[] { Key("P", RoomActionType.GroundPass), Key("C", RoomActionType.HighPass) });
+        Assert.That(chosen.key, Is.EqualTo("C"));
+    }
+
+    /// <summary>17:48, the owner: "Wow, this is too offensive. If I win the ball, you are dead." Eight of the ten were up, and three of his forwards waited.</summary>
+    [Test]
+    public void EnoughStayBehindAtACorner([Values(1, -1)] int side)
+    {
+        Moment(side, true, (-18, -12), BeforeTheCorner, RomaAndRichmond);
+        board.Place(players["A7"], At(-18, -12));
+        board.match.freeKickManager.isActivated = board.match.freeKickManager.isCornerKick = true;
+        board.match.currentState = MatchManager.GameState.FreeKickAtt1;
+        var ted = Ted();
+        RoomActionCandidate SetUp(PlayerToken player, HexCell hex) => new() { manager = nameof(FreeKickManager), actionType = RoomActionType.FreeKick, targetHex = hex,
+            step = hex == null ? RoomDecisionStep.ChooseActor : RoomDecisionStep.ChooseTarget, actor = player, targetToken = hex == null ? player : null, isExecutableNow = true };
+        var leave = new RoomActionCandidate { manager = nameof(FreeKickManager), actionType = RoomActionType.FreeKick, step = RoomDecisionStep.InterruptionChoice,
+            key = "X", isForfeit = true, isExecutableNow = true };
+        var waiting = players.Where(p => p.Key[0] == 'A' && p.Key != "A1" && p.Key != "A7").Select(p => p.Value).ToList();
+        for (int move = 0; move < 7; move++)
+        {
+            var chosen = Choose(ted, waiting.Select(p => SetUp(p, null)).Append(leave), 2 * move + 1);
+            if (chosen.isForfeit) break;
+            var player = chosen.actor;
+            var free = board.grid.cells.Cast<HexCell>().Where(hex => hex != null && !hex.isOutOfBounds && hex.isInGoal == 0 && hex.GetOccupyingToken() == null);
+            chosen = Choose(ted, free.Select(hex => SetUp(player, hex)).Append(leave), 2 * move + 2);
+            if (!chosen.isForfeit) board.Place(player, chosen.targetHex);
+            waiting.Remove(player);
+        }
+        var mine = players.Where(p => p.Key[0] == 'A' && p.Key != "A1" && p.Key != "A7").Select(p => (p.Key, Real(p.Value.GetCurrentHex()).x)).ToList();
+        TestContext.WriteLine("where " + string.Join(" ", mine));
+        Assert.That(mine.Count(p => p.x >= -4), Is.GreaterThanOrEqualTo(4), "four stay behind against three");
+        Assert.That(players["A9"].GetCurrentHex().isInPenaltyBox, Is.EqualTo(-side), "Dionte, the best header, goes up");
+    }
+
     // Two corners of Ted Lasso: two men back against three forwards, and then nobody but the goalkeeper.
     private const string TwoStayBack = "H1:-18,0 H2:-18,-3 H3:-16,1 H4:-16,-6 H5:-14,-5 H6:-6,1 H7:4,-8 H8:-16,-3 H9:4,3 H10:3,-2 H11:-14,0 "
         + "A1:14,-1 A2:-16,2 A3:8,-8 A4:-13,-1 A5:9,2 A6:-18,-2 A7:-18,-12 A8:-13,-6 A9:-17,-4 A10:-16,-5 A11:-12,-7";
