@@ -184,6 +184,14 @@ How the owner plays, from interviews that started on 26 December 2026. It is the
 - After a foul Ted compares playing on with the free kick, with the numbers the fouled player has now and the defenders who can still move.
   The free step does not go into the reach of a tackler. At 45+ Delgado was safe where he stood, and stepped two hexes towards Taylor.
 
+### Headers, cards and the last action (30 December 2026)
+- 13:53, the owner lured the centre back: "I tried to play the high pass to a hex where Denier would be lured to jump." Whoever jumps cannot move in the
+  next phase. So the run while the ball is in the air and the choice of who jumps are weighed by the chance to win it and by what the attack can do when
+  it is lost. Nobody has to jump. On that board the best header, Dionte, gets there and jumps with Denier.
+- A straight red card costs Ted half a goal per whole match that is left. So a player with tackling 1 does not go in from behind in the fourth minute.
+- With one added action left only a shot counts, because a run into the box leaves no action for the snapshot.
+- While nobody can shoot, the goalkeeper's walks count half: the players in front of him have more to do (0:27).
+
 ### No running back and forth (30 December 2026)
 - The owner: to run to the ball and come back with it is fine. Back and forth with the ball all the way, or without it all the way, is not
   acceptable: "it reveals that you do not know what you are doing".

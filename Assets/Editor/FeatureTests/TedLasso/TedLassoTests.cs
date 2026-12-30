@@ -306,6 +306,113 @@ public sealed class TedLassoTests
         Assert.That(Choose(Ted(), new[] { foul, advantage }), Is.SameAs(tacklers ? foul : advantage));
     }
 
+    // ---- The last added action ----
+
+    /// <summary>Half-time, the owner: prefer a direct shot when one added action is left, because a run into the box leaves no action for the snapshot.</summary>
+    [Test]
+    public void WithOneActionLeftHeShoots([Values(1, -1)] int side, [Values(1, 3)] int left)
+    {
+        Moment(side, true, (-11, 0), "H1:-17,0 H2:-3,-8 H3:-3,7 H4:-4,3 H5:-4,-4 H6:3,-5 H7:2,-8 H8:4,1 H9:8,0 H10:2,1 H11:6,2 "
+            + "A1:14,2 A2:-3,9 A3:7,-9 A4:7,-4 A5:7,2 A6:-1,4 A7:-6,9 A8:2,-4 A9:-4,-6 A10:-11,0 A11:-6,-10");
+        (board.match.isHalfExpired, board.match.extraActionsDetermined, board.match.extraActionsRemaining) = (true, true, left);
+        var chosen = Choose(Ted(), new[] { Key("S", RoomActionType.Shot), Key("M", RoomActionType.StartMovement), Key("P", RoomActionType.GroundPass) });
+        Assert.That(chosen.key, Is.EqualTo(left == 1 ? "S" : "M"));
+    }
+
+    // ---- The goalkeeper far from the ball ----
+
+    /// <summary>0:27, the owner: "We just kicked off, what is the point of moving the goalkeeper? What do you fear?" Mooney went before Dionte, and the ball was 22 hexes away.</summary>
+    [Test]
+    public void AfterTheKickOffTheDefendersMoveBeforeTheGoalkeeper([Values(1, -1)] int side, [Values(false, true)] bool ted)
+    {
+        Moment(side, false, (-6, 0), "H1:-16,0 H2:-6,-8 H3:-7,8 H4:-7,2 H5:-7,-4 H6:-6,0 H7:4,-7 H8:4,0 H9:4,-2 H10:0,1 H11:5,6 "
+            + "A1:16,0 A2:7,7 A3:7,-9 A4:7,-4 A5:7,5 A6:4,3 A7:1,8 A8:4,-3 A9:1,-5 A10:-1,0 A11:1,-10", RomaAndRichmond);
+        var movement = board.movement;
+        movement.isActivated = movement.isMovementPhaseDef = true;
+        movement.defendersMoved = 2;
+        var moved = new[] { "A5", "A10" };
+        foreach (string shirt in moved) movement.movedTokens.Add(players[shirt]);
+        var chosen = Choose(ted ? Ted() : Mike(), players.Where(p => p.Key[0] == 'A' && !moved.Contains(p.Key)).Select(p => new RoomActionCandidate {
+            manager = nameof(MovementPhaseManager), actionType = RoomActionType.StartMovement, step = RoomDecisionStep.ChooseActor, actor = p.Value, targetToken = p.Value,
+            isExecutableNow = true }));
+        TestContext.WriteLine("moves " + chosen.actor.playerName);
+        if (ted) Assert.That(chosen.actor, Is.Not.SameAs(players["A1"]));
+    }
+
+    // ---- Cards ----
+
+    /// <summary>
+    /// 3:59: Moriuchi, tackling 1, went in from behind on Taylor and won it three times in ten. One in six of those tackles is a straight red card, and that is a
+    /// whole match with ten players.
+    /// </summary>
+    [Test]
+    public void AWeakTacklerDoesNotGoInFromBehindEarly([Values(1, -1)] int side, [Values(false, true)] bool ted)
+    {
+        Moment(side, false, (-6, -8), "H1:-16,0 H2:-6,-8 H3:-6,7 H4:-7,2 H5:-11,-6 H6:0,-6 H7:6,-11 H8:4,-4 H9:7,-3 H10:0,1 H11:7,2 "
+            + "A1:14,-1 A2:7,7 A3:7,-9 A4:7,-4 A5:7,5 A6:4,3 A7:1,8 A8:1,-6 A9:-7,-1 A10:-4,3 A11:-7,-8", RomaAndRichmond);
+        board.match.refereeLeniency = 4;
+        var movement = board.movement;
+        movement.isActivated = movement.isMovementPhaseDef = true;
+        (movement.selectedToken, movement.selectedDefender) = (players["A11"], players["A11"]);
+        GoalkeeperBoxEntryFixture.Invoke(board.grid, "CalculateGoalDistanceAndDangerousTackleCaches");
+        Assert.That(At(-6, -8).IsDangerousTacklingPosition(board.match.homeTeamDirection, players["A11"].GetCurrentHex()), Is.True, "from behind");
+        var tackle = Key("T", RoomActionType.Tackle);
+        var stand = Key("N", RoomActionType.Decline);
+        stand.isForfeit = true;
+        Assert.That(Choose(ted ? Ted() : Mike(), new[] { tackle, stand }), Is.SameAs(ted ? stand : tackle));
+    }
+
+    // ---- Headers against us ----
+
+    // Baez plays a high pass towards Gaham, who heads it on to Mbenga. Denier is the centre back nearest to the ball.
+    private const string DenierIsLured = "H1:-14,0 H2:-6,-8 H3:-5,6 H4:-6,3 H5:-6,-3 H6:1,3 H7:5,-7 H8:4,-1 H9:7,-3 H10:4,1 H11:3,2 "
+        + "A1:16,-2 A2:3,3 A3:7,-8 A4:6,0 A5:7,3 A6:4,3 A7:-1,8 A8:4,-6 A9:1,1 A10:-6,4 A11:-1,-9";
+
+    /// <summary>
+    /// 13:53, the owner: "I tried to play the high pass to a hex where Denier would be lured to jump." and "I would have moved Denier next to Mbenga". Denier
+    /// jumped alone against Gaham, lost, and could not move in the next phase. "Denier, Manolis and Dionte were around."
+    /// </summary>
+    [Test]
+    public void TheLastManIsNotLuredIntoAHeaderAlone([Values(1, -1)] int side)
+    {
+        Moment(side, false, (3, 2), DenierIsLured, RomaAndRichmond);
+        var high = board.match.highPassManager;
+        (high.isActivated, high.isWaitingForDefenderSelection, high.currentTargetHex) = (true, true, At(4, 1));
+        var ted = Ted();
+        RoomActionCandidate Offer(PlayerToken player, HexCell hex) => new() { manager = nameof(HighPassManager), actionType = RoomActionType.SetupMove,
+            step = hex == null ? RoomDecisionStep.ChooseActor : RoomDecisionStep.ChooseTarget, actor = player, targetToken = hex == null ? player : null, targetHex = hex, isExecutableNow = true };
+        var stay = new RoomActionCandidate { manager = nameof(HighPassManager), actionType = RoomActionType.Decline, key = "X", step = RoomDecisionStep.InterruptionChoice,
+            isExecutableNow = true, isForfeit = true };
+        var time = System.Diagnostics.Stopwatch.StartNew();
+        var chosen = Choose(ted, players.Where(p => p.Key[0] == 'A' && p.Key != "A1").Select(p => Offer(p.Value, null)).Append(stay));
+        TestContext.WriteLine($"runs {chosen.actor?.playerName} in {time.ElapsedMilliseconds} ms");
+        if (chosen.actor != null)
+        {
+            (high.isWaitingForDefenderMove, high.selectedToken) = (true, chosen.actor);
+            var steps = HexGridUtils.GetReachableHexes(board.grid, chosen.actor.GetCurrentHex(), 3).reachableHexes.Where(hex => hex.GetOccupyingToken() == null && !hex.isOutOfBounds);
+            var to = Choose(ted, steps.Select(hex => Offer(chosen.actor, hex)).Append(stay), 2).targetHex;
+            TestContext.WriteLine("to " + Real(to));
+            board.Place(chosen.actor, to);
+        }
+        // The ball has come down, and the defence says who jumps.
+        high.isActivated = high.isWaitingForDefenderSelection = high.isWaitingForDefenderMove = false;
+        board.ball.PlaceAtCell(At(4, 1));
+        var headers = board.match.shotManager.headerManager;
+        (headers.isActivated, headers.isWaitingForDefenderSelection) = (true, true);
+        headers.defenderWillJump.Clear();
+        var near = players.Where(p => p.Key[0] == 'A' && p.Key != "A1" && HexGridUtils.GetHexStepDistance(p.Value.GetCurrentHex().coordinates, At(4, 1).coordinates) <= 2).ToList();
+        var confirm = new RoomActionCandidate { manager = nameof(HeaderManager), actionType = RoomActionType.Header, step = RoomDecisionStep.Confirm, key = "Enter", isExecutableNow = true };
+        for (int pick = 3; pick < 6; pick++)
+        {
+            var next = Choose(ted, near.Where(p => !headers.defenderWillJump.Contains(p.Value)).Select(p => new RoomActionCandidate { manager = nameof(HeaderManager),
+                actionType = RoomActionType.Header, step = RoomDecisionStep.ChooseActor, actor = p.Value, targetToken = p.Value, isExecutableNow = true }).Append(confirm), pick);
+            if (next.key == "Enter") break;
+            headers.defenderWillJump.Add(next.actor);
+        }
+        TestContext.WriteLine("jump " + string.Join(" ", headers.defenderWillJump.Select(token => token.playerName)));
+        Assert.That(headers.defenderWillJump, Has.Member(players["A9"]), "Dionte, the best header around, gets there and jumps");
+    }
+
     // ---- Running with the ball ----
 
     /// <summary>40:57, the owner: why not two more towards the goal line? Ulisses had two hexes left and nobody of Roma within seven, and stopped.</summary>

@@ -21,6 +21,16 @@ public sealed partial class TacticalBoard
     public TacticalBoard PassedTo(HexCell target, Piece receiver)
         => new(tactics, direction, target, Copies(piece => piece == receiver ? target : piece.hex, false), true);
 
+    /// <summary>The board once a headed ball has come to this player here. Whoever jumped for the header is out of the next movement phase.</summary>
+    public TacticalBoard HeadedTo(HexCell target, Piece receiver, ICollection<Piece> jumped)
+    {
+        var jumpers = new HashSet<PlayerToken>();
+        foreach (var piece in jumped) jumpers.Add(piece.token);
+        var pieces = Copies(piece => piece == receiver ? target : piece.hex, false);
+        foreach (var piece in pieces) if (jumpers.Contains(piece.token)) (piece.beaten, piece.steal) = (true, 0f);
+        return new(tactics, direction, target, pieces, true);
+    }
+
     /// <summary>Who gets a pass to this hex: whoever stands there, or else the nearest team-mate who can run to it, because the attack moves first.</summary>
     public Piece WhoGets(HexCell target)
     {

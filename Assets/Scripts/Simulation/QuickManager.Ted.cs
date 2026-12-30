@@ -686,6 +686,109 @@ public sealed partial class QuickManager
         return headers[key] = (wins, goal);
     }
 
+    // Goals that a whole match with ten players costs, for an ordinary player.
+    private const float OneManLess = .5f;
+
+    /// <summary>
+    /// The owner at half-time: a run into the box needs two actions, one for the movement phase and one for the snapshot. With one added action left
+    /// only a shot from here still counts.
+    /// </summary>
+    private static bool IsTheLastAction(MatchManager match) => match.isHalfExpired && match.extraActionsDetermined && match.extraActionsRemaining <= 1;
+
+    // ---- Headers against us ----
+
+    private (PlayerToken token, HexCell hex) underTheBall;
+
+    /// <summary>
+    /// What the defence can expect of a header that cannot go at goal when these players jump. The owner lured a centre back out at 13:53: "I tried to play
+    /// the high pass to a hex where Denier would be lured to jump." Denier lost it, could not move in the next phase, and the way was open.
+    /// So the duel is weighed against what the attack can do when it wins it. Nobody has to jump.
+    /// </summary>
+    private float AgainstTheHeader(TacticalBoard board, HexCell landing, List<TacticalBoard.Piece> jump)
+    {
+        const float wonIt = .04f;
+        const int jumps = 2, headed = 6, ahead = 3;
+        int Heading(TacticalBoard.Piece piece) => piece.token.heading - (TacticalBoard.Distance(piece.hex, landing) == jumps ? 1 : 0);
+        var up = board.attackers.FindAll(piece => !piece.keeper && !piece.offside && TacticalBoard.Distance(piece.hex, landing) <= jumps);
+        up.Sort((a, b) => Heading(b).CompareTo(Heading(a)));
+        if (up.Count > 2) up.RemoveRange(2, up.Count - 2);
+        if (up.Count == 0) return jump.Count > 0 ? wonIt : 0f;
+        var ours = (Heading(up[0]), up.Count > 1 ? Heading(up[1]) : Nobody);
+        var theirs = (jump.Count > 0 ? Heading(jump[0]) : Nobody, jump.Count > 1 ? Heading(jump[1]) : Nobody);
+        float lost = Header(ours, theirs, Nobody, Nobody).wins, won = jump.Count == 0 ? 0f : Header(theirs, ours, Nobody, Nobody).wins;
+        float threat = 0f;
+        foreach (var mate in board.attackers)
+        {
+            if (mate.keeper || mate.offside || up.Contains(mate) || TacticalBoard.Distance(mate.hex, landing) > headed) continue;
+            // To the feet, or into the space in front of a runner.
+            threat = Mathf.Max(threat, board.HeadedTo(mate.hex, mate, jump).GoalThreat(null, null));
+            var space = MatchManager.Instance.hexGrid.GetHexCellAt(mate.hex.coordinates + new Vector3Int(ahead * board.direction, 0, 0));
+            if (space == null || space.isOutOfBounds || space.isInGoal != 0 || space.isAttackOccupied || space.isDefenseOccupied
+                || TacticalBoard.Distance(space, landing) > headed) continue;
+            bool first = true;
+            foreach (var piece in board.defenders) first &= jump.Contains(piece) || TacticalBoard.Distance(piece.hex, space) > 1;
+            if (first) threat = Mathf.Max(threat, board.HeadedTo(space, mate, jump).GoalThreat(null, null));
+        }
+        return won * wonIt - (lost + .5f * (1f - lost - won)) * threat;
+    }
+
+    /// <summary>Who jumps: nobody, the best header, or the best two, whichever is worth most.</summary>
+    private float BestJump(TacticalBoard board, HexCell landing, out List<TacticalBoard.Piece> jump)
+    {
+        const int jumps = 2;
+        var near = board.defenders.FindAll(piece => !piece.keeper && TacticalBoard.Distance(piece.hex, landing) <= jumps);
+        near.Sort((a, b) => (b.token.heading - (TacticalBoard.Distance(b.hex, landing) == jumps ? 1 : 0)).CompareTo(a.token.heading - (TacticalBoard.Distance(a.hex, landing) == jumps ? 1 : 0)));
+        jump = new List<TacticalBoard.Piece>();
+        var jumpers = jump;
+        float best = AgainstTheHeader(board, landing, jump);
+        void Try(params TacticalBoard.Piece[] up)
+        {
+            var these = new List<TacticalBoard.Piece>(up);
+            float value = AgainstTheHeader(board, landing, these);
+            if (explains) Notes += $"{string.Join(" and ", these.ConvertAll(piece => piece.token.playerName))} {value * 100f:+0.0;-0.0}; ";
+            if (value > best) (best, jumpers) = (value, these);
+        }
+        if (explains) Notes += $"nobody jumps {best * 100f:+0.0;-0.0}; ";
+        for (int i = 0; i < near.Count && i < 3; i++) Try(near[i]);
+        if (near.Count > 1) Try(near[0], near[1]);
+        jump = jumpers;
+        return best;
+    }
+
+    private static bool AtGoal(TacticalBoard board, HexCell landing) => landing.CanHeadFrom && landing.coordinates.x * board.direction > 0;
+
+    /// <summary>The run of three hexes while the ball is in the air: to the ball, or next to somebody who would get the header.</summary>
+    private RoomActionCandidate RunWhileItIsInTheAir(TacticalBoard board, HexCell landing, List<RoomActionCandidate> open)
+    {
+        const int runs = 3, follows = 2;
+        const float worthARun = .003f;
+        if (Has(open, RoomActionType.HighPass, RoomDecisionStep.ChooseTarget) || open.Exists(action => action.targetHex != null))
+            return underTheBall.token == null ? null : open.Find(action => action.targetHex == underTheBall.hex);
+        underTheBall = default;
+        float best = BestJump(board, landing, out _) + worthARun;
+        var threats = board.attackers.FindAll(piece => !piece.keeper && !piece.offside);
+        threats.Sort((a, b) => (b.hex.coordinates.x * board.direction).CompareTo(a.hex.coordinates.x * board.direction));
+        RoomActionCandidate chosen = null;
+        foreach (var action in open)
+        {
+            if (Player(action) is not { IsGoalKeeper: false } player || board.Find(player) is not { attacks: false } piece) continue;
+            var reach = Reach(board, player, runs);
+            var goals = new List<HexCell> { landing };
+            for (int i = 0; i < threats.Count && i < follows; i++) goals.Add(threats[i].hex);
+            var tried = new HashSet<HexCell>();
+            foreach (var goal in goals)
+            {
+                HexCell nearest = null;
+                foreach (var hex in reach)
+                    if (hex != piece.hex && hex.isInGoal == 0 && (nearest == null || TacticalBoard.Distance(hex, goal) < TacticalBoard.Distance(nearest, goal))) nearest = hex;
+                if (nearest == null || !tried.Add(nearest) || TacticalBoard.Distance(nearest, goal) > 2) continue;
+                float value = BestJump(board.After(new Dictionary<PlayerToken, HexCell> { [player] = nearest }), landing, out _);
+                if (value > best) (best, chosen, underTheBall) = (value, action, (player, nearest));
+            }
+        }
+        return chosen ?? Leave(open);
+    }
+
     // ---- Runs with the ball ----
 
     // The hexes that are left of the run, and where it is now. It is only planned again when something came in between.
@@ -925,7 +1028,9 @@ public sealed partial class QuickManager
             }
         }
         float rest = now - board.Value(keeper, to);
-        if (guardedAgainst.shooter == null) return gain + rest + (board.expected ? StillLoose(board, keeper, to) : Intercepts(board, keeper, to));
+        // The owner, 0:27: "What do you fear and move the goalkeeper out?" While nobody can shoot, the players in front of him have more to do.
+        const float noHurry = .5f;
+        if (guardedAgainst.shooter == null) return noHurry * (gain + rest) + (board.expected ? StillLoose(board, keeper, to) : Intercepts(board, keeper, to));
         if (!goalFrom.TryGetValue(to, out float open)) return float.MinValue;
         float wins = board.expected && StillLoose(board, keeper, to) > 0f ? keeper.steal : 0f;
         // Most places are equal against somebody who still has a whole run. Then the usual place on the line to the goal decides.

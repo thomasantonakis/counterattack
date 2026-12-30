@@ -30,6 +30,10 @@ test expects what he did in the match, so that a change to him is seen.
 - [ ] A first-time pass goes a hex ahead of the receiver, who steps on to it (9:59).
 - [ ] With nobody near, a player with hexes left runs on (40:57).
 - [ ] After a foul the free step does not go into the reach of a tackler, and with tacklers in reach of every step it is the free kick (45+).
+- [ ] Who jumps for a header is weighed against the hole that is left, and the best header around gets there first (13:53).
+- [ ] With one added action left he shoots, and with more he may still run (half-time).
+- [ ] A weak tackler does not go in from behind early in the match (3:59).
+- [ ] After a kick-off the defenders move before the goalkeeper (0:27).
 - [ ] The free hex at a first-time pass goes to whoever makes the shot or the pass harder, near or far from the goal.
 - [ ] A lost ball costs more when opponents are free to run (17:48, 18:27).
 - [ ] The goalkeeper steps for who gets the ball, does not leave the goal for a loose ball, and stands where the shot still has to pass (15:35, 27:49, 12:57).

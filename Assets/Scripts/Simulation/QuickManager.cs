@@ -153,7 +153,7 @@ public sealed partial class QuickManager
     {
         return Interruption(match, board, open, attacking)
             ?? Header(match, board, open, attacking)
-            ?? HighPassMove(match, open, attacking)
+            ?? HighPassMove(match, board, open, attacking)
             ?? FirstTimePassStep(match, board, open)
             ?? ShotTarget(match, board, open)
             ?? PassTarget(match, board, open)
@@ -677,7 +677,8 @@ public sealed partial class QuickManager
     /// much better than the rest of the team, and less and less towards the end of the match.
     /// </summary>
     private float CardPrice(MatchManager match, TacticalBoard board, TacticalBoard.Piece player, float sentOff, float booked)
-        => tactics[Tactic.CardFear] * MatchLeft(match) * (.05f + 2f * Importance(board, player)) * (sentOff + .15f * booked);
+        => tactics[Tactic.CardFear] * MatchLeft(match) * ((IsTed ? OneManLess : .05f) + 2f * Importance(board, player)) * sentOff
+            + tactics[Tactic.CardFear] * MatchLeft(match) * (.05f + 2f * Importance(board, player)) * .15f * booked;
 
     /// <summary>0 for a player no better than the team's average, 1 for one who stands out. A goalkeeper always counts.</summary>
     private static float Importance(TacticalBoard board, TacticalBoard.Piece player)
@@ -763,7 +764,8 @@ public sealed partial class QuickManager
             {
                 case RoomActionType.Shot:
                     if (action.step == RoomDecisionStep.Confirm) return 10f;
-                    return tactics[Tactic.ShotUrge] * ShotChance(match, board, restart ? "freeKick" : "fullPower");
+                    float shot = tactics[Tactic.ShotUrge] * ShotChance(match, board, restart ? "freeKick" : "fullPower");
+                    return IsTed && IsTheLastAction(match) && shot > 0f ? 5f + shot : shot;
                 case RoomActionType.StartMovement:
                     // The longer the team only moves, the better the defence is placed.
                     // In the end any kick is better than another phase in which nobody gets anywhere.
@@ -1085,6 +1087,13 @@ public sealed partial class QuickManager
             var jumping = headers.isWaitingForAttackerSelection ? headers.attackerWillJump : headers.defenderWillJump;
             var confirm = Key(open, "Enter");
             var everyone = Key(open, "A");
+            if (IsTed && !attacking && confirm != null && !AtGoal(board, board.ballHex))
+            {
+                BestJump(board, board.ballHex, out var jump);
+                foreach (var action in open)
+                    if (string.IsNullOrEmpty(action.key) && Player(action) is { } next && !jumping.Contains(next) && jump.Exists(piece => piece.token == next)) return action;
+                return confirm;
+            }
             if (jumping.Count == 0 && everyone != null) return everyone;
             if (jumping.Count >= 2 && confirm != null) return confirm;
             return Best(open, a => Player(a) == null || !string.IsNullOrEmpty(a.key) ? null
@@ -1216,13 +1225,14 @@ public sealed partial class QuickManager
         return false;
     }
 
-    private RoomActionCandidate HighPassMove(MatchManager match, List<RoomActionCandidate> open, bool attacking)
+    private RoomActionCandidate HighPassMove(MatchManager match, TacticalBoard board, List<RoomActionCandidate> open, bool attacking)
     {
         var high = match.highPassManager;
         if (high == null || !high.isActivated) return null;
         var landing = high.currentTargetHex;
         if (high.isWaitingForDefGKChallengeDecision) return Key(open, "G") ?? Key(open, "X");
         if (!high.isWaitingForAttackerSelection && !high.isWaitingForDefenderSelection || landing == null) return null;
+        if (IsTed && !attacking && !AtGoal(board, landing) && RunWhileItIsInTheAir(board, landing, open) is { } run) return run;
         if (high.isWaitingForAttackerMove || high.isWaitingForDefenderMove)
             return Best(open, a => a.targetHex == null ? null : -TacticalBoard.Distance(a.targetHex, landing));
         // Bring the best header of the ball who is not there yet but can get close.
