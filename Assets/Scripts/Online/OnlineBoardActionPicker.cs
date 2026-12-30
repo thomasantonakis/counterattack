@@ -46,7 +46,7 @@ namespace CounterAttack.Online
                 case KeyCode.Q:return OneOf(state,"keeper.quick","keeper.quick.start");
                 case KeyCode.K:return OneOf(state,"keeper.final-third","final-third.kick");
                 case KeyCode.H:return OneOf(state,"header.free","header.pass","header.backpass.hands","keeper.pickup.hands");
-                case KeyCode.G:return available("high.keeper.stay");
+                case KeyCode.G:return OneOf(state,"high.keeper.stay","set-piece.goal-line");
                 case KeyCode.V:return OneOf(state,"long.keeper.claim",state?.ballOnBoard==true
                     && (state.stage=="movement.attack.target" || state.stage=="movement.defence.target" || state.stage=="movement.two-for-two.target")
                     ?OnlineGroundPassAuthority.MovementTargetAction(state.ballX,state.ballZ):null);

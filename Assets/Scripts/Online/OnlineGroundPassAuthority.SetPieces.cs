@@ -13,6 +13,7 @@ namespace CounterAttack.Online
                 if(!manager.TryExecuteOnlineSetPiece(intent,player,target))throw new InvalidOperationException("Accepted set piece became unavailable");});
             foreach(var player in manager.OnlineSetPiecePlayers)Add("set-piece.player:"+TokenId(player),OnlineSetPieceIntent.Player,player);
             foreach(var hex in manager.OnlineSetPieceTargets)Add("set-piece.target:"+hex.coordinates.x+":"+hex.coordinates.z,OnlineSetPieceIntent.Target,target:hex);
+            if(manager.OnlineSetPieceCanSendGoalkeeperBack)Add("set-piece.goal-line",OnlineSetPieceIntent.GoalLine);
             if(manager.OnlineSetPieceCanSkip)Add("set-piece.skip",OnlineSetPieceIntent.Skip);
             if(phase=="execution")
             {
