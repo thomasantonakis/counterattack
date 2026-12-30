@@ -295,6 +295,84 @@ public sealed class CpuMatchPlayerFixture
         Assert.That(found, Is.GreaterThan(asked * 9 / 10), "a person's clicks are written in the same words as a CPU's");
     }
 
+    /// <summary>
+    /// Goes on with every saved match in TestResults/CpuMatches/Saved, against the manager it was saved with. A quick manager
+    /// answers for the person. The match has to come back as it was saved, and to end.
+    /// </summary>
+    public IEnumerator RunSavedMatches(int seed)
+    {
+        string folder = Path.GetFullPath(Path.Combine("TestResults", "CpuMatches", "Saved"));
+        var saves = Directory.Exists(folder) ? Directory.GetFiles(folder, "*.json") : new string[0];
+        if (saves.Length == 0) Assert.Ignore($"No copies of saved matches in {folder}");
+        LogAssert.ignoreFailingMessages = true;
+        random = UnityEngine.Random.state;
+        createdApp = ApplicationManager.Instance == null;
+        ApplicationManager.EnsureInstanceExists();
+        app = ApplicationManager.Instance;
+        previousSave = app.LastSavedFileName;
+        previousMode = app.SelectedRoomGameMode;
+        previousExplicit = app.HasExplicitSaveContext;
+        foreach (string save in saves)
+        {
+            string output = Path.GetFullPath(Path.Combine("TestResults", "CpuMatches",
+                $"{DateTime.UtcNow:yyyyMMddTHHmmssZ}-saved-{Path.GetFileNameWithoutExtension(save).Replace(' ', '-')}-seed{seed}"));
+            LiveMatchFeed.Root = Path.Combine(output, "live");
+            var saved = JsonConvert.DeserializeObject<MatchManager.GameData>(File.ReadAllText(save));
+            var wrong = new List<string>();
+            bool started = false;
+            int throwIns = 0, takers = 0;
+            void AsSaved(MatchManager match)
+            {
+                started = true;
+                var snapshot = saved.runtimeSnapshot;
+                void Same(string what, object now, object then) { if (!Equals(now, then)) wrong.Add($"{what}: {now}, saved {then}"); }
+                Same("half", match.CurrentHalf, snapshot.clock.currentHalf);
+                Same("home goals", match.gameData.stats.homeTeamStats.totalGoals, saved.stats.homeTeamStats.totalGoals);
+                Same("away goals", match.gameData.stats.awayTeamStats.totalGoals, saved.stats.awayTeamStats.totalGoals);
+                Same("state", match.currentState.ToString(), snapshot.currentState.ToString());
+                Same("ball", match.ball.GetCurrentHex().coordinates, new Vector3Int(snapshot.ball.x, 0, snapshot.ball.z));
+                foreach (var seat in snapshot.tokens.Where(token => token.isPlaying))
+                {
+                    var token = match.playerTokenManager.allTokens.FirstOrDefault(other => other.isPlaying && other.isHomeTeam == (seat.teamSide == "Home")
+                        && other.jerseyNumber == seat.jerseyNumber);
+                    if (token == null) { wrong.Add($"{seat.playerName} is missing"); continue; }
+                    Same(seat.playerName, token.GetCurrentHex().coordinates, new Vector3Int(seat.currentHex.x, 0, seat.currentHex.z));
+                    Same(seat.playerName + " injured", token.isInjured, seat.isInjured);
+                    Same(seat.playerName + " booked", token.isBooked, seat.isBooked);
+                }
+            }
+            void CountTakers(string team, string told, double milliseconds, RoomActionCandidate choice)
+            {
+                if (choice.manager != nameof(ThrowInManager)) return;
+                if (choice.step == RoomDecisionStep.ChooseActor) takers++;
+                else if (choice.step == RoomDecisionStep.ChooseActionType && choice.key is "T" or "M") throwIns++;
+            }
+            RoomDecisionManager.AutomatedDecisionExecuting += CountTakers;
+            try
+            {
+                player = CpuMatchPlayer.Launch(new CpuMatchOptions
+                {
+                    sourcePath = save, continuesSave = true, outputDirectory = output, seed = seed, humanPace = 1f,
+                    homeManager = new ManagerTactics { name = "Person" }, recordEvents = false
+                });
+                player.Started += AsSaved;
+                while (!player.IsDone) yield return null;
+            }
+            finally { RoomDecisionManager.AutomatedDecisionExecuting -= CountTakers; }
+            TestContext.WriteLine(player.Report.Summary);
+            TestContext.WriteLine($"{takers} takers chosen, {throwIns} throw-ins thrown or prepared further\n{player.ReportPath}");
+            Assert.That(started, Is.True, player.Report.Summary);
+            Assert.That(wrong, Is.Empty, "the match comes back as it was saved");
+            Assert.That(player.Report.finished, Is.True, player.Report.Summary);
+            Assert.That(player.Report.awayDecisions, Is.GreaterThan(0));
+            Assert.That(player.Report.errorCount, Is.Zero, string.Join("\n", player.Report.firstErrors));
+            Assert.That(takers - throwIns, Is.InRange(0, 1), "one taker for a throw-in; the match can end before the last throw");
+            Object.Destroy(player.gameObject);
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/MainMenu.unity", new LoadSceneParameters(LoadSceneMode.Single));
+            LiveMatchFeed.Root = null;
+        }
+    }
+
     public IEnumerator RunMatch(int halfMinutes, int halves, int seed) => RunMatch(halfMinutes, halves, seed, null, null);
 
     private bool againstTheGaffer;

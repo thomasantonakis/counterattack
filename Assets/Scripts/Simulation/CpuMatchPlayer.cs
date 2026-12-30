@@ -13,6 +13,8 @@ public sealed class CpuMatchOptions
 {
     /// <summary>JSON with gameSettings and rosters. It is read, never written.</summary>
     public string sourcePath;
+    /// <summary>The source is a saved match, which goes on from where it was saved. Played on a copy in the output directory.</summary>
+    public bool continuesSave;
     public string outputDirectory;
     public int seed = 1;
     /// <summary>The game plays halves of 15 to 60 minutes. Another number would tell everyone the wrong time left.</summary>
@@ -75,6 +77,8 @@ public sealed class CpuMatchPlayer : MonoBehaviour
     private Action restoreGlobals;
     private CpuMatchRecording recording;
 
+    /// <summary>The match is on the pitch and nobody has done anything yet.</summary>
+    public event Action<MatchManager> Started;
     public CpuMatchReport Report { get; private set; }
     public bool IsDone { get; private set; }
     public string ReportPath => Path.Combine(options.outputDirectory, "report.json");
@@ -130,6 +134,25 @@ public sealed class CpuMatchPlayer : MonoBehaviour
         };
     }
 
+    /// <summary>
+    /// Loads a saved match as the game does, but from a copy that knows nothing of the original's place. The original and
+    /// everything next to it stay as they are.
+    /// </summary>
+    public static string CopySavedMatch(string source, string folder, out int halfMinutes, out int halves)
+    {
+        string copy = Path.Combine(folder, "saved.json");
+        var root = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(source));
+        root["manualSavePath"] = copy;
+        root["saveKind"] = null;
+        File.WriteAllText(copy, root.ToString(Formatting.None));
+        halfMinutes = (int)root["gameSettings"]["halfDuration"];
+        halves = (int)root["gameSettings"]["numberOfHalfs"];
+        if (!RoomSaveService.CreateLoadedRunCopy(copy, out string run, out string message)) throw new InvalidDataException(message);
+        if (!Path.GetFullPath(run).StartsWith(Path.GetFullPath(folder), StringComparison.Ordinal))
+            throw new InvalidDataException($"The copy would be played outside its folder: {run}");
+        return run;
+    }
+
     private IEnumerator Run()
     {
         Report = new CpuMatchReport
@@ -143,7 +166,12 @@ public sealed class CpuMatchPlayer : MonoBehaviour
 
         Directory.CreateDirectory(options.outputDirectory);
         string save = Path.Combine(options.outputDirectory, "match.json");
-        File.WriteAllText(save, JsonConvert.SerializeObject(BuildMatch(File.ReadAllText(options.sourcePath), options)));
+        if (options.continuesSave)
+        {
+            save = CopySavedMatch(options.sourcePath, options.outputDirectory, out int halfMinutes, out int halves);
+            (Report.halfMinutes, Report.halves) = (options.halfMinutes, options.halves) = (halfMinutes, halves);
+        }
+        else File.WriteAllText(save, JsonConvert.SerializeObject(BuildMatch(File.ReadAllText(options.sourcePath), options)));
         Report.savePath = save;
         UnityEngine.Random.InitState(options.seed);
         ApplicationManager.EnsureInstanceExists();
@@ -165,6 +193,7 @@ public sealed class CpuMatchPlayer : MonoBehaviour
         }
 
         var match = MatchManager.Instance;
+        Started?.Invoke(match);
         decisions = FindAnyObjectByType<RoomDecisionManager>();
         // The monitor's debug text, instruction panel and instruction log are off during a match.
         turns = GameDebugMonitor.Instance;
@@ -192,7 +221,7 @@ public sealed class CpuMatchPlayer : MonoBehaviour
     {
         var match = MatchManager.Instance;
         return match != null && match.RoomInitializationFinished && !match.IsGameplayInputBlocked
-            && !RoomLoadingScreen.IsVisible && match.playerTokenManager?.allTokens.Count == 22
+            && !RoomLoadingScreen.IsVisible && match.playerTokenManager?.allTokens.Count >= 22
             && match.ball != null && match.ball.GetCurrentHex() != null
             && GameDebugMonitor.Instance != null && FindAnyObjectByType<RoomDecisionManager>() != null;
     }

@@ -64,6 +64,10 @@ public sealed class CpuMatchPlayerPlayModeTests
     public IEnumerator WholeMatchWithTheGaffer([Values(1)] int seed, [Values("Mike Bassett", "Ted Lasso")] string manager)
         => Call("RunAgainstTheGaffer", 45, 2, seed, manager);
 
+    // Goes on with the copies of saved matches in TestResults/CpuMatches/Saved.
+    [UnityTest, Explicit, Category("CpuMatch"), Timeout(6000000)]
+    public IEnumerator SavedMatches([Values(1, 2, 3)] int seed) => Call("RunSavedMatches", seed);
+
     // Continues the league in TestResults/CpuMatches/League.
     [UnityTest, Explicit, Category("CpuLeague"), Timeout(100000000)]
     public IEnumerator League([Values(5, 60, 480)] int minutes) => Call("RunLeague", (double)minutes);

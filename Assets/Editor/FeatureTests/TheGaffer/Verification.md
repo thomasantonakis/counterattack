@@ -19,3 +19,8 @@ without a target could not be written down. Free moves before a kick-off are no 
 29 December 2026: the present version is called Mike Bassett (`AIManager.GafferPersona`). A clearly stronger one gets the name of a
 better manager: Ted Lasso, Big Sam, The Tinkerman, The Special One, Fergie. Matches saved under The Gaffer go on against the present
 version. `TheGafferTests` 13 of 13, and `AgainstTheGaffer(1)` passed under the new name.
+
+30 December 2026: `GafferThrowInPlayModeTests` (PlayMode, 4 cases): at a person's pace Ted Lasso and Mike Bassett send one player to a
+throw-in. With the earlier `ThrowInManager` both sent two, as in the owner's match. League matches skip the jump and never showed it.
+`CpuMatchPlayerPlayModeTests.SavedMatches` (explicit) goes on with the copies of saved matches in `TestResults/CpuMatches/Saved`. Each
+one has to come back as it was saved (score, half, ball, players, injuries, bookings) and to end. The original save is only read.
