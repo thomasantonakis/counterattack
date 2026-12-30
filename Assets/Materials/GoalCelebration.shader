@@ -60,8 +60,18 @@ Shader "Counterattack/GoalCelebration"
                     float gap = vertical ? (first ? 52 : 33) : (first ? 71 : 60);
                     baseColor = d<0 ? _Band1.rgb : _Band3.rgb;
                     ink = d < -gap ? _Band0.rgb : d>gap ? _Band4.rgb : _Band2.rgb;
-                    bool joined = d<0 ? all(_Band0.rgb == _Band1.rgb) : all(_Band3.rgb == _Band4.rgb);
-                    if (vertical && !joined && (abs(d)>gap*3.4 || y<(first?275:330))) baseColor = _Body.rgb;
+                    if (vertical)
+                    {
+                        // Trace inside the outer inked stripes so the PNG defines the visible
+                        // edge. Joined bands (e.g. Feyenoord) continue across the sleeve.
+                        float startX = first
+                            ? 278 - 20*smoothstep(265,304,y) - .059*max(0,y-300)
+                            : 859 - .59*(y-340) + .47*max(0,y-439) - .29*max(0,y-501)
+                              + .16*max(0,y-650) - 5*smoothstep(553,594,y);
+                        float endX = first ? 447 + 15*smoothstep(290,325,y) : centre+64;
+                        if ((x<startX && any(_Band0.rgb != _Band1.rgb)) ||
+                            (x>endX && any(_Band3.rgb != _Band4.rgb))) baseColor = _Body.rgb;
+                    }
                 }
                 else if (_Pattern.z > 0)
                 {

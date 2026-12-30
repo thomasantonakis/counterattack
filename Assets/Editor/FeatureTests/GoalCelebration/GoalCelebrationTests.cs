@@ -39,6 +39,8 @@ public class GoalCelebrationTests
 
     [TestCase("plain", "Everton", TokenStyleFamily.Plain)]
     [TestCase("horizontal", "Celtic", TokenStyleFamily.HorizontalStripes)]
+    [TestCase("vertical stripes", "Haag", TokenStyleFamily.VerticalStripes)]
+    [TestCase("vertical stripes", "Werder", TokenStyleFamily.VerticalStripes)]
     [TestCase("vertical stripes", "Olympiacos", TokenStyleFamily.VerticalStripes)]
     [TestCase("vertical stripes", "Feyenoord", TokenStyleFamily.VerticalStripes)]
     [TestCase("vertical stripes", "Eintracht", TokenStyleFamily.VerticalStripes)]
@@ -87,6 +89,16 @@ public class GoalCelebrationTests
             {
                 var bands = new[] { style.leftStripeColor, style.leftMidStripeColor,
                     style.centerStripeColor, style.rightMidStripeColor, style.rightStripeColor };
+                if (id == "Haag" || id == "Werder")
+                {
+                    // Shoulder, sleeve and side pixels outside the two outer stripes.
+                    Check(Pixel(27 + 205, 220 + 320), style.bodyColor);
+                    Check(Pixel(27 + 500, 220 + 350), style.bodyColor);
+                    Check(Pixel(27 + 800, 220 + 380), style.bodyColor);
+                    Check(Pixel(27 + 985, 220 + 400), style.bodyColor);
+                    Check(Pixel(27 + 284, 220 + 250), style.leftMidStripeColor);
+                    Check(Pixel(27 + 440, 220 + 260), style.rightMidStripeColor);
+                }
                 // Sample both torsos at unshaded points, from left to right.
                 foreach (var xs in new[] { new[] { 245, 300, 360, 400, 460 }, new[] { 787, 814, 844, 870, 904 } })
                     for (int i = 0; i < bands.Length; i++)
