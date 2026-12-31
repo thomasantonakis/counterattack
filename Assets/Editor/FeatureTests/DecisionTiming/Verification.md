@@ -340,8 +340,8 @@ Blocking duel/manual and accuracy-result regressions also passed.
 
 Target tests exercise real action switches and reopening for Standard Pass, FTP,
 High Pass and Long Ball, retaining identity/time for both live and expired budgets.
-High Pass rejects M while active, so those cases assert that rejection is stable and
-use its supported P switch before reopening C. Initial unsupported-M fixture failures
+Since 0.16.2 a High Pass that is still being aimed also accepts M, so those cases
+switch with M and with P before reopening C. Initial unsupported-M fixture failures
 were corrected without changing gameplay rules.
 
 Keeper cases exercise direct hands/feet, deferred pickup after movement, catch rolls,
@@ -402,7 +402,7 @@ existing gameplay save format; the timing feature does not introduce that capabi
 | --- | --- |
 | Every configured budget and difficulty, exact boundary | Historical 192-case EditMode batch; unchanged config/service cases were not rerun wholesale. |
 | Every live gameplay decision family through real input | Focused family coverage passed: targets, movement, pass movement, headers/jumper lists, snapshot defense, GK movement/pickup/distribution, final thirds, tackle/nutmeg, shot goal-line/save/handling, foul card/injury/advantage and restart exclusions. KeeperFollowup/ShotFollowup/FoulFollowup close the last identified family gaps. |
-| Reselection/invalid input does not refill | Real target, movement, complete jumper-list and TargetReopening action-switch cases passed, including live/expired allowances and rejected High Pass M input. |
+| Reselection/invalid input does not refill | Real target, movement, complete jumper-list and TargetReopening action-switch cases passed, including live/expired allowances and High Pass switches by M and by P. |
 | Parent/child interruption, expired phase and overlapping holds | Duel interruption/turnover/manual review plus stoppage and interrupted-snapshot batches passed. |
 | Roll deadline/race/stale/pause/inspection, deterministic outcomes | Service tests plus real accuracy/header/tackle/stoppage, Rules and CPU dispatch cases passed. |
 | Blocking/manual results and possession/allocation | Header/duel/stoppage/accuracy holds passed. NonblockingScatter and ShootoutReview verify both nonblocking result mechanisms and recovery boundary behavior. |

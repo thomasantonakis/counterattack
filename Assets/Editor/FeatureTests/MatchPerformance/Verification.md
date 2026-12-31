@@ -23,7 +23,10 @@ through `OnValidate`, and code uses `SetOccupancyHighlightsVisible`.
 - [x] Existing EditMode fixtures for saves, statistics, substitutions, lineups, traces, hexes and managers: 398 passed
 - [x] Existing PlayMode fixtures for the same, for online saves and rosters, and a match against each manager. Results are in
   `TestResults/GameplayRegression/Runs/20261231T16*`
-- [ ] Complete EditMode and PlayMode suites
+- [x] Complete EditMode suite: 3,498 passed, 0 failed, 9 skipped (live online tests), 21 min 31 s, `20261231T173705614Z`
+- [x] Complete PlayMode suite: 2,781 passed, 6 failed, 31 skipped (started by hand only), 4 h 51 min, `20261231T183510967Z`.
+  The six were two older tests that still expected rules changed before 0.16.2: [M] during a High Pass that is being aimed,
+  and a snapshot offer after a blocked shot. Both tests now follow those rules and pass
 - [ ] A packaged game, and online play on two machines
 
 `MeasuredMatch` (Explicit, about 90 s) prints the costs again and keeps the match in `TestResults/CpuMatches/`.
