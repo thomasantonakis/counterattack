@@ -478,13 +478,13 @@ public sealed partial class QuickManager
     /// </summary>
     private bool GoesBack(MatchManager match, TacticalBoard board, TacticalBoard.Piece piece, HexCell to)
     {
-        const int aRun = 2;
+        const int aRun = 2, aLongRun = 4;
         // The goalkeeper follows the ball, so for him only a ball that lies still is the same.
         int sameArea = piece.keeper ? 1 : 7;
         if (!IsTed || TacticalBoard.Distance(piece.hex, to) < aRun || TacticalBoard.Distance(to, board.ballHex) <= 1) return false;
         foreach (var (player, from, ball, attack, at) in lastRuns)
-            if (player == piece.token && attack == match.teamInAttack && match.totalCompletedActions - at is > 0 and <= RemembersActions
-                && TacticalBoard.Distance(from, to) <= 1 && TacticalBoard.Distance(ball, board.ballHex) <= sameArea) return true;
+            if (player == piece.token && attack == match.teamInAttack && match.totalCompletedActions - at is >= 0 and <= RemembersActions
+                && TacticalBoard.Distance(from, to) <= (TacticalBoard.Distance(from, piece.hex) >= aLongRun ? 2 : 1) && TacticalBoard.Distance(ball, board.ballHex) <= sameArea) return true;
         return false;
     }
 
@@ -565,6 +565,135 @@ public sealed partial class QuickManager
         if (explains) Consider(null, first, first.gain);
         if (explains) Notes += $"{best.token.playerName} picks the ball up with the last move; ";
         return first;
+    }
+
+    /// <summary>
+    /// The owner, 31 December: "Poulsen was a better choice to pick up the ball, has a +1 dribbling." What the opponents make of it when they
+    /// tackle whoever collects it here, after the steps that player has left.
+    /// </summary>
+    private float LosesItAgain(TacticalBoard board, TacticalBoard.Piece piece)
+        => !piece.attacks || piece.keeper ? 0f : RiskOf(board, piece.token, board.ballHex,
+            TackledAfterARun(board, piece.token, board.ballHex, piece.token.pace - TacticalBoard.Distance(piece.hex, board.ballHex)));
+
+    /// <summary>
+    /// Near his own goal a loose ball that no opponent reaches in one run belongs to the goalkeeper, unless a team-mate is there first. When it is
+    /// too far for this phase he goes towards it, and picks it up in the next one.
+    /// </summary>
+    private float FetchesAFreeBall(MatchManager match, TacticalBoard board, TacticalBoard.Piece keeper, HexCell to)
+    {
+        const int finalThird = 8;
+        const float his = .3f;
+        int own = keeper.attacks ? -board.direction : board.direction, away = TacticalBoard.Distance(keeper.hex, board.ballHex);
+        if (board.possession || board.expected || board.ballHex.coordinates.x * own < finalThird || away > 2 * keeper.token.pace) return 0f;
+        foreach (var piece in keeper.attacks ? board.defenders : board.attackers) if (TacticalBoard.Distance(piece.hex, board.ballHex) <= piece.token.pace) return 0f;
+        foreach (var mate in keeper.attacks ? board.attackers : board.defenders)
+            if (mate != keeper && match.CanTokenCollectHangingPass(mate.token) && TacticalBoard.Distance(mate.hex, board.ballHex) <= Mathf.Min(away, mate.token.pace)) return 0f;
+        int left = TacticalBoard.Distance(to, board.ballHex);
+        return left >= away ? 0f : his * (away - left) / away;
+    }
+
+    // ---- A pass for a snapshot ----
+
+    /// <summary>
+    /// The owner, 31 December, about a run from the byline: "Ted should have compared". The team-mate was marked on the way to his feet, and the
+    /// hex next to him was open: 25 in 100 instead of 14. So the space around everybody who is close to the box is looked at as well.
+    /// </summary>
+    private float PassToShootFrom(TacticalBoard board, int range)
+    {
+        const int around = 3, nearTheBox = 9, box = 12;
+        float best = NobodyToPlayTo;
+        var looked = new HashSet<HexCell>();
+        foreach (var mate in board.attackers)
+        {
+            if (mate == board.holder || mate.keeper || mate.offside || mate.hex.coordinates.x * board.direction < nearTheBox) continue;
+            foreach (var hex in HexGrid.GetHexesInRange(MatchManager.Instance.hexGrid, mate.hex, Mathf.Min(around, mate.token.pace)))
+                if (hex != null && !hex.isOutOfBounds && hex.isInGoal == 0 && hex.coordinates.x * board.direction >= box && hex.GetOccupyingToken() == null
+                    && TacticalBoard.Distance(board.ballHex, hex) <= range && looked.Add(hex)) best = Mathf.Max(best, PassValue(board, hex, null));
+        }
+        return best;
+    }
+
+    // ---- Throw-ins ----
+
+    private ThrowInManager throwIns;
+    private bool lookedForThrowIns;
+
+    /// <summary>The throw-in that is being taken, or null. In 144 matches nobody was within reach at 39 of Ted Lasso's 43.</summary>
+    private ThrowInManager ThrowIn
+    {
+        get
+        {
+            if (!lookedForThrowIns) (throwIns, lookedForThrowIns) = (UnityEngine.Object.FindAnyObjectByType<ThrowInManager>(), true);
+            return throwIns != null && throwIns.isActivated ? throwIns : null;
+        }
+    }
+
+    /// <summary>
+    /// The owner: "bring a player to take the throw in that is far and a good dribbler. This way you keep your nearest players close by, and bring a
+    /// good dribbler back into the game". The taker is put on the ball from anywhere, and the nearest three stay to receive it.
+    /// </summary>
+    private RoomActionCandidate ThrowInTaker(List<RoomActionCandidate> open, HexCell ball)
+    {
+        const int receivers = 3, far = 12;
+        const float eachHex = .1f;
+        var players = open.FindAll(action => Player(action)?.GetCurrentHex() != null && !Player(action).IsGoalKeeper);
+        int Away(RoomActionCandidate action) => TacticalBoard.Distance(Player(action).GetCurrentHex(), ball);
+        players.Sort((a, b) => Away(a).CompareTo(Away(b)));
+        if (players.Count <= receivers) return null;
+        players.RemoveRange(0, receivers);
+        return Best(players, action => Player(action).dribbling + eachHex * Mathf.Min(far, Away(action)));
+    }
+
+    /// <summary>What a team-mate on this hex offers the taker: within reach of a throw, with an open lane and nobody close.</summary>
+    private float ThrowTo(TacticalBoard board, HexCell hex)
+        => TacticalBoard.Distance(hex, board.ballHex) > ThrowIn.maxThrowDistance ? 0f : board.PassChance(hex) * board.RoomAround(hex);
+
+    private bool SomebodyToThrowTo(MatchManager match, TacticalBoard board)
+    {
+        const float goodEnough = .5f;
+        // Another phase would use up the last action, and then there is no throw at all.
+        if (ThrowIn is not { isWaitingForOptionalMovementDecision: true } || IsTheLastAction(match)) return true;
+        foreach (var piece in board.attackers) if (!piece.keeper && piece.token != ThrowIn.selectedThrower && ThrowTo(board, piece.hex) >= goodEnough) return true;
+        return false;
+    }
+
+    /// <summary>Before the throw somebody has to come within reach. The first one counts most, and a second gives the taker a choice.</summary>
+    private float ComesForTheThrow(TacticalBoard board, TacticalBoard.Piece piece, HexCell to)
+    {
+        const float firstOne = .1f, another = .03f;
+        float first = 0f, second = 0f;
+        foreach (var mate in board.attackers)
+        {
+            if (mate == piece || mate.keeper || mate == board.holder || mate.token == ThrowIn.selectedThrower) continue;
+            float offers = ThrowTo(board, mate.hex);
+            if (offers > first) (first, second) = (offers, first);
+            else if (offers > second) second = offers;
+        }
+        float With(HexCell hex)
+        {
+            float offers = ThrowTo(board, hex);
+            return offers > first ? firstOne * offers + another * first : firstOne * first + another * Mathf.Max(second, offers);
+        }
+        return With(to) - With(piece.hex);
+    }
+
+    // ---- A tackle without moving ----
+
+    /// <summary>Whether [T] belongs on the list for a defender who is selected next to the ball.</summary>
+    public bool TacklesWithoutMoving => IsTed;
+
+    /// <summary>Next to the ball already, but another hex next to it gives a better tackle, such as one that is not from behind.</summary>
+    private Move FromABetterSide(MatchManager match, TacticalBoard board, TacticalBoard.Piece piece, float fromHere)
+    {
+        const float worthTheRun = .01f;
+        Move best = new(null, null, Mathf.Max(0f, fromHere) + worthTheRun);
+        foreach (var hex in Reach(board, piece.token, piece.token.pace))
+        {
+            if (hex == piece.hex || hex.isInGoal != 0 || TacticalBoard.Distance(hex, board.ballHex) != 1) continue;
+            float tackle = TackleGain(match, board, piece.token, hex);
+            if (tackle > best.gain) best = new Move(piece.token, hex, tackle);
+        }
+        return best.target == null ? best : new Move(best.token, best.target, tactics[Tactic.Press] * best.gain);
     }
 
     // ---- The price of a lost ball ----

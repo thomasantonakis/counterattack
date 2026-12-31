@@ -257,6 +257,13 @@ public sealed partial class QuickManager
         {
             var tackler = movement.selectedDefender != null ? movement.selectedDefender : movement.selectedToken;
             var stay = Key(open, "N");
+            if (IsTed && stay == null && planned.token == tackler && planned.target != null)
+                foreach (var action in open)
+                    if (action.targetHex == planned.target)
+                    {
+                        planned = default;
+                        return action;
+                    }
             if (stay == null || tackler == null || board.holder == null) return tackle;
             return WantsTackle(match, board, tackler) ? tackle : stay;
         }
@@ -344,8 +351,10 @@ public sealed partial class QuickManager
         if (IsTed && movement.isDribblerRunning && movement.remainingDribblerPace > 0) better = RunToAnAngle(board, player, movement.remainingDribblerPace, now, out ahead);
         string corner = board.CornersAreWelcome ? ", and a corner is likely" : "";
         Reason = $"worth {now * 100f:0}% now, {ahead * 100f:0}% from a better angle{corner}";
-        // The same player and the same kind of shot, so only the chance decides.
-        if (ahead > now) return false;
+        // The same player and the same kind of shot, so only the chance decides. The owner, 31 December: a shot at once leaves the shooter his
+        // run for a rebound, a loose ball or a save that is spilled. That is worth a point or two, so a run has to bring more.
+        const float runForTheRebound = .015f;
+        if (ahead > now + (IsTed ? runForTheRebound : 0f)) return false;
         better = null;
         float later = (1f - board.TackleRisk(player, board.ballHex)) * spaceClosed * (board.ShotAfterAnswer(player, board.ballHex, 0) + board.CornerHope);
         Reason = $"worth {now * 100f:0}% now, {later * 100f:0}% with a full shot later{corner}";
@@ -767,6 +776,7 @@ public sealed partial class QuickManager
                     float shot = tactics[Tactic.ShotUrge] * ShotChance(match, board, restart ? "freeKick" : "fullPower");
                     return IsTed && IsTheLastAction(match) && shot > 0f ? 5f + shot : shot;
                 case RoomActionType.StartMovement:
+                    if (IsTed && ThrowIn is { isWaitingForOptionalMovementDecision: true }) return 0f;
                     // The longer the team only moves, the better the defence is placed.
                     // In the end any kick is better than another phase in which nobody gets anywhere.
                     float moving = MoveValue(board);
@@ -786,7 +796,7 @@ public sealed partial class QuickManager
                 case RoomActionType.QuickThrow:
                     return tactics[Tactic.PassUrge] * BestPass(board, TacticalBoard.GroundRange, 1f) - .02f;
                 case RoomActionType.ThrowIn:
-                    return 1f;
+                    return IsTed && !SomebodyToThrowTo(match, board) ? -1f : 1f;
                 case RoomActionType.FinalThird:
                     return .02f;
                 case RoomActionType.FreeKick:
@@ -864,7 +874,7 @@ public sealed partial class QuickManager
             if (runner == null || chase <= 1) return -1f - .01f * nearest;
             // The player on the ball gets there just as soon, and takes the ball along instead of fetching it.
             if (board.holder != null && TacticalBoard.Distance(board.holder.hex, target) <= run && board.holder.token.pace > 0
-                && MatchManager.Instance.groundBallManager?.isKickoffPass != true) return -1f - .01f * nearest;
+                && MatchManager.Instance.groundBallManager?.isKickoffPass != true && !(IsTed && ThrowIn != null)) return -1f - .01f * nearest;
             if (runner.keeper && !GetsClear(board, runner.token, target, runner.token.pace - run)) return -1f - .01f * nearest;
             worth = board.Worth(runner.token, target) * board.RoomAround(target) * .85f;
             gets = runner.token;
@@ -872,6 +882,9 @@ public sealed partial class QuickManager
         }
         float tackled = TackledAfterARun(board, gets, target, stepsLeft);
         worth += TakeOn(board, gets, target) + NextIfKept(board, gets, target, tackled);
+        // Of two hexes in the box that are as good the nearer one: the goalkeeper has a free step when the ball comes in.
+        const float eachStepInTheBox = .005f;
+        if (IsTed && receiver == null && target.isInPenaltyBox == board.direction) worth -= eachStepInTheBox * (gets.pace - stepsLeft);
         // Who can shoot at once does not wait for the tackle. Everybody else has to get through a Movement Phase first.
         // After a kick-off nothing is won yet, so the ball goes to somebody out of reach and the team builds up from there.
         if (board.OpenShot(gets, target) < ShootsAtOnce)
@@ -918,7 +931,7 @@ public sealed partial class QuickManager
             if (TacticalBoard.Distance(board.ballHex, piece.hex) > range) continue;
             best = Mathf.Max(best, PassValue(board, piece.hex, piece.token));
         }
-        if (IsTed) best = Mathf.Max(best, BackPassToRunOnTo(board, range));
+        if (IsTed) best = Mathf.Max(best, Mathf.Max(BackPassToRunOnTo(board, range), PassToShootFrom(board, range)));
         return best * scale;
     }
 
@@ -1302,6 +1315,7 @@ public sealed partial class QuickManager
         if (Has(open, RoomActionType.Kickoff, RoomDecisionStep.ChooseActor) || Has(open, RoomActionType.ThrowIn, RoomDecisionStep.ChooseActor))
         {
             var ball = match.ball.GetCurrentHex();
+            if (IsTed && Has(open, RoomActionType.ThrowIn, RoomDecisionStep.ChooseActor) && ThrowInTaker(open, ball) is { } far) return far;
             return Best(open, a => Player(a)?.GetCurrentHex() == null ? null
                 : -TacticalBoard.Distance(Player(a).GetCurrentHex(), ball) - (Player(a).IsGoalKeeper ? 50 : 0));
         }
@@ -1507,6 +1521,7 @@ public sealed partial class QuickManager
                 {
                     if (hex == piece.hex || hex.isInGoal != 0 || hex == board.ballHex || phase && GoesBack(match, board, piece, hex)) continue;
                     float better = KeeperGain(board, piece, hex, now);
+                    if (IsTed && phase) better += FetchesAFreeBall(match, board, piece, hex);
                     if (better > best.gain) best = new Move(player, hex, better);
                 }
                 return best;
@@ -1529,6 +1544,7 @@ public sealed partial class QuickManager
             {
                 float tackle = TackleGain(match, board, player, piece.hex);
                 if (tackle >= 0f && tactics[Tactic.Press] * tackle > best.gain) best = new Move(player, null, tactics[Tactic.Press] * tackle);
+                if (IsTed && FromABetterSide(match, board, piece, tackle) is { target: not null } step && step.gain > best.gain) best = step;
                 return best;
             }
             if (piece == board.holder && Enclosed(board))
@@ -1635,7 +1651,7 @@ public sealed partial class QuickManager
         if (!board.possession)
         {
             // Whoever gets to a loose ball decides what happens next.
-            if (to == board.ballHex) return gain + .5f * tactics[Tactic.LooseBall] + .01f * piece.token.dribbling;
+            if (to == board.ballHex) return gain + .5f * tactics[Tactic.LooseBall] + .01f * piece.token.dribbling - (IsTed ? LosesItAgain(board, piece) : 0f);
             gain += Intercepts(board, piece, to);
             // Out of everyone's reach it would lie there forever if each player only weighed the own position.
             // So each phase somebody has to come closer than the whole team was.
@@ -1647,6 +1663,7 @@ public sealed partial class QuickManager
                 * (.4f + .6f * Mathf.Clamp01((nearest - away) / (float)Mathf.Max(1, Mathf.Min(nearest, piece.token.pace))));
             return gain - .002f * tactics[Tactic.LooseBall] * away;
         }
+        if (IsTed && ThrowIn != null && piece != board.holder && piece.attacks && !piece.keeper) gain += ComesForTheThrow(board, piece, to);
         if (piece != board.holder && piece.attacks && !piece.keeper && !piece.offside)
         {
             // Somebody who goes away from the opposing goal takes nobody along, and the goalkeeper is already the way back.

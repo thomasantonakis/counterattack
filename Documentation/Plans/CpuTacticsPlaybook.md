@@ -192,6 +192,20 @@ How the owner plays, from interviews that started on 26 December 2026. It is the
 - With one added action left only a shot counts, because a run into the box leaves no action for the snapshot.
 - While nobody can shoot, the goalkeeper's walks count half: the players in front of him have more to do (0:27).
 
+### Throw-ins, tackles without moving and comparing ways to score (31 December 2026)
+All of this is for Ted Lasso only. Mike Bassett plays as before.
+- The owner: the taker comes from far away and dribbles well, and the nearest players stay to receive the ball. Ted's nearest three now stay.
+- In 39 of Ted's 43 throw-ins in 144 matches nobody stood within the six hexes a throw goes, and the optional Movement Phase was never used. Now
+  players come within reach first, and with nobody open the optional phase is played, unless it would use up the last action.
+- A loose ball near the own goal that no opponent reaches in one run is the goalkeeper's: he goes towards it, and picks it up in the next phase.
+- Kalla stood next to Paterson and ran away from the ball. Once a player was selected, the CPU's list only kept the places to run to, so [T] was
+  never offered: all 1,547 tackles of 144 matches came after a run. People always had it. Now Ted has it too.
+- Yaneva at the byline: his run and snapshot is worth 14 in 100, the cross for Pavlovic's header about 17 by Ted's own estimate, and the pass
+  next to Ulisses, who shoots, 25. Ted only compared passes to feet. Now the space around team-mates close to the box counts as well.
+- A snapshot at once leaves the shooter his run for the rebound. That is worth 1 to 2 in 100, so a run has to bring more than that.
+- Whoever picks a loose ball up is chosen with the tackle that follows in mind.
+- For Carletto: compare the pace of both players before a tackle from behind, and cover the better shooter first.
+
 ### No running back and forth (30 December 2026)
 - The owner: to run to the ball and come back with it is fine. Back and forth with the ball all the way, or without it all the way, is not
   acceptable: "it reveals that you do not know what you are doing".

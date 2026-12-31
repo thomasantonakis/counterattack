@@ -9,7 +9,7 @@ using UnityEngine;
 /// that day, and Ted Lasso what the owner asked for.
 /// </summary>
 [Category("TedLasso")]
-public sealed class TedLassoTests
+public sealed partial class TedLassoTests
 {
     private GoalkeeperBoxEntryFixture board;
 
@@ -83,8 +83,11 @@ public sealed class TedLassoTests
     /// <summary>The CPU's part of a movement phase, as the game offers it.</summary>
     private void MovementPhase(QuickManager manager, int moves, bool attacks, params string[] movedAlready) => MovementPhase(manager, false, moves, attacks, movedAlready);
 
+    private PlayerToken tackledWithoutMoving;
+
     private void MovementPhase(QuickManager manager, bool home, int moves, bool attacks, params string[] movedAlready)
     {
+        tackledWithoutMoving = null;
         var movement = board.movement;
         movement.isActivated = true;
         (movement.isMovementPhaseAttack, movement.isMovementPhaseDef) = (attacks, !attacks);
@@ -108,8 +111,13 @@ public sealed class TedLassoTests
             movement.selectedToken = player;
             var hexes = HexGridUtils.GetReachableHexes(board.match.hexGrid, player.GetCurrentHex(), player.pace).reachableHexes
                 .Where(hex => hex != ball || board.match.CanTokenCollectHangingPass(player));
-            chosen = manager.Choose(board.match, home, hexes.Select(hex => Offer(player, hex)).Append(End()).ToList(), ++situation);
+            var offers = hexes.Select(hex => Offer(player, hex)).Append(End());
+            if (!attacks && manager.TacklesWithoutMoving && !player.IsGoalKeeper && board.match.attackHasPossession && TacticalBoard.Distance(player.GetCurrentHex(), ball) == 1)
+                offers = offers.Append(new RoomActionCandidate { manager = nameof(MovementPhaseManager), actionType = RoomActionType.Tackle, key = "T",
+                    step = RoomDecisionStep.InterruptionChoice, isExecutableNow = true });
+            chosen = manager.Choose(board.match, home, offers.ToList(), ++situation);
             if (chosen.isForfeit) break;
+            if (chosen.key == "T") { tackledWithoutMoving = player; TestContext.WriteLine($"{player.playerName} tackles without moving, {weighed}"); break; }
             TestContext.WriteLine($"{player.playerName}: {Real(player.GetCurrentHex())} to {Real(chosen.targetHex)}, {weighed}");
             board.Place(player, chosen.targetHex);
             // A defender who picks up a loose ball ends the phase, and the moves that are left are gone.

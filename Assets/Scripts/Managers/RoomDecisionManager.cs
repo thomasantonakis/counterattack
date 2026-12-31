@@ -75,6 +75,7 @@ public class RoomDecisionManager : MonoBehaviour
         {
             listed = BuildTacticalExecutableCandidatesCore(snapshot, context, preferCuratedCandidates: true);
             AddTacticalCandidates(listed, BuildExecutableForfeitCandidates(context));
+            if (manager.TacklesWithoutMoving) AddTackleWithoutMoving(listed, context);
             FilterKickoffCandidatesForAutomatedTeam(listed);
             if (match.groundBallManager?.isActivated == true)
                 listed.RemoveAll(action => action.actionType == RoomActionType.GroundPass
@@ -93,6 +94,19 @@ public class RoomDecisionManager : MonoBehaviour
         // Nobody has to follow the players to their places before a kick-off one by one.
         if (manager.explains && chosen.actionType != RoomActionType.SetupMove) gafferWaitsUntil = GameClock.Now + GafferPause;
         ExecuteCandidate(chosen);
+    }
+
+    /// <summary>
+    /// A defender who stands next to the ball can tackle as soon as he is selected. Once a player is selected the list only keeps the places
+    /// to run to, so that [T] was never offered to a CPU. A person always had it.
+    /// </summary>
+    private static void AddTackleWithoutMoving(List<RoomActionCandidate> listed, RoomDecisionContext context)
+    {
+        if (context == null || !listed.Exists(action => action.manager == nameof(MovementPhaseManager) && action.step == RoomDecisionStep.ChooseTarget)) return;
+        bool InMovement(RoomActionCandidate action) => action != null && action.isExecutableNow && action.manager == nameof(MovementPhaseManager);
+        // A goalkeeper outside the box also has the hands to choose from, and that stays as it was.
+        if (context.actions.Any(action => InMovement(action) && action.actionType == RoomActionType.GoalkeeperSave)) return;
+        AddTacticalCandidates(listed, context.actions.Where(action => InMovement(action) && action.actionType == RoomActionType.Tackle && action.key == "T").ToList());
     }
 
     /// <summary>Changes with the stage, the listed actions and the board, but not with the input log.</summary>

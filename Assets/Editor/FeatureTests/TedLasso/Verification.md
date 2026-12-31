@@ -39,9 +39,18 @@ test expects what he did in the match, so that a change to him is seen.
 - [ ] The goalkeeper steps for who gets the ball, does not leave the goal for a loose ball, and stands where the shot still has to pass (15:35, 27:49, 12:57).
 - [ ] The best headers go up for a corner, and the goalkeeper stays in goal.
 - [ ] The nearest defender stays with a forward who can get the ball next, also with a team-mate in the passing lane. Somebody gets between a runner and the goal.
+- [ ] Throw-ins (31 December 2026): the taker is a good dribbler from far away, somebody comes within six hexes, and with nobody open the optional phase is
+  played before the throw. The goalkeeper goes to a loose ball near his goal that nobody else reaches.
+- [ ] A defender who stands next to the ball is offered [T] when he is selected, and tackles without moving when that is his best move.
+- [ ] A pass next to a team-mate who can shoot in the box is compared with a run and a cross. A snapshot is taken at once unless a run brings clearly more.
+- [ ] Nobody runs back near the place he left, also when no action was counted in between. The better dribbler picks up a loose ball.
 - [ ] `QuickManagerTests`, `TheGafferTests` and the `CpuLeague` tests still pass: Mike is unchanged.
 - [ ] Full matches Ted v Mike on seeds not used before, with the criterion written down before they start: wins minus losses at least
   twice the square root of wins plus losses, and no freeze.
 
 29 December 2026: **a trial version.** Ted can be chosen because the owner wants to play him, not because he passed. Two sets of 48 matches
 missed the criterion: 23 won, 8 drawn, 17 lost, and 23, 12, 13 with a later version. The version of today won 11, drew 11 and lost 10. No match froze.
+
+31 December 2026: a third set, 144 matches with version 7713e948, missed the criterion as well: 58 won, 46 drawn, 40 lost. A fourth set of 144 new matches
+was fixed before it started, with the version of the throw-ins and the tackle without moving. It passes with wins minus losses of at least twice the
+square root of wins plus losses, and no freeze. No matches are added to it afterwards.
