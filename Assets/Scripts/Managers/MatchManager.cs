@@ -2845,6 +2845,9 @@ public partial class MatchManager : MonoBehaviour
         return roll;
     }
 
+    /// <summary>Every die of the match, with the player it was rolled for. For observers only.</summary>
+    public static event Action<GameplayDiceRollResult, PlayerToken, IReadOnlyDictionary<string, string>> DiceRolled;
+
     public GameplayDiceRollResult ResolveGameplayDiceRoll(
         string context,
         RollInputOverride? rollOverride = null,
@@ -2892,6 +2895,7 @@ public partial class MatchManager : MonoBehaviour
             randomJackpot = randomJackpot
         };
         PublishOnlineRoll(rollResult, actor);
+        DiceRolled?.Invoke(rollResult, actor, details);
 
         Dictionary<string, string> resultDetails = details != null
             ? new Dictionary<string, string>(details)
@@ -4030,7 +4034,7 @@ public partial class MatchManager : MonoBehaviour
             if (TutorialRoom.Active != null) RefreshDecisionTiming();
             else
             {
-                AdvanceDecisionTiming(Time.unscaledDeltaTime);
+                AdvanceDecisionTiming(GameClock.DeltaTime);
                 UpdateMatchClock();
             }
         }
@@ -4188,7 +4192,7 @@ public partial class MatchManager : MonoBehaviour
 
     private void UpdateMatchClock()
     {
-        AdvanceMatchTime(Time.unscaledDeltaTime);
+        AdvanceMatchTime(GameClock.DeltaTime);
     }
 
     private void AdvanceMatchTime(float elapsedSeconds)
@@ -6703,6 +6707,12 @@ public partial class MatchManager : MonoBehaviour
         movementPhaseManager.RestoreAutomaticOpening(ResolveTokenReference(opening.previewToken));
     }
 
+    /// <summary>
+    /// Lists high-pass targets when the team chooses its action, and long-ball targets when a long ball is chosen,
+    /// instead of after every move. For managers who decide without watching the lists.
+    /// </summary>
+    public bool AerialTargetsOnDemand { get; set; }
+
     private void RefreshAerialTargetPrecomputations()
     {
         RefreshHighPassTargetPrecomputation();
@@ -6720,7 +6730,8 @@ public partial class MatchManager : MonoBehaviour
         {
             PlayerToken highPassKicker = ball?.GetCurrentHex()?.GetOccupyingToken() ?? LastTokenToTouchTheBallOnPurpose;
             highPassManager.SetHighPassKickerForTargetExclusion(highPassKicker);
-            highPassManager.BeginAvailableTargetPrecompute();
+            if (AerialTargetsOnDemand && !highPassManager.isActivated) highPassManager.ResetAvailableTargetPrecompute();
+            else highPassManager.BeginAvailableTargetPrecompute();
         }
         else
         {
@@ -6735,7 +6746,7 @@ public partial class MatchManager : MonoBehaviour
             return;
         }
 
-        if (longBallManager.isAvailable && difficulty_level == 1)
+        if (longBallManager.isAvailable && difficulty_level == 1 && (!AerialTargetsOnDemand || longBallManager.isActivated))
         {
             longBallManager.BeginAvailableTargetPrecompute();
         }

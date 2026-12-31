@@ -381,6 +381,7 @@ public partial class KickoffManager : MonoBehaviour
             Vector3 flatPosition = Vector3.Lerp(startPosition, targetPosition, progress);
             flatPosition.y += jumpHeight * Mathf.Sin(Mathf.PI * progress);
             token.transform.position = flatPosition;
+            GameClock.SkipAhead(travelDuration - elapsedTime);
             yield return null;
         }
 
@@ -782,7 +783,9 @@ public partial class KickoffManager : MonoBehaviour
         return isActivated && (isMovingSetupToken || isMovingKickoffTaker);
     }
 
-    public List<RoomActionCandidate> BuildAutomatedSetupCandidates(string team)
+    /// <summary>With places, only those moves are listed and not every free hex of each player.</summary>
+    public List<RoomActionCandidate> BuildAutomatedSetupCandidates(string team, bool confirmOnly = false,
+        IReadOnlyDictionary<PlayerToken, HexCell> places = null)
     {
         List<RoomActionCandidate> candidates = new();
         team = NormalizeTeam(team);
@@ -796,7 +799,7 @@ public partial class KickoffManager : MonoBehaviour
         bool home = team == "Home";
         bool postGoal = flowPhase == KickoffFlowPhase.PostGoalSetup;
         bool budgetReached = GetAutomatedMoveCount(team) >= AutomatedSetupMoveBudget;
-        if (!isMovingSetupToken && !budgetReached && playerTokenManager?.allTokens != null)
+        if (!confirmOnly && !isMovingSetupToken && !budgetReached && playerTokenManager?.allTokens != null)
         {
             foreach (PlayerToken actor in playerTokenManager.allTokens)
             {
@@ -806,7 +809,9 @@ public partial class KickoffManager : MonoBehaviour
                     continue;
                 }
 
-                foreach (HexCell destination in GetAllGridHexes())
+                HexCell place = null;
+                if (places != null && (!places.TryGetValue(actor, out place) || place == null)) continue;
+                foreach (HexCell destination in places != null ? new[] { place } : GetAllGridHexes())
                 {
                     if (destination == actor.GetCurrentHex())
                     {

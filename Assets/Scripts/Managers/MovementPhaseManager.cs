@@ -386,7 +386,7 @@ public partial class MovementPhaseManager : MonoBehaviour
         return names.Count > 0 ? string.Join(", ", names) : "none";
     }
 
-    private bool IsThrowInTackleWithoutMovingBlocked(PlayerToken defender)
+    internal bool IsThrowInTackleWithoutMovingBlocked(PlayerToken defender)
     {
         if (!throwInBlocksTackleWithoutMoving
             || defender == null
@@ -648,7 +648,8 @@ public partial class MovementPhaseManager : MonoBehaviour
         if (goalKeeperManager.isActivated) return;
         if (looseBallManager.isActivated) return;
         if (shotManager.isActivated || shotManager.isWaitingForSnapshotDecisionFromLoose) return;
-        if (highPassManager != null && highPassManager.isActivated) return;
+        // A high pass that is still being aimed can be changed for a Movement Phase, as [M] is offered then.
+        if (highPassManager != null && highPassManager.isActivated && !(isAvailable && highPassManager.isWaitingForConfirmation)) return;
         if (freeKickManager != null && freeKickManager.isActivated) return;
         if (penaltyKickManager != null && penaltyKickManager.isActivated) return;
         if (IsThrowInOwningNonMovementDecision()) return;
@@ -2414,6 +2415,16 @@ public partial class MovementPhaseManager : MonoBehaviour
         {
             Debug.LogError("Previous hex is null. Token might not be assigned to a valid hex.");
         }
+        // Nothing can happen between the hexes of a run without the ball, so an unattended match waits once for all of them.
+        bool waitsOnce = GameClock.IsStepped && shouldCompressTokenStepMoves;
+        if (waitsOnce)
+        {
+            for (float left = path.Count * GameClock.SecondsInWholeFrames(0.3f); left > 0.001f; left -= Time.deltaTime)
+            {
+                GameClock.SkipAhead(left);
+                yield return null;
+            }
+        }
         // Loop through each hex in the path
         foreach (HexCell step in path)
         {
@@ -2422,6 +2433,11 @@ public partial class MovementPhaseManager : MonoBehaviour
             float t = 0;  // Timer for smooth transition
             float moveDuration = 0.3f;  // Duration of the movement between hexes
             // Smoothly move the token between hexes
+            if (waitsOnce)
+            {
+                t = 1f;
+                token.transform.position = targetPosition;
+            }
             while (t < 1f)
             {
                 t += Time.deltaTime / moveDuration;
@@ -2434,6 +2450,7 @@ public partial class MovementPhaseManager : MonoBehaviour
                     Vector3 ballPosition = new Vector3(token.transform.position.x, ball.playerHeightOffset, token.transform.position.z);
                     ball.transform.position = ballPosition;  // Move the ball along with the token
                 }
+                GameClock.SkipAhead((1f - t) * moveDuration);
                 yield return null;  // Wait for the next frame
             }
             // Update the token's hex after reaching the next hex
@@ -4849,7 +4866,10 @@ public partial class MovementPhaseManager : MonoBehaviour
 
         if (!isMovementPhaseDef)
         {
-            return false;
+            // Walled in on every side, the player on the ball can still nutmeg somebody.
+            return token.IsDribbler
+                && (isMovementPhase2f2 ? movementRange2f2 : token.pace) >= 2
+                && GetNutmeggableDefenders(token, hexGrid).Count > 0;
         }
 
         PlayerToken ballHolder = ball?.GetCurrentHex()?.GetOccupyingToken();

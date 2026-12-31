@@ -65,3 +65,6 @@ Assets/Logs/
 
 # Steamworks.NET local development launch override
 /steam_appid.txt
+
+# Unattended CPU match reports and saves
+TestResults/CpuMatches/

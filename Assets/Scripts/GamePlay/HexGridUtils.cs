@@ -34,14 +34,20 @@ public static class HexGridUtils
 
     public static int GetHexStepDistance(Vector3Int offsetA, Vector3Int offsetB)
     {
-        Vector3Int cubeA = OffsetToCube(offsetA.x, offsetA.z);
-        Vector3Int cubeB = OffsetToCube(offsetB.x, offsetB.z);
-        return GetHexDistance(cubeA, cubeB);
+        // Cube distance, written out because planning calls this hundreds of thousands of times.
+        int ax = offsetA.x, bx = offsetB.x;
+        int dx = ax - bx;
+        int dz = offsetA.z - (ax - (ax & 1)) / 2 - (offsetB.z - (bx - (bx & 1)) / 2);
+        int dy = -dx - dz;
+        if (dx < 0) dx = -dx;
+        if (dy < 0) dy = -dy;
+        if (dz < 0) dz = -dz;
+        return dx > dy ? (dx > dz ? dx : dz) : (dy > dz ? dy : dz);
     }
 
     public static int GetHexStepDistance(HexCell fromHex, HexCell toHex)
     {
-        if (fromHex == null || toHex == null)
+        if (fromHex is null || toHex is null)
         {
             Debug.LogError("GetHexStepDistance called with a null hex.");
             return int.MaxValue;
@@ -86,48 +92,81 @@ public static class HexGridUtils
             return new List<HexCell>();
         }
 
-        Queue<HexCell> frontier = new Queue<HexCell>();
-        HashSet<HexCell> visited = new HashSet<HexCell>();
-        Dictionary<HexCell, HexCell> cameFrom = new Dictionary<HexCell, HexCell>();
+        if (ReferenceEquals(startHex, targetHex) || hexGrid.cells == null) return new List<HexCell>();
 
-        frontier.Enqueue(startHex);
-        visited.Add(startHex);
-
-        while (frontier.Count > 0)
+        // Breadth first in neighbour order. A hex keeps the first route that reaches it, so the
+        // route is final as soon as the target is seen.
+        BeginSearch(hexGrid);
+        int head = 0, tail = 0;
+        frontierCells[tail++] = startHex;
+        MarkVisited(startHex, hexGrid, null);
+        while (head < tail)
         {
-            HexCell currentHex = frontier.Dequeue();
-
-            // If we reached the target, reconstruct the path
-            if (currentHex == targetHex)
-            {
-                return ReconstructPath(cameFrom, currentHex);
-            }
-
+            HexCell currentHex = frontierCells[head++];
             foreach (HexCell neighbor in currentHex.GetNeighbors(hexGrid))
             {
-                if (neighbor == null
-                    || visited.Contains(neighbor)
+                if (WasVisited(neighbor, hexGrid)
                     || !CanUseForMovementPath(neighbor, targetHex, temporarilyVacatedHexes))
                 {
                     continue;
                 }
 
-                frontier.Enqueue(neighbor);
-                visited.Add(neighbor);
-                cameFrom[neighbor] = currentHex;
+                MarkVisited(neighbor, hexGrid, currentHex);
+                if (ReferenceEquals(neighbor, targetHex)) return ReconstructPath(startHex, neighbor, hexGrid);
+                frontierCells[tail++] = neighbor;
             }
         }
 
         return new List<HexCell>(); // Return an empty list if no path is found
     }
 
-    private static List<HexCell> ReconstructPath(Dictionary<HexCell, HexCell> cameFrom, HexCell currentHex)
+    // One search runs at a time, on the main thread. Reusing its storage avoids hashing every hex.
+    private static int[] visitedSearch = System.Array.Empty<int>();
+    private static HexCell[] previousCells = System.Array.Empty<HexCell>();
+    private static HexCell[] frontierCells = System.Array.Empty<HexCell>();
+    private static int searchNumber;
+
+    private static void BeginSearch(HexGrid grid)
+    {
+        int size = grid.cells.Length;
+        if (visitedSearch.Length < size)
+        {
+            visitedSearch = new int[size];
+            previousCells = new HexCell[size];
+            frontierCells = new HexCell[size + 1];
+            searchNumber = 0;
+        }
+        searchNumber++;
+    }
+
+    private static int CellIndex(HexCell hex, HexGrid grid)
+    {
+        int x = hex.coordinates.x + grid.GridWidth / 2, z = hex.coordinates.z + grid.GridHeight / 2;
+        int rows = grid.cells.GetLength(1);
+        return x < 0 || z < 0 || z >= rows || x >= grid.cells.GetLength(0) ? -1 : x * rows + z;
+    }
+
+    private static bool WasVisited(HexCell hex, HexGrid grid)
+    {
+        int index = CellIndex(hex, grid);
+        return index >= 0 && visitedSearch[index] == searchNumber;
+    }
+
+    private static void MarkVisited(HexCell hex, HexGrid grid, HexCell previous)
+    {
+        int index = CellIndex(hex, grid);
+        if (index < 0) return;
+        visitedSearch[index] = searchNumber;
+        previousCells[index] = previous;
+    }
+
+    private static List<HexCell> ReconstructPath(HexCell startHex, HexCell currentHex, HexGrid grid)
     {
         List<HexCell> totalPath = new List<HexCell>();
-        while (cameFrom.ContainsKey(currentHex))
+        while (!ReferenceEquals(currentHex, startHex))
         {
             totalPath.Add(currentHex);
-            currentHex = cameFrom[currentHex];
+            currentHex = previousCells[CellIndex(currentHex, grid)];
         }
         totalPath.Reverse();  // Reverse the path to get it from start to target
         return totalPath;
@@ -146,7 +185,7 @@ public static class HexGridUtils
         HexCell targetHex,
         ISet<HexCell> temporarilyVacatedHexes = null)
     {
-        if (hex == null
+        if (hex is null
             || ((hex.isAttackOccupied || hex.isDefenseOccupied)
                 && temporarilyVacatedHexes?.Contains(hex) != true))
         {
@@ -154,12 +193,12 @@ public static class HexGridUtils
         }
 
         return !hex.isOutOfBounds
-            || (hex == targetHex && hex.isInGoal != 0);
+            || (ReferenceEquals(hex, targetHex) && hex.isInGoal != 0);
     }
 
     private static bool CanUseForReachability(HexCell hex, ISet<HexCell> temporarilyVacatedHexes = null)
     {
-        return hex != null
+        return hex is not null
             && !hex.isOutOfBounds
             && (temporarilyVacatedHexes?.Contains(hex) == true
                 || (!hex.isAttackOccupied && !hex.isDefenseOccupied));
@@ -183,16 +222,27 @@ public static class HexGridUtils
         }
 
         List<HexCell> reachableHexes = new List<HexCell>();
-        Queue<HexCell> frontier = new Queue<HexCell>();
-        Dictionary<HexCell, int> distance = new Dictionary<HexCell, int>();
-
-        frontier.Enqueue(startHex);
-        distance[startHex] = 0;
-
-        while (frontier.Count > 0)
+        // The distances carry a dummy `enteredZOI` flag for compatibility.
+        var distance = new Dictionary<HexCell, (int distance, bool enteredZOI)> { [startHex] = (0, false) };
+        if (hexGrid.cells == null)
         {
-            HexCell currentHex = frontier.Dequeue();
-            int currentDistance = distance[currentHex];
+            if (range >= 0) reachableHexes.Add(startHex);
+            return (reachableHexes, distance);
+        }
+        BeginSearch(hexGrid);
+        int head = 0, tail = 0, currentDistance = 0, lastAtThisDistance = 1;
+        frontierCells[tail++] = startHex;
+        MarkVisited(startHex, hexGrid, null);
+
+        while (head < tail)
+        {
+            // Hexes leave the queue in distance order.
+            if (head == lastAtThisDistance)
+            {
+                currentDistance++;
+                lastAtThisDistance = tail;
+            }
+            HexCell currentHex = frontierCells[head++];
 
             if (currentDistance <= range)
             {
@@ -205,31 +255,19 @@ public static class HexGridUtils
 
             foreach (HexCell neighbor in currentHex.GetNeighbors(hexGrid))
             {
-                if (neighbor == null
-                    || !CanUseForReachability(neighbor, temporarilyVacatedHexes)
-                    || distance.ContainsKey(neighbor))
+                if (WasVisited(neighbor, hexGrid)
+                    || !CanUseForReachability(neighbor, temporarilyVacatedHexes))
                 {
                     continue;
                 }
 
-                int neighborDistance = currentDistance + 1;
-
-                if (neighborDistance <= range)
-                {
-                    frontier.Enqueue(neighbor);
-                    distance[neighbor] = neighborDistance;
-                }
+                MarkVisited(neighbor, hexGrid, currentHex);
+                frontierCells[tail++] = neighbor;
+                distance[neighbor] = (currentDistance + 1, false);
             }
         }
 
-        // Convert distance to include a dummy `enteredZOI` flag for compatibility
-        Dictionary<HexCell, (int distance, bool enteredZOI)> finalDistance = new Dictionary<HexCell, (int, bool)>();
-        foreach (var pair in distance)
-        {
-            finalDistance[pair.Key] = (pair.Value, false);
-        }
-
-        return (reachableHexes, finalDistance);
+        return (reachableHexes, distance);
     }
 
 }

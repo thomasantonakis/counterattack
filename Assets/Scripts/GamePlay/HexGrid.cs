@@ -22,6 +22,9 @@ public class HexGrid : MonoBehaviour
     public Vector3 gridCenter = new Vector3(0, 0, 0);  // Center of your grid
     float hexRadius = 0.5f;
     [SerializeField] private HexCell hexCellPrefab; // Reference to the hex cell prefab
+    // Straight ground paths depend only on the fixed hex positions. Previews ask for the same ones thousands of times.
+    internal readonly Dictionary<(HexCell[,] cells, int from, int to, float radius), HexCell[]> groundPaths = new();
+    internal const int GroundPathLimit = 50000;
     [System.NonSerialized] public HexCell[,] cells;  // 2D array to hold the cells
     [Header("Pitch Palette")]
     [SerializeField] private Color clearLightColor = new Color(0.2f, 0.8f, 0.2f);
@@ -607,7 +610,7 @@ public class HexGrid : MonoBehaviour
         // Loop through all hex cells in the grid
         foreach (HexCell cell in cells)
         {
-            if (cell != null && cell.isDefenseOccupied)
+            if (cell is not null && cell.isDefenseOccupied)
             {
                 defenderHexes.Add(cell);
             }
@@ -653,7 +656,7 @@ public class HexGrid : MonoBehaviour
         // Loop through all hex cells in the grid
         foreach (HexCell cell in cells)
         {
-            if (cell != null && cell.isAttackOccupied)
+            if (cell is not null && cell.isAttackOccupied)
             {
                 attackerHexes.Add(cell);
             }

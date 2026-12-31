@@ -996,9 +996,16 @@ outside-only shot decision. Run `OutsideBoxKeeperInterceptionPlayModeTests` for
 the FTP destination exception, ordinary interception, and Quick Throw
 regressions.
 
-## Matches that froze
+## Unattended CPU matches
 
-- PlayMode categories: `RestartStalls`, `StoppageFreeKick`, `CpuInputAcceptance`, `CpuKeeperReposition`, `CpuKeeperDive`, `PenaltyTakerOnSpot`.
-- EditMode: `ThrowInZoneTests`, `UnreachedHighPassTests`, category `CpuInputAcceptance`, category `MatchFreezeCompatibility`.
+- `CpuMatchPlayer` (PlayMode category): clock and timing of the match player, seconds.
+- `RestartStalls` and `PenaltyTakerOnSpot` (PlayMode categories): restarts that froze, seconds.
+- `QuickManager`, `HighPassSwitch`, `ThrowInZone`, `UnreachedHighPass` (EditMode categories) and fixture `CpuLeagueTests`.
+- Whole matches run only when selected by name in `CpuMatchPlayerPlayModeTests`: `QuickShortMatch` takes about 90 seconds,
+  `QuickFullMatch` about 5 minutes, `HumanPacedMatch` (2 x 45 minutes with thinking time on the clock) about 1 minute, `ShortMatch` and `FullMatch` use the normal planner and take longer.
+- `League(5|60|480)` plays a league for that many minutes. `bash Documentation/Setup/RunCpuLeagueMac.sh` starts it, with the
+  open Editor or the built game, and opens the report: the table, every match, what froze and replays.
 
-The checklists are in the folders with the same names in `Assets/Editor/FeatureTests/`.
+Checklists: `CpuMatchPlayer`, `QuickManager`, `CpuLeague`, `ThrowInZone`, `HighPassSwitch`, `UnreachedHighPass` `CpuKeeperDive`,
+`RestartStalls` and `PenaltyTakerOnSpot` in
+`Assets/Editor/FeatureTests/`.

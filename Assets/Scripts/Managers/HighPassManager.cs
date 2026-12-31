@@ -77,6 +77,7 @@ public partial class HighPassManager : MonoBehaviour
                 probability += roll == 6 ? 1f / 12f : 1f / 6f;
         return Mathf.Min(1f, probability);
     }
+    // Spread over frames to keep a player's screen smooth. An unattended match calculates all targets at once.
     private const int TARGET_PRECOMPUTE_BATCH_SIZE = 16;
     private readonly List<HexCell> availableHighPassTargetHexes = new();
     private HexCell hoveredHighPassTargetHex;
@@ -623,6 +624,8 @@ public partial class HighPassManager : MonoBehaviour
         availableTargetPrecomputeRoutine = StartCoroutine(useSlowerTargetPrecompute
             ? PrecomputeAvailableHighPassTargets_slower_attempt(version)
             : PrecomputeAvailableHighPassTargets(version));
+        // An unattended match finishes before the routine is stored.
+        if (isAvailableTargetsReady) availableTargetPrecomputeRoutine = null;
     }
 
     public void ResetAvailableTargetPrecompute()
@@ -664,7 +667,7 @@ public partial class HighPassManager : MonoBehaviour
             }
 
             processed++;
-            if (processed % TARGET_PRECOMPUTE_BATCH_SIZE == 0)
+            if (processed % TARGET_PRECOMPUTE_BATCH_SIZE == 0 && !GameClock.IsStepped)
             {
                 yield return null;
             }
@@ -720,7 +723,7 @@ public partial class HighPassManager : MonoBehaviour
             }
 
             processed++;
-            if (processed % TARGET_PRECOMPUTE_BATCH_SIZE == 0)
+            if (processed % TARGET_PRECOMPUTE_BATCH_SIZE == 0 && !GameClock.IsStepped)
             {
                 yield return null;
             }
@@ -858,16 +861,8 @@ public partial class HighPassManager : MonoBehaviour
             return false;
         }
 
-        List<HexCell> pathHexes = groundBallManager.CalculateThickPath(ballHex, targetHex, ball.PhysicalRadius);
-        foreach (HexCell pathHex in pathHexes)
-        {
-            if (pathHex != null && adjacentDefenderBlockers.Contains(pathHex))
-            {
-                return true;
-            }
-        }
-
-        return false;
+        // Asks only about these defenders instead of listing the whole path.
+        return !GroundPassCommon.IsLegalTarget(ballHex, targetHex, ball.PhysicalRadius, 0, adjacentDefenderBlockers, ignoreMaxDistance: true);
     }
 
     private void LogAvailableTargetPrecomputeEnded(string outcome, int version, int validTargets, int processedCandidates)
@@ -927,6 +922,8 @@ public partial class HighPassManager : MonoBehaviour
         {
             int version = ++availableTargetPrecomputeVersion;
             availableTargetPrecomputeRoutine = StartCoroutine(PrecomputeAvailableHighPassTargets(version));
+            // An unattended match finishes before the routine is stored.
+            if (isAvailableTargetsReady) availableTargetPrecomputeRoutine = null;
         }
 
         return false;
@@ -1829,6 +1826,7 @@ public partial class HighPassManager : MonoBehaviour
                     yield break;
                 }
                 ball.transform.position = flatPosition;
+                GameClock.SkipAhead(travelDuration - elapsedTime);
                 yield return null;
             }
         }
@@ -2524,6 +2522,7 @@ public partial class HighPassManager : MonoBehaviour
 
         if (isAvailable && !isActivated)
         {
+            if (MatchManager.Instance != null && MatchManager.Instance.AerialTargetsOnDemand) BeginAvailableTargetPrecompute();
             if (MatchManager.Instance != null
                 && MatchManager.Instance.difficulty_level < 3
                 && IsAvailableTargetEvaluationComplete
@@ -2556,9 +2555,10 @@ public partial class HighPassManager : MonoBehaviour
 
         if (isWaitingForConfirmation)
         {
+            // An unattended match has the list as soon as it asks for it.
+            if (IsWaitingForDecisionTargetOptions()) BeginAvailableTargetPrecompute();
             if (IsWaitingForDecisionTargetOptions())
             {
-                BeginAvailableTargetPrecompute();
                 context.AddAction(new RoomActionCandidate
                 {
                     manager = nameof(HighPassManager),

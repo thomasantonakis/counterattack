@@ -217,8 +217,8 @@ public static class GroundPassCommon
         return new GroundPassValidationResult(true, isDangerous, pathHexes, PassValidationFailureReason.None);
     }
 
-    internal static bool IsLegalTarget(HexCell origin, HexCell target, float ballRadius, int maxDistance,
-        IReadOnlyList<HexCell> defenders, bool isQuickThrow = false, bool ignoreMaxDistance = false)
+    public static bool IsLegalTarget(HexCell origin, HexCell target, float ballRadius, int maxDistance,
+        IEnumerable<HexCell> defenders, bool isQuickThrow = false, bool ignoreMaxDistance = false)
     {
         if (origin == null || target == null
             || !ignoreMaxDistance && HexGridUtils.GetHexStepDistance(origin, target) > maxDistance)
@@ -489,6 +489,29 @@ public static class GroundPassCommon
         }
 
         if (ballRadius < 0f) throw new ArgumentOutOfRangeException(nameof(ballRadius));
+        int from = GridIndex(hexGrid, startHex), to = GridIndex(hexGrid, endHex);
+        if (from < 0 || to < 0) return FindThickPath(hexGrid, startHex, endHex, ballRadius);
+        var key = (hexGrid.cells, from, to, ballRadius);
+        if (!hexGrid.groundPaths.TryGetValue(key, out HexCell[] known))
+        {
+            if (hexGrid.groundPaths.Count >= HexGrid.GroundPathLimit) hexGrid.groundPaths.Clear();
+            known = FindThickPath(hexGrid, startHex, endHex, ballRadius).ToArray();
+            hexGrid.groundPaths[key] = known;
+        }
+        return new List<HexCell>(known);
+    }
+
+    private static int GridIndex(HexGrid grid, HexCell hex)
+    {
+        if (grid.cells == null) return -1;
+        int x = hex.coordinates.x + grid.GridWidth / 2, z = hex.coordinates.z + grid.GridHeight / 2;
+        int rows = grid.cells.GetLength(1);
+        return x >= 0 && z >= 0 && x < grid.cells.GetLength(0) && z < rows && ReferenceEquals(grid.cells[x, z], hex)
+            ? x * rows + z : -1;
+    }
+
+    private static List<HexCell> FindThickPath(HexGrid hexGrid, HexCell startHex, HexCell endHex, float ballRadius)
+    {
         List<HexCell> path = new List<HexCell>();
         Vector3 startPos = startHex.GetHexCenter();
         Vector3 endPos = endHex.GetHexCenter();
