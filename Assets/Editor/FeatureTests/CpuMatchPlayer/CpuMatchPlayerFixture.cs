@@ -375,6 +375,9 @@ public sealed class CpuMatchPlayerFixture
 
     public IEnumerator RunMatch(int halfMinutes, int halves, int seed) => RunMatch(halfMinutes, halves, seed, null, null);
 
+    /// <summary>Keep the event log in a quick match too.</summary>
+    public bool recordsEvents;
+    public Action<MatchManager> whenStarted;
     private bool againstTheGaffer;
     private string gaffer = AIManager.GafferPersona;
 
@@ -396,8 +399,9 @@ public sealed class CpuMatchPlayerFixture
             outputDirectory = Path.GetFullPath(Path.Combine("TestResults", "CpuMatches",
                 $"{DateTime.UtcNow:yyyyMMddTHHmmssZ}-{halves}x{halfMinutes}-seed{seed}")),
             halfMinutes = halfMinutes, halves = halves, seed = seed, homeManager = home, awayManager = away, humanPace = humanPace,
-            recordEvents = home == null, againstTheGaffer = againstTheGaffer, gaffer = gaffer
+            recordEvents = home == null || recordsEvents, againstTheGaffer = againstTheGaffer, gaffer = gaffer
         });
+        if (whenStarted != null) player.Started += whenStarted;
         while (!player.IsDone) yield return null;
         TestContext.WriteLine(player.Report.Summary);
         TestContext.WriteLine(player.ReportPath);

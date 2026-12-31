@@ -26,6 +26,7 @@ public static class RoomAIDecisionTraceService
     private static RoomAIDecisionTraceIndex activeIndex;
     private static readonly List<RoomAIDecisionTraceEntry> recentDecisions = new();
     private static string lastAutomatedState;
+    private static readonly RoomAIDecisionTraceText TraceText = new();
 
     public static List<RoomAIDecisionTraceEntry> GetLatestDecisions(int count = 5)
     {
@@ -139,6 +140,7 @@ public static class RoomAIDecisionTraceService
         activeIndexPath = string.Empty;
         activeDocument = null;
         activeIndex = null;
+        TraceText.Forget();
     }
 
     /// <summary>Off for unattended matches: every decision rewrites its whole trace file.</summary>
@@ -387,6 +389,7 @@ public static class RoomAIDecisionTraceService
 
             entry.humanComment = comment.Trim();
             entry.humanCommentedUtc = DateTime.UtcNow.ToString("o");
+            TraceText.Changed(entry);
             WriteActiveDocument(entry.humanCommentedUtc);
             message = $"Saved note for decision #{entry.decisionNumber}.";
             return true;
@@ -708,9 +711,7 @@ public static class RoomAIDecisionTraceService
     private static void WriteActiveDocument(string updatedUtc)
     {
         activeDocument.updatedUtc = updatedUtc;
-        File.WriteAllText(
-            activeTracePath,
-            JsonConvert.SerializeObject(activeDocument, Formatting.Indented));
+        using (var file = new StreamWriter(activeTracePath)) TraceText.Write(file, activeDocument);
 
         if (activeIndex != null && !string.IsNullOrWhiteSpace(activeIndexPath))
         {
