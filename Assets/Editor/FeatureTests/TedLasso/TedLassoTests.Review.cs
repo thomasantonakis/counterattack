@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
@@ -75,6 +76,222 @@ public sealed partial class TedLassoTests
         Assert.That(chosen.key, Is.EqualTo(ted && !inReach ? "M" : "T"));
     }
 
+    private const string TwoMenAreMarked = "H1:-14,2 H2:-6,-8 H3:-6,8 H4:-5,3 H5:-6,-2 H6:1,-4 H7:1,-7 H8:8,4 H9:1,8 H10:6,1 H11:9,11 A1:14,-1 "
+        + "A2:2,10 A3:2,-9 A4:5,-5 A5:8,3 A6:1,2 A7:-3,10 A8:-5,-5 A9:-7,-3 A10:12,12 A11:-3,-9";
+
+    private RoomActionCandidate[] ThrowOrMove() => new[] { Key("M", RoomActionType.StartMovement), Key("T", RoomActionType.ThrowIn) };
+
+    private List<RoomActionCandidate> ThrowsToFeet(int range = 6)
+    {
+        var from = board.ball.GetCurrentHex();
+        return HexGrid.GetHexesInRange(board.match.hexGrid, from, range).Where(hex => hex != null && hex != from && !hex.isOutOfBounds && hex.isInGoal == 0 && hex.GetOccupyingToken()?.isAttacker != false)
+            .Select(hex => new RoomActionCandidate { manager = nameof(GroundBallManager), actionType = RoomActionType.GroundPass, step = RoomDecisionStep.ChooseTarget, targetHex = hex, isExecutableNow = true }).ToList();
+    }
+
+    /// <summary>
+    /// League TedProof4_1, match 8, and the owner's order: feet, then a short throw that somebody picks up and keeps, and only then the other phase.
+    /// Without the opponents near the ball a team-mate who is out of reach runs to a short throw.
+    /// </summary>
+    [Test]
+    public void AShortThrowIntoSpaceComesBeforeTheOtherPhase([Values(1, -1)] int side, [Values(false, true)] bool closedDown)
+    {
+        Moment(side, true, (12, 12), closedDown ? TwoMenAreMarked : TwoMenAreMarked.Replace("H11:9,11", "H11:-2,8").Replace("H8:8,4", "H8:-1,5").Replace("H10:6,1", "H10:-1,1").Replace("H9:1,8", "H9:-4,6")
+            .Replace("A5:8,3", "A5:8,5"), AuroraIsTed);
+        Throws("A10").isWaitingForOptionalMovementDecision = true;
+        var ted = Ted();
+        Assert.That(TacticalBoard.Distance(players["A5"].GetCurrentHex(), At(12, 12)), Is.GreaterThan(6), "nobody is in reach");
+        Assert.That(Choose(ted, ThrowOrMove()).key, Is.EqualTo(closedDown ? "M" : "T"));
+        if (closedDown) return;
+        // The game closes the throw-in as soon as the throw to feet is chosen, and then asks for the hex.
+        Object.FindAnyObjectByType<ThrowInManager>().isActivated = false;
+        board.match.groundBallManager = new GameObject("Throw-ins").AddComponent<GroundBallManager>();
+        (board.match.groundBallManager.isActivated, board.match.groundBallManager.imposedDistance) = (true, 6);
+        var to = Choose(ted, ThrowsToFeet(), 2).targetHex;
+        Assert.That(to.GetOccupyingToken(), Is.Null);
+        int First(char team) => players.Where(p => p.Key[0] == team && p.Key != "A1" && p.Key != "A10").Min(p => TacticalBoard.Distance(p.Value.GetCurrentHex(), to));
+        Assert.That(players.Any(p => p.Key[0] == 'A' && p.Key != "A1" && p.Key != "A10" && TacticalBoard.Distance(p.Value.GetCurrentHex(), to) <= p.Value.pace), Is.True, "a team-mate gets there");
+        Assert.That(First('H'), Is.GreaterThan(1), "and no opponent stands next to it");
+    }
+
+    /// <summary>"Pass the ball to teammate and back to the taker, who I remind you needs to be a good dribbler."</summary>
+    [Test]
+    public void TheMarkedTeamMatePlaysItBackToTheTaker([Values(1, -1)] int side)
+    {
+        const string marked = "H1:-14,2 H2:-6,-8 H3:-6,8 H4:-5,3 H5:-6,-2 H6:1,-4 H7:1,-7 H8:4,8 H9:-3,2 H10:4,5 H11:5,4 A1:14,-1 "
+            + "A2:-6,-10 A3:2,-9 A4:8,7 A5:9,-6 A6:-1,-2 A7:-3,10 A8:-5,-5 A9:-7,-3 A10:11,12 A11:-3,-9";
+        Moment(side, true, (11, 12), marked, AuroraIsTed);
+        var throws = Throws("A10");
+        throws.isWaitingForOptionalMovementDecision = true;
+        var ted = Ted();
+        Assert.That(Choose(ted, ThrowOrMove()).key, Is.EqualTo("T"));
+        throws.isActivated = false;
+        // The throw has arrived at Marell, who dribbles badly and has three opponents near him.
+        Moment(side, true, (8, 7), marked, AuroraIsTed);
+        Assert.That(Choose(ted, FreePlay(), 2).key, Is.EqualTo("P"));
+        Assert.That(Choose(ted, ThrowsToFeet(11), 3).targetHex.GetOccupyingToken(), Is.SameAs(players["A10"]));
+    }
+
+    /// <summary>
+    /// League TedProof4_4, match 16, 19:25: "He should be used as the first move to balance the defence and expose McN, Soares, Paterson and Gilbert."
+    /// Kalla alone stood behind the line and played all four of them onside. That was Mike's team, and here it is Ted's.
+    /// </summary>
+    [Test]
+    public void ThePasserStepsUpIntoTheLineAfterHisPass([Values(1, -1)] int side)
+    {
+        const string afterThePass = "H1:-17,1 H2:-6,-11 H3:-5,6 H4:-8,3 H5:-6,-3 H6:3,-5 H7:6,-10 H8:-1,4 H9:6,4 H10:6,-2 H11:1,10 A1:14,-2 "
+            + "A2:1,6 A3:5,-11 A4:1,-1 A5:1,3 A6:-1,1 A7:-4,9 A8:-4,-2 A9:-9,-4 A10:-7,3 A11:-3,-11";
+        Moment(side, true, (-6, -5), afterThePass, InvernessIsTed);
+        MovementPhase(Ted(), 4, true);
+        int line = players.Where(p => p.Key[0] == 'A' && p.Key != "A1").Max(p => Real(p.Value.GetCurrentHex()).x);
+        var behindIt = new[] { "H6", "H7", "H9", "H10" }.Where(shirt => Real(players[shirt].GetCurrentHex()).x > line).ToList();
+        TestContext.WriteLine($"line at {line}, Kalla at {Real(players["A3"].GetCurrentHex())}");
+        Assert.That(behindIt, Has.Count.EqualTo(4), "all four stand offside");
+    }
+
+    private const string StewartWaitsForTheCross = "H1:-14,-1 H2:12,-10 H3:-4,6 H4:-7,-4 H5:18,-12 H6:18,-4 H7:17,-7 H8:15,-3 H9:12,-6 H10:12,0 H11:17,2 "
+        + "A1:18,-2 A2:11,4 A3:15,-11 A4:9,-7 A5:16,-10 A6:3,1 A7:-2,7 A8:16,-7 A9:-2,1 A10:-2,-2 A11:17,-9";
+
+    /// <summary>League TedProof4_1, match 9: "Ted is fully covering the short passes, but ignores the HP options." The last two free moves went to Nazef and Jansen, and Stewart headed alone.</summary>
+    [Test]
+    public void TheHeaderAtACornerIsMarked([Values(1, -1)] int side)
+    {
+        Moment(side, false, (18, -12), StewartWaitsForTheCross, InvernessIsTed);
+        board.match.freeKickManager.isActivated = board.match.freeKickManager.isCornerKick = true;
+        board.match.currentState = MatchManager.GameState.FreeKickDef2;
+        var ted = Ted();
+        RoomActionCandidate SetUp(PlayerToken player, HexCell hex) => new() { manager = nameof(FreeKickManager), actionType = RoomActionType.FreeKick, targetHex = hex,
+            step = hex == null ? RoomDecisionStep.ChooseActor : RoomDecisionStep.ChooseTarget, actor = player, targetToken = hex == null ? player : null, isExecutableNow = true };
+        var waiting = players.Where(p => p.Key[0] == 'A' && p.Key != "A1").Select(p => p.Value).ToList();
+        for (int move = 0; move < 2; move++)
+        {
+            var player = Choose(ted, waiting.Select(p => SetUp(p, null)), 2 * move + 1).actor;
+            var free = board.grid.cells.Cast<HexCell>().Where(hex => hex != null && !hex.isOutOfBounds && hex.isInGoal == 0 && hex.GetOccupyingToken() == null);
+            board.Place(player, Choose(ted, free.Select(hex => SetUp(player, hex)), 2 * move + 2).targetHex);
+            waiting.Remove(player);
+            TestContext.WriteLine($"{player.playerName} to {Real(player.GetCurrentHex())}");
+        }
+        int Closest(string shirt) => players.Where(p => p.Key[0] == 'A' && p.Key != "A1").Min(p => TacticalBoard.Distance(p.Value.GetCurrentHex(), players[shirt].GetCurrentHex()));
+        // Everybody within two hexes jumps.
+        foreach (string shirt in new[] { "H7", "H8" }) Assert.That(Closest(shirt), Is.LessThanOrEqualTo(2), $"somebody jumps with {shirt}");
+    }
+
+    /// <summary>
+    /// League TedProof4_1, match 14, added time and 0-0: "Spearman's reposition is idiotic. No need to go that far back." Four on the halfway line, five
+    /// slightly higher and only the taker on the spot. Earlier in the match the five wait at the edge of the box.
+    /// </summary>
+    [Test]
+    public void ThePenaltyLineUp([Values(1, -1)] int side, [Values(false, true)] bool late)
+    {
+        Moment(side, true, (-14, 0), "H1:-18,0 H2:-2,-9 H3:-17,9 H4:14,3 H5:6,-1 H6:1,-4 H7:3,-8 H8:-10,4 H9:2,1 H10:4,1 H11:3,3 A1:14,-1 A2:4,6 A3:5,-10 "
+            + "A4:6,-6 A5:-14,0 A6:-5,9 A7:-14,6 A8:-12,1 A9:-16,-4 A10:-12,4 A11:-4,-4", AuroraIsTed);
+        TheClockShows(2, late ? 44 : 10);
+        var penalty = board.match.penaltyKickManager = new GameObject("Throw-ins").AddComponent<PenaltyKickManager>();
+        RoomActionCandidate SetUp(PlayerToken player, HexCell hex) => new() { manager = nameof(PenaltyKickManager), actionType = RoomActionType.SetupMove, targetHex = hex,
+            step = hex == null ? RoomDecisionStep.ChooseActor : RoomDecisionStep.ChooseTarget, actor = player, isExecutableNow = true };
+        var enter = new RoomActionCandidate { manager = nameof(PenaltyKickManager), actionType = RoomActionType.PenaltyKick, step = RoomDecisionStep.Confirm, key = "Enter", isExecutableNow = true };
+        var ted = Ted();
+        var team = players.Where(p => p.Key[0] == 'A' && p.Key != "A1" && p.Key != "A5").Select(p => p.Value).ToList();
+        int moves = 0;
+        for (; moves < 15; moves++)
+        {
+            var actors = team.Select(p => SetUp(p, null)).Append(enter).ToList();
+            var chosen = Choose(ted, actors, 2 * moves + 1);
+            if (chosen.key == "Enter") break;
+            var player = chosen.actor;
+            penalty.selectedToken = player;
+            var free = board.grid.cells.Cast<HexCell>().Where(hex => hex != null && !hex.isOutOfBounds && hex.isInGoal == 0 && hex.GetOccupyingToken() == null
+                && hex.isInPenaltyBox != -side && hex.isInCircle != -side);
+            board.Place(player, Choose(ted, free.Select(hex => SetUp(null, hex)).Concat(actors), 2 * moves + 2).targetHex);
+            penalty.selectedToken = null;
+        }
+        Assert.That(moves, Is.LessThanOrEqualTo(9), "everybody goes once");
+        var columns = team.Select(p => -Real(p.GetCurrentHex()).x).OrderBy(x => x).ToList();
+        TestContext.WriteLine("columns " + string.Join(" ", columns));
+        Assert.That(columns.Take(4), Is.All.InRange(-1, 1), "four on the halfway line");
+        Assert.That(columns.Skip(4), Is.All.InRange(late ? 3 : 7, late ? 5 : 12));
+    }
+
+    private void TheClockShows(int half, float minute)
+    {
+        var settings = board.match.gameData.gameSettings;
+        (settings.halfDuration, settings.numberOfHalfs) = (45, 2);
+        typeof(MatchManager).GetField("currentHalfRegulationSeconds", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(board.match, minute * 60f);
+        board.match.currentHalf = half;
+    }
+
+    /// <summary>
+    /// League TedProof4_1, match 10, 42:12, a tackle from behind with one chance in five: "Cover the passes north, and stand there." In the last minutes,
+    /// to save the result, the owner calls the same tackle right.
+    /// </summary>
+    [Test]
+    public void FromBehindOnlyWhenItIsClearlyBetter([Values(1, -1)] int side, [Values(false, true)] bool late)
+    {
+        Moment(side, false, (11, -5), "H1:-14,-1 H2:-3,-7 H3:-1,7 H4:-6,1 H5:-6,-3 H6:3,-3 H7:11,-5 H8:11,0 H9:8,5 H10:8,-2 H11:5,11 "
+            + "A1:17,-2 A2:7,12 A3:6,-12 A4:7,1 A5:6,5 A6:1,5 A7:-3,7 A8:10,-4 A9:-6,-5 A10:-5,2 A11:-3,-9", AuroraIsTed);
+        board.match.refereeLeniency = 5;
+        TheClockShows(late ? 2 : 1, late ? 44f : 42.2f);
+        var movement = board.movement;
+        movement.isActivated = movement.isMovementPhaseDef = true;
+        (movement.selectedToken, movement.selectedDefender) = (players["A8"], players["A8"]);
+        GoalkeeperBoxEntryFixture.Invoke(board.grid, "CalculateGoalDistanceAndDangerousTackleCaches");
+        Assert.That(At(11, -5).IsDangerousTacklingPosition(board.match.homeTeamDirection, players["A8"].GetCurrentHex()), Is.True, "from behind");
+        var tackle = Key("T", RoomActionType.Tackle);
+        var stand = Key("N", RoomActionType.Decline);
+        stand.isForfeit = true;
+        Assert.That(Choose(Ted(), new[] { tackle, stand }), Is.SameAs(late ? tackle : stand));
+    }
+
+    private const string BeforeTheCornerIsTaken = "H1:-14,0 H2:-11,-5 H3:-4,10 H4:-9,6 H5:-9,0 H6:-3,-2 H7:2,-7 H8:2,7 H9:2,-1 H10:2,2 H11:2,5 "
+        + "A1:14,1 A2:5,10 A3:4,-6 A4:7,3 A5:-18,12 A6:-8,8 A7:-2,9 A8:0,0 A9:-8,1 A10:-12,0 A11:-8,-4";
+
+    /// <summary>
+    /// The owner, 31 December: "the best High Pass attribute with bad heading and shooting and dribbling attributes should be marked as the taker". Vladoiu, who
+    /// shoots with 5, took this one. Abraham passes just as well and does nothing else as well.
+    /// </summary>
+    [Test]
+    public void ACornerIsTakenByWhoIsNotNeededInTheBox([Values(1, -1)] int side, [Values(false, true)] bool ted)
+    {
+        Moment(side, true, (-18, 12), BeforeTheCornerIsTaken, AuroraIsTed);
+        var kick = board.match.freeKickManager;
+        kick.isActivated = kick.isCornerKick = kick.isWaitingForKickerSelection = true;
+        board.match.currentState = MatchManager.GameState.FreeKickKickerSelect;
+        var chosen = Choose(ted ? Ted() : Mike(), players.Where(p => p.Key[0] == 'A').Select(p => new RoomActionCandidate { manager = nameof(FreeKickManager),
+            actionType = RoomActionType.FreeKick, step = RoomDecisionStep.ChooseActor, actor = p.Value, targetToken = p.Value, isExecutableNow = true }));
+        Assert.That(chosen.actor, Is.SameAs(players[ted ? "A2" : "A5"]));
+    }
+
+    /// <summary>
+    /// "good headers should be positioned near the penalty spot, and good shooters with enough pace to get the ball, dribble in the box and snapshot should be
+    /// the plan". Marell heads with 6 and Paterson with 5. Vladoiu shoots with 5.
+    /// </summary>
+    [Test]
+    public void HeadersAndShootersTakeTheirPlacesAtACorner([Values(1, -1)] int side)
+    {
+        Moment(side, true, (-18, 12), BeforeTheCornerIsTaken, AuroraIsTed);
+        (players["A2"].GetCurrentHex().occupyingToken, players["A2"].GetCurrentHex().isAttackOccupied) = (null, false);
+        board.Place(players["A2"], At(-18, 12));
+        board.match.freeKickManager.isActivated = board.match.freeKickManager.isCornerKick = true;
+        board.match.currentState = MatchManager.GameState.FreeKickAtt1;
+        var ted = Ted();
+        RoomActionCandidate SetUp(PlayerToken player, HexCell hex) => new() { manager = nameof(FreeKickManager), actionType = RoomActionType.FreeKick, targetHex = hex,
+            step = hex == null ? RoomDecisionStep.ChooseActor : RoomDecisionStep.ChooseTarget, actor = player, targetToken = hex == null ? player : null, isExecutableNow = true };
+        var waiting = players.Where(p => p.Key[0] == 'A' && p.Key != "A1" && p.Key != "A2").Select(p => p.Value).ToList();
+        for (int move = 0; move < 6; move++)
+        {
+            var player = Choose(ted, waiting.Select(p => SetUp(p, null)), 2 * move + 1).actor;
+            var free = board.grid.cells.Cast<HexCell>().Where(hex => hex != null && !hex.isOutOfBounds && hex.isInGoal == 0 && hex.GetOccupyingToken() == null);
+            board.Place(player, Choose(ted, free.Select(hex => SetUp(player, hex)), 2 * move + 2).targetHex);
+            waiting.Remove(player);
+            TestContext.WriteLine($"{player.playerName} (heads {player.heading}, shoots {player.shooting}, pace {player.pace}) to {Real(player.GetCurrentHex())}");
+        }
+        var spot = At(-14, 0);
+        Assert.That(new[] { "A4", "A7" }.Count(shirt => TacticalBoard.Distance(players[shirt].GetCurrentHex(), spot) <= 4), Is.EqualTo(2), "the headers near the spot");
+        var shooter = players["A5"].GetCurrentHex();
+        Assert.That(shooter.isInPenaltyBox, Is.EqualTo(-side), "the shooter in the box");
+        Assert.That(TacticalBoard.Distance(shooter, At(-18, 12)), Is.LessThanOrEqualTo(11 + players["A5"].pace), "in reach of a short corner");
+        Assert.That(players.Count(p => p.Key[0] == 'A' && p.Key is not ("A1" or "A2") && Real(p.Value.GetCurrentHex()).x >= -4), Is.GreaterThanOrEqualTo(2), "two stay behind");
+    }
+
     /// <summary>"Kuzmic ignores the ball, Delgado cannot pick it up, Pavlovic takes it." He was seven hexes away with a pace of six, and walked to his goal line.</summary>
     [Test]
     public void TheGoalkeeperGoesToAFreeBallNobodyElseReaches([Values(1, -1)] int side)
@@ -142,12 +359,11 @@ public sealed partial class TedLassoTests
         typeof(RoomDecisionManager).GetMethod("AddTackleWithoutMoving", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)
             .Invoke(null, new object[] { listed, context });
         Assert.That(listed.Any(action => action.key == "T"), Is.EqualTo(offered == "T"));
-        Assert.That((Ted().TacklesWithoutMoving, Mike().TacklesWithoutMoving), Is.EqualTo((true, false)), "Mike Bassett plays as he always did");
     }
 
     /// <summary>The same with the game's own managers: he is selected, [T] is on the list although a run was chosen, and pressing it asks for the dice.</summary>
     [Test]
-    public void HeTacklesFromWhereHeStandsInTheGameItself([Values(1, -1)] int side)
+    public void HeTacklesFromWhereHeStandsInTheGameItself([Values(1, -1)] int side, [Values(false, true)] bool ted)
     {
         const System.Reflection.BindingFlags hidden = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic;
         Moment(side, false, (3, -13), KallaIsNextToTheBall, InvernessIsTed);
@@ -164,9 +380,9 @@ public sealed partial class TedLassoTests
             typeof(RoomDecisionManager).GetField("executionLockActionType", hidden).SetValue(decisions, RoomActionType.StartMovement);
             var listed = (System.Collections.Generic.List<RoomActionCandidate>)typeof(RoomDecisionManager).GetMethod("BuildTacticalExecutableCandidatesCore", hidden)
                 .Invoke(decisions, new object[] { new GameplayInstructionSnapshot { manager = context.manager }, context, true });
-            Assert.That(listed.Any(action => action.key == "T"), Is.False, "how it was, and still is for Mike Bassett");
+            Assert.That(listed.Any(action => action.key == "T"), Is.False, "how it was");
             typeof(RoomDecisionManager).GetMethod("AddTackleWithoutMoving", hidden).Invoke(null, new object[] { listed, context });
-            var chosen = Choose(Ted(), listed);
+            var chosen = Choose(ted ? Ted() : Mike(), listed);
             Assert.That(chosen.key, Is.EqualTo("T"));
             typeof(MovementPhaseManager).GetMethod("OnKeyReceived", hidden).Invoke(movement, new object[] { new KeyPressData(KeyCode.T, false, false, false) });
             Assert.That(movement.selectedDefender, Is.SameAs(players["A3"]));

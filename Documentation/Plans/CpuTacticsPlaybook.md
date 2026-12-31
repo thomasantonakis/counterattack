@@ -193,18 +193,38 @@ How the owner plays, from interviews that started on 26 December 2026. It is the
 - While nobody can shoot, the goalkeeper's walks count half: the players in front of him have more to do (0:27).
 
 ### Throw-ins, tackles without moving and comparing ways to score (31 December 2026)
-All of this is for Ted Lasso only. Mike Bassett plays as before.
+All of this is for Ted Lasso only, except the tackle without moving: every CPU was missing it, and that was a fault in the game.
 - The owner: the taker comes from far away and dribbles well, and the nearest players stay to receive the ball. Ted's nearest three now stay.
 - In 39 of Ted's 43 throw-ins in 144 matches nobody stood within the six hexes a throw goes, and the optional Movement Phase was never used. Now
   players come within reach first, and with nobody open the optional phase is played, unless it would use up the last action.
+- The owner's order: a team-mate in reach, then a short throw into space that somebody picks up and keeps in the phase that follows, and only then the
+  optional phase. After it the ball goes to a team-mate and back to the taker. Each throw is rated by the chance that the team still has the ball
+  after the opponents have answered, and 7 in 10 is good enough to throw at once.
 - A loose ball near the own goal that no opponent reaches in one run is the goalkeeper's: he goes towards it, and picks it up in the next phase.
 - Kalla stood next to Paterson and ran away from the ball. Once a player was selected, the CPU's list only kept the places to run to, so [T] was
-  never offered: all 1,547 tackles of 144 matches came after a run. People always had it. Now Ted has it too.
+  never offered: all 1,547 tackles of 144 matches came after a run. People always had it. Now every CPU has it, and Ted compares it with a tackle
+  from another hex and with only standing there. It is rare: 16 times in 144 matches a free defender of his stood next to the ball.
 - Yaneva at the byline: his run and snapshot is worth 14 in 100, the cross for Pavlovic's header about 17 by Ted's own estimate, and the pass
   next to Ulisses, who shoots, 25. Ted only compared passes to feet. Now the space around team-mates close to the box counts as well.
 - A snapshot at once leaves the shooter his run for the rebound. That is worth 1 to 2 in 100, so a run has to bring more than that.
 - Whoever picks a loose ball up is chosen with the tackle that follows in mind.
+- For Carletto: a goalkeeper with the ball at his feet outside the box runs back and picks it up by hand, and defenders come to offer him a pass.
 - For Carletto: compare the pace of both players before a tackle from behind, and cover the better shooter first.
+
+### Corners, penalties and tackles from behind (31 December 2026, Ted only)
+- The owner, about a corner: "Ted is fully covering the short passes, but ignores the HP options." Ted thought his defenders could still run three
+  hexes while the ball is in the air. At a corner nobody can. Now each defender's place also counts for the headers it stops, and most for the best one.
+- The owner's plan for an own corner. The taker passes high well and heads, shoots and dribbles badly, because the others are needed in the box. The
+  two best headers go near the penalty spot, and shooters with pace wait on the side of the kick for a short pass. Two headers and one shooter come first,
+  because there are only six moves and the taker. "2 players back is not a catastrophe": two is the least that stays behind.
+- Then Ted compares two chances: short pass, dribble and snapshot, with the block and the save, against high pass and header, with the defenders nearby
+  and the goalkeeper. He can jump for every header up to five hexes away, three to run and two to jump. Ted had only counted two.
+- When both are worth about the same he takes the header: it comes at once. Deciding again after the last move of three hexes is for Carletto.
+- The owner, about a penalty in added time: "the whole defense could have lined up in the half way line. 5 players slightly higher and only the kicker
+  on the spot." So it is in the last minutes. Before that the other five wait at the edge of the box for a rebound, which was not the owner's idea.
+- A tackle from behind has to be clearly better than standing in the way: 0.1 goals at kick-off, 0.05 at half-time, nearly nothing at the end. A red card
+  itself still costs half a goal per whole match. In 23 matches with one sending-off it was 0.53, from few goals.
+- For Carletto: the goalkeeper comes out for a high pass against a weaker header, a player who beats a tackle goes on forward, and team-mates move for him.
 
 ### No running back and forth (30 December 2026)
 - The owner: to run to the ball and come back with it is fine. Back and forth with the ball all the way, or without it all the way, is not

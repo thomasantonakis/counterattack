@@ -112,7 +112,7 @@ public sealed partial class TedLassoTests
             var hexes = HexGridUtils.GetReachableHexes(board.match.hexGrid, player.GetCurrentHex(), player.pace).reachableHexes
                 .Where(hex => hex != ball || board.match.CanTokenCollectHangingPass(player));
             var offers = hexes.Select(hex => Offer(player, hex)).Append(End());
-            if (!attacks && manager.TacklesWithoutMoving && !player.IsGoalKeeper && board.match.attackHasPossession && TacticalBoard.Distance(player.GetCurrentHex(), ball) == 1)
+            if (!attacks && !player.IsGoalKeeper && board.match.attackHasPossession && TacticalBoard.Distance(player.GetCurrentHex(), ball) == 1)
                 offers = offers.Append(new RoomActionCandidate { manager = nameof(MovementPhaseManager), actionType = RoomActionType.Tackle, key = "T",
                     step = RoomDecisionStep.InterruptionChoice, isExecutableNow = true });
             chosen = manager.Choose(board.match, home, offers.ToList(), ++situation);
@@ -903,7 +903,7 @@ public sealed partial class TedLassoTests
         Assert.That(chosen.key, Is.EqualTo("C"));
     }
 
-    /// <summary>17:48, the owner: "Wow, this is too offensive. If I win the ball, you are dead." Eight of the ten were up, and three of his forwards waited.</summary>
+    /// <summary>17:48, the owner: "Wow, this is too offensive. If I win the ball, you are dead." Eight of the ten were up. On 31 December the owner set the limit: "2 players back is not a catastrophe".</summary>
     [Test]
     public void EnoughStayBehindAtACorner([Values(1, -1)] int side)
     {
@@ -929,7 +929,7 @@ public sealed partial class TedLassoTests
         }
         var mine = players.Where(p => p.Key[0] == 'A' && p.Key != "A1" && p.Key != "A7").Select(p => (p.Key, Real(p.Value.GetCurrentHex()).x)).ToList();
         TestContext.WriteLine("where " + string.Join(" ", mine));
-        Assert.That(mine.Count(p => p.x >= -4), Is.GreaterThanOrEqualTo(4), "four stay behind against three");
+        Assert.That(mine.Count(p => p.x >= -4), Is.GreaterThanOrEqualTo(2), "two stay behind");
         Assert.That(players["A9"].GetCurrentHex().isInPenaltyBox, Is.EqualTo(-side), "Dionte, the best header, goes up");
     }
 

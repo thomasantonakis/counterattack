@@ -75,7 +75,7 @@ public class RoomDecisionManager : MonoBehaviour
         {
             listed = BuildTacticalExecutableCandidatesCore(snapshot, context, preferCuratedCandidates: true);
             AddTacticalCandidates(listed, BuildExecutableForfeitCandidates(context));
-            if (manager.TacklesWithoutMoving) AddTackleWithoutMoving(listed, context);
+            AddTackleWithoutMoving(listed, context);
             FilterKickoffCandidatesForAutomatedTeam(listed);
             if (match.groundBallManager?.isActivated == true)
                 listed.RemoveAll(action => action.actionType == RoomActionType.GroundPass

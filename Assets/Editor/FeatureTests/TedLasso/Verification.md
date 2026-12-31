@@ -41,7 +41,15 @@ test expects what he did in the match, so that a change to him is seen.
 - [ ] The nearest defender stays with a forward who can get the ball next, also with a team-mate in the passing lane. Somebody gets between a runner and the goal.
 - [ ] Throw-ins (31 December 2026): the taker is a good dribbler from far away, somebody comes within six hexes, and with nobody open the optional phase is
   played before the throw. The goalkeeper goes to a loose ball near his goal that nobody else reaches.
-- [ ] A defender who stands next to the ball is offered [T] when he is selected, and tackles without moving when that is his best move.
+- [ ] The order at a throw-in: a team-mate in reach who keeps it or plays it back to the taker, then a short throw that somebody picks up and keeps,
+  and only then the optional phase. A marked receiver plays it back to the taker.
+- [ ] At a corner against him the best headers have somebody within two hexes, not only the short passes.
+- [ ] Own corner: a good passer who is not needed in the box takes it, the two best headers stand near the penalty spot, a quick shooter waits for the
+  short pass, and at least two stay behind.
+- [ ] Own penalty: four on the halfway line and nobody deeper. In the last minutes the other five stand slightly higher, earlier at the edge of the box.
+- [ ] Before the last minutes he does not tackle from behind for a small gain.
+- [ ] After a forward pass the passer steps up into the line, so that opponents behind it are offside.
+- [ ] A defender who stands next to the ball is offered [T] when he is selected, and tackles without moving when that is his best move. The missing option was a fault in the list for every CPU, so Mike Bassett has it too.
 - [ ] A pass next to a team-mate who can shoot in the box is compared with a run and a cross. A snapshot is taken at once unless a run brings clearly more.
 - [ ] Nobody runs back near the place he left, also when no action was counted in between. The better dribbler picks up a loose ball.
 - [ ] `QuickManagerTests`, `TheGafferTests` and the `CpuLeague` tests still pass: Mike is unchanged.

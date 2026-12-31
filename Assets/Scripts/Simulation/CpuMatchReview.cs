@@ -88,6 +88,8 @@ public static class CpuMatchReview
                 }
                 else if (kind == 'D')
                 {
+                    // Three dice in a row, one for each opponent next to a pass, are not the same choice again.
+                    (same, lastChoice) = (0, null);
                     wasTackle = text.StartsWith("movement tackle defender") || text.StartsWith("movement ball interception");
                     if (wasTackle)
                     {

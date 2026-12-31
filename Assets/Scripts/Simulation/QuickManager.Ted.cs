@@ -648,13 +648,53 @@ public sealed partial class QuickManager
     private float ThrowTo(TacticalBoard board, HexCell hex)
         => TacticalBoard.Distance(hex, board.ballHex) > ThrowIn.maxThrowDistance ? 0f : board.PassChance(hex) * board.RoomAround(hex);
 
+    private const int ThrowRange = 6;
+    private PlayerToken thrower;
+    private HexCell thrownFrom;
+
+    /// <summary>The throw-in manager is done as soon as the throw to feet is chosen, and only then the hex is asked for.</summary>
+    private bool ThrowsNow(MatchManager match, TacticalBoard board)
+    {
+        if (!IsTed) return false;
+        if (ThrowIn is { } throws && throws.selectedThrower != null) (thrower, thrownFrom) = (throws.selectedThrower, board.ballHex);
+        return thrower != null && board.holder?.token == thrower && board.ballHex == thrownFrom
+            && (ThrowIn != null || match.groundBallManager is { isActivated: true, imposedDistance: ThrowRange });
+    }
+
+    /// <summary>
+    /// How likely the team still has the ball after a throw to this hex and the answer of the opponents. A team-mate who stands there can keep it
+    /// or play it straight back to the taker. A team-mate who runs to it has to stay clear of tackles with the pace that is left.
+    /// </summary>
+    private float SafeThrow(TacticalBoard board, HexCell hex)
+    {
+        if (hex == null || hex == board.ballHex || hex.isOutOfBounds || hex.isInGoal != 0 || TacticalBoard.Distance(hex, board.ballHex) > ThrowRange) return 0f;
+        var standing = hex.GetOccupyingToken();
+        if (standing != null && (standing == thrower || board.Find(standing) is not { attacks: true, keeper: false, offside: false })) return 0f;
+        var gets = board.WhoGets(hex);
+        if (gets == null || gets.keeper || gets.token == thrower) return 0f;
+        if (standing == null) foreach (var piece in board.defenders) if (TacticalBoard.Distance(piece.hex, hex) <= 1) return 0f;
+        float arrives = board.PassChance(hex);
+        if (arrives <= 0f) return 0f;
+        float keeps = 1f - TackledAfterARun(board, gets.token, hex, gets.token.pace - TacticalBoard.Distance(gets.hex, hex));
+        if (standing != null && thrower != null) keeps = Mathf.Max(keeps, arrives * (1f - TackledAfterARun(board, thrower, board.ballHex, thrower.pace)));
+        return arrives * keeps;
+    }
+
+    /// <summary>
+    /// The owner, 31 December: "If no teammates are in reach of the pass, check if they can play the short pass and any team mates can pick the ball up
+    /// and stay safe in the open play MP. If not use the extra MP of TI and pass the ball to teammate and back to the taker".
+    /// </summary>
     private bool SomebodyToThrowTo(MatchManager match, TacticalBoard board)
     {
-        const float goodEnough = .5f;
+        const float goodEnough = .7f;
         // Another phase would use up the last action, and then there is no throw at all.
-        if (ThrowIn is not { isWaitingForOptionalMovementDecision: true } || IsTheLastAction(match)) return true;
-        foreach (var piece in board.attackers) if (!piece.keeper && piece.token != ThrowIn.selectedThrower && ThrowTo(board, piece.hex) >= goodEnough) return true;
-        return false;
+        if (ThrowIn is not { isWaitingForOptionalMovementDecision: true } || IsTheLastAction(match) || !ThrowsNow(match, board)) return true;
+        float best = 0f;
+        HexCell to = null;
+        foreach (var hex in HexGrid.GetHexesInRange(match.hexGrid, board.ballHex, ThrowRange))
+            if (SafeThrow(board, hex) is var safe && safe > best) (best, to) = (safe, hex);
+        if (explains) Notes += to == null ? "no throw is safe; " : $"safest throw {to.coordinates.x},{to.coordinates.z} {best * 100f:0}%; ";
+        return best >= goodEnough;
     }
 
     /// <summary>Before the throw somebody has to come within reach. The first one counts most, and a second gives the taker a choice.</summary>
@@ -678,9 +718,6 @@ public sealed partial class QuickManager
     }
 
     // ---- A tackle without moving ----
-
-    /// <summary>Whether [T] belongs on the list for a defender who is selected next to the ball.</summary>
-    public bool TacklesWithoutMoving => IsTed;
 
     /// <summary>Next to the ball already, but another hex next to it gives a better tackle, such as one that is not from behind.</summary>
     private Move FromABetterSide(MatchManager match, TacticalBoard board, TacticalBoard.Piece piece, float fromHere)
@@ -720,31 +757,187 @@ public sealed partial class QuickManager
 
     /// <summary>
     /// The owner's rule: the best headers go up for a corner. Whoever is quick and heads badly is worth more behind, against the counter-attack.
-    /// And the owner, 17:48: "This is too offensive. If I win the ball, you are dead." So nobody goes up before there is one man more at the back
-    /// than opponents who wait there onside.
+    /// The owner first called eight of ten too offensive, and then set the limit: "2 players back is not a catastrophe, given that CK gives us 6+1 moves. We
+    /// need 2 good headers, at least one shooter nearby and let's use the best chances to finish the attack (goal or miss)".
     /// </summary>
-    private static float ForTheCorner(MatchManager match, TacticalBoard board, TacticalBoard.Piece piece, HexCell hex)
+    private float ForTheCorner(MatchManager match, TacticalBoard board, TacticalBoard.Piece piece, HexCell hex)
     {
-        const float eachHeading = .1f, eachPace = .02f, nobodyBehind = .6f;
-        const int averageHeading = 3, averagePace = 4, stays = 4, most = 4;
-        if (!piece.attacks || piece.keeper || match.freeKickManager?.isCornerKick != true) return 0f;
+        const float eachHeading = .1f, eachShooting = .08f, nobodyBehind = 1.5f;
+        const int averageHeading = 3, averageShooting = 3, stays = 4, atLeast = 2;
+        if (piece.keeper || match.freeKickManager?.isCornerKick != true) return 0f;
+        if (!piece.attacks) return -HeadersAgainst(board, piece, hex);
         int Forward(HexCell at) => at.coordinates.x * board.direction;
         float worth = 0f;
         if (Forward(hex) > stays)
         {
-            int back = 0, waiting = 0, last = int.MaxValue;
-            foreach (var mate in board.attackers)
-                if (!mate.keeper && mate != piece && mate != board.taker && Forward(mate.hex) <= stays) { back++; last = Mathf.Min(last, Forward(mate.hex)); }
-            foreach (var opponent in board.defenders)
-                if (!opponent.keeper && Forward(opponent.hex) <= 0 && Forward(opponent.hex) >= Mathf.Min(last, 0)) waiting++;
-            int missing = Mathf.Min(most, waiting + 1) - back;
+            int back = 0;
+            foreach (var mate in board.attackers) if (!mate.keeper && mate != piece && mate != board.taker && Forward(mate.hex) <= stays) back++;
+            int missing = atLeast - back;
             if (missing > 0) worth -= nobodyBehind;
         }
-        if (hex.isInPenaltyBox != board.direction || !hex.CanHeadFrom) return worth;
-        return worth + eachHeading * (piece.token.heading - averageHeading) - eachPace * Mathf.Max(0, piece.token.pace - averagePace);
+        // The owner, 31 December: "good headers should be positioned near the penalty spot, and good shooters with enough pace to get the ball, dribble
+        // in the box and snapshot". The shooters wait on the side of the kick, where a short pass gets to them.
+        const int spot = 14, shortSide = 5, near = 2, far = 6;
+        const float job = .2f, first = .3f;
+        float Near(int z)
+        {
+            var middle = match.hexGrid.GetHexCellAt(new Vector3Int(spot * board.direction, 0, z));
+            return middle == null ? 0f : Mathf.InverseLerp(far, near, TacticalBoard.Distance(hex, middle));
+        }
+        bool box = hex.isInPenaltyBox == board.direction;
+        float does = CornerJob(match, board, piece) switch
+        {
+            Job.Heads when box && hex.CanHeadFrom => job * .5f + eachHeading * (piece.token.heading - averageHeading) + job * Near(0),
+            Job.Shoots when box => job * .5f + eachShooting * (piece.token.shooting - averageShooting) + job * Near(shortSide * (int)Mathf.Sign(board.ballHex.coordinates.z)),
+            Job.StaysBehind when Forward(hex) <= stays => job,
+            _ => 0f
+        };
+        return worth + does + (does > 0f && needed.Contains(piece.token) ? first : 0f);
+    }
+
+    private enum Job { None, Shoots, Heads, StaysBehind }
+    private readonly Dictionary<PlayerToken, Job> cornerJobs = new();
+    private readonly HashSet<PlayerToken> needed = new();
+    private TacticalBoard cornerJobsOn;
+
+    /// <summary>
+    /// Everybody but the taker gets a job before anybody moves: the two best headers, two shooters with pace for the short corner, another header when enough
+    /// are left behind. One by one Marell, the best header, never went up. The two headers and one shooter come first, because there are only six moves.
+    /// </summary>
+    private Job CornerJob(MatchManager match, TacticalBoard board, TacticalBoard.Piece piece)
+    {
+        if (cornerJobsOn != board)
+        {
+            const int headers = 2, shooters = 2, most = 4, average = 4, shoots = 4;
+            cornerJobsOn = board;
+            cornerJobs.Clear();
+            needed.Clear();
+            var team = board.attackers.FindAll(mate => !mate.keeper && mate != board.taker);
+            int waiting = board.defenders.FindAll(opponent => !opponent.keeper && opponent.hex.coordinates.x * board.direction <= 0).Count;
+            void Give(Job job, int upTo, int first, System.Func<TacticalBoard.Piece, float> suits)
+            {
+                team.Sort((a, b) => suits(b).CompareTo(suits(a)));
+                for (int k = 0; k < upTo && team.Count > 0 && suits(team[0]) > 0f; k++)
+                {
+                    cornerJobs[team[0].token] = job;
+                    if (k < first) needed.Add(team[0].token);
+                    team.RemoveAt(0);
+                }
+            }
+            // Whoever is quick and heads badly is worth more behind, against the counter-attack.
+            float Heads(TacticalBoard.Piece mate) => mate.token.heading - .2f * Mathf.Max(0, mate.token.pace - average);
+            Give(Job.Heads, headers, headers, Heads);
+            Give(Job.Shoots, shooters, 1, mate => mate.token.shooting < shoots || mate.token.pace < average ? 0f
+                : mate.token.shooting + .3f * mate.token.pace - .3f * mate.token.heading);
+            Give(Job.Heads, team.Count - Mathf.Min(most, waiting + 1), 0, Heads);
+            foreach (var mate in team) cornerJobs[mate.token] = Job.StaysBehind;
+        }
+        return cornerJobs.TryGetValue(piece.token, out var job) ? job : Job.None;
+    }
+
+    /// <summary>
+    /// The owner: "the best High Pass attribute with bad heading and shooting and dribbling attributes should be marked as the taker". Whoever heads or
+    /// shoots well is needed in the box. A free kick can go at goal, so there the shooting still counts for the taker.
+    /// </summary>
+    private float TakesIt(MatchManager match, PlayerToken player)
+    {
+        const float neededElsewhere = .25f;
+        return IsTed && match.freeKickManager?.isCornerKick == true
+            ? player.highPass - neededElsewhere * (player.heading + player.shooting + player.dribbling)
+            : player.highPass + player.shooting;
+    }
+
+    /// <summary>
+    /// The owner, 31 December: "Ted is fully covering the short passes, but ignores the HP options." What the headers of a corner are worth to the
+    /// opponents when this defender stands there: the best one, and a part of the others, because only one of them gets the ball.
+    /// </summary>
+    private static float HeadersAgainst(TacticalBoard board, TacticalBoard.Piece moved, HexCell to)
+    {
+        const float accurate = .7f, shot = .8f, others = .5f;
+        const int cross = 15;
+        float best = 0f, all = 0f;
+        foreach (var piece in board.attackers)
+        {
+            if (piece.keeper || piece == board.taker || !piece.hex.CanHeadFrom || piece.hex.isInPenaltyBox != board.direction
+                || TacticalBoard.Distance(piece.hex, board.ballHex) > cross) continue;
+            float goal = accurate * shot * HeaderChance(board, piece.hex, piece.token, moved, to).goal;
+            all += goal;
+            best = Mathf.Max(best, goal);
+        }
+        return best + others * (all - best);
+    }
+
+    // ---- Penalties ----
+
+    private readonly Dictionary<PlayerToken, HexCell> penaltyPlaces = new();
+    private bool linedUp;
+
+    /// <summary>
+    /// The owner, 31 December: "On penalties we reposition freely, the whole defense could have lined up in the half way line. 5 players slightly higher and
+    /// only the kicker on the spot. If we score, we win, if we do not, we are ready to defend high". Spearman had gone back almost to his own goal.
+    /// Before the last minutes the other five wait at the edge of the box, for the ball the goalkeeper does not hold.
+    /// </summary>
+    private RoomActionCandidate LineUpForThePenalty(MatchManager match, TacticalBoard board, List<RoomActionCandidate> open, bool attacking)
+    {
+        if (!IsTed || !attacking || !open.Exists(action => action.manager == nameof(PenaltyKickManager) && action.actionType == RoomActionType.SetupMove))
+        {
+            linedUp = false;
+            return null;
+        }
+        if (!linedUp) (linedUp, _) = (true, PlanThePenalty(match, board, open));
+        foreach (var action in open)
+        {
+            if (action.targetHex == null || match.penaltyKickManager?.selectedToken is not { } selected || !penaltyPlaces.TryGetValue(selected, out var place)) continue;
+            penaltyPlaces.Remove(selected);
+            return Best(open, a => a.targetHex == null ? null : -TacticalBoard.Distance(a.targetHex, place));
+        }
+        foreach (var action in open)
+            if (action.targetHex == null && Player(action) is { } player && penaltyPlaces.TryGetValue(player, out var goal))
+            {
+                if (player.GetCurrentHex() != goal) return action;
+                penaltyPlaces.Remove(player);
+            }
+        return Key(open, "Enter");
+    }
+
+    private bool PlanThePenalty(MatchManager match, TacticalBoard board, List<RoomActionCandidate> open)
+    {
+        const float lastMinutes = .06f;
+        const int slightlyHigher = 4, edgeOfTheBox = 11, behindTheArc = 8;
+        penaltyPlaces.Clear();
+        bool late = MatchLeft(match) <= lastMinutes;
+        var team = new List<TacticalBoard.Piece>();
+        foreach (var action in open)
+            if (action.targetHex == null && Player(action) is { IsGoalKeeper: false } player && board.Find(player) is { attacks: true } piece && !team.Contains(piece)) team.Add(piece);
+        // The defenders first. When one of them takes the kick, a midfielder goes back for him.
+        int Order(TacticalBoard.Piece piece) => board.Number(piece) switch { 2 => 0, 5 => 1, 4 => 2, 3 => 3, 6 => 4, 8 => 5, 7 => 6, 10 => 7, 9 => 8, _ => 9 };
+        team.Sort((a, b) => Order(a).CompareTo(Order(b)));
+        int[] back = { -8, -3, 3, 8 }, front = { 0, -9, -5, 5, 9 };
+        void Place(TacticalBoard.Piece piece, int x, int z)
+        {
+            var hex = match.hexGrid.GetHexCellAt(new Vector3Int(x * board.direction, 0, z * board.direction));
+            if (hex != null) penaltyPlaces[piece.token] = hex;
+        }
+        // Every one of the four takes the nearest lane that is left, from one side of the field to the other.
+        var guards = team.GetRange(0, Mathf.Min(back.Length, team.Count));
+        guards.Sort((a, b) => (Side(a) - Side(b)));
+        int Side(TacticalBoard.Piece piece) => board.Number(piece) switch { 2 => -8, 5 => -3, 4 => 3, 3 => 8, _ => piece.hex.coordinates.z * board.direction };
+        for (int i = 0; i < guards.Count; i++) Place(guards[i], 0, back[i]);
+        for (int i = back.Length; i < team.Count && i - back.Length < front.Length; i++)
+        {
+            int lane = front[i - back.Length];
+            Place(team[i], late ? slightlyHigher : lane == 0 ? behindTheArc : edgeOfTheBox, lane);
+        }
+        return true;
     }
 
     // ---- Headers at goal ----
+
+    /// <summary>
+    /// The owner about a corner: "You have a 6 header in the box ... and you pass to Cuzman". The header comes at once, and after a short corner the defence
+    /// moves first. So a short corner has to be clearly better, and not only as good.
+    /// </summary>
+    private const float HeaderFirst = 1.15f;
 
     private static readonly (int roll, float chance)[] Rolls = { (1, 1f / 6f), (2, 1f / 6f), (3, 1f / 6f), (4, 1f / 6f), (5, 1f / 6f), (6, 1f / 12f), (50, 1f / 12f) };
     private static readonly Dictionary<(int, int, int, int, int, int), (float wins, float goal)> headers = new();
@@ -757,7 +950,20 @@ public sealed partial class QuickManager
     private float HeaderAtGoal(TacticalBoard board, HexCell target, PlayerToken receiver, float accurate)
     {
         const float shot = .8f;
-        const int runs = 3, jumps = 2;
+        var (wins, goal) = HeaderChance(board, target, receiver, null, null);
+        if (goal < 0f) return -.05f;
+        return accurate * goal * shot * tactics[Tactic.SnapshotWill] - (1f - accurate * wins) * (tactics[Tactic.LossFear] * .5f * LossPrice(board, target) + GivenAway(board));
+    }
+
+    /// <summary>
+    /// How often this header is won, and how often it is a goal before the shot itself. During play one player of each team runs three hexes while the ball
+    /// is in the air. At a corner nobody does: Ted thought his defenders would still come, and left Stewart free. Below 0 when nobody is there.
+    /// </summary>
+    private static (float wins, float goal) HeaderChance(TacticalBoard board, HexCell target, PlayerToken receiver, TacticalBoard.Piece moved, HexCell to)
+    {
+        const int jumps = 2, rush = 3;
+        bool corner = MatchManager.Instance.freeKickManager?.isCornerKick == true;
+        int runs = corner ? 0 : 3;
         // The best two who are there, and the best of those who can still come.
         (int first, int second) Jumpers(List<TacticalBoard.Piece> team, bool attack)
         {
@@ -765,7 +971,7 @@ public sealed partial class QuickManager
             foreach (var piece in team)
             {
                 if (piece.keeper || piece == board.holder || piece.offside) continue;
-                int distance = piece.token == receiver ? 0 : TacticalBoard.Distance(piece.hex, target), heading = piece.token.heading - (distance == jumps ? 1 : 0);
+                int distance = piece.token == receiver ? 0 : TacticalBoard.Distance(piece == moved ? to : piece.hex, target), heading = piece.token.heading - (distance == jumps ? 1 : 0);
                 if (distance > jumps) { if (distance <= jumps + runs) comes = Mathf.Max(comes, piece.token.heading - (distance == jumps + runs ? 1 : 0)); }
                 else if (heading > first) (first, second) = (heading, first);
                 else second = Mathf.Max(second, heading);
@@ -774,16 +980,17 @@ public sealed partial class QuickManager
             return (first, Mathf.Max(second, comes));
         }
         var ours = Jumpers(board.attackers, true);
-        if (ours.first == Nobody) return -.05f;
+        if (ours.first == Nobody) return (0f, -1f);
         var theirs = Jumpers(board.defenders, false);
         var keeper = board.defendingKeeper;
         int saving = keeper == null ? Nobody : keeper.token.saving;
         int reaches = keeper == null ? int.MaxValue : TacticalBoard.Distance(keeper.hex, target);
+        // Only the attack counts on a goalkeeper who rushes out three hexes to the header of a corner. Ted's own does not, that is left to Carletto.
+        if (corner && moved == null) reaches = Mathf.Max(0, reaches - rush);
         int aerial = reaches > jumps || target.isInPenaltyBox != board.direction ? Nobody : keeper.token.aerial - (reaches == jumps ? 1 : 0);
         var saves = Header(ours, theirs, Nobody, saving);
         var comesOut = aerial == Nobody ? saves : Header(ours, theirs, aerial, Nobody);
-        var (wins, goal) = comesOut.goal < saves.goal ? comesOut : saves;
-        return accurate * goal * shot * tactics[Tactic.SnapshotWill] - (1f - accurate * wins) * (tactics[Tactic.LossFear] * .5f * LossPrice(board, target) + GivenAway(board));
+        return comesOut.goal < saves.goal ? comesOut : saves;
     }
 
     /// <summary>The chance to win this header, and to score with it. A one never goes on target, and a goalkeeper who jumped cannot save.</summary>
@@ -817,6 +1024,12 @@ public sealed partial class QuickManager
 
     // Goals that a whole match with ten players costs, for an ordinary player.
     private const float OneManLess = .5f;
+
+    /// <summary>
+    /// From behind a tackle has to be clearly better than standing in the way, and less and less so towards the end. Stewart, just before half-time and with one
+    /// chance in five, went in for 0.03 goals and was sent off: "Cover the passes north, and stand there." Late in the match, to save the result, it is right.
+    /// </summary>
+    private const float ClearlyBetterFromBehind = .1f;
 
     /// <summary>
     /// The owner at half-time: a run into the box needs two actions, one for the movement phase and one for the snapshot. With one added action left

@@ -249,11 +249,13 @@ public sealed class CpuLeagueTests
         Step(30, new[] { 17, 0 }, "GOne");
         Step(50, new[] { 0, 0 });
         Step(60, null, "APress [X] to wait"); Step(61, null, "APress [X] to wait"); Step(62, null, "APress [X] to wait"); Step(63, null, "APress [X] to wait");
+        // Three opponents next to one pass roll one after the other.
+        for (int i = 0; i < 4; i++) Step(64 + i, null, "HPress [R] to roll for the ground-pass interaction", "Dpass interception: 2 (Back)");
         Step(75, null, "ESECOND YELLOW · RED CARD: Forward");
         Step(88, null); Step(100, null); Step(112, new[] { 1, 0 });
         var flags = CpuMatchReview.Find(match);
         CollectionAssert.AreEqual(new[] { "stood off", "won high", "pause", "repeats", "red card" }, flags.Select(f => f.kind));
-        CollectionAssert.AreEqual(new[] { 2, 5, 6, 8, 12 }, flags.Select(f => f.step));
+        CollectionAssert.AreEqual(new[] { 2, 5, 6, 8, 16 }, flags.Select(f => f.step));
         Assert.That(flags.All(f => f.level < CpuMatchReview.Broken), Is.True);
 
         match.finished = false;

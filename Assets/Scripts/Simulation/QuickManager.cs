@@ -125,7 +125,7 @@ public sealed partial class QuickManager
             if (action.actionType == RoomActionType.Roll || action.actionType == RoomActionType.SetupMove && !string.IsNullOrEmpty(action.setupTeam)) return action;
         AdaptToTheScore(match, home);
         var board = new TacticalBoard(match, tactics);
-        if (SettingUp(match)) board.WaitsToTakeIt(TakerAt(board));
+        if (SettingUp(match)) board.WaitsToTakeIt(TakerAt(match, board));
         bool attacking = home == (match.teamInAttack == MatchManager.TeamInAttack.Home);
         string plan = PlanTheAttack(board, attacking);
         later = IsTed ? OnceTheBallIsCollected(match, board, attacking) : board;
@@ -157,6 +157,7 @@ public sealed partial class QuickManager
             ?? FirstTimePassStep(match, board, open)
             ?? ShotTarget(match, board, open)
             ?? PassTarget(match, board, open)
+            ?? LineUpForThePenalty(match, board, open, attacking)
             ?? (MovementIsOpen(open) ? TeamMove(match, later, open, attacking) : null)
             ?? Kind(match, board, open)
             ?? Taker(match, open)
@@ -657,6 +658,7 @@ public sealed partial class QuickManager
             + duel.attackerWinProbability * (lost - stay)
             + duel.tieProbability * (.5f * (won + lost) - stay)
             + duel.defenderFoulProbability * (foul - stay);
+        if (IsTed && fromBehind) gain -= ClearlyBetterFromBehind * MatchLeft(match);
         // The owner's rules: whoever builds up near their own penalty box is always tackled by a forward in reach, even with
         // the odds against it. The prize is the ball next to the opposing goal. A team that is behind near the end tackles
         // with everybody, except in front of its own goal. Everyone else weighs the odds.
@@ -788,7 +790,8 @@ public sealed partial class QuickManager
                 case RoomActionType.FirstTimePass:
                     return tactics[Tactic.FirstTimeUrge] * (IsTed ? BestFirstTimePass(board) : BestPass(board, TacticalBoard.FirstTimeRange, 1f));
                 case RoomActionType.HighPass:
-                    return tactics[Tactic.HighPassUrge] * BestCross(board, TacticalBoard.HighRange, 8);
+                    float cross = tactics[Tactic.HighPassUrge] * BestCross(board, TacticalBoard.HighRange, 8);
+                    return IsTed && cross > 0f && match.freeKickManager?.isCornerKick == true ? cross * HeaderFirst : cross;
                 case RoomActionType.LongBall:
                     return tactics[Tactic.LongBallUrge] * BestLongBall(match, board);
                 case RoomActionType.GoalkeeperKick:
@@ -874,7 +877,7 @@ public sealed partial class QuickManager
             if (runner == null || chase <= 1) return -1f - .01f * nearest;
             // The player on the ball gets there just as soon, and takes the ball along instead of fetching it.
             if (board.holder != null && TacticalBoard.Distance(board.holder.hex, target) <= run && board.holder.token.pace > 0
-                && MatchManager.Instance.groundBallManager?.isKickoffPass != true && !(IsTed && ThrowIn != null)) return -1f - .01f * nearest;
+                && MatchManager.Instance.groundBallManager?.isKickoffPass != true && !ThrowsNow(MatchManager.Instance, board)) return -1f - .01f * nearest;
             if (runner.keeper && !GetsClear(board, runner.token, target, runner.token.pace - run)) return -1f - .01f * nearest;
             worth = board.Worth(runner.token, target) * board.RoomAround(target) * .85f;
             gets = runner.token;
@@ -999,6 +1002,9 @@ public sealed partial class QuickManager
         bool any = false;
         foreach (var action in open) any |= action.step == RoomDecisionStep.ChooseTarget && Ball(action.actionType);
         if (!any) return null;
+        // At a throw-in keeping the ball comes first.
+        const float keepsIt = .2f;
+        bool throws = ThrowsNow(match, board);
         return Best(open, action =>
         {
             var target = Target(action);
@@ -1010,7 +1016,7 @@ public sealed partial class QuickManager
                 RoomActionType.LongBall => LongBallValue(board, target),
                 RoomActionType.ThrowIn => receiver == null ? -1f : ThrowValue(board, target, receiver, TackledAfterARun(board, receiver, target, receiver.pace)),
                 RoomActionType.FirstTimePass when IsTed => FirstTimeValue(board, target, receiver),
-                _ => PassValue(board, target, receiver)
+                _ => PassValue(board, target, receiver) + (throws ? keepsIt * SafeThrow(board, target) : 0f)
             };
         });
     }
@@ -1323,7 +1329,7 @@ public sealed partial class QuickManager
             return Best(open, a => Player(a)?.shooting);
         var kick = match.freeKickManager;
         if (kick != null && kick.isActivated && (kick.isWaitingForKickerSelection || kick.isWaitingForFinalKickerSelection))
-            return Best(open, a => Player(a) == null ? null : Player(a).highPass + Player(a).shooting);
+            return Best(open, a => Player(a) == null || IsTed && kick.isCornerKick && Player(a).IsGoalKeeper ? null : TakesIt(match, Player(a)));
         return Has(open, RoomActionType.PenaltyKick, RoomDecisionStep.Confirm) ? Key(open, "Enter") : null;
     }
 
@@ -1574,12 +1580,12 @@ public sealed partial class QuickManager
     }
 
     /// <summary>The player next to the ball who will take the set piece, by the same choice that is made at the end of the set-up.</summary>
-    private static TacticalBoard.Piece TakerAt(TacticalBoard board)
+    private TacticalBoard.Piece TakerAt(MatchManager match, TacticalBoard board)
     {
         TacticalBoard.Piece taker = null;
         foreach (var piece in board.attackers)
             if (!piece.keeper && TacticalBoard.Distance(piece.hex, board.ballHex) <= 1
-                && (taker == null || piece.token.highPass + piece.token.shooting > taker.token.highPass + taker.token.shooting)) taker = piece;
+                && (taker == null || TakesIt(match, piece.token) > TakesIt(match, taker.token))) taker = piece;
         return taker;
     }
 
