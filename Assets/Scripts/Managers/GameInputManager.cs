@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -213,6 +214,8 @@ public class GameInputManager : MonoBehaviour
         "SubstitutionPanel",
         "PenaltyShootoutOrderPanel"
     };
+    private static readonly Dictionary<string, GameObject> ModalUiRoots = new();
+    private static Scene modalUiRootsScene;
     private static readonly List<RaycastResult> UiRaycastResults = new();
     private static readonly RaycastHit[] GameplayRaycastHits = new RaycastHit[128];
 
@@ -245,6 +248,8 @@ public class GameInputManager : MonoBehaviour
     /// does not raise these events, which lets Human Shadow mode observe the
     /// player's choice without mistaking an automated action for a human one.
     /// </summary>
+    /// <summary>Raised before the game sees the click, while the choices it can answer are still open.</summary>
+    public static event Action OnPhysicalClickStarting;
     public static event Action<ClickInputData> OnPhysicalClickCompleted;
     public static event Action<KeyPressData> OnPhysicalKeyPressCompleted;
 
@@ -565,9 +570,11 @@ public class GameInputManager : MonoBehaviour
             }
         }
 
+        RememberModalUiRoots();
         foreach (string rootName in ModalUiRootNames)
         {
-            GameObject root = GameObject.Find(rootName);
+            // Finding an object by name searches the whole scene, so it is only for panels the scene did not start with.
+            if (!ModalUiRoots.TryGetValue(rootName, out GameObject root) || root == null) root = GameObject.Find(rootName);
             if (root != null && root.activeInHierarchy)
             {
                 return true;
@@ -575,6 +582,17 @@ public class GameInputManager : MonoBehaviour
         }
 
         return false;
+    }
+
+    private static void RememberModalUiRoots()
+    {
+        Scene scene = SceneManager.GetActiveScene();
+        if (scene == modalUiRootsScene || !scene.isLoaded) return;
+        modalUiRootsScene = scene;
+        ModalUiRoots.Clear();
+        foreach (GameObject sceneRoot in scene.GetRootGameObjects())
+            foreach (RectTransform panel in sceneRoot.GetComponentsInChildren<RectTransform>(true))
+                if (ModalUiRootNames.Contains(panel.name)) ModalUiRoots.TryAdd(panel.name, panel.gameObject);
     }
 
     private static bool IsUnderActiveModalUiRoot(GameObject gameObject)
@@ -748,6 +766,7 @@ public class GameInputManager : MonoBehaviour
             try
             {
                 clickData.expectedByHomeTeam = inputTeam;
+                OnPhysicalClickStarting?.Invoke();
                 OnClick?.Invoke(clickedToken, clickedHex);  // 📣 Broadcast the click event
             }
             finally

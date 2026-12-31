@@ -19,6 +19,10 @@ public partial class MatchManager
     {
         reason="An active paused online authority is required.";
         if(OnlineRoomSession.IsGuest || OnlineRoomSession.Current?.HasInitialData!=true || !IsOnlineAuthorityControlled || !IsPauseMenuOpen || playerTokenManager==null)return false;
+        return TryApplySubstitution(outgoing,incoming,out reason);
+    }
+    private bool TryApplySubstitution(PlayerToken outgoing,PlayerToken incoming,out string reason)
+    {
         if(!CanRegisterSubstitution(outgoing,incoming,out reason))return false;
         bool replacement=IsGoalkeeperReplacementRequired(outgoing.isHomeTeam) && !outgoing.IsGoalKeeper && incoming.IsGoalKeeper;
         var destination=replacement?GetGoalkeeperReplacementDestinationHex(outgoing.isHomeTeam)??outgoing.GetCurrentHex():outgoing.GetCurrentHex();

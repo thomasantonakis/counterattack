@@ -3,7 +3,8 @@
 `ProjectSettings/ProjectSettings.asset` stores Unity's `Application.version`, shown as the game
 version in the main menu. GitHub Actions tags merged PRs automatically with the next patch label:
 
-- `master` uses the stable `0.16.x` line, starting at `0.16.0`.
+- `master` uses the stable `0.16.x` line, starting at `0.16.2`, the release with two Single Player managers: Mike Bassett and Ted Lasso.
+  The `0.15.x` line ended at `0.15.51`.
 - `codex/online-foundation-personal-mac` uses the online development `0.10.x` line, starting at `0.10.20`.
 
 Tags are calculated independently from the latest matching branch tag. Every release or product PR

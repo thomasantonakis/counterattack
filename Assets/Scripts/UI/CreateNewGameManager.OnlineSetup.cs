@@ -148,10 +148,10 @@ public partial class CreateNewGameManager
         settings.homeDraftPersona = ShouldApplyCpuDraftPersona(homeCpuControlled, usesRegularDraft) ? DraftProfileSophisticated : string.Empty;
         settings.awayDraftPersona = ShouldApplyCpuDraftPersona(awayCpuControlled, usesRegularDraft) ? DraftProfileSophisticated : string.Empty;
         settings.defaultDraftPersona = IsSinglePlayerCreateMode() ? string.Empty : DraftProfileSophisticated;
-        settings.homeRoomPersona = IsSinglePlayerCreateMode() ? ResolveRoomPersonaFromTeamControl(homeTeamControlDropdown) : RoomPersonaAskHuman;
-        settings.awayRoomPersona = IsSinglePlayerCreateMode() ? ResolveRoomPersonaFromTeamControl(awayTeamControlDropdown) : RoomPersonaAskHuman;
+        settings.homeRoomPersona = IsSinglePlayerCreateMode() ? ResolveRoomPersonaFromTeamControl(homeTeamControlDropdown, settings.aiDifficulty) : RoomPersonaAskHuman;
+        settings.awayRoomPersona = IsSinglePlayerCreateMode() ? ResolveRoomPersonaFromTeamControl(awayTeamControlDropdown, settings.aiDifficulty) : RoomPersonaAskHuman;
         settings.defaultRoomPersona = homeCpuControlled && awayCpuControlled
-            ? RoomPersonaCodexTacticianUltraHard
+            ? ResolveCpuPersona(settings.aiDifficulty)
             : RoomPersonaAskHuman;
         settings.includeTabletopia = includeTabletopiaToggle.isOn;
         settings.includeNonTabletopia = includeNonTabletopiaToggle.isOn;

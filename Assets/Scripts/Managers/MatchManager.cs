@@ -1332,6 +1332,8 @@ public partial class MatchManager : MonoBehaviour
     public bool HasGoalkeeperActionPending => HasGoalkeeperActionBlockingResume();
     public event Action OnSubstitutionStateChanged;
     private int nextGameplayEventSequence = 1;
+    private List<GameplayEvent> numberedEvents;
+    private int numberedEventCount;
     private int gameplayEventLoggingSuppressionDepth = 0;
     private int tokenStepMoveLoggingSuppressionDepth = 0;
     private bool initialSetupSnapshotRecorded = false;
@@ -2266,14 +2268,19 @@ public partial class MatchManager : MonoBehaviour
 
         gameData.eventLogSchemaVersion = GameplayEvent.CurrentSchemaVersion;
         gameData.events ??= new List<GameplayEvent>();
-        int maxSequence = gameData.events
-            .Where(gameplayEvent => gameplayEvent != null)
-            .Select(gameplayEvent => gameplayEvent.sequenceNumber)
-            .DefaultIfEmpty(0)
-            .Max();
-        if (nextGameplayEventSequence <= maxSequence)
+        // This runs for every event, so it only looks at the ones that came since the last time.
+        if (numberedEvents != gameData.events || numberedEventCount > gameData.events.Count)
         {
-            nextGameplayEventSequence = maxSequence + 1;
+            numberedEvents = gameData.events;
+            numberedEventCount = 0;
+        }
+        for (; numberedEventCount < numberedEvents.Count; numberedEventCount++)
+        {
+            GameplayEvent known = numberedEvents[numberedEventCount];
+            if (known != null && nextGameplayEventSequence <= known.sequenceNumber)
+            {
+                nextGameplayEventSequence = known.sequenceNumber + 1;
+            }
         }
     }
 
@@ -2845,6 +2852,9 @@ public partial class MatchManager : MonoBehaviour
         return roll;
     }
 
+    /// <summary>Every die of the match, with the player it was rolled for. For observers only.</summary>
+    public static event Action<GameplayDiceRollResult, PlayerToken, IReadOnlyDictionary<string, string>> DiceRolled;
+
     public GameplayDiceRollResult ResolveGameplayDiceRoll(
         string context,
         RollInputOverride? rollOverride = null,
@@ -2892,6 +2902,7 @@ public partial class MatchManager : MonoBehaviour
             randomJackpot = randomJackpot
         };
         PublishOnlineRoll(rollResult, actor);
+        DiceRolled?.Invoke(rollResult, actor, details);
 
         Dictionary<string, string> resultDetails = details != null
             ? new Dictionary<string, string>(details)
@@ -3465,7 +3476,7 @@ public partial class MatchManager : MonoBehaviour
             matchClockSeconds = GetDisplayRegulationSeconds()
         };
 
-        snapshot.tokens = FindObjectsByType<PlayerToken>(FindObjectsInactive.Include)
+        snapshot.tokens = PlayerToken.InLoadedScenes()
             .Where(token => token != null)
             .OrderBy(token => token.isHomeTeam ? 0 : 1)
             .ThenBy(token => token.jerseyNumber)
@@ -3496,7 +3507,7 @@ public partial class MatchManager : MonoBehaviour
             .Append('|');
         builder.Append("ball=").Append(FormatHex(ball?.GetCurrentHex())).Append('|');
 
-        foreach (PlayerToken token in FindObjectsByType<PlayerToken>(FindObjectsInactive.Include)
+        foreach (PlayerToken token in PlayerToken.InLoadedScenes()
             .Where(token => token != null)
             .OrderBy(token => token.isHomeTeam ? 0 : 1)
             .ThenBy(token => token.jerseyNumber))
@@ -4030,7 +4041,7 @@ public partial class MatchManager : MonoBehaviour
             if (TutorialRoom.Active != null) RefreshDecisionTiming();
             else
             {
-                AdvanceDecisionTiming(Time.unscaledDeltaTime);
+                AdvanceDecisionTiming(GameClock.DeltaTime);
                 UpdateMatchClock();
             }
         }
@@ -4188,7 +4199,7 @@ public partial class MatchManager : MonoBehaviour
 
     private void UpdateMatchClock()
     {
-        AdvanceMatchTime(Time.unscaledDeltaTime);
+        AdvanceMatchTime(GameClock.DeltaTime);
     }
 
     private void AdvanceMatchTime(float elapsedSeconds)
@@ -6102,7 +6113,7 @@ public partial class MatchManager : MonoBehaviour
 
     public RoomRuntimeSnapshot CreateRuntimeSnapshot()
     {
-        List<PlayerToken> tokens = FindObjectsByType<PlayerToken>(FindObjectsInactive.Include)
+        List<PlayerToken> tokens = PlayerToken.InLoadedScenes()
             .Where(token => token != null)
             .OrderBy(token => token.isHomeTeam ? 0 : 1)
             .ThenBy(token => token.jerseyNumber)
@@ -6703,6 +6714,12 @@ public partial class MatchManager : MonoBehaviour
         movementPhaseManager.RestoreAutomaticOpening(ResolveTokenReference(opening.previewToken));
     }
 
+    /// <summary>
+    /// Lists high-pass targets when the team chooses its action, and long-ball targets when a long ball is chosen,
+    /// instead of after every move. For managers who decide without watching the lists.
+    /// </summary>
+    public bool AerialTargetsOnDemand { get; set; }
+
     private void RefreshAerialTargetPrecomputations()
     {
         RefreshHighPassTargetPrecomputation();
@@ -6720,7 +6737,8 @@ public partial class MatchManager : MonoBehaviour
         {
             PlayerToken highPassKicker = ball?.GetCurrentHex()?.GetOccupyingToken() ?? LastTokenToTouchTheBallOnPurpose;
             highPassManager.SetHighPassKickerForTargetExclusion(highPassKicker);
-            highPassManager.BeginAvailableTargetPrecompute();
+            if (AerialTargetsOnDemand && !highPassManager.isActivated) highPassManager.ResetAvailableTargetPrecompute();
+            else highPassManager.BeginAvailableTargetPrecompute();
         }
         else
         {
@@ -6735,7 +6753,7 @@ public partial class MatchManager : MonoBehaviour
             return;
         }
 
-        if (longBallManager.isAvailable && difficulty_level == 1)
+        if (longBallManager.isAvailable && difficulty_level == 1 && (!AerialTargetsOnDemand || longBallManager.isActivated))
         {
             longBallManager.BeginAvailableTargetPrecompute();
         }

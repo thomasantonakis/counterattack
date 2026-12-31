@@ -4692,6 +4692,7 @@ public partial class ShotManager : MonoBehaviour
                 if(online && !IsOnlineShotContinuationCurrent(presentationVersion))yield break;
                 elapsedTime+=Time.deltaTime;
                 ball.transform.position=Vector3.Lerp(startPos,closeUpPosition,elapsedTime/moveDuration);
+                GameClock.SkipAhead(moveDuration-elapsedTime);
                 yield return null;
             }
             // Shared pause/recovery owns timeScale, including this original hold.

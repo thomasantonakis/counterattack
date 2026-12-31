@@ -58,12 +58,40 @@ public class PlayerToken : MonoBehaviour
     void Awake()
     {
         // Debug.Log($"{name}: PlayerToken Awake called");
+        known = null;
     }
     private void Update()
     {
         isDribblerDebug = IsDribbler;
         occupiedHexDebug = currentHex;
     }
+    private static PlayerToken[] known;
+
+    /// <summary>
+    /// Every player in the loaded scenes, on the pitch or not, as a search of the scenes finds them. The search takes about
+    /// 5 ms in Room, so it is only repeated after a player was made or removed or a scene was loaded.
+    /// </summary>
+    public static IReadOnlyList<PlayerToken> InLoadedScenes()
+    {
+        // Edit mode does not wake players up, so nothing would tell about a new one.
+        if (!Application.isPlaying) return FindObjectsByType<PlayerToken>(FindObjectsInactive.Include);
+        // A player who was never awake is removed without OnDestroy.
+        if (known == null || Array.Exists(known, token => token == null))
+            known = FindObjectsByType<PlayerToken>(FindObjectsInactive.Include);
+        return known;
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void SearchAgainAfterSceneChanges()
+    {
+        known = null;
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
+    }
+
+    private static void OnSceneLoaded(UnityEngine.SceneManagement.Scene scene, UnityEngine.SceneManagement.LoadSceneMode mode) => known = null;
+    private void OnDestroy() => known = null;
+
     public static void SetBallReference(Ball ballReference)
     {
         ball = ballReference;
@@ -322,6 +350,7 @@ public class PlayerToken : MonoBehaviour
     // Method to set attributes from RosterPlayer
     public void InitializeAttributesFromRoster(MatchManager.RosterPlayer rosterPlayer, int jersey)
     {
+        known = null; // Made under a hidden parent, a player does not wake up.
         playerName = rosterPlayer.name;
         jerseyNumber = jersey;
         pace = rosterPlayer.pace;
@@ -482,6 +511,7 @@ public class PlayerToken : MonoBehaviour
             flatPosition.y += jumpHeight * Mathf.Sin(Mathf.PI * progress);
 
             transform.position = flatPosition;
+            GameClock.SkipAhead(travelDuration - elapsedTime);
             yield return null;
         }
 
