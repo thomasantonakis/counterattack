@@ -54,3 +54,7 @@ missed the criterion: 23 won, 8 drawn, 17 lost, and 23, 12, 13 with a later vers
 31 December 2026: a third set, 144 matches with version 7713e948, missed the criterion as well: 58 won, 46 drawn, 40 lost. A fourth set of 144 new matches
 was fixed before it started, with the version of the throw-ins and the tackle without moving. It passes with wins minus losses of at least twice the
 square root of wins plus losses, and no freeze. No matches are added to it afterwards.
+
+Result of the fourth set (version 51cff180): passed. 66 won, 35 drawn, 43 lost, a lead of 23 where 20.9 was needed; goals 114 to 87, chances 0.78 to
+0.53 per match, no freeze. Goals recounted from the replays agree, and no match is a copy of another. Read it with care: it was the fourth attempt, the
+margin is small, and the nine blocks are uneven (the first six 33 to 34, the last three 33 to 9). The better chances are the firmer evidence.
