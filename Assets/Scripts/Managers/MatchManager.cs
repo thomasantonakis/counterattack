@@ -1332,6 +1332,8 @@ public partial class MatchManager : MonoBehaviour
     public bool HasGoalkeeperActionPending => HasGoalkeeperActionBlockingResume();
     public event Action OnSubstitutionStateChanged;
     private int nextGameplayEventSequence = 1;
+    private List<GameplayEvent> numberedEvents;
+    private int numberedEventCount;
     private int gameplayEventLoggingSuppressionDepth = 0;
     private int tokenStepMoveLoggingSuppressionDepth = 0;
     private bool initialSetupSnapshotRecorded = false;
@@ -2266,14 +2268,19 @@ public partial class MatchManager : MonoBehaviour
 
         gameData.eventLogSchemaVersion = GameplayEvent.CurrentSchemaVersion;
         gameData.events ??= new List<GameplayEvent>();
-        int maxSequence = gameData.events
-            .Where(gameplayEvent => gameplayEvent != null)
-            .Select(gameplayEvent => gameplayEvent.sequenceNumber)
-            .DefaultIfEmpty(0)
-            .Max();
-        if (nextGameplayEventSequence <= maxSequence)
+        // This runs for every event, so it only looks at the ones that came since the last time.
+        if (numberedEvents != gameData.events || numberedEventCount > gameData.events.Count)
         {
-            nextGameplayEventSequence = maxSequence + 1;
+            numberedEvents = gameData.events;
+            numberedEventCount = 0;
+        }
+        for (; numberedEventCount < numberedEvents.Count; numberedEventCount++)
+        {
+            GameplayEvent known = numberedEvents[numberedEventCount];
+            if (known != null && nextGameplayEventSequence <= known.sequenceNumber)
+            {
+                nextGameplayEventSequence = known.sequenceNumber + 1;
+            }
         }
     }
 
@@ -3469,7 +3476,7 @@ public partial class MatchManager : MonoBehaviour
             matchClockSeconds = GetDisplayRegulationSeconds()
         };
 
-        snapshot.tokens = FindObjectsByType<PlayerToken>(FindObjectsInactive.Include)
+        snapshot.tokens = PlayerToken.InLoadedScenes()
             .Where(token => token != null)
             .OrderBy(token => token.isHomeTeam ? 0 : 1)
             .ThenBy(token => token.jerseyNumber)
@@ -3500,7 +3507,7 @@ public partial class MatchManager : MonoBehaviour
             .Append('|');
         builder.Append("ball=").Append(FormatHex(ball?.GetCurrentHex())).Append('|');
 
-        foreach (PlayerToken token in FindObjectsByType<PlayerToken>(FindObjectsInactive.Include)
+        foreach (PlayerToken token in PlayerToken.InLoadedScenes()
             .Where(token => token != null)
             .OrderBy(token => token.isHomeTeam ? 0 : 1)
             .ThenBy(token => token.jerseyNumber))
@@ -6106,7 +6113,7 @@ public partial class MatchManager : MonoBehaviour
 
     public RoomRuntimeSnapshot CreateRuntimeSnapshot()
     {
-        List<PlayerToken> tokens = FindObjectsByType<PlayerToken>(FindObjectsInactive.Include)
+        List<PlayerToken> tokens = PlayerToken.InLoadedScenes()
             .Where(token => token != null)
             .OrderBy(token => token.isHomeTeam ? 0 : 1)
             .ThenBy(token => token.jerseyNumber)

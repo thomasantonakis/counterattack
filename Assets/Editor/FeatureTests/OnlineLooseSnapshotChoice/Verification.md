@@ -3,13 +3,14 @@
 - [x] Reach the offer through a real pass, movement, nutmeg tie and different-player collection.
 - [x] Publish owned shoot/decline and preserve the original mover and cleared assist history.
 - [x] Reject wrong team, guest mutations, duplicate attempts, holds and cancelled offers.
-- [x] Clear collected-snapshot state in ResetShotProcess; retain the strict cancellation reproduction.
+- [x] Clear collected-snapshot state in ResetShotProcess once its Movement Phase is over; retain the strict cancellation reproduction.
 - [x] Register every new case separately for the deferred Mac run.
 
 Full Room is **v13**; wire remains v7. The generic collected-ball snapshot now
 publishes `shot.loose-choice` ahead of the suspended movement parent. Its X path
-shares the offline decline helper. Reset clears the offer so a stale answer
-cannot survive cancellation. The source's movement/shot/assist rules are unchanged.
+shares the offline decline helper. Since 0.16.2 the offer outlives the reset of
+the blocked shot that led to it, while its Movement Phase is active. After that phase a reset
+clears it, so a stale answer cannot survive. The source's movement/shot/assist rules are unchanged.
 
 Compilation: clean, zero C# errors. **10 new passed, zero failed/skipped**:
 two `OnlineLooseSnapshotChoiceEditorTests` at `20261116T171848110Z`, eight

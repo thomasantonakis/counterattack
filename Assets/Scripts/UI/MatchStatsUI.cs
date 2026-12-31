@@ -427,8 +427,6 @@ public class MatchStatsUI : MonoBehaviour
 
         string homeTeamName = MatchManager.Instance.gameData.gameSettings.homeTeamName;
         string awayTeamName = MatchManager.Instance.gameData.gameSettings.awayTeamName;
-        int scoreboardMinCenterChars = PenaltyShootoutPresentation.TryGetDisplayState(MatchManager.Instance, out _) ? 11 : 5;
-        ColumnLayout scoreboardLayout = GetColumnLayout(ScoreboardSideColumnRatio, ScoreboardCenterColumnRatio, scoreboardMinCenterChars, false, ScoreboardMonospaceStepPx);
         ColumnLayout statsLayout = GetColumnLayout(StatsSideColumnRatio, StatsCenterColumnRatio, 10);
         ColumnLayout lineupLayout = GetColumnLayout(LineupSideColumnRatio, LineupCenterColumnRatio, 3);
         currentLineupLayout = lineupLayout;
@@ -450,6 +448,9 @@ public class MatchStatsUI : MonoBehaviour
             return;
         }
 
+        // Looking for a shootout searches the scene. Only this text layout needs to know.
+        int scoreboardMinCenterChars = PenaltyShootoutPresentation.TryGetDisplayState(MatchManager.Instance, out _) ? 11 : 5;
+        ColumnLayout scoreboardLayout = GetColumnLayout(ScoreboardSideColumnRatio, ScoreboardCenterColumnRatio, scoreboardMinCenterChars, false, ScoreboardMonospaceStepPx);
         StringBuilder builder = new();
         int currentLineIndex = 0;
         AppendScoreboard(builder, scoreboardLayout, homeTeamName, awayTeamName, homeTeam.totalGoals, awayTeam.totalGoals, ref currentLineIndex);
@@ -2211,7 +2212,7 @@ public class MatchStatsUI : MonoBehaviour
             return new List<LineupPlayerRow>();
         }
 
-        Dictionary<int, PlayerToken> liveTokens = FindObjectsByType<PlayerToken>(FindObjectsInactive.Include)
+        Dictionary<int, PlayerToken> liveTokens = PlayerToken.InLoadedScenes()
             .Where(token => token != null && token.isHomeTeam == isHomeTeam)
             .GroupBy(token => token.jerseyNumber)
             .ToDictionary(group => group.Key, group => group.First());

@@ -9,10 +9,10 @@ Measured in the Editor on a 4-core Intel Mac, December 2026, on branch `feature/
 | High-pass and long-ball target lists test every defender for every target | About 230 ms per list | Fixed on this branch: only defenders next to the ball can block the start of an aerial pass |
 | High-pass and long-ball target lists are rebuilt whenever a pass could be chosen | Same lists, built again although nobody asked | Fixed for unattended matches: built when a manager looks at them (`MatchManager.AerialTargetsOnDemand`) |
 | Free-kick setup names the match state for every hex | 4.3 ms per look | Fixed on this branch |
-| The CPU decision trace rewrites its whole file after every decision (`RoomAIDecisionTraceService`) | Not measured | Card 319. Switched off in unattended matches |
-| Hexes poll a highlight switch, and the stats panel refreshes every second | 0.45 ms per frame, and 14 ms per refresh | Card 320. Switched off in unattended matches |
+| The CPU decision trace rewrites its whole file after every decision (`RoomAIDecisionTraceService`) | 8 ms per click of a person at first, 14 ms after 300 clicks | Card 319. Fixed on `feature/performance-improvements` |
+| Hexes poll a highlight switch, and the stats panel refreshes every second | 0.45 ms per frame, and 14 ms per refresh | Card 320. Fixed on `feature/performance-improvements` |
 | The CPU planner repeats distance and passing-lane checks | 82 of 131 ms in one defensive decision | Card 321. Mostly fixed on this branch |
-| The event log hashes the whole match twice per input (`MatchManager.ComputeGameplayStateHash`) | About 9 ms per input | Card 322. Unattended matches run without the log |
+| The event log hashes the whole match twice per input (`MatchManager.ComputeGameplayStateHash`) | About 9 ms per input | Card 322. Fixed on `feature/performance-improvements` |
 
 A 15-minute match with seed 2 went from 194 s to 54 s, and stayed the same match move for move from the event log change onwards.
 

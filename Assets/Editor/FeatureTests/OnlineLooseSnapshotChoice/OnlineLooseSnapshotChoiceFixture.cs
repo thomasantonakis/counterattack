@@ -19,7 +19,10 @@ public sealed partial class GoalkeeperBoxEntryFixture
         using(var guest=new OnlineRoomSession("loose-snapshot-guest",true))Assert.That(shot.TryExecuteOnlineShot(OnlineShotIntent.Select),Is.False);
         if(choice=="cancel")
         {
-            Invoke(shot,"ResetShotProcess");Assert.That(authority.Submit("home",request).Status,Is.Not.EqualTo(OnlineCommandStatus.Accepted));
+            // The offer outlives the shot whose block gave the ball to this player, but not the Movement Phase it belongs to.
+            Invoke(shot,"ResetShotProcess");Assert.That(shot.OnlineLooseSnapshotChoice,Is.True);
+            movement.isActivated=false;Invoke(shot,"ResetShotProcess");Assert.That(shot.OnlineLooseSnapshotChoice,Is.False);
+            Assert.That(authority.Submit("home",request).Status,Is.Not.EqualTo(OnlineCommandStatus.Accepted));
             Assert.That(match.gameData.stats.GetPlayerStats(carrier).shotsAttempted,Is.Zero);Assert.That(match.TimingRollSequence,Is.EqualTo(draws));yield break;
         }
         if(choice=="hold")

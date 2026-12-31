@@ -99,11 +99,6 @@ public class HexCell : MonoBehaviour
         InitializeOccupancyHighlightSetting();
     }
 
-    private void Update()
-    {
-        DetectOccupancyHighlightToggleChange();
-    }
-
     private void OnValidate()
     {
         if (!isPropagatingOccupancyHighlightSetting
@@ -127,26 +122,6 @@ public class HexCell : MonoBehaviour
         lastKnownShowOccupancyHighlights = showOccupancyHighlights;
         hasInitializedOccupancyHighlightInstance = true;
         RefreshOccupancyHighlightDisplay();
-    }
-
-    private void DetectOccupancyHighlightToggleChange()
-    {
-        if (!hasInitializedOccupancyHighlightInstance)
-        {
-            InitializeOccupancyHighlightSetting();
-            return;
-        }
-
-        if (isPropagatingOccupancyHighlightSetting)
-        {
-            lastKnownShowOccupancyHighlights = showOccupancyHighlights;
-            return;
-        }
-
-        if (showOccupancyHighlights != lastKnownShowOccupancyHighlights)
-        {
-            SetGlobalOccupancyHighlightsVisible(showOccupancyHighlights);
-        }
     }
 
     public void SetOccupancyHighlightsVisible(bool visible)

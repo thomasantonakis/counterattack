@@ -52,22 +52,19 @@ public sealed partial class GoalkeeperBoxEntryFixture
         LegacyKey(action); match.RefreshDecisionTiming(); var original = match.DecisionTiming.Current;
         Assert.That(original, Is.Not.Null);
         match.AdvanceDecisionTiming(expired ? original.remaining : 4); float remaining = original.remaining;
-        if (action == "C")
+        // A High Pass that is still being aimed can be changed for a Movement Phase as well as for a Standard Pass.
+        foreach (string other in action == "C" ? new[] { "M", "P" } : new[] { "M" })
         {
-            Assert.That(input.TryExecuteSyntheticKeyPress("M", "Timing rejected switch", out _), Is.False);
-            match.RefreshDecisionTiming();
-            Assert.That(match.DecisionTiming.Current.id, Is.EqualTo(original.id));
-            Assert.That(match.DecisionTiming.Current.remaining, Is.EqualTo(remaining));
+            LegacyKey(other); match.RefreshDecisionTiming();
+            Assert.That(match.DecisionTiming.Current.kind, Is.EqualTo(DecisionKind.SelectNextAction), other);
+            match.AdvanceDecisionTiming(3); remaining = Mathf.Max(0, remaining - 3);
+            LegacyKey(action); match.RefreshDecisionTiming();
+            Assert.That(movement.isActivated, Is.False, other);
+            Assert.That(match.DecisionTiming.Current.id, Is.EqualTo(original.id), other);
+            Assert.That(match.DecisionTiming.Current.remaining, Is.EqualTo(remaining), other);
+            Assert.That(match.DecisionTiming.HoldsMatchClock, Is.EqualTo(expired), other);
+            Assert.That(match.IsGameplayInputBlocked, Is.False, other);
         }
-        LegacyKey(action == "C" ? "P" : "M"); match.RefreshDecisionTiming();
-        Assert.That(match.DecisionTiming.Current.kind, Is.EqualTo(DecisionKind.SelectNextAction));
-        match.AdvanceDecisionTiming(3);
-        LegacyKey(action); match.RefreshDecisionTiming();
-        Assert.That(movement.isActivated, Is.False);
-        Assert.That(match.DecisionTiming.Current.id, Is.EqualTo(original.id));
-        Assert.That(match.DecisionTiming.Current.remaining, Is.EqualTo(Mathf.Max(0, remaining - 3)));
-        Assert.That(match.DecisionTiming.HoldsMatchClock, Is.EqualTo(expired));
-        Assert.That(match.IsGameplayInputBlocked, Is.False);
         yield break;
     }
 
