@@ -38,14 +38,48 @@ public partial class KickoffManager : MonoBehaviour
     private readonly Dictionary<string, RoomAIKickoffPlan> automatedOpeningPlans = new();
     private const int AutomatedSetupMoveBudget = 24;
 
+    private readonly RepositionHighlights reposition = new();
+
+    private void OnHoverReceived(PlayerToken token, HexCell hex)
+    {
+        var match = MatchManager.Instance;
+        bool postGoal = flowPhase == KickoffFlowPhase.PostGoalSetup;
+        bool valid = isActivated && !isMovingSetupToken && selectedToken != null
+            && match != null && !match.IsGameplayInputBlocked && !match.IsOnlineAuthorityControlled
+            && match.difficulty_level < 3 && (postGoal || flowPhase == KickoffFlowPhase.InitialSetup);
+        // Local teammate clicks swap positions. Online clicks select the other player instead.
+        if (valid && token != null)
+        {
+            hex = token.GetCurrentHex();
+            valid = IsTeammate(selectedToken, token)
+                && IsLegalSetupSwap(selectedToken, token, postGoal);
+        }
+        else if (valid)
+        {
+            valid = hex != selectedToken.currentHex && (postGoal
+                ? IsValidPostGoalSetupDecisionDestination(selectedToken, hex)
+                : IsValidInitialSetupDecisionDestination(selectedToken, hex));
+        }
+        reposition.Hover(valid ? hex : null);
+    }
+
+    private void ClearSetupSelection()
+    {
+        selectedToken = null;
+        reposition.Select(null);
+    }
+
     private void OnEnable()
     {
+        GameInputManager.OnHover += OnHoverReceived;
         GameInputManager.OnClick += OnClickReceived;
         GameInputManager.OnKeyPress += OnKeyReceived;
     }
 
     private void OnDisable()
     {
+        reposition.Select(null);
+        GameInputManager.OnHover -= OnHoverReceived;
         GameInputManager.OnClick -= OnClickReceived;
         GameInputManager.OnKeyPress -= OnKeyReceived;
     }
@@ -213,6 +247,7 @@ public partial class KickoffManager : MonoBehaviour
     public void StartPreKickoffPhase()
     {
         isActivated = true;
+        ClearSetupSelection();
         flowPhase = KickoffFlowPhase.InitialSetup;
         Debug.Log("Pre-Kickoff Formation: Click tokens to reposition them. Press Enter twice to continue to kick-off taker selection.");
         setupConfirmCount = 0;
@@ -225,7 +260,7 @@ public partial class KickoffManager : MonoBehaviour
         flowPhase = KickoffFlowPhase.PostGoalSetup;
         setupConfirmCount = 0;
         ResetSetupConfirmations();
-        selectedToken = null;
+        ClearSetupSelection();
         Debug.Log("Post-goal kick-off setup: both teams may reposition tokens in their own half, including the halfway line, except the center spot. The kicker will be selected later. Defenders cannot stand in the center circle. Press Enter twice when both teams are ready.");
     }
 
@@ -238,6 +273,7 @@ public partial class KickoffManager : MonoBehaviour
         if (token != selectedToken && selectedToken != null) Debug.Log($"Switching Selected token to {token.name}");
         else Debug.Log($"Selecting token {token.name}");
         selectedToken = token;
+        reposition.Select(token);
         
     }
 
@@ -256,7 +292,7 @@ public partial class KickoffManager : MonoBehaviour
                 yield break;
             }
 
-            selectedToken = null;
+            ClearSetupSelection();
             isMovingSetupToken = true;
             yield return StartCoroutine(freeKickManager.MoveTokenToHex(movingToken, targetHex));
             isMovingSetupToken = false;
@@ -347,7 +383,7 @@ public partial class KickoffManager : MonoBehaviour
     {
         PlayerToken firstToken = selectedToken;
         PlayerToken secondToken = teammate;
-        selectedToken = null;
+        ClearSetupSelection();
         isMovingSetupToken = true;
 
         Coroutine firstMove = StartCoroutine(AnimateTokenToHex(firstToken, teammateHex));
@@ -488,11 +524,11 @@ public partial class KickoffManager : MonoBehaviour
         HexCell currentHex = movingToken.GetCurrentHex();
         if (currentHex == targetHex)
         {
-            selectedToken = null;
+            ClearSetupSelection();
             yield break;
         }
 
-        selectedToken = null;
+        ClearSetupSelection();
         isMovingSetupToken = true;
         yield return StartCoroutine(freeKickManager.MoveTokenToHex(movingToken, targetHex));
         isMovingSetupToken = false;
@@ -592,7 +628,7 @@ public partial class KickoffManager : MonoBehaviour
             return;
         }
 
-        selectedToken = null;
+        ClearSetupSelection();
         string team = ResolveConfirmingSetupTeam();
         if (!TryConfirmSetupTeam(team))
         {
@@ -631,7 +667,7 @@ public partial class KickoffManager : MonoBehaviour
         MatchManager.Instance?.ClearGoalKickRestartTaker();
         setupConfirmCount = 0;
         ResetSetupConfirmations();
-        selectedToken = null;
+        ClearSetupSelection();
         flowPhase = KickoffFlowPhase.TakerSelection;
         MatchManager.Instance.currentState = MatchManager.GameState.KickOffTakerSelection;
         Debug.Log("Kick-off taker selection: select an attacking token to move to (0,0).");
@@ -699,7 +735,7 @@ public partial class KickoffManager : MonoBehaviour
     private void DeactivateSetup()
     {
         isActivated = false;
-        selectedToken = null;
+        ClearSetupSelection();
         setupConfirmCount = 0;
         flowPhase = KickoffFlowPhase.None;
         isMovingSetupToken = false;
@@ -1112,12 +1148,7 @@ public partial class KickoffManager : MonoBehaviour
                 continue;
             }
 
-            bool isValidSwap = isPostGoalSetup
-                ? IsValidPostGoalSetupDecisionDestination(token, teammateHex, teammate)
-                    && IsValidPostGoalSetupDecisionDestination(teammate, selectedHex, token)
-                : IsValidInitialSetupDecisionDestination(token, teammateHex, teammate)
-                    && IsValidInitialSetupDecisionDestination(teammate, selectedHex, token);
-            if (isValidSwap)
+            if (IsLegalSetupSwap(token, teammate, isPostGoalSetup))
             {
                 context.AddTokenActionCandidate(
                     nameof(KickoffManager),
@@ -1127,6 +1158,17 @@ public partial class KickoffManager : MonoBehaviour
                     $"Swap kick-off setup positions with {FormatTokenName(teammate)}");
             }
         }
+    }
+
+    private bool IsLegalSetupSwap(PlayerToken token, PlayerToken teammate, bool postGoal)
+    {
+        var from = token.GetCurrentHex();
+        var to = teammate.GetCurrentHex();
+        return postGoal
+            ? IsValidPostGoalSetupDecisionDestination(token, to, teammate)
+                && IsValidPostGoalSetupDecisionDestination(teammate, from, token)
+            : IsValidInitialSetupDecisionDestination(token, to, teammate)
+                && IsValidInitialSetupDecisionDestination(teammate, from, token);
     }
 
     private bool IsValidInitialSetupDecisionDestination(PlayerToken token, HexCell targetHex, PlayerToken allowedOccupant = null)
@@ -1332,6 +1374,7 @@ public partial class KickoffManager : MonoBehaviour
             match.gameData.kickoffFormations.Remember(match, team.Equals("Home", System.StringComparison.OrdinalIgnoreCase));
         }
 
+        ClearSetupSelection();
         setupConfirmCount = (homeSetupConfirmed ? 1 : 0) + (awaySetupConfirmed ? 1 : 0);
         if (AIManager.ResolveRoomPersona(MatchManager.Instance?.gameData?.gameSettings, team) == AIManager.RoomPersona.AskHuman)
         {

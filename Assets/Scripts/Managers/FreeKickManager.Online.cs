@@ -33,7 +33,7 @@ public partial class FreeKickManager
             case OnlineSetPieceIntent.Skip:
                 if(!OnlineSetPieceCanSkip)return false;
                 if(isWaitingForKickerSelection){isHandlingKickerSelection=true;StartCoroutine(HandleKickerSelection());}
-                else{ClearSetupMoveHover();selectedToken=null;hexGrid.ClearHighlightedHexes();AttemptToAdvanceToNextPhase();}
+                else{ClearSetupHighlights();selectedToken=null;hexGrid.ClearHighlightedHexes();AttemptToAdvanceToNextPhase();}
                 return true;
             case OnlineSetPieceIntent.Ground:case OnlineSetPieceIntent.High:case OnlineSetPieceIntent.Long:case OnlineSetPieceIntent.Shot:
                 if(OnlineSetPieceStage!="execution" || intent==OnlineSetPieceIntent.Shot && !OnlineSetPieceCanShoot

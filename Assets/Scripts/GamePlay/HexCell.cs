@@ -433,6 +433,15 @@ public class HexCell : MonoBehaviour
     private bool localGoalHover;
     private Color currentFillColor;
 
+    private bool repositionHighlight;
+
+    internal void SetRepositionHighlight(bool visible)
+    {
+        if (repositionHighlight == visible) return;
+        repositionHighlight = visible;
+        ApplyHexFillColor(currentFillColor);
+    }
+
     internal void SetLocalGoalHover(bool visible)
     {
         if (localGoalHover == visible) return;
@@ -491,7 +500,7 @@ public class HexCell : MonoBehaviour
 
         currentFillColor = fillColor;
         // Target selection survives path, challenge, and goalkeeper highlight cleanup.
-        if (isCommittedGoalTarget || localGoalHover || remoteGoalHover)
+        if (repositionHighlight || isCommittedGoalTarget || localGoalHover || remoteGoalHover)
         {
             fillColor = new Color(1f, 0.48f, 0.05f, 1f);
         }

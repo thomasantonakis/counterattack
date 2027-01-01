@@ -38,7 +38,7 @@ public partial class FreeKickManager : MonoBehaviour
     public HexCell targetHex;
     public HexCell spotkick;
     private HexCell restartSpot;
-    private HexCell hoveredSetupMoveHex;
+    private readonly RepositionHighlights reposition = new();
     private bool isMovingSetupToken;
     private bool isHandlingKickerSelection;
     public readonly HashSet<PlayerToken> SetupMovedTokens = new();
@@ -54,6 +54,7 @@ public partial class FreeKickManager : MonoBehaviour
 
     private void OnDisable()
     {
+        ClearSetupHighlights();
         GameInputManager.OnClick -= OnClickReceived;
         GameInputManager.OnHover -= OnHoverReceived;
         GameInputManager.OnKeyPress -= OnKeyReceived;
@@ -71,38 +72,10 @@ public partial class FreeKickManager : MonoBehaviour
 
     private void OnHoverReceived(PlayerToken token, HexCell hex)
     {
-        if (!CanShowSetupMoveHover(hex))
-        {
-            ClearSetupMoveHover();
-            return;
-        }
-
-        if (hoveredSetupMoveHex == hex)
-        {
-            return;
-        }
-
-        ClearSetupMoveHover();
-        hoveredSetupMoveHex = hex;
-        hoveredSetupMoveHex.HighlightHex("FreeKickSelectedMoveHover");
+        reposition.Hover(CanShowSetupMoveHover(hex) ? hex : null);
     }
 
-    private void ClearSetupMoveHover()
-    {
-        if (hoveredSetupMoveHex == null)
-        {
-            return;
-        }
-
-        HexCell previousHover = hoveredSetupMoveHex;
-        hoveredSetupMoveHex = null;
-        previousHover.ResetHighlight();
-
-        if (hexGrid != null && hexGrid.highlightedHexes.Contains(previousHover))
-        {
-            previousHover.HighlightHex("PaceAvailable");
-        }
-    }
+    private void ClearSetupHighlights() => reposition.Select(null);
 
     private void OnClickReceived(PlayerToken token, HexCell hex)
     {
@@ -238,7 +211,7 @@ public partial class FreeKickManager : MonoBehaviour
             if (keyData.key == KeyCode.X)
             {
                 Debug.Log("Player attempts to forfeit the remaining moves for this phase.");
-                ClearSetupMoveHover();
+                ClearSetupHighlights();
                 selectedToken = null;  // Reset the selected token
                 hexGrid.ClearHighlightedHexes();
                 AttemptToAdvanceToNextPhase();
@@ -869,7 +842,7 @@ public partial class FreeKickManager : MonoBehaviour
         targetHex = null;
         selectedToken = token;
         GameInputManager.ConsumeCurrentClick(nameof(FreeKickManager), "select_setup_token", "selected", consumedByHomeTeam: IsInstructionExpectingHomeTeam());
-        ClearSetupMoveHover();
+        reposition.Select(token);
         Debug.Log($"Token {token.name} selected for current phase {MatchManager.Instance.currentState}. Awaiting destination hex.");
     }
 
@@ -927,7 +900,7 @@ public partial class FreeKickManager : MonoBehaviour
         }
         GameInputManager.ConsumeCurrentClick(nameof(FreeKickManager), "move_setup_token", "accepted", consumedByHomeTeam: IsInstructionExpectingHomeTeam());
         isMovingSetupToken = true;
-        ClearSetupMoveHover();
+        ClearSetupHighlights();
         targetHex = hex;
         Debug.Log($"Token {movingToken.name} moving to hex {hex.coordinates}.");
         if 
@@ -1035,7 +1008,9 @@ public partial class FreeKickManager : MonoBehaviour
             || finalThirdManager.isActivated
             || isMovingSetupToken
             || MatchManager.Instance == null
-            || MatchManager.Instance.difficulty_level != 1)
+            || MatchManager.Instance.IsOnlineAuthorityControlled
+            || MatchManager.Instance.IsGameplayInputBlocked
+            || hex.isOutOfBounds || MatchManager.Instance.difficulty_level >= 3)
         {
             return false;
         }
@@ -1221,6 +1196,7 @@ public partial class FreeKickManager : MonoBehaviour
             : "Free Kick final kicker selection");
         matchManager.currentState = MatchManager.GameState.FreeKickDefineKicker;
         isWaitingforMovement3 = false;
+        ClearSetupHighlights();
         isWaitingForSetupPhase = false;
         ResetMoves();
         KeepCornerKickBallOnSpot();
@@ -1256,6 +1232,7 @@ public partial class FreeKickManager : MonoBehaviour
         }
 
         selectedKicker = kicker;
+        ClearSetupHighlights();
         isWaitingForSetupPhase = false;
         isWaitingforMovement3 = false;
         isWaitingForFinalKickerSelection = false;
@@ -1378,6 +1355,7 @@ public partial class FreeKickManager : MonoBehaviour
 
     internal void CancelForHalfEnd()
     {
+        ClearSetupHighlights();
         isWaitingForKickerSelection = isWaitingForFinalKickerSelection = isWaitingForSetupPhase = false;
         FinishExecutionSelection();
         FreeKickCleanup();
@@ -1398,6 +1376,7 @@ public partial class FreeKickManager : MonoBehaviour
 
     private void ResetMoves()
     {
+        ClearSetupHighlights();
         remainingDefenderMoves = 6;
         attackerMovesUsed = 0;
         defenderMovesUsed = 0;

@@ -104,12 +104,14 @@ public sealed partial class GoalkeeperBoxEntryFixture
         input.TryExecuteSyntheticHexClick(mover.currentHex, "F3 hover select", out _);
         var targets = grid.highlightedHexes.Where(h => h.GetOccupyingToken() == null && !h.isOutOfBounds).Take(2).ToArray();
         Assert.That(targets.Length, Is.EqualTo(2));
+        AssertLegacyColor(mover.currentHex, new Color(1f,.48f,.05f));
         var hover = typeof(FinalThirdManager).GetMethod("OnHoverReceived", Private);
         Assert.That(hover, Is.Not.Null, "F3 must provide selected-destination hover feedback");
         hover.Invoke(f3, new object[] {null, targets[0]}); AssertLegacyColor(targets[0], new Color(1f,.48f,.05f));
         hover.Invoke(f3, new object[] {null, targets[1]}); AssertLegacyColor(targets[0], Color.yellow); AssertLegacyColor(targets[1], new Color(1f,.48f,.05f));
         hover.Invoke(f3, new object[] {null, Hex(0)}); AssertLegacyColor(targets[1], Color.yellow);
         hover.Invoke(f3, new object[] {null, targets[0]}); LegacyKey("Return");
-        Assert.That(typeof(HexCell).GetField("currentHighlightReason", Private).GetValue(targets[0]), Is.Not.EqualTo("MovementDestinationHover"));
+        Assert.That(Vector4.Distance(targets[0].hexRenderer.material.color, new Color(1f,.48f,.05f)), Is.GreaterThan(.06f));
+        Assert.That(Vector4.Distance(mover.currentHex.hexRenderer.material.color, new Color(1f,.48f,.05f)), Is.GreaterThan(.06f));
     }
 }
