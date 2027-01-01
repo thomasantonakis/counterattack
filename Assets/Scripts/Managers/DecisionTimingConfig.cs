@@ -68,7 +68,6 @@ public static class DecisionTimingConfig
     // COUNTDOWN VISIBILITY: fraction of the allowance spent before showing it.
     // 0f = show immediately (default); 0.5f = show after half is spent.
     public const float CountdownDisplaySpentFraction = 0f;
-    public const float ExperiencedFinalThirdSecondsPerPlayer = 10f;
     public const float AutomaticRollSeconds = 5f;
     public const float CountdownWarningSeconds = 5f;
 
@@ -79,8 +78,9 @@ public static class DecisionTimingConfig
         // Open play
         [DecisionKind.SelectNextAction]              = (30f,   20f,   15f),
         [DecisionKind.StandardPassTarget]            = (20f,   15f,   10f),
-        [DecisionKind.FinalThirdAttackingMovement]   = (30f,   20f,   15f),
-        [DecisionKind.FinalThirdDefensiveMovement]   = (30f,   20f,   15f),
+        // Final Third movement and goal kick setup are seconds per eligible player.
+        [DecisionKind.FinalThirdAttackingMovement]   = (18f,   15f,   10f),
+        [DecisionKind.FinalThirdDefensiveMovement]   = (18f,   15f,   10f),
 
         // Movement phases
         [DecisionKind.AttackingMovement]             = (90f,   80f,   60f),
@@ -150,8 +150,8 @@ public static class DecisionTimingConfig
         [DecisionKind.CornerActionSelection]         = (20f,   15f,   10f),
 
         // Goal kick
-        [DecisionKind.GoalKickAttackingSetup]        = (30f,   20f,   15f),
-        [DecisionKind.GoalKickDefensiveSetup]        = (30f,   20f,   15f),
+        [DecisionKind.GoalKickAttackingSetup]        = (18f,   15f,   10f),
+        [DecisionKind.GoalKickDefensiveSetup]        = (18f,   15f,   10f),
         [DecisionKind.GoalKickActionSelection]       = (20f,   15f,   10f),
         [DecisionKind.GoalKickTarget]                = (20f,   15f,   10f),
 
