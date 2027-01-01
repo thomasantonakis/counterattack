@@ -224,8 +224,8 @@ public class GoalFlowManager : MonoBehaviour
 
         List<HexCell> homeResetHexes = GetResetFormationForDirection(matchManager.homeTeamDirection);
         List<HexCell> awayResetHexes = GetResetFormationForDirection(matchManager.awayTeamDirection);
-        Coroutine homeMove = StartCoroutine(MovePlayersToHexes(GetAttackTokens(true), homeResetHexes, false, true, true));
-        Coroutine awayMove = StartCoroutine(MovePlayersToHexes(GetAttackTokens(false), awayResetHexes, false, true, true));
+        Coroutine homeMove = StartCoroutine(MovePlayersToHexes(GetAttackTokens(true), homeResetHexes, false, true, true, attackingTeamIsHome));
+        Coroutine awayMove = StartCoroutine(MovePlayersToHexes(GetAttackTokens(false), awayResetHexes, false, true, true, !attackingTeamIsHome));
         yield return homeMove;
         yield return awayMove;
         ReconcilePostGoalTokenHexes(attackingTeamIsHome);
@@ -355,7 +355,7 @@ public class GoalFlowManager : MonoBehaviour
 
         // 4️⃣ Move defenders to their reset positions
         // TeleportPlayersToHexes(defenders, defenderResetHexes);
-        yield return StartCoroutine(MovePlayersToHexes(defenders, defenderResetHexes, false, true, true));
+        yield return StartCoroutine(MovePlayersToHexes(defenders, defenderResetHexes, false, true, true, takingKickoff: true));
         defendersAreBack = true;
     }
 
@@ -938,7 +938,8 @@ public class GoalFlowManager : MonoBehaviour
         List<HexCell> targetHexes,
         bool isForward,
         bool isDefense,
-        bool recordPostGoalResetHexes = false)
+        bool recordPostGoalResetHexes = false,
+        bool takingKickoff = false)
     {
         if (players.Count > targetHexes.Count)
         {
@@ -950,6 +951,10 @@ public class GoalFlowManager : MonoBehaviour
         {
             shuffledHexes = targetHexes.OrderBy(h => UnityEngine.Random.value).ToList();
         }
+
+        var remembered = recordPostGoalResetHexes
+            ? MatchManager.Instance?.gameData?.kickoffFormations?.Resolve(MatchManager.Instance, players, takingKickoff)
+            : null;
 
         // Store assigned hexes to prevent double assignments
         HashSet<HexCell> assignedHexes = new HashSet<HexCell>();
@@ -964,7 +969,8 @@ public class GoalFlowManager : MonoBehaviour
                 continue;
             }
             // Find the first available hex that is not occupied
-            HexCell targetHex = recordPostGoalResetHexes && player.CampaignSlot.HasValue
+            HexCell targetHex = remembered != null ? remembered[player]
+                : recordPostGoalResetHexes && player.CampaignSlot.HasValue
                 ? targetHexes.ElementAtOrDefault(player.CampaignSlot.Value - 1)
                 : shuffledHexes.FirstOrDefault(h => !assignedHexes.Contains(h));
 
