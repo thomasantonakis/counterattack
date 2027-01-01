@@ -22,6 +22,13 @@ public partial class MatchManager
     {
         if (CounterAttack.Online.OnlineRoomSession.IsGuest) return;
         if (float.IsNaN(seconds) || float.IsInfinity(seconds) || seconds < 0) throw new ArgumentOutOfRangeException(nameof(seconds));
+        if (EndHalfPending)
+        {
+            if (isPauseMenuOpen) return;
+            EndHalfSeconds = Mathf.Max(0, EndHalfSeconds - seconds);
+            if (EndHalfSeconds <= 0) AnswerEndHalf(false);
+            return;
+        }
         AdvanceDecisionTiming(seconds);
         AdvanceMatchTime(seconds);
     }
@@ -137,6 +144,7 @@ public partial class MatchManager
 
     public void AdvanceDecisionTiming(float seconds)
     {
+        if (EndHalfPending) return;
         RefreshDecisionTiming();
         DecisionTiming.Advance(seconds);
         timingFallbackAppliedThisTick = DecisionTiming.AdvanceFallback(seconds);

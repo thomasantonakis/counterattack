@@ -1376,6 +1376,13 @@ public partial class FreeKickManager : MonoBehaviour
         return true;
     }
 
+    internal void CancelForHalfEnd()
+    {
+        isWaitingForKickerSelection = isWaitingForFinalKickerSelection = isWaitingForSetupPhase = false;
+        FinishExecutionSelection();
+        FreeKickCleanup();
+    }
+
     private void FreeKickCleanup()
     {
         ResetMoves();

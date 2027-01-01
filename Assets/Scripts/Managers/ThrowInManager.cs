@@ -556,7 +556,7 @@ public partial class ThrowInManager : MonoBehaviour
         outOfBoundsPushManager?.Configure(hexGrid, ball);
     }
 
-    private void ResetThrowInState()
+    internal void ResetThrowInState()
     {
         isActivated = false;
         isHandlingTakerSelection = false;

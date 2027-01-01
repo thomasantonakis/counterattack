@@ -31,11 +31,19 @@ namespace CounterAttack.Online
             KeyCode.Keypad3, KeyCode.Keypad4, KeyCode.Keypad5, KeyCode.Keypad6, KeyCode.KeypadMultiply };
         private static readonly KeyCode[] CameraPresets = { KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3, KeyCode.Alpha4,
             KeyCode.Keypad1, KeyCode.Keypad2, KeyCode.Keypad3, KeyCode.Keypad4 };
-        private static readonly KeyCode[] Keys={KeyCode.P,KeyCode.L,KeyCode.C,KeyCode.F,KeyCode.M,KeyCode.S,KeyCode.R,KeyCode.D,KeyCode.B,KeyCode.N,KeyCode.T,KeyCode.X,
+        private static readonly KeyCode[] Keys={KeyCode.O,KeyCode.P,KeyCode.L,KeyCode.C,KeyCode.F,KeyCode.M,KeyCode.S,KeyCode.R,KeyCode.D,KeyCode.B,KeyCode.N,KeyCode.T,KeyCode.X,
             KeyCode.Q,KeyCode.K,KeyCode.H,KeyCode.G,KeyCode.V,KeyCode.A,KeyCode.Return,KeyCode.KeypadEnter};
         public void Display(OnlineGroundPassState publication)
         {
             state = publication;
+            if (publication?.stage == "stoppage.answer")
+            {
+                bool responder = !OnlineRoomSession.IsSpectator && board.localTeam.ToString() == publication.owner;
+                EndHalfPanel.Show(publication.instruction.text, publication.homeStats?.totalGoals ?? 0,
+                    publication.awayStats?.totalGoals ?? 0, publication.stoppageRemaining, responder,
+                    publication.endHalfSeconds, accept => Submit(accept ? "stoppage.accept" : "stoppage.refuse"));
+            }
+            else EndHalfPanel.Hide();
             RefreshPublishedHighlights(publication);
             if (OnlineRoomSession.IsSpectator) return;
             PresentTargetHover(localHoveredHex);
@@ -147,6 +155,11 @@ namespace CounterAttack.Online
         private void Update()
         {
             if(!samplePhysicalInput || board==null || !board.liveFullRoom)return;
+            if (EndHalfPanel.BlocksInput || state?.stage == "stoppage.answer")
+            {
+                pressArmed = false;
+                return;
+            }
             if(RoomInputOwnership.CardOpen && Input.GetKeyDown(KeyCode.Space) && TryKey(KeyCode.Space)) return;
             if(RoomInputOwnership.BlocksHover)
             {

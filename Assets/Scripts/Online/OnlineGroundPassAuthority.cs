@@ -53,6 +53,7 @@ namespace CounterAttack.Online
         public bool hasSelectedTarget, hasInterceptor;
         public string[] legalActions;
         public OnlineGroundPassTokenState[] tokens;
+        public int endHalfSeconds;
         public DecisionTimingSnapshot timing;
         public float regulationSeconds;
         public int half;
@@ -310,6 +311,16 @@ namespace CounterAttack.Online
             else if(state.coin!=null)ReadCoinDecision(state,actions);
             else if(match.OnlineBetweenHalves){state.stage="match.transition";state.owner="None";state.awaitingRoll=state.awaitingTarget=false;}
             else if(state.matchComplete && state.gameState==MatchManager.GameState.MatchEnded.ToString()){state.stage="match.complete";state.owner="None";state.awaitingRoll=state.awaitingTarget=false;}
+            else if (match.EndHalfPending)
+            {
+                state.stage = "stoppage.answer";
+                state.owner = match.EndHalfHomeAttacks ? "Away" : "Home";
+                state.awaitingRoll = state.awaitingTarget = false;
+                state.endHalfSeconds = Mathf.CeilToInt(match.EndHalfSeconds);
+                state.timing = null;
+                AddAdditional(actions, "stoppage.accept", () => match.AnswerEndHalf(true));
+                AddAdditional(actions, "stoppage.refuse", () => match.AnswerEndHalf(false));
+            }
             else if (match.IsGameplayInputBlocked) state.stage = "blocked";
             else if(match.IsWaitingForExtraActionsRoll)
             {
@@ -396,7 +407,10 @@ namespace CounterAttack.Online
             }
             // Action-switch offers are appended after the primary phase decision.
             // Every lane must still obey a Room pause, intro or transport hold.
-            if(match.IsGameplayInputBlocked || state.isSharedPaused || state.connectionHeld)actions.Clear();
+            if (actions.Count > 0 && match.CanOfferEndHalf() && state.owner == (match.EndHalfHomeAttacks ? "Home" : "Away"))
+                AddAdditional(actions, "stoppage.offer", () => match.OfferEndHalf());
+            if ((match.IsGameplayInputBlocked && !match.EndHalfPending) || state.isSharedPaused || state.connectionHeld)
+                actions.Clear();
             if (state.catalogId == OnlineFullRoomBootstrap.Catalog)
             {
                 bool finalThirdActive = state.stage.StartsWith("final-third.", StringComparison.Ordinal);
@@ -460,6 +474,8 @@ namespace CounterAttack.Online
                 state.hexPreviews = OnlineHexPreview.Capture(match.hexGrid, target,
                     HeaderRules?.PublishedHeaderAtGoalTargets, shotPathRisk);
             }
+            if (match.EndHalfPending)
+                state.instruction = new OnlineInstructionObservation { text = match.EndHalfQuestion, owner = state.owner };
             state.legalActions = actions.OrderBy(a => a, StringComparer.Ordinal).ToArray();
             return state;
         }
