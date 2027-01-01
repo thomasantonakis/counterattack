@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-public sealed class EndHalfPanel : MonoBehaviour, IBeginDragHandler, IDragHandler
+public sealed class EndHalfPanel : MonoBehaviour, IInitializePotentialDragHandler, IBeginDragHandler, IDragHandler
 {
     [SerializeField] private RectTransform card;
     [SerializeField] private Button accept, refuse;
@@ -55,9 +55,22 @@ public sealed class EndHalfPanel : MonoBehaviour, IBeginDragHandler, IDragHandle
         else if (Input.GetKeyUp(KeyCode.Return) || Input.GetKeyUp(KeyCode.KeypadEnter)) Submit(true);
     }
 
+    public void OnInitializePotentialDrag(PointerEventData e)
+    {
+        var hit = e.pointerPressRaycast.gameObject;
+        if (e.button != PointerEventData.InputButton.Left || hit == null
+            || !hit.transform.IsChildOf(card) || hit.GetComponentInParent<Button>() != null)
+        {
+            // Keep the original button press intact, even when the pointer moves.
+            e.pointerDrag = null;
+            return;
+        }
+        e.useDragThreshold = false;
+    }
+
     public void OnBeginDrag(PointerEventData e)
     {
-        RectTransformUtility.ScreenPointToLocalPointInRectangle(Root, e.position, e.pressEventCamera, out var point);
+        RectTransformUtility.ScreenPointToLocalPointInRectangle(Root, e.pressPosition, e.pressEventCamera, out var point);
         offset = card.anchoredPosition - point;
     }
 

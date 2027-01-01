@@ -17,6 +17,45 @@ public sealed class EndHalfEditorTests
         return match;
     }
 
+    [Test]
+    public void InstructionsFollowEachAddedAction([Values(1, 2, 3, 4)] int half, [Values(true, false)] bool home)
+    {
+        using var board = new GoalkeeperBoxEntryFixture();
+        board.Board(home ? 1 : -1);
+        var match = board.match;
+        match.currentHalf = half;
+        match.currentState = MatchManager.GameState.BallControl;
+        match.teamInAttack = home ? MatchManager.TeamInAttack.Home : MatchManager.TeamInAttack.Away;
+        var settings = match.gameData.gameSettings;
+        settings.halfDuration = 45;
+        settings.numberOfHalfs = 2;
+        settings.tiebreaker = "Extra Time";
+        settings.gameMode = ApplicationManager.SinglePlayerGameMode;
+        settings.homeRoomPersona = home ? "AskHuman" : "Ted Lasso";
+        settings.awayRoomPersona = home ? "Ted Lasso" : "AskHuman";
+        board.ground.isAvailable = true;
+        var monitor = match.gameObject.AddComponent<GameDebugMonitor>();
+        monitor.matchManager = match;
+        monitor.groundBallManager = board.ground;
+        string Text() => monitor.GetCurrentInstructionSnapshotForLog()?.instructionText ?? "";
+        const string hint = "Press [O] to ask to end the half";
+        Assert.That(Text(), Does.Not.Contain(hint));
+        match.isHalfExpired = true;
+        Assert.That(Text(), Does.Not.Contain(hint));
+
+        match.refereeLeniency = 1;
+        var forced = new RollInputOverride { hasOverride = true, roll = 1 };
+        GoalkeeperBoxEntryFixture.Invoke(match, "DetermineExtraActions", (RollInputOverride?)forced);
+        Assert.That(match.extraActionsRemaining, Is.EqualTo(2));
+        Assert.That(Text(), Does.Contain(hint).And.Contain("[P]"));
+        Assert.That(match.OfferEndHalf(), Is.True);
+        Assert.That(Text(), Does.Not.Contain(hint).And.Contain("[P]"));
+        match.RecordResolvedAction(MatchManager.MatchActionKind.StandardPass);
+        Assert.That(Text(), Does.Contain(hint).And.Contain("[P]"));
+        match.RecordResolvedAction(MatchManager.MatchActionKind.StandardPass);
+        Assert.That(Text(), Does.Not.Contain(hint));
+    }
+
     [TestCase("Mike Bassett")]
     [TestCase("Ted Lasso")]
     public void CpuPlaysOnAndRefuses(string manager)
