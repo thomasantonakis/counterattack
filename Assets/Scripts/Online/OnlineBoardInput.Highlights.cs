@@ -17,8 +17,11 @@ namespace CounterAttack.Online
         private HexCell shotHoverOrigin, shotHoverTarget;
         private string shotHoverReason;
         private Vector3 publishedGoalBallPose;
+        private readonly RepositionHighlights publishedReposition = new();
+
         private void ClearPublishedHighlights()
         {
+            publishedReposition.Select(null);
             foreach (var hex in publishedHintHexes)
                 if (hex != null) hex.ClearRaisedGoalTarget();
             foreach(var item in publishedPreviewHeights)if(item.Key!=null)
@@ -35,6 +38,12 @@ namespace CounterAttack.Online
             if(!isActiveAndEnabled || board==null || !board.liveFullRoom)return;
             if(publication==null || publication.connectionHeld || publication.isSharedPaused || publication.stage=="blocked")return;
             if (!OnlineRoomSession.IsGuest) return;
+
+            // The snapshot includes the selected actor even on the first frame after reconnect.
+            if (publication.selectedPlayer != null
+                && publication.stage is "kickoff.setup" or "set-piece.target" or "final-third.target")
+                publishedReposition.Select(board.tokens.FirstOrDefault(player =>
+                    OnlineRollPublication.ActorId(player) == publication.selectedPlayer));
 
             // Replicate the authority's gameplay previews without deriving colors from legal actions.
             foreach(var preview in publication.hexPreviews??System.Array.Empty<OnlineHexPreview>())
@@ -105,11 +114,10 @@ namespace CounterAttack.Online
                 "ground.target" or "ftp.target" => true,
                 "ftp.move" => board.match.difficulty_level == 2,
                 "long.target" or "high.target" or "penalty.target" or "throw.target" => true,
-                "set-piece.target" => board.match.difficulty_level == 1,
+                "set-piece.target" or "kickoff.move" or "final-third.target" => true,
                 "shot.target" => board.match.difficulty_level == 2,
                 "shot.move" => hex.BasePreviewHighlight.Reason != null,
                 "header.target" => hex.BasePreviewHighlight.Reason is "HeaderTargetFree" or "HeaderTargetRisk",
-                "kickoff.move" => false,
                 _ => hex.BasePreviewHighlight.Reason is "PaceAvailable" or "PaceRisk" or "DangerousTackle" or "reposition"
             };
             return assisted ? action : null;
