@@ -1321,7 +1321,7 @@ public partial class MatchManager : MonoBehaviour
     public bool IsResolvingExtraActionsRoll => isWaitingForExtraActionsRoll || shownStoppageResult == stoppagePresentationVersion;
     public int CurrentHalf => currentHalf;
     public bool IsPauseMenuOpen => isPauseMenuOpen;
-    public bool IsGameplayInputBlocked => CounterAttack.Online.OnlineRoomSession.IsGuest
+    public bool IsGameplayInputBlocked => EndHalfPending || CounterAttack.Online.OnlineRoomSession.IsGuest
         || CounterAttack.Online.OnlineRoomSession.Current?.ResumePending==true
         || CounterAttack.Online.OnlineRoomSession.Current?.IntroPending==true || isPauseMenuOpen || RoomInputOwnership.IntroActive;
     public bool AreSubstitutionsAvailable => areSubstitutionsAvailable;
@@ -4890,6 +4890,7 @@ public partial class MatchManager : MonoBehaviour
         {
             // Stoppage is measured in actions: each consumed action represents a minute.
             CreditPossessionTime(possessionActionTeam ?? teamInAttack, 60f);
+            offeredThisAction = false;
             extraActionsRemaining = Mathf.Max(0, extraActionsRemaining - 1);
         }
 
@@ -4964,6 +4965,7 @@ public partial class MatchManager : MonoBehaviour
             details: CreateDetails(("refereeLeniency", refereeLeniency)));
         int roll = diceRoll.roll;
         extraActionsTotal = Mathf.Min(refereeLeniency + roll, GetStoppageActionCap());
+        offeredThisAction = false;
         extraActionsRemaining = extraActionsTotal;
         extraActionsDetermined = true;
         isWaitingForExtraActionsRoll = false;
@@ -6041,6 +6043,11 @@ public partial class MatchManager : MonoBehaviour
     public bool CanCreateRuntimeSnapshot(out string reason)
     {
         reason = string.Empty;
+        if (EndHalfPending)
+        {
+            reason = "Wait for the answer to the end-half offer before saving.";
+            return false;
+        }
         if (gameData == null || gameData.gameSettings == null)
         {
             reason = "Cannot save before match settings are loaded.";
@@ -6147,6 +6154,7 @@ public partial class MatchManager : MonoBehaviour
                 isHalfExpired = isHalfExpired,
                 extraActionsDetermined = extraActionsDetermined,
                 extraActionsTotal = extraActionsTotal,
+                offeredThisAction = offeredThisAction,
                 extraActionsRemaining = extraActionsRemaining,
                 isWaitingForExtraActionsRoll = isWaitingForExtraActionsRoll,
                 isMatchComplete = isMatchComplete,
@@ -6418,6 +6426,7 @@ public partial class MatchManager : MonoBehaviour
             isHalfExpired = snapshot.clock.isHalfExpired;
             extraActionsDetermined = snapshot.clock.extraActionsDetermined;
             extraActionsTotal = Mathf.Max(0, snapshot.clock.extraActionsTotal);
+            offeredThisAction = snapshot.clock.offeredThisAction;
             extraActionsRemaining = Mathf.Max(0, snapshot.clock.extraActionsRemaining);
             isWaitingForExtraActionsRoll = snapshot.clock.isWaitingForExtraActionsRoll;
             isMatchComplete = snapshot.clock.isMatchComplete;

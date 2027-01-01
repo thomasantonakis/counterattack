@@ -475,6 +475,10 @@ public partial class GameDebugMonitor : MonoBehaviour
                 shouldFlashInstruction);
         }
 
+        if (matchManager != null && matchManager.EndHalfPending)
+            return CreateInstructionSnapshot(nameof(MatchManager), matchManager.EndHalfQuestion,
+                ResolveInstructionSide(!matchManager.EndHalfHomeAttacks), false);
+
         string matchInstruction = matchManager != null ? matchManager.GetInstructions() : string.Empty;
         if (!string.IsNullOrWhiteSpace(matchInstruction))
         {
@@ -486,6 +490,9 @@ public partial class GameDebugMonitor : MonoBehaviour
         List<string> activeInstructions = new List<string>();
         List<string> activeManagers = new List<string>();
         InstructionSide resolvedInstructionSide = InstructionSide.Neutral;
+
+        if (matchManager != null && matchManager.CanOfferEndHalf())
+            activeInstructions.Add(MatchManager.OfferHint);
 
         // Walk-up/celebration messages take priority above. During the kick,
         // retain its stakes alongside the active shooter/keeper/loose-ball prompt.

@@ -88,6 +88,7 @@ namespace CounterAttack.Online
             if (control.Sequence <= lastSequence[team]) return Reply(OnlineCommandStatus.StaleSequence);
             if (!protocol.BothConnected) return Reply(OnlineCommandStatus.Disconnected);
             bool full=protocol.Compatibility.Catalog==OnlineFullRoomBootstrap.Catalog;
+            if (match.EndHalfPending) return Reply(OnlineCommandStatus.NotReady);
             bool nativeRoom=full && match.gameObject.scene.name==OnlineRoomStartup.SceneName;
             var room = OnlineRoomSession.Current;
             bool resumeReady = control.ActionId == ResumeReadyAction;

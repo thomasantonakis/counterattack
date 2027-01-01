@@ -317,6 +317,8 @@ public class GameInputManager : MonoBehaviour
     {
         if (TutorialRoom.Active != null) return;
         if (CounterAttack.Online.OnlineRoomSession.Current?.HasInitialData == true) return;
+        if (EndHalfPanel.BlocksInput) return;
+        if (Input.GetKeyDown(KeyCode.O) && !RoomInputOwnership.BlocksHover && !IsPresentationModalActive && MatchManager.Instance?.OfferEndHalf() == true) return;
         // cameraController.HandleCameraInput();
         ProcessInputs();
     }

@@ -67,7 +67,7 @@ namespace CounterAttack.Online
                 movementTokenStatus = state.tokens != null && OnlineMovementTokenStatusFrame.Valid(state.movementTokenStatus, state.tokens)
                     ? state.movementTokenStatus : null,
                 clock = new { state.half, state.regulationSeconds, running = state.clockRunning,
-                    state.halfExpired, state.stoppageDetermined, state.stoppageTotal, state.stoppageRemaining },
+                    state.halfExpired, state.stoppageDetermined, state.stoppageTotal, state.stoppageRemaining, state.endHalfSeconds },
                 paused = state.isSharedPaused,
                 held = state.connectionHeld,
                 state.matchComplete,

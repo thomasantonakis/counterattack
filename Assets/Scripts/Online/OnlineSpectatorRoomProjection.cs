@@ -122,6 +122,11 @@ namespace CounterAttack.Online
                 coin = snapshot["coin"]?.ToObject<OnlineCoinTossSnapshot>(),
                 shootout = ReadShootout(snapshot["shootout"], home, away)
             };
+            if (state.instruction != null && (int?)clock?["endHalfSeconds"] is > 0 and <= 10)
+            {
+                state.stage = "stoppage.answer";
+                state.endHalfSeconds = (int)clock["endHalfSeconds"];
+            }
             var movement = snapshot["movementPanel"]?.ToObject<OnlineMovementPanelFrame>();
             if (OnlineMovementPanelFrame.Valid(movement)) state.movementPanel = movement;
             var status = snapshot["movementTokenStatus"]?.ToObject<OnlineMovementTokenStatusFrame>();

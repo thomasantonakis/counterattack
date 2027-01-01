@@ -31,6 +31,10 @@ namespace CounterAttack.Online
         public static string Key(OnlineGroundPassState state,KeyCode key)
         {
             string available(string action)=>state?.legalActions?.Contains(action)==true?action:null;
+            if (key == KeyCode.O) return available("stoppage.offer");
+            if (key == KeyCode.Escape) return available("stoppage.refuse");
+            if (state?.stage == "stoppage.answer" && key is KeyCode.Return or KeyCode.KeypadEnter)
+                return available("stoppage.accept");
             switch(key)
             {
                 case KeyCode.P:return OneOf(state,"ground.start","set-piece.ground","throw.feet","final-third.pass");

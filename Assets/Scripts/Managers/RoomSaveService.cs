@@ -915,6 +915,7 @@ public class RoomMovementOpeningSnapshot
 [Serializable]
 public class RoomClockSnapshot
 {
+    public bool offeredThisAction;
     public int currentHalf;
     public float currentHalfRegulationSeconds;
     public int completedActionsThisHalf;

@@ -349,7 +349,7 @@ public class MatchStatsUI : MonoBehaviour
             return;
         }
 
-        if ((online || !GameInputManager.IsPresentationModalActive) && Input.GetKeyUp(KeyCode.E)
+        if (!EndHalfPanel.BlocksInput && (online || !GameInputManager.IsPresentationModalActive) && Input.GetKeyUp(KeyCode.E)
             && (!online || !CounterAttack.Online.OnlineBoardInput.KeyboardOwnedByUI(KeyCode.E)))
         {
             TogglePanel();
