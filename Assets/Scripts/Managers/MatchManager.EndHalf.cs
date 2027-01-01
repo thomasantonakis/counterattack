@@ -14,7 +14,18 @@ public partial class MatchManager
     private bool CpuManager(bool home) => !IsOnlineAuthorityControlled
         && AIManager.ResolveRoomPersona(gameData?.gameSettings, home ? "Home" : "Away") == AIManager.RoomPersona.CodexTactician;
 
-    public bool CanOfferEndHalf()
+    /// <summary>The CPU who plays for this team. In an unattended match both teams have one.</summary>
+    private QuickManager CpuManagerOf(bool home)
+    {
+        string team = home ? "Home" : "Away";
+        var decisions = FindAnyObjectByType<RoomDecisionManager>();
+        if (decisions != null && decisions.quickManagers.TryGetValue(team, out var manager)) return manager;
+        int generation = AIManager.GafferGeneration(AIManager.GafferOf(gameData?.gameSettings, team));
+        return new QuickManager(new ManagerTactics { generation = Mathf.Max(ManagerTactics.MikeBassett, generation) }, 1);
+    }
+
+    /// <param name="byCpu">Asked for the CPU that attacks. A person cannot offer in its place.</param>
+    public bool CanOfferEndHalf(bool byCpu = false)
     {
         if (!isHalfExpired || !extraActionsDetermined || extraActionsRemaining <= 0 || offeredThisAction
             || IsResolvingExtraActionsRoll || isMatchComplete || isHalfTimeFlowRunning || isHalfEndPendingAfterGoalFlow
@@ -33,7 +44,7 @@ public partial class MatchManager
             return false;
 
         if (timingThrowIn == null) timingThrowIn = FindAnyObjectByType<ThrowInManager>();
-        if (CpuManager(EndHalfHomeAttacks))
+        if (CpuManager(EndHalfHomeAttacks) != byCpu)
             return false;
 
         if (freeKickManager?.isActivated == true)
@@ -48,13 +59,13 @@ public partial class MatchManager
             || currentState == GameState.GoalKick && pendingGoalKickRestartTaker != null;
     }
 
-    public bool OfferEndHalf()
+    public bool OfferEndHalf(bool byCpu = false)
     {
-        if (!CanOfferEndHalf()) return false;
+        if (!CanOfferEndHalf(byCpu)) return false;
         offeredThisAction = true;
         EndHalfPending = true;
         EndHalfSeconds = IsOnlineAuthorityControlled ? 10f : 0f;
-        if (CpuManager(!EndHalfHomeAttacks)) AnswerEndHalf(false);
+        if (CpuManager(!EndHalfHomeAttacks)) AnswerEndHalf(CpuManagerOf(!EndHalfHomeAttacks).AcceptsTheEnd(this, !EndHalfHomeAttacks));
         else if (!IsOnlineAuthorityControlled)
             EndHalfPanel.Show(EndHalfQuestion, gameData.stats.homeTeamStats.totalGoals, gameData.stats.awayTeamStats.totalGoals, extraActionsRemaining,
                 true, 0, accept => AnswerEndHalf(accept));

@@ -669,6 +669,7 @@ public sealed partial class TacticalBoard
     private void ReadShot(PlayerToken shooter, HexCell from, int handicap)
     {
         shotBy = shooter;
+        shotsRead++;
         shotPenalty = SnapshotPenalty(from, handicap);
         ownHexes.Clear();
         ownHexes.Add(from);

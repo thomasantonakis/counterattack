@@ -66,6 +66,13 @@ public class RoomDecisionManager : MonoBehaviour
         MatchManager match = MatchManager.Instance;
         // In the first frame the ball is not on its spot yet. The next one asks again.
         if (match.ball == null || match.ball.GetCurrentHex() == null) return;
+        if (match.EndHalfPending) return;
+        bool home = team == "Home";
+        if (match.EndHalfHomeAttacks == home && match.CanOfferEndHalf(true) && manager.OffersToEndTheHalf(match, home))
+        {
+            match.OfferEndHalf(true);
+            return;
+        }
         var watch = System.Diagnostics.Stopwatch.StartNew();
         List<RoomActionCandidate> listed;
         if (!string.IsNullOrEmpty(activeKickoffAutomationTeam) && match.kickoffManager != null

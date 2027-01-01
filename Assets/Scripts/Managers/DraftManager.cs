@@ -1072,7 +1072,10 @@ public partial class DraftManager : MonoBehaviour
             currentBatchNumber,
             totalBatchCount,
             GetRemainingSelectionsInCurrentBatch(),
-            draftPool != null ? draftPool.Count : 0);
+            draftPool != null ? draftPool.Count : 0)
+        {
+            RivalPlayers = GetOutfieldRosterPlayers(actingTeam == "Away" ? "Home" : "Away")
+        };
     }
 
     private void ArrangeSophisticatedRoster(string team, List<DraftDecisions.StarterAssignment> plan = null)
@@ -1089,7 +1092,9 @@ public partial class DraftManager : MonoBehaviour
         // Partial projections must not clear/move unrelated roster rows after
         // the first pick. Arrange a complete outfield XI, then refine it.
         if (rosterPlayers.Count < 10) return;
-        List<DraftDecisions.StarterAssignment> starterAssignments = plan ?? DraftDecisions.BuildSophisticatedStarterAssignments(rosterPlayers);
+        List<DraftDecisions.StarterAssignment> starterAssignments = plan
+            ?? (AIManager.DraftsLikeCarletto(currentSettings, team) ? DraftDecisions.BuildCarlettoStarters(rosterPlayers)
+                : DraftDecisions.BuildSophisticatedStarterAssignments(rosterPlayers));
         HashSet<Player> starterPlayers = new(starterAssignments.Select(assignment => assignment.Player));
         Queue<Player> benchPlayers = new(rosterSlots
             .Where(slot => !starterPlayers.Contains(slot.Player))

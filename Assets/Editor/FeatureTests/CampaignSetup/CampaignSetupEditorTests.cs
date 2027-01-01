@@ -324,7 +324,7 @@ public sealed class CampaignSetupEditorTests
                 return common.InverseTransformPoint(arrow.TransformPoint(arrow.rect.center)).x;
             }
             var difficulty = Dropdown("aiDifficulty");
-            Assert.That(difficulty.options.ConvertAll(option => option.text), Is.EqualTo(new[] { "Mike Bassett", "Ted Lasso" }));
+            Assert.That(difficulty.options.ConvertAll(option => option.text), Is.EqualTo(new[] { "Mike Bassett", "Ted Lasso", "Carletto" }));
             difficulty.value = 1;
             float expectedArrow = ArrowCenter(difficulty);
             foreach (string field in new[] { "homeKit", "awayKit", "thirdKit", "goalkeeperKit" })

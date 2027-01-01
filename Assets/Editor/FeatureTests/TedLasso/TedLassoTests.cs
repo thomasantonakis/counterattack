@@ -9,124 +9,18 @@ using UnityEngine;
 /// that day, and Ted Lasso what the owner asked for.
 /// </summary>
 [Category("TedLasso")]
-public sealed partial class TedLassoTests
+public sealed partial class TedLassoTests : GafferMoments
 {
-    private GoalkeeperBoxEntryFixture board;
-
-    [SetUp] public void SetUp() => board = new GoalkeeperBoxEntryFixture();
-    [TearDown] public void TearDown() => board.Dispose();
-
     // Shirt: pace, dribbling, tackling, heading, high pass, shooting, saving, aerial, handling. H is the person's team, A the CPU's.
     private const string Squads = "H1:6,2,0,0,4,0,4,5,4 H2:5,2,5,4,6,2,0,0,0 H3:5,1,4,4,6,1,0,0,0 H4:4,2,6,6,3,2,0,0,0 H5:5,2,5,5,5,2,0,0,0 "
         + "H6:4,2,5,5,6,3,0,0,0 H7:4,5,2,4,6,5,0,0,0 H8:5,4,3,4,5,2,0,0,0 H9:4,3,1,6,4,5,0,0,0 H10:4,2,1,4,4,6,0,0,0 H11:6,2,2,2,4,5,0,0,0 "
         + "A1:5,1,0,0,4,0,6,6,4 A2:6,3,3,3,4,3,0,0,0 A3:5,4,3,3,5,4,0,0,0 A4:4,1,5,6,4,2,0,0,0 A5:4,2,5,5,4,3,0,0,0 A6:4,3,4,5,6,1,0,0,0 "
         + "A7:6,4,2,1,5,4,0,0,0 A8:5,3,3,4,4,4,0,0,0 A9:4,4,1,4,4,6,0,0,0 A10:5,5,1,3,6,4,0,0,0 A11:5,4,3,4,6,5,0,0,0";
 
-    private Dictionary<string, PlayerToken> players;
-    private int side;
+    private void Moment(int side, bool cpuAttacks, (int x, int z) ball, string places) => Moment(side, cpuAttacks, ball, places, Squads);
 
     private static QuickManager Mike() => new(new ManagerTactics { name = "Mike" }, 1) { explains = true };
     private static QuickManager Ted() => new(new ManagerTactics { name = "Ted", generation = ManagerTactics.TedLasso }, 1) { explains = true };
-
-    /// <summary>A hex of the match. With side -1 the whole board is turned round.</summary>
-    private HexCell At(int x, int z) => side > 0 ? board.Hex(x, z) : board.Hex(-x, x % 2 == 0 ? -z : -z - 1);
-    private (int x, int z) Real(HexCell hex)
-    {
-        var (x, z) = (hex.coordinates.x, hex.coordinates.z);
-        return side > 0 ? (x, z) : (-x, x % 2 == 0 ? -z : -z - 1);
-    }
-
-    /// <summary>The board of one step of the match, as Documentation/Setup/LiveMatch records it. The person attacks to the right.</summary>
-    private void Moment(int side, bool cpuAttacks, (int x, int z) ball, string places, string squads = Squads)
-    {
-        this.side = side;
-        board.Board(side);
-        board.match.playerTokenManager.allTokens.Clear();
-        foreach (var hex in board.grid.cells) { hex.occupyingToken = null; hex.isAttackOccupied = hex.isDefenseOccupied = false; }
-        board.match.teamInAttack = cpuAttacks ? MatchManager.TeamInAttack.Away : MatchManager.TeamInAttack.Home;
-        players = new Dictionary<string, PlayerToken>();
-        foreach (var entry in squads.Split(' '))
-        {
-            var (shirt, n) = (entry.Split(':')[0], entry.Split(':')[1].Split(',').Select(int.Parse).ToArray());
-            int number = int.Parse(shirt.Substring(1));
-            var token = players[shirt] = board.Token(shirt, shirt[0] == 'H', number == 1, number);
-            token.isAttacker = shirt[0] == 'A' == cpuAttacks;
-            (token.pace, token.dribbling, token.tackling, token.heading, token.highPass) = (n[0], n[1], n[2], n[3], n[4]);
-            (token.shooting, token.saving, token.aerial, token.handling) = (n[5], n[6], n[7], n[8]);
-        }
-        foreach (var entry in places.Split(' '))
-        {
-            var at = entry.Split(':')[1].Split(',').Select(int.Parse).ToArray();
-            board.Place(players[entry.Split(':')[0]], At(at[0], at[1]));
-        }
-        GoalkeeperBoxEntryFixture.Invoke(board.grid, "LoadPrecomputedShootingPaths");
-        var ballHex = At(ball.x, ball.z);
-        board.ball.PlaceAtCell(ballHex);
-        board.match.attackHasPossession = ballHex.GetOccupyingToken() is { } holder && holder.isAttacker;
-        if (board.match.attackHasPossession) board.match.SetLastToken(ballHex.GetOccupyingToken());
-    }
-
-    private static RoomActionCandidate Key(string key, RoomActionType type) => new()
-        { manager = nameof(MatchManager), actionType = type, step = RoomDecisionStep.ChooseActionType, key = key, isExecutableNow = true };
-
-    private static RoomActionCandidate[] FreePlay() => new[] { Key("P", RoomActionType.GroundPass), Key("C", RoomActionType.HighPass),
-        Key("L", RoomActionType.LongBall), Key("M", RoomActionType.StartMovement) };
-
-    private RoomActionCandidate Choose(QuickManager manager, IEnumerable<RoomActionCandidate> offered, long situation = 1)
-    {
-        var chosen = manager.Choose(board.match, false, offered.ToList(), situation);
-        if (manager.Notes != null) TestContext.WriteLine("   " + manager.Notes);
-        TestContext.WriteLine($"{chosen.actionType} {chosen.key} {(chosen.targetHex == null ? "" : Real(chosen.targetHex).ToString())}: {manager.Weighed}");
-        return chosen;
-    }
-
-    /// <summary>The CPU's part of a movement phase, as the game offers it.</summary>
-    private void MovementPhase(QuickManager manager, int moves, bool attacks, params string[] movedAlready) => MovementPhase(manager, false, moves, attacks, movedAlready);
-
-    private PlayerToken tackledWithoutMoving;
-
-    private void MovementPhase(QuickManager manager, bool home, int moves, bool attacks, params string[] movedAlready)
-    {
-        tackledWithoutMoving = null;
-        var movement = board.movement;
-        movement.isActivated = true;
-        (movement.isMovementPhaseAttack, movement.isMovementPhaseDef) = (attacks, !attacks);
-        movement.movedTokens.Clear();
-        foreach (string shirt in movedAlready) movement.movedTokens.Add(players[shirt]);
-        var ball = board.ball.GetCurrentHex();
-        RoomActionCandidate Offer(PlayerToken player, HexCell hex) => new() { manager = nameof(MovementPhaseManager), targetHex = hex,
-            actionType = RoomActionType.StartMovement, step = hex == null ? RoomDecisionStep.ChooseActor : RoomDecisionStep.ChooseTarget,
-            actor = player, targetToken = hex == null ? player : null, isExecutableNow = true };
-        RoomActionCandidate End() => new() { manager = nameof(MatchManager), actionType = RoomActionType.Decline, key = "X",
-            step = RoomDecisionStep.InterruptionChoice, isExecutableNow = true, isForfeit = true };
-        int situation = 0;
-        var waiting = players.Values.Where(p => p.isHomeTeam == home && !movement.movedTokens.Contains(p)).ToList();
-        while (moves-- > 0)
-        {
-            var chosen = manager.Choose(board.match, home, waiting.Select(p => Offer(p, null)).Append(End()).ToList(), ++situation);
-            string weighed = manager.Weighed;
-            if (manager.Notes != null) TestContext.WriteLine("   " + manager.Notes);
-            if (chosen.isForfeit) { TestContext.WriteLine("stops: " + weighed); break; }
-            var player = chosen.actor;
-            movement.selectedToken = player;
-            var hexes = HexGridUtils.GetReachableHexes(board.match.hexGrid, player.GetCurrentHex(), player.pace).reachableHexes
-                .Where(hex => hex != ball || board.match.CanTokenCollectHangingPass(player));
-            var offers = hexes.Select(hex => Offer(player, hex)).Append(End());
-            if (!attacks && !player.IsGoalKeeper && board.match.attackHasPossession && TacticalBoard.Distance(player.GetCurrentHex(), ball) == 1)
-                offers = offers.Append(new RoomActionCandidate { manager = nameof(MovementPhaseManager), actionType = RoomActionType.Tackle, key = "T",
-                    step = RoomDecisionStep.InterruptionChoice, isExecutableNow = true });
-            chosen = manager.Choose(board.match, home, offers.ToList(), ++situation);
-            if (chosen.isForfeit) break;
-            if (chosen.key == "T") { tackledWithoutMoving = player; TestContext.WriteLine($"{player.playerName} tackles without moving, {weighed}"); break; }
-            TestContext.WriteLine($"{player.playerName}: {Real(player.GetCurrentHex())} to {Real(chosen.targetHex)}, {weighed}");
-            board.Place(player, chosen.targetHex);
-            // A defender who picks up a loose ball ends the phase, and the moves that are left are gone.
-            if (!attacks && !board.match.attackHasPossession && chosen.targetHex == ball) break;
-            waiting.Remove(player);
-            movement.movedTokens.Add(player);
-            if (attacks) movement.attackersMoved++; else movement.defendersMoved++;
-        }
-    }
 
     [Test]
     public void AManagerKeepsItsGenerationWhenSavedAndLoaded()

@@ -791,6 +791,9 @@ public sealed partial class QuickManager
                     return tactics[Tactic.FirstTimeUrge] * (IsTed ? BestFirstTimePass(board) : BestPass(board, TacticalBoard.FirstTimeRange, 1f));
                 case RoomActionType.HighPass:
                     float cross = tactics[Tactic.HighPassUrge] * BestCross(board, TacticalBoard.HighRange, 8);
+                    if (restart && DangerousFreeKick(match, board))
+                        foreach (var (landing, _) in HeadersOnTheRun(match, board, board.holder?.token))
+                            cross = Mathf.Max(cross, tactics[Tactic.HighPassUrge] * CrossValue(board, landing, null, 8));
                     return IsTed && cross > 0f && match.freeKickManager?.isCornerKick == true ? cross * HeaderFirst : cross;
                 case RoomActionType.LongBall:
                     return tactics[Tactic.LongBallUrge] * BestLongBall(match, board);
@@ -1329,7 +1332,12 @@ public sealed partial class QuickManager
             return Best(open, a => Player(a)?.shooting);
         var kick = match.freeKickManager;
         if (kick != null && kick.isActivated && (kick.isWaitingForKickerSelection || kick.isWaitingForFinalKickerSelection))
+        {
+            var board = IsCarletto ? new TacticalBoard(match, tactics) : null;
+            if (board != null && DangerousFreeKick(match, board))
+                return Best(open, a => Player(a) == null ? null : kick.isWaitingForFinalKickerSelection ? BestKick(match, board, Player(a)) : StandsOverTheBall(match, board, Player(a)));
             return Best(open, a => Player(a) == null || IsTed && kick.isCornerKick && Player(a).IsGoalKeeper ? null : TakesIt(match, Player(a)));
+        }
         return Has(open, RoomActionType.PenaltyKick, RoomDecisionStep.Confirm) ? Key(open, "Enter") : null;
     }
 
@@ -1358,6 +1366,7 @@ public sealed partial class QuickManager
                     planned = default;
                     return action;
                 }
+        if (BackToTheGoalLine(match, board, keeper, open) is { } line) return line;
         if (PassToRunOutFor(match, board, keeper) is { } space)
         {
             // Close enough already, or one free step makes it so: the goalkeeper picks the ball up in the movement phase.
@@ -1583,6 +1592,8 @@ public sealed partial class QuickManager
     private TacticalBoard.Piece TakerAt(MatchManager match, TacticalBoard board)
     {
         TacticalBoard.Piece taker = null;
+        bool carletto = DangerousFreeKick(match, board);
+        float TakesIt(MatchManager match, PlayerToken player) => carletto ? StandsOverTheBall(match, board, player) : this.TakesIt(match, player);
         foreach (var piece in board.attackers)
             if (!piece.keeper && TacticalBoard.Distance(piece.hex, board.ballHex) <= 1
                 && (taker == null || TakesIt(match, piece.token) > TakesIt(match, taker.token))) taker = piece;
@@ -1619,6 +1630,8 @@ public sealed partial class QuickManager
         }
         foreach (var hex in match.hexGrid.cells)
             if (hex != null && (hex.coordinates.x & 1) == 0 && (hex.coordinates.z & 1) == 0) Judge(hex);
+        // The places over the ball are never among every fourth hex.
+        if (piece.attacks && DangerousFreeKick(match, board)) foreach (var hex in board.ballHex.GetNeighbors(match.hexGrid)) Judge(hex);
         if (best.target != null) foreach (var hex in best.target.GetNeighbors(match.hexGrid)) Judge(hex);
         return best;
     }
@@ -1651,6 +1664,7 @@ public sealed partial class QuickManager
         {
             // The ball is not loose. Its taker stays, and nobody else has anything to do there.
             const float needed = .2f;
+            if (IsCarletto && piece != board.taker) gain += ForTheFreeKick(MatchManager.Instance, board, piece, to) - ForTheFreeKick(MatchManager.Instance, board, piece, piece.hex);
             if (IsTed && piece != board.taker) gain += ForTheCorner(MatchManager.Instance, board, piece, to) - ForTheCorner(MatchManager.Instance, board, piece, piece.hex);
             return piece == board.taker && TacticalBoard.Distance(to, board.ballHex) > 1 ? gain - needed : gain;
         }
@@ -1693,6 +1707,7 @@ public sealed partial class QuickManager
         // He goes, compared with he stays. Against "nobody was asked" the one who stands best in the way looked good everywhere.
         if (IsTed && !piece.attacks && !piece.keeper) gain += TheAttackStopped * (board.GoalThreat(piece, piece.hex) - board.GoalThreat(piece, to))
             + RunsBack(board, piece, to);
+        if (IsCarletto && !piece.attacks && !piece.keeper) gain += KeepsFromTheFinishers(board, piece, to);
         if (!piece.attacks && !piece.keeper && TacticalBoard.Distance(to, board.ballHex) == 1 && !board.holder.keeper
             && TacticalBoard.Distance(piece.hex, board.ballHex) > 1)
         {

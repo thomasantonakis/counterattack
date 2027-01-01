@@ -51,6 +51,8 @@ public static partial class DraftDecisions
         public int TotalBatchCount { get; }
         public int PicksLeftInBatch { get; }
         public int RemainingUndealtPlayers { get; }
+        /// <summary>The outfield players the other team has so far. Both squads are open during the draft.</summary>
+        public IReadOnlyList<Player> RivalPlayers { get; set; } = new List<Player>();
     }
 
     public sealed class StarterAssignment

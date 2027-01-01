@@ -57,12 +57,20 @@ public sealed class CpuMatchPlayerPlayModeTests
     public IEnumerator HumanPacedMatch([Values(1, 2, 3)] int seed) => Call("RunHumanPacedMatch", seed);
 
     [UnityTest, Explicit, Category("CpuMatch"), Timeout(6000000)]
-    public IEnumerator AgainstTheGaffer([Values(1, 2, 3)] int seed, [Values("Mike Bassett", "Ted Lasso")] string manager)
+    public IEnumerator AgainstTheGaffer([Values(1, 2, 3)] int seed, [Values("Mike Bassett", "Ted Lasso", "Carletto")] string manager)
         => Call("RunAgainstTheGaffer", 15, 1, seed, manager);
 
     [UnityTest, Explicit, Category("CpuMatch"), Timeout(6000000)]
-    public IEnumerator WholeMatchWithTheGaffer([Values(1)] int seed, [Values("Mike Bassett", "Ted Lasso")] string manager)
+    public IEnumerator WholeMatchWithTheGaffer([Values(1)] int seed, [Values("Mike Bassett", "Ted Lasso", "Carletto")] string manager)
         => Call("RunAgainstTheGaffer", 45, 2, seed, manager);
+
+    [UnityTest, Explicit, Category("CpuMatch"), Timeout(6000000)]
+    public IEnumerator CarlettoAgainstTed([Values(1, 2, 3, 4)] int seed, [Values(true, false)] bool carlettoAtHome)
+        => carlettoAtHome ? Call("RunManagers", seed, "Carletto", "Ted Lasso") : Call("RunManagers", seed, "Ted Lasso", "Carletto");
+
+    // Both can offer and accept here, so a half can end before its added actions are used up.
+    [UnityTest, Explicit, Category("CpuMatch"), Timeout(6000000)]
+    public IEnumerator CarlettoAgainstHimself([Values(2)] int seed) => Call("RunManagers", seed, "Carletto", "Carletto");
 
     // Goes on with the copies of saved matches in TestResults/CpuMatches/Saved.
     [UnityTest, Explicit, Category("CpuMatch"), Timeout(6000000)]

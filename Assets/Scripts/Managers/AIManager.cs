@@ -19,7 +19,7 @@ public class AIManager : MonoBehaviour
     public const string GafferPersona = "Mike Bassett";
 
     /// <summary>The managers a person can play against, from the first to the best. The place in the list is their <see cref="ManagerTactics.generation"/>, from 1.</summary>
-    public static readonly string[] Gaffers = { GafferPersona, "Ted Lasso" };
+    public static readonly string[] Gaffers = { GafferPersona, "Ted Lasso", "Carletto" };
 
     /// <summary>What Mike Bassett was called before. A match saved under one of these names goes on against him.</summary>
     private static readonly string[] EarlierGafferNames = { "The Gaffer" };
@@ -73,8 +73,16 @@ public class AIManager : MonoBehaviour
         return DraftDecisions.ChooseOutfielder(profile, visiblePlayers, currentTeamTurn);
     }
 
+    /// <summary>Carletto and everybody after him have their own draft and line-up.</summary>
+    public static bool DraftsLikeCarletto(GameSettings settings, string team)
+    {
+        string manager = string.Equals(team, "Away", System.StringComparison.OrdinalIgnoreCase) ? settings?.awayRoomPersona : settings?.homeRoomPersona;
+        return GafferGeneration(string.IsNullOrWhiteSpace(manager) ? settings?.defaultRoomPersona : manager) >= ManagerTactics.Carletto;
+    }
+
     public DraftDecisions.DraftAction GetDraftDecision(GameSettings settings, DraftDecisions.DraftContext context)
     {
+        if (DraftsLikeCarletto(settings, context?.Team)) return DraftDecisions.ChooseCarlettoOutfielder(context);
         Persona persona = ResolveDraftPersona(settings, context?.Team);
         DraftDecisions.DraftProfile profile = ResolveDraftProfile(persona);
         return DraftDecisions.ChooseOutfielder(profile, context);
@@ -90,6 +98,7 @@ public class AIManager : MonoBehaviour
 
     public string DescribeDraftDecision(GameSettings settings, DraftDecisions.DraftContext context, Player selectedPlayer)
     {
+        if (DraftsLikeCarletto(settings, context?.Team)) return DraftDecisions.DescribeCarlettoDecision(context);
         Persona persona = ResolveDraftPersona(settings, context?.Team);
         DraftDecisions.DraftProfile profile = ResolveDraftProfile(persona);
         return $"AI manager selected persona '{persona}' for {context?.Team} draft turn. {DraftDecisions.DescribeOutfielderDecision(profile, context, selectedPlayer)}";
