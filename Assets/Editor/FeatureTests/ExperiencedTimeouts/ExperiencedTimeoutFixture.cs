@@ -46,6 +46,55 @@ public sealed partial class GoalkeeperBoxEntryFixture
         }
         yield break;
     }
+    public IEnumerator RunFinalThirdBudget(int level, int side)
+    {
+        Board(side);
+        match.difficulty_level = level;
+        match.isClockRunning = true;
+        Place(attacker, Hex(14 * side));
+        Place(defender, Hex(-13 * side, 4));
+        ball.PlaceAtCell(attacker.currentHex);
+        match.SetLastToken(attacker);
+        var mover = Token("F3 mover", true, false, 6);
+        var spare = Token("F3 spare", true, false, 7);
+        var origin = Hex(-14 * side);
+        var spareOrigin = Hex(-15 * side, 4);
+        Place(mover, origin);
+        Place(spare, spareOrigin);
+        var f3 = match.finalThirdManager;
+        Subscribe(f3);
+        f3.TriggerFinalThirdPhase();
+        yield return Until(() => f3.OnlineDecisionStage == "select", "F3 attacker selection");
+        match.RefreshDecisionTiming();
+        var decision = match.DecisionTiming.Current;
+        Assert.That(decision.kind, Is.EqualTo(DecisionKind.FinalThirdAttackingMovement));
+        Assert.That(f3.OnlineSelectablePlayers.Length, Is.GreaterThan(1));
+        Assert.That(decision.budget, Is.EqualTo((level == 1 ? 18f : level == 2 ? 15f : 10f) * f3.OnlineSelectablePlayers.Length));
+        match.AdvanceDecisionTiming(7f);
+        input.TryExecuteSyntheticHexClick(origin, "F3 mover", out _);
+        yield return Until(() => f3.OnlineDecisionStage == "target", "F3 destination selection");
+        match.RefreshDecisionTiming();
+        Assert.That(match.DecisionTiming.Current.id, Is.EqualTo(decision.id));
+        Assert.That(decision.remaining, Is.LessThanOrEqualTo(decision.budget - 7f));
+        int initialCount = f3.OnlineSelectablePlayers.Length;
+        match.difficulty_level = level == 3 ? 1 : 3;
+        match.RefreshDecisionTiming();
+        var switched = match.DecisionTiming.Current;
+        Assert.That(switched.id, Is.Not.EqualTo(decision.id));
+        Assert.That(switched.remaining, Is.EqualTo(initialCount * (level == 3 ? 18f : 10f)));
+
+        var target = grid.highlightedHexes.First(hex => hex != origin
+            && hex.GetOccupyingToken() == null && !hex.isOutOfBounds);
+        input.TryExecuteSyntheticHexClick(target, "F3 destination", out _);
+        yield return Until(() => f3.OnlineDecisionStage == "select" && mover.currentHex == target, "next F3 selection");
+        match.RefreshDecisionTiming();
+        Assert.That(match.DecisionTiming.Current.id, Is.EqualTo(switched.id));
+        Assert.That(f3.OnlineSelectablePlayers.Length, Is.EqualTo(initialCount - 1));
+        match.difficulty_level = 2;
+        match.RefreshDecisionTiming();
+        Assert.That(match.DecisionTiming.Current.remaining, Is.EqualTo((initialCount - 1) * 15f));
+    }
+
     public IEnumerator RunExperiencedFinalThirdTimeout(string scenario)
     {
         Board(1);

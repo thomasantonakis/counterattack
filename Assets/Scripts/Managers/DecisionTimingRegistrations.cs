@@ -209,12 +209,14 @@ public partial class FinalThirdManager
         bool defense = currentTeamMoving == "defense";
         bool takingMoves = isWaitingForTokenSelection || isWaitingForTargetHex || isMovingToken;
         bool betweenMoves = !forfeitWasPressed && !isWaitingForWhatToDo && currentMovableTokens?.Count > 0;
-        r.Decision(goalKick ? defense ? DecisionKind.GoalKickDefensiveSetup : DecisionKind.GoalKickAttackingSetup
-            : defense ? DecisionKind.FinalThirdDefensiveMovement : DecisionKind.FinalThirdAttackingMovement,
-            takingMoves || betweenMoves, takingMoves, phase: thisIsTheSecond.ToString(),
+        var kind = goalKick ? defense ? DecisionKind.GoalKickDefensiveSetup : DecisionKind.GoalKickAttackingSetup
+            : defense ? DecisionKind.FinalThirdDefensiveMovement : DecisionKind.FinalThirdAttackingMovement;
+        int level = MatchManager.Instance.difficulty_level;
+        // The service initializes the pool once per key. Only an assistance change
+        // starts a new pool from the players who still have a move.
+        r.Decision(kind, takingMoves || betweenMoves, takingMoves, phase: $"{thisIsTheSecond}/{level}",
             fallback: CanForfeitCurrentF3Move(false) ? ForfeitTurn : null,
-            budgetOverride: MatchManager.Instance.difficulty_level == 3 && finalThirdEligiblePlayerCount > 0
-                ? finalThirdEligiblePlayerCount * DecisionTimingConfig.ExperiencedFinalThirdSecondsPerPlayer : null);
+            budgetOverride: (currentMovableTokens?.Count ?? 0) * DecisionTimingConfig.GetBudget(kind, level));
         r.Decision(DecisionKind.QuickThrowOrDistribution, isWaitingForWhatToDo && !isWaitingForSetPieceGoalKickChoice, fallback: GKKick);
         r.Decision(DecisionKind.GoalKickActionSelection, isWaitingForSetPieceGoalKickChoice, fallback: StandardGoalKickPass);
     }

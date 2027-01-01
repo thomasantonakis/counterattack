@@ -1,5 +1,12 @@
 # Running gameplay regressions
 
+Run PlayMode fixture `FinalThirdBudgetPlayModeTests` for pooled Final Third time.
+Novice, Intermediate and Experienced receive 18, 15 and 10 seconds per eligible
+player respectively. Changing assistance starts a fresh pool for the remaining
+players, including a selected player awaiting a destination. Normal moves share
+the existing balance. Goal kick setup uses the same rates under the existing
+stoppage rules.
+
 For Experienced decision timeouts, use EditMode fixture
 `ExperiencedTimeoutEditorTests` and PlayMode fixture `ExperiencedTimeoutPlayModeTests`.
 They cover the 500 ms fallback buffer, clock release, pass-target expiry and

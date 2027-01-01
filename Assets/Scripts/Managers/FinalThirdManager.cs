@@ -54,7 +54,6 @@ public partial class FinalThirdManager : MonoBehaviour
     private List<PlayerToken> eligibleTokens;
     [SerializeField]
     private List<PlayerToken> currentMovableTokens;
-    private int finalThirdEligiblePlayerCount;
     [SerializeField]
     private List<PlayerToken> movedTokens;
     [SerializeField]
@@ -346,7 +345,6 @@ public partial class FinalThirdManager : MonoBehaviour
             }
         }
 
-        finalThirdEligiblePlayerCount = currentMovableTokens.Count;
         if (currentMovableTokens.Count == 0)
         {
             if (TryAdvanceEmptyOobGoalKickStep())
