@@ -281,6 +281,8 @@ public static class RoomSaveService
             root["gameLog"] = JObject.FromObject(new RoomGameLogJson { entries = snapshot.gameLog ?? new List<string>() });
             root["events"] = JToken.FromObject(gameData.events);
             root["runtimeSnapshot"] = JToken.FromObject(snapshot);
+            root["kickoffFormations"] = gameData.kickoffFormations != null
+                ? JToken.FromObject(gameData.kickoffFormations) : JValue.CreateNull();
             root["openingSetup"] = gameData.openingSetup != null
                 ? JToken.FromObject(gameData.openingSetup) : JValue.CreateNull();
             root["extraTimeOpeningSetup"] = gameData.extraTimeOpeningSetup != null

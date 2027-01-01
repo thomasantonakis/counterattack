@@ -122,6 +122,7 @@ public partial class MatchManager : MonoBehaviour
         public RoomRuntimeSnapshot runtimeSnapshot;
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public CampaignMatchCheckpoint campaignMatch { get; set; }
+        public KickoffFormationMemory kickoffFormations;
         public MatchOpeningSetup openingSetup;
         public MatchOpeningSetup extraTimeOpeningSetup;
         public PenaltyShootoutSetup penaltyShootoutSetup;
@@ -2212,6 +2213,7 @@ public partial class MatchManager : MonoBehaviour
             playerOn.CampaignSlot = IsGoalkeeperReplacementRequired(playerOff.isHomeTeam) ? 1 : outgoingSlot;
         }
 
+        gameData.kickoffFormations?.Substitute(playerOff.isHomeTeam, playerOff.jerseyNumber, playerOn.jerseyNumber);
         RecordSubstitutionEvent(playerOff, playerOn);
         RecordGameplayOutcome(
             "substitution.committed",

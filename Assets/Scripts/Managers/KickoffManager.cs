@@ -315,7 +315,7 @@ public partial class KickoffManager : MonoBehaviour
             return false;
         }
 
-        if (targetHex.isOutOfBounds || targetHex.isInGoal != 0)
+        if (targetHex.isOutOfBounds || targetHex.isInGoal != 0 || targetHex.coordinates == Vector3Int.zero)
         {
             Debug.LogWarning($"{targetHex.coordinates} is not a valid kick-off setup destination.");
             return false;
@@ -1136,7 +1136,7 @@ public partial class KickoffManager : MonoBehaviour
             return false;
         }
 
-        if (targetHex.isOutOfBounds || targetHex.isInGoal != 0)
+        if (targetHex.isOutOfBounds || targetHex.isInGoal != 0 || targetHex.coordinates == Vector3Int.zero)
         {
             return false;
         }
@@ -1322,6 +1322,14 @@ public partial class KickoffManager : MonoBehaviour
         else
         {
             return false;
+        }
+
+        var match = MatchManager.Instance;
+        if (match?.gameData != null && match.playerTokenManager != null && (match.IsOnlineAuthorityControlled
+            || AIManager.ResolveRoomPersona(match.gameData.gameSettings, team) == AIManager.RoomPersona.AskHuman))
+        {
+            match.gameData.kickoffFormations ??= new KickoffFormationMemory();
+            match.gameData.kickoffFormations.Remember(match, team.Equals("Home", System.StringComparison.OrdinalIgnoreCase));
         }
 
         setupConfirmCount = (homeSetupConfirmed ? 1 : 0) + (awaySetupConfirmed ? 1 : 0);
