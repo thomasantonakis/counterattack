@@ -26,13 +26,8 @@ public partial class CreateNewGameManager : MonoBehaviour
     private const string DraftProfileGreedy = "Greedy";
     private const string DraftProfileSophisticated = "Sophisticated";
     private const string RoomPersonaAskHuman = "AskHuman";
-    private const string RoomPersonaCodexTacticianEasy = "Codex Tactician Easy";
-    private const string RoomPersonaCodexTacticianMedium = "Codex Tactician Medium";
-    private const string RoomPersonaCodexTacticianHard = "Codex Tactician Hard";
-    private const string RoomPersonaCodexTacticianUltraHard = "Codex Tactician Ultra Hard";
     private const string TeamControlHumanLabel = "Human";
     private const string TeamControlCpuLabel = "CPU";
-    internal const string AIDifficultyUltraHardLabel = "Ultra Hard";
     private const string CurrentGameSettingsPlayerPrefsKey = "currentGameSettings";
     private const string CreateNewGameReturnSourcePlayerPrefsKey = "CreateNewGameReturnSource";
     public const float KitDropdownScrollSensitivity = 55f;
@@ -261,7 +256,7 @@ public partial class CreateNewGameManager : MonoBehaviour
 
         SetDropdownRowVisible(aiDifficultyDropdown, isSinglePlayerCreateMode);
         aiDifficultyDropdown.ClearOptions();
-        aiDifficultyDropdown.AddOptions(new List<string> { AIDifficultyUltraHardLabel }.Concat(AIManager.Gaffers).ToList());
+        aiDifficultyDropdown.AddOptions(AIManager.Gaffers.ToList());
         aiDifficultyDropdown.SetValueWithoutNotify(0);
         aiDifficultyDropdown.RefreshShownValue();
     }
@@ -2679,7 +2674,8 @@ public partial class CreateNewGameManager : MonoBehaviour
 
     private static bool IsCpuControlled(string roomPersona)
     {
-        return IsCodexTacticianRoomPersona(roomPersona)
+        return AIManager.IsGaffer(roomPersona)
+            || IsCodexTacticianRoomPersona(roomPersona)
             || IsLegacyCpuRoomPersona(roomPersona);
     }
 
@@ -2719,17 +2715,12 @@ public partial class CreateNewGameManager : MonoBehaviour
 
     /// <summary>The CPU behind an option of the AI difficulty list.</summary>
     public static string ResolveCpuPersona(string difficulty)
-        => AIManager.IsGaffer(difficulty) ? AIManager.Gaffers[AIManager.GafferGeneration(difficulty) - 1] : RoomPersonaCodexTacticianUltraHard;
+        => AIManager.IsGaffer(difficulty) ? AIManager.Gaffers[AIManager.GafferGeneration(difficulty) - 1] : AIManager.GafferPersona;
 
-    private static string ResolveRoomPersonaFromTeamControl(TMP_Dropdown dropdown, string difficulty)
+    public static (string home, string away) ResolveMatchManagers(string difficulty, bool homeCpu, bool awayCpu)
     {
-        string teamControl = GetTeamControlText(dropdown);
-        if (IsExplicitCpuControl(teamControl))
-        {
-            return ResolveCpuPersona(difficulty);
-        }
-
-        return RoomPersonaAskHuman;
+        string manager = ResolveCpuPersona(difficulty);
+        return (homeCpu ? manager : RoomPersonaAskHuman, awayCpu ? manager : RoomPersonaAskHuman);
     }
 
     private static string ResolveTeamControlLabel(string roomPersona, bool isCpuControlled)

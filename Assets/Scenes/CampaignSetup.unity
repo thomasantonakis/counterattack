@@ -6372,11 +6372,15 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1701914755387099940, guid: ed2ecf88ef2da447ca631cc500b60474, type: 3}
       propertyPath: m_Options.m_Options.Array.size
-      value: 1
+      value: 2
       objectReference: {fileID: 0}
     - target: {fileID: 1701914755387099940, guid: ed2ecf88ef2da447ca631cc500b60474, type: 3}
       propertyPath: m_Options.m_Options.Array.data[0].m_Text
-      value: Ultra Hard
+      value: Mike Bassett
+      objectReference: {fileID: 0}
+    - target: {fileID: 1701914755387099940, guid: ed2ecf88ef2da447ca631cc500b60474, type: 3}
+      propertyPath: m_Options.m_Options.Array.data[1].m_Text
+      value: Ted Lasso
       objectReference: {fileID: 0}
     - target: {fileID: 1701914755387099940, guid: ed2ecf88ef2da447ca631cc500b60474, type: 3}
       propertyPath: m_Options.m_Options.Array.data[0].m_Color.a
@@ -6548,7 +6552,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7513841071107296278, guid: ed2ecf88ef2da447ca631cc500b60474, type: 3}
       propertyPath: m_text
-      value: Ultra Hard
+      value: Mike Bassett
       objectReference: {fileID: 0}
     - target: {fileID: 7513841071107296278, guid: ed2ecf88ef2da447ca631cc500b60474, type: 3}
       propertyPath: m_fontColor32.rgba

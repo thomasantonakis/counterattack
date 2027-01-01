@@ -39,8 +39,8 @@ public sealed class TheGafferTests
     [TestCase("Mike Bassett", "Mike Bassett")]
     [TestCase("The Gaffer", "Mike Bassett")]
     [TestCase("Ted Lasso", "Ted Lasso")]
-    [TestCase("Ultra Hard", "Codex Tactician Ultra Hard")]
-    [TestCase(null, "Codex Tactician Ultra Hard")]
+    [TestCase("Ultra Hard", "Mike Bassett")]
+    [TestCase(null, "Mike Bassett")]
     public void TheListOfOpponentsChoosesTheCpu(string option, string persona)
         => Assert.That(CreateNewGameManager.ResolveCpuPersona(option), Is.EqualTo(persona));
 

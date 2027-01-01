@@ -133,7 +133,7 @@ public partial class CreateNewGameManager
         settings.playerAssistance = GetSelectedPlayerAssistanceValue();
         settings.aiDifficulty = aiDifficultyDropdown != null && aiDifficultyDropdown.options.Count > 0
             ? aiDifficultyDropdown.options[aiDifficultyDropdown.value].text
-            : AIDifficultyUltraHardLabel;
+            : AIManager.GafferPersona;
         settings.weatherConditions = weatherDropdown.options[weatherDropdown.value].text;
         settings.fixtureLighting = FixtureLightingOptions.FromIndex(fixtureLightingDropdown != null ? fixtureLightingDropdown.value : 0);
         settings.ballColor = ballColorDropdown.options[ballColorDropdown.value].text;
@@ -148,11 +148,9 @@ public partial class CreateNewGameManager
         settings.homeDraftPersona = ShouldApplyCpuDraftPersona(homeCpuControlled, usesRegularDraft) ? DraftProfileSophisticated : string.Empty;
         settings.awayDraftPersona = ShouldApplyCpuDraftPersona(awayCpuControlled, usesRegularDraft) ? DraftProfileSophisticated : string.Empty;
         settings.defaultDraftPersona = IsSinglePlayerCreateMode() ? string.Empty : DraftProfileSophisticated;
-        settings.homeRoomPersona = IsSinglePlayerCreateMode() ? ResolveRoomPersonaFromTeamControl(homeTeamControlDropdown, settings.aiDifficulty) : RoomPersonaAskHuman;
-        settings.awayRoomPersona = IsSinglePlayerCreateMode() ? ResolveRoomPersonaFromTeamControl(awayTeamControlDropdown, settings.aiDifficulty) : RoomPersonaAskHuman;
-        settings.defaultRoomPersona = homeCpuControlled && awayCpuControlled
-            ? ResolveCpuPersona(settings.aiDifficulty)
-            : RoomPersonaAskHuman;
+        (settings.homeRoomPersona, settings.awayRoomPersona) =
+            ResolveMatchManagers(settings.aiDifficulty, homeCpuControlled, awayCpuControlled);
+        settings.defaultRoomPersona = homeCpuControlled && awayCpuControlled ? settings.homeRoomPersona : RoomPersonaAskHuman;
         settings.includeTabletopia = includeTabletopiaToggle.isOn;
         settings.includeNonTabletopia = includeNonTabletopiaToggle.isOn;
         settings.includeInternationals = includeInternationalsToggle.isOn;

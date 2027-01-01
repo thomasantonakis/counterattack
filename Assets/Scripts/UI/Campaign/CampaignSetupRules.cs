@@ -20,7 +20,7 @@ public sealed class CampaignSetup
     public CampaignStandingsTieBreaker? StandingsTieBreaker { get; set; }
     public CampaignMatchTieBreaker? MatchTieBreaker { get; set; }
     public int PlayerAssistance { get; set; }
-    public string AIDifficulty { get; set; } = CreateNewGameManager.AIDifficultyUltraHardLabel;
+    public string AIDifficulty { get; set; } = AIManager.GafferPersona;
     public string InternationalTeam { get; set; }
     public string HomeKitId { get; set; }
     public string AwayKitId { get; set; }
@@ -170,7 +170,7 @@ public static class CampaignSetupRules
         }
         if (setup.PlayerAssistance < 1 || setup.PlayerAssistance > 3)
             return "Choose a player assistance level.";
-        if (setup.AIDifficulty != CreateNewGameManager.AIDifficultyUltraHardLabel)
+        if (!AIManager.Gaffers.Contains(setup.AIDifficulty))
             return "Choose an available AI difficulty.";
         if (setup.Format == CampaignFormat.WorldCup)
             return ValidateWorldCupKits(setup);
