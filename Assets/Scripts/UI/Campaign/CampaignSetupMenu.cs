@@ -114,6 +114,7 @@ public sealed class CampaignSetupMenu : MonoBehaviour
         standingsTieBreaker.SetValueWithoutNotify((int)config.StandingsTieBreaker.GetValueOrDefault());
         matchTieBreaker.SetValueWithoutNotify((int)config.MatchTieBreaker.GetValueOrDefault());
         playerAssistance.SetValueWithoutNotify(config.PlayerAssistance - 1);
+        aiDifficulty.SetValueWithoutNotify(Math.Max(0, AIManager.GafferGeneration(config.AIDifficulty) - 1));
 
         var ids = new[] { config.HomeKitId, config.AwayKitId, config.ThirdKitId, config.GoalkeeperKitId };
         for (int index = 0; index < kitDropdowns.Length; index++)
@@ -152,7 +153,7 @@ public sealed class CampaignSetupMenu : MonoBehaviour
         SetOptions(standingsTieBreaker, new[] { "Among tying teams first", "Overall season first" });
         SetOptions(matchTieBreaker, new[] { "Extra Time and Penalties", "Penalties" });
         SetOptions(playerAssistance, new[] { "Novice", "Intermediate", "Experienced" }, 1);
-        SetOptions(aiDifficulty, new[] { CreateNewGameManager.AIDifficultyUltraHardLabel });
+        SetOptions(aiDifficulty, AIManager.Gaffers);
 
         SetRowVisible(leagueSchedule, CampaignSetupRules.HasLeagueStage(format));
         SetRowVisible(knockoutSchedule, CampaignSetupRules.HasKnockoutStage(format));

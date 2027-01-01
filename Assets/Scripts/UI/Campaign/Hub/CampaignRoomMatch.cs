@@ -256,7 +256,7 @@ public sealed class CampaignRoomMatch
 
         string tieBreaker = !progress.IsDecidingLeg(progress.CurrentDay, fixture) ? "None"
             : setup.MatchTieBreaker == CampaignMatchTieBreaker.ExtraTimeAndPenalties ? "Extra Time & Penalties" : "Penalties";
-        const string cpu = "Codex Tactician Ultra Hard";
+        var managers = CreateNewGameManager.ResolveMatchManagers(setup.AIDifficulty, !humanHome, humanHome);
         string now = DateTime.UtcNow.ToString("O");
         var game = new MatchManager.GameData
         {
@@ -270,8 +270,8 @@ public sealed class CampaignRoomMatch
                 gameMode = ApplicationManager.SinglePlayerGameMode,
                 matchType = international ? "International" : "Regular",
                 homeTeamName = names[homeTeam], awayTeamName = names[awayTeam],
-                homeRoomPersona = humanHome ? "AskHuman" : cpu, awayRoomPersona = humanHome ? cpu : "AskHuman",
-                defaultRoomPersona = cpu,
+                homeRoomPersona = managers.home, awayRoomPersona = managers.away,
+                defaultRoomPersona = humanHome ? managers.away : managers.home,
                 homeTeamControl = humanHome ? "Human" : "CPU", awayTeamControl = humanHome ? "CPU" : "Human",
                 homeKit = kits.Home, awayKit = kits.Away,
                 homeGKKit = kits.HomeKeeper, awayGKKit = kits.AwayKeeper, refereeKit = kits.Referee,

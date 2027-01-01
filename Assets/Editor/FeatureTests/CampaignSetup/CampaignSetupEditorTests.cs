@@ -97,7 +97,7 @@ public sealed class CampaignSetupEditorTests
         var setup = ValidLeagueSetup();
         setup.AIDifficulty = "Unavailable";
         Assert.That(CampaignSetupRules.Validate(setup, 7), Does.Contain("AI difficulty"));
-        setup.AIDifficulty = "Ultra Hard";
+        setup.AIDifficulty = "Mike Bassett";
         setup.ThirdKitId = setup.HomeKitId;
         Assert.That(CampaignSetupRules.Validate(setup, 7), Does.Contain("already selected"));
 
@@ -323,7 +323,10 @@ public sealed class CampaignSetupEditorTests
                 var arrow = (RectTransform)dropdown.transform.Find("Arrow");
                 return common.InverseTransformPoint(arrow.TransformPoint(arrow.rect.center)).x;
             }
-            float expectedArrow = ArrowCenter(Dropdown("aiDifficulty"));
+            var difficulty = Dropdown("aiDifficulty");
+            Assert.That(difficulty.options.ConvertAll(option => option.text), Is.EqualTo(new[] { "Mike Bassett", "Ted Lasso" }));
+            difficulty.value = 1;
+            float expectedArrow = ArrowCenter(difficulty);
             foreach (string field in new[] { "homeKit", "awayKit", "thirdKit", "goalkeeperKit" })
             {
                 var dropdown = Dropdown(field);
@@ -347,7 +350,7 @@ public sealed class CampaignSetupEditorTests
             draft.onClick.Invoke();
             Assert.That(menu.ValidatedSetup.TeamCount, Is.EqualTo(24));
             Assert.That(menu.ValidatedSetup.PlayerAssistance, Is.EqualTo(2));
-            Assert.That(menu.ValidatedSetup.AIDifficulty, Is.EqualTo("Ultra Hard"));
+            Assert.That(menu.ValidatedSetup.AIDifficulty, Is.EqualTo("Ted Lasso"));
             Assert.That(menu.ValidatedSetup.CupDraw.DirectEntries, Has.Count.EqualTo(8));
             Assert.That(menu.ValidatedSetup.CupDraw.QualifyingMatches, Has.Count.EqualTo(8));
             Assert.That(status.text, Does.Contain("Setup validated"));
