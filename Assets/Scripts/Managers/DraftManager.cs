@@ -9,7 +9,7 @@ using Newtonsoft.Json; // Now it will recognize JsonConvert
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
-public class DraftManager : MonoBehaviour
+public partial class DraftManager : MonoBehaviour
 {
     private const string ProtectedRoomFixtureSaveFileName = "gv10-dHYf-vRVz-oLwz_2024-11-26_00-28__Single Player__Inverness Caledonian Thistle__Aurora F.C..json";
     private const string DraftSceneName = "Draft";
@@ -798,7 +798,7 @@ public class DraftManager : MonoBehaviour
 
     public bool CanCompleteRegularDraftWithConfiguredProfile()
     {
-        return string.IsNullOrEmpty(GetRegularDraftAutomationBlockReason());
+        return !IsRandomPicking && string.IsNullOrEmpty(GetRegularDraftAutomationBlockReason());
     }
 
     public bool CanCompleteRegularDraftWithGreedyProfile()
@@ -1075,7 +1075,7 @@ public class DraftManager : MonoBehaviour
             draftPool != null ? draftPool.Count : 0);
     }
 
-    private void ArrangeSophisticatedRoster(string team)
+    private void ArrangeSophisticatedRoster(string team, List<DraftDecisions.StarterAssignment> plan = null)
     {
         GameObject rosterPanel = GetRosterPanel(team);
         if (rosterPanel == null)
@@ -1089,7 +1089,7 @@ public class DraftManager : MonoBehaviour
         // Partial projections must not clear/move unrelated roster rows after
         // the first pick. Arrange a complete outfield XI, then refine it.
         if (rosterPlayers.Count < 10) return;
-        List<DraftDecisions.StarterAssignment> starterAssignments = DraftDecisions.BuildSophisticatedStarterAssignments(rosterPlayers);
+        List<DraftDecisions.StarterAssignment> starterAssignments = plan ?? DraftDecisions.BuildSophisticatedStarterAssignments(rosterPlayers);
         HashSet<Player> starterPlayers = new(starterAssignments.Select(assignment => assignment.Player));
         Queue<Player> benchPlayers = new(rosterSlots
             .Where(slot => !starterPlayers.Contains(slot.Player))
@@ -1444,7 +1444,7 @@ public class DraftManager : MonoBehaviour
             currentBatchStarter = currentTeamTurn;
             Debug.Log($"New round started. {currentTeamTurn} picks first.");
         }
-        else if (cardsAssignedThisRound >= 4)
+        else if (cardsAssignedThisRound >= 4 && !IsRandomPicking)
         {
             if (currentSettings is not TutorialDraftSettings) PerformRegularDraftPostDraftAssortment();
             // Check if the draft is complete
@@ -1479,7 +1479,7 @@ public class DraftManager : MonoBehaviour
     // Validate the target panel based on the current team's turn
     public bool IsValidTeamPanel(string rosterName)
     {
-        if (IsDraftOrderPending) return false;
+        if (IsDraftOrderPending || IsRandomPicking) return false;
         if (IsCurrentFreeDraftPhaseArcade())
         {
             bool isArcadePanel = rosterName == "HomeRoster" || rosterName == "AwayRoster";
@@ -1496,10 +1496,12 @@ public class DraftManager : MonoBehaviour
 
     void DealNewDraftCards()
     {
-        // Clear the previous 4-card batch from the center panel before dealing the next one.
-        foreach (Transform child in draftPanel.transform)
+        // During automation all four cards have been hidden. Reuse them to avoid
+        // rebuilding the full card hierarchy on each batch boundary.
+        var reusable = IsRandomPicking ? draftPanel.GetComponentsInChildren<PlayerCard>(true) : null;
+        if (reusable == null)
         {
-            Destroy(child.gameObject);
+            foreach (Transform child in draftPanel.transform) Destroy(child.gameObject);
         }
         // If there are no more cards to deal, do nothing
         if (draftPool.Count == 0)
@@ -1518,9 +1520,12 @@ public class DraftManager : MonoBehaviour
         for (int i = 0; i < cardsToDeal; i++)
         {
             Player nextPlayer = draftPool[i];
-            GameObject newCard = Instantiate(playerCardPrefab, draftPanel.transform);
+            GameObject newCard = reusable != null && i < reusable.Length
+                ? reusable[i].gameObject
+                : Instantiate(playerCardPrefab, draftPanel.transform);
             PlayerCard playerCard = newCard.GetComponent<PlayerCard>();
             playerCard.UpdatePlayerCard(nextPlayer);
+            if (reusable != null) newCard.SetActive(true);
             dealtCards.Add(newCard);
             // Debug.Log($"Dealt card for player: {nextPlayer.Name}");
         }

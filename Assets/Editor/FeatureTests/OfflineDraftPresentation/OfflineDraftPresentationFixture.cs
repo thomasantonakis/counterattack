@@ -12,7 +12,7 @@ using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
-public sealed class OfflineDraftPresentationFixture
+public sealed partial class OfflineDraftPresentationFixture
 {
     private ApplicationManager app;
     private string previousMode, previousSave, temporarySave;

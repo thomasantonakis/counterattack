@@ -246,7 +246,7 @@ public class AIManager : MonoBehaviour
             : personaName;
     }
 
-    private static DraftDecisions.DraftProfile ResolveDraftProfile(Persona persona)
+    internal static DraftDecisions.DraftProfile ResolveDraftProfile(Persona persona)
     {
         return persona switch
         {

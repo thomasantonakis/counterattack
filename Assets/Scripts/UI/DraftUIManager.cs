@@ -143,6 +143,12 @@ public class DraftUIManager : MonoBehaviour
         }
         if (draftManager.IsDraftComplete())
         {
+            if (draftManager.IsRandomPicking)
+            {
+                draftTurnText.text = "DRAFTING";
+                draftMetaText.text = "Arranging both squads…";
+                return;
+            }
             draftTurnText.text = "DRAFT COMPLETE";
             draftBatchText.text = $"Batch {currentBatch} of {totalBatches}";
             draftMetaText.text = "All cards assigned. Start Game is now available.";
@@ -222,6 +228,12 @@ public class DraftUIManager : MonoBehaviour
 
         if (draftManager.currentSettings is TutorialDraftSettings) return;
 
+        if (draftManager.currentSettings?.gameMode == ApplicationManager.HotSeatGameMode)
+        {
+            draftManager.BeginHotSeatPicks(this);
+            return;
+        }
+
         draftManager.CompleteRegularDraftWithConfiguredProfile();
         CheckIfDraftIsComplete();
     }
@@ -231,7 +243,7 @@ public class DraftUIManager : MonoBehaviour
     {
         if (isStartingMatch) return;
         if (draftManager == null) draftManager = FindAnyObjectByType<DraftManager>();
-        if (draftManager == null || !draftManager.IsDraftComplete()) return;
+        if (draftManager == null || draftManager.IsRandomPicking || !draftManager.IsDraftComplete()) return;
         if (draftManager.currentSettings is TutorialDraftSettings lesson && !lesson.Ready) return;
         if (coinTossPanel == null || !coinTossPanel.Open(draftManager.currentSettings))
         {
@@ -492,7 +504,7 @@ public class DraftUIManager : MonoBehaviour
             draftManager = FindAnyObjectByType<DraftManager>();
         }
 
-        if (draftManager != null && draftManager.IsDraftComplete())
+        if (draftManager != null && !draftManager.IsRandomPicking && draftManager.IsDraftComplete())
         {
             startGameButton.interactable = !isStartingMatch &&
                 (draftManager.currentSettings is not TutorialDraftSettings lesson || lesson.Ready);

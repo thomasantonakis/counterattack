@@ -318,9 +318,27 @@ public static partial class DraftDecisions
 
     internal static DraftAction ChooseOutfielderFromFullPool(DraftContext context) => ChooseSophisticatedOutfielder(context, true);
 
-    private static DraftAction ChooseSophisticatedOutfielder(DraftContext context, bool fullPool = false)
+    public static DraftAction ChooseHotSeatOutfielder(DraftProfile profile, DraftContext context)
     {
-        SophisticatedCandidateScore selectedScore = GetSophisticatedCandidateScores(context, fullPool)
+        if (profile != DraftProfile.Sophisticated) return ChooseOutfielder(profile, context);
+        // Use the numeric projector for speed. Only context.VisiblePlayers are candidates.
+        float total = BuildHotSeatStarters(context.RosterPlayers).Sum(a => a.RoleScore);
+        return ChooseSophisticatedOutfielder(context, true, total);
+    }
+
+    public static List<StarterAssignment> BuildHotSeatStarters(IEnumerable<Player> players)
+    {
+        var roster = players.ToList();
+        if (roster.Count == 0) return new List<StarterAssignment>();
+        // The projector takes the last player separately from the fixed roster.
+        var last = roster[roster.Count - 1];
+        roster.RemoveAt(roster.Count - 1);
+        return new FullPoolFormationProjection(roster).Project(last);
+    }
+
+    private static DraftAction ChooseSophisticatedOutfielder(DraftContext context, bool fullPool = false, float? starterTotal = null)
+    {
+        SophisticatedCandidateScore selectedScore = GetSophisticatedCandidateScores(context, fullPool, starterTotal)
             .OrderByDescending(score => score.FinalScore)
             .ThenByDescending(score => score.StarterImpact)
             .ThenByDescending(score => score.RoleScore)
@@ -406,7 +424,7 @@ public static partial class DraftDecisions
     public static List<SophisticatedCandidateScore> GetSophisticatedCandidateScores(DraftContext context) =>
         GetSophisticatedCandidateScores(context, false);
 
-    private static List<SophisticatedCandidateScore> GetSophisticatedCandidateScores(DraftContext context, bool fullPool)
+    private static List<SophisticatedCandidateScore> GetSophisticatedCandidateScores(DraftContext context, bool fullPool, float? starterTotal = null)
     {
         List<SophisticatedCandidateScore> scores = new List<SophisticatedCandidateScore>();
         if (context == null)
@@ -415,7 +433,7 @@ public static partial class DraftDecisions
         }
 
         List<Player> currentRoster = context.RosterPlayers.ToList();
-        float currentStarterTotal = GetFormationTotal(currentRoster);
+        float currentStarterTotal = starterTotal ?? GetFormationTotal(currentRoster);
         var projector = fullPool ? new FullPoolFormationProjection(currentRoster) : null;
 
         foreach (Player candidate in context.VisiblePlayers)
