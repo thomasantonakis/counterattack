@@ -311,6 +311,18 @@ He plays as Ted does. Everything below is only his (`QuickManager.IsCarletto`), 
 - Defending it: what the shot, the headers and the pass to a shooter are still worth decides each of the six moves. The goalkeeper goes to the middle of the
   goal line. Before, every CPU goalkeeper skipped both of his moves at a set piece, and Mike's and Ted's still do.
 
+### The owner's verdicts on the first night league (2 January 2027)
+
+288 matches: clearly better than Mike (85 won, 37 drawn, 22 lost), level with Ted (50, 45, 49). From the owner's comments on five moments, only for Carletto:
+- Throw-ins near his own goal: the goalkeeper comes close in both phases and can be thrown to. The code left him out as a mover, as a receiver and as a
+  safe throw.
+- Running back: a run of three hexes or more costs more for a slow player or a weak tackler. On the board of match 253 Ted still sends Pavlovic.
+- A goalkeeper in his box can dive at a dribbler up to three hexes away in his own column. That is now counted on every run, and a shot at once is taken
+  unless a run brings clearly more.
+- A ball into space outside the box is no longer valued as if the receiver could shoot when he gets there. At a free kick a header into space counts.
+- One of those who stay behind at a free kick marks the finisher left upfield. He could not be sent there before: places further than 15 hexes from the ball
+  were never looked at.
+
 ## Order of work
 
 Written: the score and the clock, corners from spilled saves, headers to the right player, courage near the goal,

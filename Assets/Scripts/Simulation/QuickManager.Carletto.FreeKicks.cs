@@ -84,7 +84,7 @@ public sealed partial class QuickManager
         }
         var does = FreeKickJobOf(match, board, piece);
         if (does == FreeKickJob.OverTheBall) return TacticalBoard.Distance(hex, board.ballHex) == 1 ? over : 0f;
-        if (does == FreeKickJob.StaysBehind) return worth + (Forward(hex) <= stays ? behind : 0f);
+        if (does == FreeKickJob.StaysBehind) return worth + (Forward(hex) <= stays ? behind + MarksTheOneUpfield(board, piece, hex) : 0f);
         // The kick comes before anybody can run back onside.
         if (does == FreeKickJob.None || board.IsOffside(hex)) return worth;
         float Close(int z)

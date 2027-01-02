@@ -115,4 +115,26 @@ public abstract class GafferMoments
             if (attacks) movement.attackersMoved++; else movement.defendersMoved++;
         }
     }
+
+    /// <summary>The game's own throw-in manager, on the board. It is destroyed with the test.</summary>
+    protected ThrowInManager Throws(string taker)
+    {
+        var throws = new GameObject("Throw-ins").AddComponent<ThrowInManager>();
+        throws.isActivated = true;
+        throws.selectedThrower = taker == null ? null : players[taker];
+        return throws;
+    }
+
+    [TearDown]
+    public void RemoveThrowIns()
+    {
+        foreach (var throws in Object.FindObjectsByType<ThrowInManager>()) if (throws.name == "Throw-ins") Object.DestroyImmediate(throws.gameObject);
+    }
+
+    protected List<RoomActionCandidate> ThrowsToFeet(int range = 6)
+    {
+        var from = board.ball.GetCurrentHex();
+        return HexGrid.GetHexesInRange(board.match.hexGrid, from, range).Where(hex => hex != null && hex != from && !hex.isOutOfBounds && hex.isInGoal == 0 && hex.GetOccupyingToken()?.isAttacker != false)
+            .Select(hex => new RoomActionCandidate { manager = nameof(GroundBallManager), actionType = RoomActionType.GroundPass, step = RoomDecisionStep.ChooseTarget, targetHex = hex, isExecutableNow = true }).ToList();
+    }
 }

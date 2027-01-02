@@ -5,7 +5,7 @@ using UnityEngine;
 
 /// <summary>Carletto's first round: draft and line-up, ending the half, and the opponents' best finisher.</summary>
 [Category("Carletto")]
-public sealed class CarlettoTests : GafferMoments
+public sealed partial class CarlettoTests : GafferMoments
 {
     private static QuickManager Manager(int generation) => new(new ManagerTactics { name = "Tested", generation = generation }, 1) { explains = true };
 

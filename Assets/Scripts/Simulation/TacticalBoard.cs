@@ -524,7 +524,8 @@ public sealed partial class TacticalBoard
     {
         float safe = 1f;
         foreach (var defender in defenders)
-            if (Distance(defender.hex, to) == 1) safe *= 1f - defender.steal - .05f;
+            if (defender.keeper && DiveWins(defender, to) is var dive && dive > 0f) safe *= 1f - dive;
+            else if (Distance(defender.hex, to) == 1) safe *= 1f - defender.steal - .05f;
         return 1f - safe;
     }
 
@@ -575,7 +576,7 @@ public sealed partial class TacticalBoard
         return TackleRisk(player, hex, Mathf.Lerp(1f, .6f, opposing), Mathf.Lerp(1f, .25f, opposing), movedDefender, to);
     }
 
-    private static float DuelLost(PlayerToken player, PlayerToken tackler)
+    public static float DuelLost(PlayerToken player, PlayerToken tackler)
     {
         int key = player.dribbling * 100 + tackler.tackling;
         if (Duels.TryGetValue(key, out float lost)) return lost;

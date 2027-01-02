@@ -4,6 +4,21 @@ using UnityEngine;
 /// <summary>What Carletto looks at besides Ted's sums: the opponents who finish well and do not have the ball yet.</summary>
 public sealed partial class TacticalBoard
 {
+    /// <summary>
+    /// The game lets a goalkeeper in his box dive at a dribbler up to three hexes away in his own column, at the third with one point less. McNulty ran
+    /// there with a 4 against a 5, although he could have shot. Never for Mike and Ted.
+    /// </summary>
+    private float DiveWins(Piece goalkeeper, HexCell to)
+    {
+        const int wall = 3;
+        if (tactics.generation < ManagerTactics.Carletto || holder == null || to.coordinates.x != goalkeeper.hex.coordinates.x
+            || goalkeeper.hex.isInPenaltyBox == 0 || to.isInPenaltyBox != goalkeeper.hex.isInPenaltyBox) return 0f;
+        int away = Mathf.Abs(to.coordinates.z - goalkeeper.hex.coordinates.z);
+        if (away is 0 or > wall) return 0f;
+        var duel = ExpectedStatsCalculator.CalculateGroundDuelExpectationWithDefenderSkill(holder.token, goalkeeper.token, goalkeeper.token.saving - (away == wall ? 1 : 0));
+        return duel.defenderWinProbability + .5f * duel.tieProbability;
+    }
+
     private const int GoodFinisher = 5;
     private int shotsRead, freeKickRead;
 
