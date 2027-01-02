@@ -5,6 +5,7 @@ public sealed class CampaignManagerTests
 {
     [TestCase("Mike Bassett", "Mike Bassett")]
     [TestCase("Ted Lasso", "Ted Lasso")]
+    [TestCase("Carletto", "Carletto")]
     [TestCase("Ultra Hard", "Mike Bassett")]
     public void SavedCampaignKeepsTheOpponentAcrossHomeAndAwayGames(string selection, string expected)
     {

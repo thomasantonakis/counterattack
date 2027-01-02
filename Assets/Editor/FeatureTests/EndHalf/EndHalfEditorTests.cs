@@ -74,6 +74,28 @@ public sealed class EndHalfEditorTests
         Assert.That(match.OfferEndHalf(), Is.False);
     }
 
+    [TestCase(1, 0, true)]
+    [TestCase(0, 0, false)]
+    public void CarlettoAcceptsWhenHeWinsWithTheWhistle(int goals, int against, bool ends)
+    {
+        using var board = new GoalkeeperBoxEntryFixture();
+        var match = Prepare(board);
+        match.gameData.gameSettings.awayRoomPersona = "Carletto";
+        match.gameData.gameSettings.numberOfHalfs = 2;
+        match.currentHalf = 2;
+        match.extraActionsRemaining = 5;
+        (match.gameData.stats.awayTeamStats.totalGoals, match.gameData.stats.homeTeamStats.totalGoals) = (goals, against);
+        GoalkeeperBoxEntryFixture.Invoke(board.grid, "LoadPrecomputedShootingPaths");
+        board.ball.PlaceAtCell(board.Hex(0, 0));
+        // The match ends for real, and this board has no panel for the result.
+        if (ends) UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Error, new System.Text.RegularExpressions.Regex("EndGamePanel"));
+        Assert.That(match.OfferEndHalf(), Is.True);
+        Assert.That(match.EndHalfPending, Is.False);
+        // After an agreed end nobody can offer again, whatever happens next.
+        match.RecordResolvedAction(MatchManager.MatchActionKind.StandardPass);
+        Assert.That(match.CanOfferEndHalf(), Is.EqualTo(!ends));
+    }
+
     [Test]
     public void WaitForResolutionBeforeOffering()
     {

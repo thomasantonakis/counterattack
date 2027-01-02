@@ -295,6 +295,34 @@ What the comparisons showed so far. Every match is a full one; "chances" is expe
   and in 99 nobody was goal-side at the reception. About half began with a loose ball or a long ball behind the defence. The
   space has to be covered before that ball is played. Chasing the shooter comes too late.
 
+## Carletto, round 1 (1 January 2027, from the owner's interview)
+
+He plays as Ted does. Everything below is only his (`QuickManager.IsCarletto`), and Mike and Ted stay as they are.
+- Draft: a 6 counts extra in the role where it helps, a good dribbler (5 or more) is taken when one is found, the quicker one first. Before each pick he also
+  counts what the other manager loses when that player is gone. Without a good dribbler he looks for headers, quick wingers and high passers.
+- In 40 simulated drafts against the shared draft, 103 good dribblers started for him and 42 for the other team. Starters with a 6: 126 and 126.
+- Ending the half: he offers, and accepts, when no goal is possible even if everything works, counted in high passes of 15 hexes and a shot or header at the
+  end. When he wins with the whistle he always does. Mike and Ted are asked too, and always play on.
+- The opponents' finishers (shooting 5 or more) who do not have the ball: the line steps up and leaves them offside, or a marker stays next to them. Waiting
+  behind the line still counts when a runner with the ball can put them onside.
+- Free kicks that a high pass can bring to the penalty spot. A shot is allowed up to four hexes outside the box. Then the best shooter and the best high
+  passer stand over the ball, and the one with the better kick takes it. Two headers wait onside, one or two shooters wait for the short pass.
+  Headers at goal are only possible from column 13, so a high line takes them away.
+- Defending it: what the shot, the headers and the pass to a shooter are still worth decides each of the six moves. The goalkeeper goes to the middle of the
+  goal line. Before, every CPU goalkeeper skipped both of his moves at a set piece, and Mike's and Ted's still do.
+
+### The owner's verdicts on the first night league (2 January 2027)
+
+288 matches: clearly better than Mike (85 won, 37 drawn, 22 lost), level with Ted (50, 45, 49). From the owner's comments on five moments, only for Carletto:
+- Throw-ins near his own goal: the goalkeeper comes close in both phases and can be thrown to. The code left him out as a mover, as a receiver and as a
+  safe throw.
+- Running back: a run of three hexes or more costs more for a slow player or a weak tackler. On the board of match 253 Ted still sends Pavlovic.
+- A goalkeeper in his box can dive at a dribbler up to three hexes away in his own column. That is now counted on every run, and a shot at once is taken
+  unless a run brings clearly more.
+- A ball into space outside the box is no longer valued as if the receiver could shoot when he gets there. At a free kick a header into space counts.
+- One of those who stay behind at a free kick marks the finisher left upfield. He could not be sent there before: places further than 15 hexes from the ball
+  were never looked at.
+
 ## Order of work
 
 Written: the score and the clock, corners from spilled saves, headers to the right player, courage near the goal,

@@ -244,6 +244,14 @@ public sealed class CpuMatchPlayerFixture
     public IEnumerator RunHumanPacedMatch(int seed)
         => RunMatch(45, 2, seed, new ManagerTactics { name = "Home" }, new ManagerTactics { name = "Away" }, 1f);
 
+    /// <summary>A whole match between two managers from the list, with the events kept for the review page.</summary>
+    public IEnumerator RunManagers(int seed, string home, string away)
+    {
+        recordsEvents = true;
+        ManagerTactics Manager(string name) => new() { name = name, generation = AIManager.GafferGeneration(name) };
+        return RunMatch(45, 2, seed, Manager(home), Manager(away), 1f);
+    }
+
     /// <summary>
     /// A match as a person plays it: the home team counts as a person's and The Gaffer was chosen as its opponent. Another
     /// manager answers for the person, through the same input as a click. The live record has to have all of it.

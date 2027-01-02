@@ -22,21 +22,6 @@ public sealed partial class TedLassoTests
 
     // ---- Throw-ins ----
 
-    /// <summary>The game's own throw-in manager, on the board. It is destroyed with the test.</summary>
-    private ThrowInManager Throws(string taker)
-    {
-        var throws = new GameObject("Throw-ins").AddComponent<ThrowInManager>();
-        throws.isActivated = true;
-        throws.selectedThrower = taker == null ? null : players[taker];
-        return throws;
-    }
-
-    [TearDown]
-    public void RemoveThrowIns()
-    {
-        foreach (var throws in Object.FindObjectsByType<ThrowInManager>()) if (throws.name == "Throw-ins") Object.DestroyImmediate(throws.gameObject);
-    }
-
     /// <summary>League 8, match 16: "bring a player to take the throw in that is far and a good dribbler. This way you keep your nearest players close by".</summary>
     [Test]
     public void AGoodDribblerFromFarAwayTakesTheThrow([Values(1, -1)] int side, [Values(false, true)] bool ted)
@@ -80,13 +65,6 @@ public sealed partial class TedLassoTests
         + "A2:2,10 A3:2,-9 A4:5,-5 A5:8,3 A6:1,2 A7:-3,10 A8:-5,-5 A9:-7,-3 A10:12,12 A11:-3,-9";
 
     private RoomActionCandidate[] ThrowOrMove() => new[] { Key("M", RoomActionType.StartMovement), Key("T", RoomActionType.ThrowIn) };
-
-    private List<RoomActionCandidate> ThrowsToFeet(int range = 6)
-    {
-        var from = board.ball.GetCurrentHex();
-        return HexGrid.GetHexesInRange(board.match.hexGrid, from, range).Where(hex => hex != null && hex != from && !hex.isOutOfBounds && hex.isInGoal == 0 && hex.GetOccupyingToken()?.isAttacker != false)
-            .Select(hex => new RoomActionCandidate { manager = nameof(GroundBallManager), actionType = RoomActionType.GroundPass, step = RoomDecisionStep.ChooseTarget, targetHex = hex, isExecutableNow = true }).ToList();
-    }
 
     /// <summary>
     /// League TedProof4_1, match 8, and the owner's order: feet, then a short throw that somebody picks up and keeps, and only then the other phase.

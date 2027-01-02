@@ -669,9 +669,9 @@ public sealed partial class QuickManager
     {
         if (hex == null || hex == board.ballHex || hex.isOutOfBounds || hex.isInGoal != 0 || TacticalBoard.Distance(hex, board.ballHex) > ThrowRange) return 0f;
         var standing = hex.GetOccupyingToken();
-        if (standing != null && (standing == thrower || board.Find(standing) is not { attacks: true, keeper: false, offside: false })) return 0f;
+        if (standing != null && (standing == thrower || board.Find(standing) is not { attacks: true, offside: false } mate || mate.keeper && !IsCarletto)) return 0f;
         var gets = board.WhoGets(hex);
-        if (gets == null || gets.keeper || gets.token == thrower) return 0f;
+        if (gets == null || gets.keeper && !IsCarletto || gets.token == thrower) return 0f;
         if (standing == null) foreach (var piece in board.defenders) if (TacticalBoard.Distance(piece.hex, hex) <= 1) return 0f;
         float arrives = board.PassChance(hex);
         if (arrives <= 0f) return 0f;
@@ -704,7 +704,7 @@ public sealed partial class QuickManager
         float first = 0f, second = 0f;
         foreach (var mate in board.attackers)
         {
-            if (mate == piece || mate.keeper || mate == board.holder || mate.token == ThrowIn.selectedThrower) continue;
+            if (mate == piece || mate.keeper && !IsCarletto || mate == board.holder || mate.token == ThrowIn.selectedThrower) continue;
             float offers = ThrowTo(board, mate.hex);
             if (offers > first) (first, second) = (offers, first);
             else if (offers > second) second = offers;

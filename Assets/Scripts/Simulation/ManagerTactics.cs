@@ -72,7 +72,7 @@ public sealed class ManagerTactics
     public static readonly int Count = Enum.GetValues(typeof(Tactic)).Length;
 
     /// <summary>Which version of the CPU plays. Every later one adds to the one before, and an earlier one never changes how it plays.</summary>
-    public const int MikeBassett = 1, TedLasso = 2;
+    public const int MikeBassett = 1, TedLasso = 2, Carletto = 3;
 
     public string name = "Baseline";
     /// <summary>A manager that was saved without this is a Mike Bassett.</summary>
